@@ -360,7 +360,10 @@ an author from a subject, so any rule placed there contaminates the measurement 
   `scaffold.sh` leaves the scenario's README out for the same reason. After editing a fixture, run
   `python3 tools/build_eval_scaffolds.py`; `tools/test_eval_scaffolds.py` fails until you do.
 - **`type: regex` graders run as JavaScript RegExp, not Python:** no inline flags such as `(?i)`, no `\Z` or `\A`; use character classes for case and `$` for the end of input.
-- **See every skill's evals and their latest results** with `python3 tools/build_eval_board.py`. It writes
+- **Start in [Skill Manager](doc/running-evals.md#the-skill-manager)** with `python3 tools/skill_manager.py`
+  from the repository root. Use **Skills** to manage plugins on Copilot CLI and Claude Code. Use **Evals**
+  to see coverage and results, run a case or all cases for a skill, and answer grading questions.
+- **Export a static view of evals and their latest results** with `python3 tools/build_eval_board.py`. It writes
   `eval-board.html` (git-ignored): one card per skill with the cases that must fire it, keep it quiet, or
   grade its behavior, and each case's latest score from the local `plugins/*/evals/results/`. A score from
   a partial suite or an errored run is shown but never counted as trusted.
@@ -375,9 +378,6 @@ an author from a subject, so any rule placed there contaminates the measurement 
   The script checks the file graders itself and asks you to grade the rest, so grade before you open
   `fixtures/EXPECTED.md`. Results land beside the Claude ones, marked `"host": "copilot"`, and the eval
   board shows each host's score apart.
-- **Manage skills from one page:** `python3 tools/skill_manager.py` shows every skill's goal, install state
-  and eval status, installs and updates plugins in Copilot CLI and Claude Code, and runs a case or all of a
-  skill's cases with the grading questions on the page.
 - **Step by step, with troubleshooting:** [`doc/running-evals.md`](doc/running-evals.md) covers both runners,
   the credential, the Windows setup, how a run is graded, and what each error means.
 - `fixtures/04-security/app.py` is genuinely exploitable. Never copy from it, never run it against real data,

@@ -4,6 +4,10 @@ This repository carries eval cases for its skills under `plugins/<plugin>/evals/
 question: **does the skill make the agent do better than it does without the skill?** This page shows how to
 run them on both hosts, read the result, and avoid the mistakes that made earlier runs meaningless.
 
+Start in [Skill Manager](#the-skill-manager) to browse cases, run them and review their results. From the
+repository root, run `python3 tools/skill_manager.py` (`python` on Windows). For terminal runs, choose the
+runner for your host below.
+
 | Host | Runner | Who grades | Use it for |
 | ---- | ------ | ---------- | ---------- |
 | Claude Code | `claude plugin eval` | the graders in each case, automatically | repeatable scores, before-and-after a change |
