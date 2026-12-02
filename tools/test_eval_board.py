@@ -271,7 +271,7 @@ HARNESS = """
 const els = {};
 const mk = () => ({innerHTML:"", textContent:"", hidden:false, style:{}, dataset:{}, setAttribute(){}, addEventListener(){},
   closest(){return null}, querySelector(){return null}, querySelectorAll(){return []}});
-global.document = {getElementById: id => els[id] || (els[id] = mk()), querySelectorAll: () => [], addEventListener(t, f){ if (t === "click") global.clickHandler = f; }, documentElement:{}};
+global.document = {getElementById: id => els[id] || (els[id] = mk()), querySelectorAll: () => [], addEventListener(t, f){ if (t === "click") global.clickHandler = f; }, documentElement:{dataset:{}}};
 global.window = {scrollTo(){}};
 global.localStorage = {getItem(){return null}, setItem(){}};
 global.fetch = () => new Promise(() => {});
@@ -298,7 +298,7 @@ const forms = [];
 global.CSS = {escape: s => s};
 global.FormData = class { constructor(el){ this.f = el.fields; } entries(){ return Object.entries(this.f); } };
 global.document = {getElementById: id => els[id] || (els[id] = mk()), querySelectorAll: sel => sel === "form[data-run]" ? forms : [],
-  querySelector: () => null, addEventListener(t, f){ global["on_" + t] = f; }, documentElement:{}, activeElement:null, visibilityState:"visible"};
+  querySelector: () => null, addEventListener(t, f){ global["on_" + t] = f; }, documentElement:{dataset:{}}, activeElement:null, visibilityState:"visible"};
 global.window = {scrollTo(){}};
 global.localStorage = {getItem(){return null}, setItem(){}};
 const calls = [];
@@ -318,6 +318,8 @@ LIVE_CHECKS = """
   const fetched = what => calls.filter(u => u === what).length;
   await new Promise(r => setTimeout(r, 20));
   clearTimeout(LIVE.timer);
+  const plugin = {dataset: {pluginNav: "p"}};
+  await global.on_click({target: {closest: selector => selector === "[data-plugin-nav]" ? plugin : null}});
   calls.length = 0;
   await checkResults(); clearTimeout(LIVE.timer);
   out.sameSignature = fetched("/api/state");
@@ -331,6 +333,7 @@ LIVE_CHECKS = """
   await checkResults(); clearTimeout(LIVE.timer);
   out.afterFocusLeaves = fetched("/api/state"); out.sig = LIVE.sig; out.pending = LIVE.pending;
   out.results = Object.keys(DATA.results); out.list = els.skilllist.innerHTML;
+  out.plugin = state.plugin; out.hero = els["hero-title"].textContent; out.stats = els.stats.innerHTML;
   out.form = state.form["p/c"]; out.expanded = [...state.expanded]; out.q = state.q; out.selected = state.selected; out.view = state.view;
   /* Focus entering a field while /api/state is in flight: no redraw, still pending, fresh fetch next tick. */
   sig = "s5"; els.skilllist.innerHTML = "MARK"; calls.length = 0;
@@ -365,7 +368,8 @@ class LiveResults(unittest.TestCase):
     def test_the_page_redraws_on_a_new_signature_and_keeps_what_is_open(self):
         plugins = [{"name": "p", "version": "0.1.0", "skills": [["s", "g"]],
                     "cases": [{"name": "c", "kind": "trigger", "description": "d", "prompt": "x", "graders": [],
-                               "fires": ["s"], "quiet": [], "skills": ["s"]}]}]
+                               "fires": ["s"], "quiet": [], "skills": ["s"]}]},
+                   {"name": "other", "version": "0.1.0", "skills": [["other-skill", "g"]], "cases": []}]
         page = board.board(plugins, {}, {"token": "t", "signature": "s1"})
         script = page[page.index("<script>") + len("<script>"):page.rindex("</script>")]
         with tempfile.TemporaryDirectory() as tmp:
@@ -381,7 +385,10 @@ class LiveResults(unittest.TestCase):
         self.assertEqual(got["afterFocusLeaves"], 1, "the redraw runs once focus has left")
         self.assertEqual((got["sig"], got["pending"]), ("s2", False))
         self.assertEqual(got["results"], ["p/c"], "the new result is in the page data")
+        self.assertEqual((got["plugin"], got["hero"]), ("p", "p"))
+        self.assertIn("<b>1 / 1</b>", got["stats"])
         self.assertIn("1.00", got["list"], "the open skill is drawn again with the new score")
+        self.assertNotIn("other-skill", got["list"], "the live redraw stays scoped to the selected plugin")
         self.assertEqual(got["form"], {"host": "claude", "arms": "with", "model": "m1", "effort": "high", "cost": "3"},
                          "an open run form's values are kept for the redraw")
         self.assertEqual(got["expanded"], ["skill:p/s"])

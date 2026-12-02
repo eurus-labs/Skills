@@ -256,6 +256,10 @@ python3 tools/skill_manager.py        # opens the manager in your browser
 
 One local page with two tabs, for people who develop the skills:
 
+- The plugin sidebar opens **Evals** for one plugin at a time. Its overview shows the plugin version, its
+  install status per host and its eval counts. Choose **All plugins** to see the whole marketplace.
+- The **Theme** menu offers **Stone**, **Charcoal** and **Black**, matching the Eurus Skills extension.
+  The browser remembers your selection for the current origin.
 - **Evals**: one row per skill with its goal, its plugin's version, whether that plugin is installed in each host
   (and whether the installed copy is older than this checkout), how many eval cases test it in each direction
   (must fire · must stay quiet · behavior; a dashed red zero is an untested direction), the latest result per host

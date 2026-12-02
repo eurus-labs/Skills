@@ -21,6 +21,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `GET /api/catalog` in `tools/skill_manager.py`: the same schema, built from `results/` and `archive/`. No plugin
   version changes.
 
+### Changed
+
+- The browser skill manager adopts the Eurus Skills extension's plugin sidebar, overview and Stone,
+  Charcoal and Black themes. Choose a plugin to see its skills and eval results.
+
 ## [0.7.0] — 2026-11-27
 
 Contributor tooling only: eval results can now be kept in the repository. No plugin version changes, so installed
