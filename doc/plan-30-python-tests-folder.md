@@ -10,7 +10,7 @@ and source comments that name test paths
 
 ## Goal
 
-`tools/` mixes the repository's nine tool programs with 73 test programs and two helpers that only tests use.
+`tools/` mixes the repository's eight tool programs with 73 test programs and two helpers that only tests use.
 After this plan, every Python test program is `tests/test_*.py` beside the existing `tests/contracts/`.
 `tools/` holds only tools. Every test still runs as `python3 tests/test_<name>.py` and exits non-zero on
 failure, CI runs the same set, and a check stops a test from landing in `tools/` again, where CI would no
