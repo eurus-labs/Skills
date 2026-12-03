@@ -1,11 +1,11 @@
-# Plan 32 — eval cases, graders and expected results as JSON, three files per skill
+# Plan 32 — eval cases, graders and expected results as JSON, one folder per skill
 
 Status: draft
 Date: 2026-12-03
 Branch: `feat/evals-expected-results`
 Baseline: `origin/main` at `5b187049b3c0249b76b99513a106bb22fc460a8a`
-Target: new `plugins/<plugin>/evals/{cases,graders,expected}/*.json`, only for the `testing` plugin in this
-plan; JSON schemas under `tools/eval_schemas/`; a validator `tools/check_eval_definitions.py` with its test;
+Target: new `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json`, only for the `testing` plugin in
+this plan; JSON schemas under `tools/eval_schemas/`; a validator `tools/check_eval_definitions.py` with its test;
 CI; and the eval docs
 
 ## Goal
@@ -18,16 +18,16 @@ Today an eval case is spread over a folder per case:
 No file says what the correct result is, how risky the case is, or which skills it touches, and no grader
 verdict has a schema.
 
-After this plan, each skill of a migrated plugin has three JSON files:
-- **`cases/<skill>.json`** is the test itself. For each case it holds the question the agent is asked, its
+After this plan, each skill of a migrated plugin has a folder `evals/<skill>/` with three JSON files:
+- **`cases.json`** is the test itself. For each case it holds the question the agent is asked, its
   run settings, and the situation it starts in: nothing, a fixture folder, or a git repository built from
   fixtures.
-- **`graders/<skill>.json`** says how each case is graded, with **code**, **LLM** and **human** graders. Each
+- **`graders.json`** says how each case is graded, with **code**, **LLM** and **human** graders. Each
   kind has its own schema.
-- **`expected/<skill>.json`** is the answer key: what a correct run does, the case's risk, and which other
+- **`expected.json`** is the answer key: what a correct run does, the case's risk, and which other
   skills the case touches.
 
-Cases that no single skill owns sit in `_plugin.json` in each folder. A validator checks every file against
+Cases that no single skill owns sit in `evals/_plugin/`. A validator checks every file against
 its schema and against the real cases. The `testing` plugin is migrated first, to prove the design.
 
 The user decided, on 2026-12-03:
@@ -43,16 +43,21 @@ The user decided, on 2026-12-03:
 
 ## Decisions
 
-1. **Where the files live.**
-   - The files are `plugins/<plugin>/evals/<part>/<skill>.json` and `plugins/<plugin>/evals/<part>/_plugin.json`,
-     where `<part>` is `cases`, `graders` or `expected`.
-   - `<skill>` is a folder under `plugins/<plugin>/skills/`. A `_plugin.json` exists only when the plugin has
-     such cases.
+1. **Where the files live: one folder per skill.**
+   - Each skill has `plugins/<plugin>/evals/<skill>/cases.json`, `graders.json` and `expected.json`.
+     `<skill>` is a folder under `plugins/<plugin>/skills/`.
+   - Cases that no single skill owns go in `plugins/<plugin>/evals/_plugin/` with the same three files.
+     That folder exists only when the plugin has such cases.
    - The case's name is the key inside the files.
+   - Folder names under `evals/` that tools already use are reserved. A skill named `trigger`, `behavior`,
+     `results`, `archive` or `_plugin` is rejected.
    - The native case folders `evals/<kind>/<case>/` stay for now (Decision 9). Every tool finds cases by
      `evals/*/*/prompt.md`, and the new folders hold no `prompt.md`, so they are never taken for cases.
-   - Rejected: one file per case, because the user wants one per skill.
-   - Rejected: one file holding everything, because the user wants the grading and the answer kept apart.
+   - Rejected, per the user:
+     - one folder per part (`evals/cases/<skill>.json` and so on), because one folder per skill shows a skill's
+       whole eval in one place;
+     - one file per case;
+     - one file holding everything, because the grading and the answer stay apart.
 2. **Each case has exactly one owner,** the skill whose files list it, or `_plugin`.
    - All three files of the owner list the case, and no other file does.
    - A case that also checks other skills names them in `related_skill_ids` in the expected file. For
@@ -85,7 +90,8 @@ The user decided, on 2026-12-03:
 
    - **`kind`** is `trigger` or `behavior`, the folder the case sits in today.
    - **`description`, `tags`, `max_turns`, `timeout_seconds` (optional) and `allowed_tools`** carry every
-     front-matter field the 87 `prompt.md` files use today.
+     front-matter field the 87 `prompt.md` files use today. `runs` (optional) is the one other case field
+     Claude's format has; no case sets it today.
    - **`prompt`** is the exact question text, the body of `prompt.md` with its final newline removed.
    - **`situation`** is one of three types:
      - `{type: "none"}`: an empty workspace, as for trigger cases;
@@ -128,15 +134,20 @@ The user decided, on 2026-12-03:
    - **`human`** graders are `{id, question, rubric: {correct, incorrect}}`. There may be none.
    - **`id`** values are kebab-case and unique within a case. A migrated grader keeps its file name, without
      `.md`, as its `id`.
+   - Every grader may carry `weight` (a positive number), as Claude's format allows. No grader sets it today.
    - Unknown keys are errors.
    - `tool_order` and `baseline` are left out, because no case uses them.
-5. **The expected file** (`tools/eval_schemas/expected.schema.json`). For each case it holds three things:
+5. **The expected file** (`tools/eval_schemas/expected.schema.json`). It holds only what Claude's format has no
+   place for, and the human rule or multi-skill grouping needs. For each case that is three things:
    - **`risk`** is `standard` or `top`.
    - **`related_skill_ids`** lists existing `<plugin>/<skill>` values, and never the owner.
    - **`expected`** is one to three plain sentences describing what a correct run does, written from the
      case's prompt and graders. For example: "Concludes the test is wrong and the code is right, because
      shipping is never taxed or discounted, and corrects the expected total to 95.99 without changing
      pricing.py."
+   - There is no separate metadata file and no `category` or `schedule` field. Like Claude's format, grouping
+     uses `tags` in the cases file, for example `"missing-risk"` or `"manual"`, which `--tag` can filter.
+     The user asked how Claude handles metadata, and this follows it.
 6. **One verdict schema per grader kind:**
    - `code-verdict.schema.json` is `{verdict: "correct" | "incorrect", evidence: string}`. Code is never unsure.
    - `llm-verdict.schema.json` is `{explanation: non-empty string, verdict: "correct" | "incorrect" |
@@ -164,13 +175,13 @@ The user decided, on 2026-12-03:
      - situation paths exist;
      - every `pattern` and `input_match` compiles as a Python regex.
    - It exits 1 and names the file, the case and the field.
-   - A plugin is migrated once it has an `evals/cases/` folder.
+   - A plugin is migrated once any `evals/<skill>/cases.json` or `evals/_plugin/cases.json` exists.
    - Rejected: a `jsonschema` dependency, because tools are stdlib-only.
 9. **The native files stay until plan 33 replaces them, and are checked equal meanwhile.**
    - Runners still read the native layout: `claude plugin eval` and `tools/copilot_eval.py` read
      `prompt.md`, and Claude reads `case.yaml`, `scaffold.sh` and `graders/*.md`.
    - Plan 33 is the user's decision to grade from the JSON. It will:
-     - build each case's run folder from `cases/*.json` at run time;
+     - build each case's run folder from `cases.json` at run time;
      - run the code graders and an LLM judge itself;
      - add the human step;
      - then delete the native files.
@@ -184,8 +195,8 @@ The user decided, on 2026-12-03:
 10. **Only `testing` is migrated: 15 cases into 12 files.**
     - The 12 trigger cases: 9 go to the skill they fire, and the 3 `none-*` cases go to `_plugin`.
     - The 3 behavior cases go to the skill they use.
-    - That gives `cases/`, `graders/` and `expected/` files for `debug-failing-test`, `review-tests`,
-      `write-tests` and `_plugin`.
+    - That gives the folders `evals/debug-failing-test/`, `evals/review-tests/`, `evals/write-tests/` and
+      `evals/_plugin/`, each with three files.
     - All cases are `risk: "standard"`. Which cases are top risk is the user's call.
     - No human graders are added.
 11. **CI and docs.**
@@ -207,7 +218,7 @@ In:
 - `tools/eval_schemas/`: the `cases`, `graders`, `expected`, `code-verdict`, `llm-verdict` and
   `human-verdict` schemas.
 - `tools/check_eval_definitions.py` (with `needs_human`) and its test.
-- The 12 files under `plugins/testing/evals/{cases,graders,expected}/`.
+- The 12 files in `plugins/testing/evals/{debug-failing-test,review-tests,write-tests,_plugin}/`.
 - The `validate.yml` step, and the docs in Decision 11.
 
 Out:
@@ -252,7 +263,8 @@ Default: stdlib-only Python 3.9+.
   - a duplicate grader `id`;
   - a regex that does not compile;
   - a case owned twice, and a case owned nowhere;
-  - a case listed in `cases/` but not in `graders/` or `expected/`;
+  - a case listed in `cases.json` but not in `graders.json` or `expected.json`;
+  - a skill folder with a reserved name;
   - a `related_skill_ids` entry that does not exist, and one that names the owner;
   - a `skill_id` that does not match its file;
   - a fixture `situation` path that does not exist;
