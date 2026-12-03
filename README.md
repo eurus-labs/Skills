@@ -5,6 +5,26 @@ grouped into installable **plugins**. They also work in Claude Code and any othe
 
 ## Quick start
 
+### Skill Manager
+
+Start with Skill Manager to browse the marketplace, manage plugins and run skill evals. Run these
+commands to open it in your browser:
+
+```bash
+git clone https://github.com/eurus-labs/Skills.git
+cd Skills
+python3 tools/skill_manager.py
+```
+
+On Windows, use `python` in place of `python3`.
+
+- **Skills** — choose Copilot CLI or Claude Code, register the marketplace, then install or update a plugin.
+  Install and sign in to the host you want to use.
+- **Evals** — choose a plugin in the sidebar to view its skills, cases and results. Open a case to run it on
+  either host. See the [Skill Manager guide](doc/running-evals.md#the-skill-manager).
+
+### Install from the CLI
+
 ```bash
 copilot plugin marketplace add eurus-labs/Skills
 copilot plugin install testing@eurus-labs

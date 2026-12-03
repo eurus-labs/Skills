@@ -91,13 +91,8 @@ def stamp_time(stamp, path=None):
         return None
 
 
-def plugin_version(plugin_dir):
-    return json.loads(read(os.path.join(plugin_dir, ".github", "plugin", "plugin.json"))).get("version")
-
-
-def skills_of(plugin_dir):
+def skills_of(plugin_dir, manifest):
     """[(skill, one-line description, last changed)] in the order the plugin's manifest lists them."""
-    manifest = json.loads(read(os.path.join(plugin_dir, ".github", "plugin", "plugin.json")))
     found = []
     for entry in manifest.get("skills", []):
         name = os.path.basename(entry.rstrip("/"))
@@ -127,7 +122,8 @@ def catalog(repo=REPO):
         plugin = os.path.basename(plugin_dir)
         if plugin.startswith("_") or not os.path.isdir(os.path.join(plugin_dir, "skills")):
             continue
-        skills = skills_of(plugin_dir)
+        manifest = json.loads(read(os.path.join(plugin_dir, ".github", "plugin", "plugin.json")))
+        skills = skills_of(plugin_dir, manifest)
         names = [s[0] for s in skills]
         cases = []
         for prompt in sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md"))):
@@ -147,7 +143,8 @@ def catalog(repo=REPO):
                 "quiet": quiet,
                 "skills": sorted(set(fires) | {s for s in quiet if s in names}) or names,
             })
-        plugins.append({"name": plugin, "version": plugin_version(plugin_dir), "skills": skills, "cases": cases})
+        plugins.append({"name": plugin, "version": manifest.get("version"),
+                        "description": manifest.get("description", ""), "skills": skills, "cases": cases})
     return plugins
 
 
@@ -247,7 +244,8 @@ def board(plugins, results, server=None):
     file has no server, so it shows no Run controls."""
     data = {"plugins": plugins, "results": results, "hosts": HOSTS}
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
-    return PAGE.replace("__DATA__", payload).replace("__SERVER__", json.dumps(server))
+    return (PAGE.replace("__MANAGER__", " data-manager" if server is not None else "")
+            .replace("__DATA__", payload).replace("__SERVER__", json.dumps(server)))
 
 
 def main(argv=None):
@@ -432,25 +430,139 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
 .slots.head{grid-template-columns:repeat(3,7.5rem)}
 .slots .btn{width:100%}
 .slots .hold{visibility:hidden}
+
+/* The served manager adopts the Eurus Skills extension's desktop layout and palettes. */
+[data-manager]{
+  --bg:#f1eee8; --side:#ebe7df; --panel:#f8f6f1; --raised:#fdfcfa; --ink:#1f1d1a; --muted:#5f5a52;
+  --line:rgba(60,50,35,.18); --input-border:rgba(60,50,35,.50); --dot:rgba(60,50,35,.13);
+  --accent:#1f1d1a; --on-accent:#fbfaf7; --accent-soft:#e6e2da;
+  --ok:#2f7d4f; --ok-soft:#e1f0e6; --warn:#a35c0a; --warn-soft:#f6ead6; --bad:#c0392b; --bad-soft:#f6e1dc;
+  --trig:var(--muted); --beh:var(--muted); --trig-soft:var(--bg); --beh-soft:var(--bg);
+  color-scheme:light;
+}
+[data-theme="charcoal"] [data-manager]{
+  --bg:#1b1916; --side:#181613; --panel:#221f1b; --raised:#2a2722; --ink:#f2ede4; --muted:#b0a898;
+  --line:rgba(255,240,220,.15); --input-border:rgba(255,240,220,.38); --dot:rgba(255,240,220,.09);
+  --accent:#f2ede4; --on-accent:#1b1916; --accent-soft:#2a2722;
+  --ok:#5cc28a; --ok-soft:#20382a; --warn:#e0a64a; --warn-soft:#332a1d; --bad:#ef6a5a; --bad-soft:#382522;
+  color-scheme:dark;
+}
+[data-theme="black"] [data-manager]{
+  --bg:#0a0a0a; --side:#0f0f0f; --panel:#141414; --raised:#1c1c1c; --ink:#f5f5f5; --muted:#a3a3a3;
+  --line:rgba(255,255,255,.15); --input-border:rgba(255,255,255,.36); --dot:rgba(255,255,255,.08);
+  --accent:#f5f5f5; --on-accent:#0a0a0a; --accent-soft:#242424;
+  --ok:#52c98a; --ok-soft:#192c21; --warn:#e8a838; --warn-soft:#302618; --bad:#f26b5b; --bad-soft:#30211f;
+  color-scheme:dark;
+}
+[data-manager] .shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+[data-manager] .wrap{width:100%;max-width:none;margin:0;padding:0 0 48px;gap:0}
+[data-manager] header.top,[data-manager] [data-view]{width:100%;max-width:1312px;margin:0 auto;padding-inline:clamp(18px,3vw,44px)}
+[data-manager] header.top{padding-block:5px;gap:8px 16px;margin-bottom:20px}
+[data-manager] header.top .tabs{margin-right:auto;gap:18px}
+[data-manager] .tabs button{padding-inline:2px;min-height:44px}
+[data-manager] .hoststatus .pill{background:var(--raised)}
+[data-manager] .lang button[aria-pressed="true"],[data-manager] .chip[aria-pressed="true"],
+[data-manager] .btn:not(.ghost):not(.danger){color:var(--on-accent)}
+[data-manager] .btn.ghost{border-color:var(--line);background:var(--raised);font-weight:600}
+[data-manager] .btn.danger{color:var(--bad);border-color:var(--bad)}
+[data-manager] input[type=search],[data-manager] .runform select,[data-manager] .runform input{border-color:var(--input-border);background:var(--raised)}
+[data-manager] .stat,[data-manager] .skilllist,[data-manager] .casepanel,[data-manager] .card,
+[data-manager] .grid,[data-manager] .log{border-radius:14px}
+[data-manager] .stat{padding:14px 18px;gap:4px}
+[data-manager] .stat b{font-size:2rem;line-height:1.1;letter-spacing:-.04em}
+[data-manager] .stat span{font-size:.78rem}
+[data-manager] .stat.alert{border-color:var(--line);background:var(--panel)}
+[data-manager] .evals{grid-template-columns:minmax(0,1fr) minmax(0,380px)}
+[data-manager] .skillhead{grid-template-columns:minmax(0,1fr) auto}
+[data-manager] .skillhead .goal,[data-manager] .skillhead .meta{grid-column:1/-1}
+[data-manager] .skillhead .goal{grid-row:2}
+[data-manager] .skillhead .status{grid-column:2;grid-row:1;justify-self:end}
+[data-manager] .expander,[data-manager] .casepanel h3{overflow-wrap:anywhere}
+[data-manager] .caserow{grid-template-columns:minmax(0,1fr)}
+[data-manager] .caserow .tags{justify-content:flex-start}
+[data-manager] .eval-lede,[data-manager] .static-brand{display:none}
+
+.manager-side{background:var(--side);border-right:1px solid var(--line)}
+.manager-side-inner{position:sticky;top:0;max-height:100vh;overflow:auto;padding:18px 12px}
+.manager-side h2{padding:0 8px 12px;font-size:.9rem}
+.plugin-nav{display:flex;flex-direction:column;gap:3px}
+.plugin-link{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:6px 8px;text-align:left;
+  border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.plugin-link:hover,.plugin-link[aria-pressed="true"]{background:var(--panel);border-color:var(--line)}
+.plugin-link:focus-visible{outline-offset:-2px}
+.plugin-label{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;font-size:.86rem;font-weight:600}
+.plugin-label small{font-size:.72rem;font-weight:400;color:var(--muted)}
+.plugin-mark{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;
+  background:var(--raised);border:1px solid var(--line);font:600 .75rem var(--mono)}
+.manager-hero{background:var(--side) radial-gradient(var(--dot) 1px,transparent 1px) 0 0/18px 18px;
+  border-bottom:1px solid var(--line)}
+.hero-inner{max-width:1312px;margin:auto;padding:28px clamp(18px,3vw,44px);display:flex;align-items:flex-start;gap:20px}
+.hero-inner .plugin-mark{width:68px;height:68px;border-radius:16px;font-size:1.5rem}
+.hero-copy{display:flex;flex-direction:column;gap:6px;min-width:0}
+.hero-copy h1{font-size:clamp(1.65rem,3vw,2.5rem);line-height:1.1;letter-spacing:-.035em;overflow-wrap:anywhere}
+.hero-copy .muted{font-size:.9rem}
+.hero-status{display:flex;gap:6px;flex-wrap:wrap}
+.hero-status:empty{display:none}
+.theme-control{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.82rem}
+.theme-control select{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--input-border);
+  border-radius:7px;padding:5px 8px}
+@media (max-width:1260px){
+  [data-manager] .evals{grid-template-columns:minmax(0,1fr)}
+  [data-manager] .casepanel{position:static;max-height:none}
+}
+@media (max-width:760px){
+  [data-manager] .shell{grid-template-columns:minmax(0,1fr)}
+  .manager-side{border-right:0;border-bottom:1px solid var(--line)}
+  .manager-side-inner{position:static;padding:10px 12px;max-height:none}
+  .manager-side h2{padding-bottom:6px}
+  .plugin-nav{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .plugin-link{width:auto;flex:none}
+  .plugin-label{white-space:nowrap}
+  .hero-inner{gap:12px;padding-block:20px}
+  .hero-inner .plugin-mark{width:48px;height:48px;border-radius:12px;font-size:1rem}
+  [data-manager] .skillhead .status{order:initial}
+}
 </style>
 </head>
-<body>
-<div class="wrap">
+<body__MANAGER__>
+<div class="shell">
+<aside class="manager-side" id="manager-side" hidden>
+  <div class="manager-side-inner">
+    <h2 id="plugins-label" data-i18n="plugins"></h2>
+    <nav class="plugin-nav" id="plugin-nav" aria-labelledby="plugins-label"></nav>
+  </div>
+</aside>
+<main class="wrap">
+<div class="manager-hero" id="manager-hero" hidden>
+  <div class="hero-inner">
+    <span class="plugin-mark" id="hero-mark" aria-hidden="true"></span>
+    <div class="hero-copy">
+      <span class="eyebrow" id="hero-meta"></span>
+      <h1 id="hero-title"></h1>
+      <p class="muted" id="hero-desc"></p>
+      <div class="hero-status" id="hero-status"></div>
+    </div>
+  </div>
+</div>
 <header class="top">
-  <div class="brand"><span class="eyebrow">eurus-labs/Skills</span><h1 id="title"></h1></div>
+  <div class="brand static-brand"><span class="eyebrow">eurus-labs/Skills</span><h1 id="title"></h1></div>
   <nav class="tabs" role="tablist" aria-label="Views">
     <button type="button" role="tab" data-tab="evals" id="tab-evals"></button>
     <button type="button" role="tab" data-tab="install" id="tab-install" hidden></button>
   </nav>
   <div class="hoststatus" id="hoststatus"></div>
   <button type="button" class="pill warn" id="jobchip" hidden></button>
+  <label class="theme-control" id="theme-control" hidden>
+    <span data-i18n="theme"></span>
+    <select id="theme"><option value="stone">Stone</option><option value="charcoal">Charcoal</option><option value="black">Black</option></select>
+  </label>
   <div class="lang" role="group" aria-label="Language">
     <button type="button" data-lang="en">English</button><button type="button" data-lang="vi">Tiếng Việt</button>
   </div>
 </header>
 
 <div data-view="evals">
-  <p class="muted" data-i18n="lede"></p>
+  <p class="muted eval-lede" data-i18n="lede"></p>
   <section><div class="stats" id="stats"></div><p class="foot" id="trustnote"></p></section>
   <div class="toolbar"><input type="search" id="q"><div class="toolbar" id="filters"></div></div>
   <div class="evals"><div class="skilllist" id="skilllist"></div><aside class="casepanel" id="casepanel" aria-live="polite"></aside></div>
@@ -472,12 +584,14 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
   <div class="rungrid"><div style="display:flex;flex-direction:column;gap:12px" id="runside"></div>
     <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow" id="outputlabel"></span><pre class="log" id="runlog"></pre></div></div>
 </div>
+</main>
 </div>
 <script>
 let DATA = __DATA__;
 const SERVER = __SERVER__;
 const T = {
  en:{title:"Skills eval board", titleManager:"Skill manager",
+  plugins:"Plugins", allPlugins:"All plugins", theme:"Theme", skillsN:"Skills: {n}",
   lede:"Every skill with its eval cases and the latest local run of each on every host, kept apart. A case's score is its with-plugin score; Δ is how far that is above the run without the plugin. Click a skill to open its cases.",
   cases:"eval cases", skillsCovered:"skills with a case", trusted:"cases with a trusted score", files:"result files read",
   trustnote:"A score counts as trusted only when the suite finished and no run of the case ended in an error. Partial suites (cost ceiling, interrupted, failed sign-in) are shown but never trusted.",
@@ -516,6 +630,7 @@ const T = {
   fixPath:"{label} was not found on PATH. Install it, open a new terminal so that `{exe}` runs, start this manager again from there, then Refresh.",
   installRunning:"Running: {t}", showOutput:"Show output"},
  vi:{title:"Bảng eval của các skill", titleManager:"Quản lý skill",
+  plugins:"Plugin", allPlugins:"Tất cả plugin", theme:"Giao diện", skillsN:"Số skill: {n}",
   lede:"Mọi skill cùng các case eval của nó và lần chạy local mới nhất của từng case trên mỗi host, tách riêng từng host. Điểm của case là điểm khi có plugin; Δ là chênh lệch so với lượt chạy không có plugin. Bấm vào một skill để mở các case của nó.",
   cases:"case eval", skillsCovered:"skill có case", trusted:"case có điểm tin được", files:"file kết quả đã đọc",
   trustnote:"Điểm chỉ được tin khi cả suite chạy xong và không lượt nào của case bị lỗi. Suite dở dang (chạm trần chi phí, bị ngắt, đăng nhập lỗi) vẫn hiện nhưng không bao giờ được tin.",
@@ -559,7 +674,7 @@ try { const saved = localStorage.getItem("eval-board-lang"); if (saved === "vi" 
 /* view: what is shown; back: where the Run view returns to; expanded: skills whose cases are shown;
    skillForm: the skill whose run-all form is open; selected: the case in the panel. */
 const state = {view:"evals", back:"evals", q:"", filter:"all", expanded:new Set(), skillForm:null, selected:null,
-  form:{}, confirming:null, installing:null, platform:null};
+  form:{}, confirming:null, installing:null, platform:null, plugin:""};
 let INSTALLED = null;
 const t = k => T[lang][k];
 const fill = (s, o) => Object.keys(o).reduce((a, k) => a.split("{" + k + "}").join(o[k]), s);
@@ -598,13 +713,43 @@ function scorePill(key){
   return hosts.map(host => { const h = all.filter(r => r.host === host); return h.length ? hostPill(host, h) : ""; }).join("");
 }
 
+const selectedPlugin = () => DATA.plugins.find(p => p.name === state.plugin);
+const visiblePlugins = () => { const plugin = selectedPlugin(); return plugin ? [plugin] : DATA.plugins; };
+
+function pluginMark(name){
+  const words = name.split("-");
+  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  const next = name.slice(1).match(/[bcdfghjklmnpqrstvwxz]/i);
+  return name[0].toUpperCase() + (next ? next[0] : name.slice(1, 2)).toLowerCase();
+}
+function managerHeader(){
+  if (!SERVER) return;
+  const inEvals = state.view === "evals";
+  const plugin = inEvals ? selectedPlugin() : null;
+  const link = (id, label, mark, detail) => `<button type="button" class="plugin-link" data-plugin-nav="${esc(id)}"
+    aria-pressed="false"><span class="plugin-mark" aria-hidden="true">${esc(mark)}</span>
+    <span class="plugin-label">${esc(label)}${detail ? `<small>${esc(detail)}</small>` : ""}</span></button>`;
+  setHTML($("plugin-nav"), link("", t("allPlugins"), "ES", "") + DATA.plugins.map(p =>
+    link(p.name, p.name, pluginMark(p.name), fill(t("skillsN"), {n: p.skills.length}))).join(""));
+  document.querySelectorAll("[data-plugin-nav]").forEach(b =>
+    b.setAttribute("aria-pressed", inEvals && b.dataset.pluginNav === (plugin ? plugin.name : "")));
+  $("hero-mark").textContent = plugin ? pluginMark(plugin.name) : "ES";
+  $("hero-meta").textContent = plugin && plugin.version ? "eurus-labs/Skills · " + plugin.version : "eurus-labs/Skills";
+  $("hero-title").textContent = plugin ? plugin.name : t("titleManager");
+  $("hero-desc").textContent = plugin ? plugin.description || "" : inEvals ? t("lede") : "";
+  setHTML($("hero-status"), plugin ? installedChips(plugin.name, plugin.version) : "");
+}
+
 function stats(){
-  const skills = DATA.plugins.flatMap(p => p.skills.map(s => s[0]));
-  const covered = new Set(ALL.flatMap(c => c.skills));
-  const scoredN = ALL.filter(c => (DATA.results[keyOf(c)] || []).some(trusted)).length;
-  const files = new Set(Object.values(DATA.results).flat().map(r => r.stamp)).size;
+  const plugin = selectedPlugin(), plugins = visiblePlugins();
+  const cases = plugin ? ALL.filter(c => c.plugin === plugin.name) : ALL;
+  const skills = plugins.flatMap(p => p.skills.map(s => p.name + "/" + s[0]));
+  const covered = new Set(cases.flatMap(c => c.skills.map(s => c.plugin + "/" + s)));
+  const scoredN = cases.filter(c => (DATA.results[keyOf(c)] || []).some(trusted)).length;
+  const histories = Object.entries(DATA.results).filter(([key]) => !plugin || key.startsWith(plugin.name + "/"));
+  const files = new Set(histories.flatMap(([, runs]) => runs.map(r => r.stamp))).size;
   $("stats").innerHTML =
-    `<div class="stat"><b>${ALL.length}</b><span>${t("cases")}</span></div>`+
+    `<div class="stat"><b>${cases.length}</b><span>${t("cases")}</span></div>`+
     `<div class="stat"><b>${skills.filter(s => covered.has(s)).length} / ${skills.length}</b><span>${t("skillsCovered")}</span></div>`+
     `<div class="stat ${scoredN ? "" : "alert"}"><b>${scoredN}</b><span>${t("trusted")}</span></div>`+
     `<div class="stat"><b>${files}</b><span>${t("files")}</span></div>`;
@@ -663,7 +808,7 @@ function installedChips(plugin, version){
 /* Evals: the skill rows, each opening in place to its run-all bar and its cases by direction. */
 function skillRows(){
   const q = state.q.trim().toLowerCase();
-  const rows = DATA.plugins.flatMap(p => p.skills.map(([skill, desc, changed]) => ({p, skill, desc, changed})));
+  const rows = visiblePlugins().flatMap(p => p.skills.map(([skill, desc, changed]) => ({p, skill, desc, changed})));
   const counts = {all: rows.length, notrun: 0, noevals: 0};
   const shown = rows.filter(r => {
     r.g = casesOf(r.p, r.skill); r.st = skillStatus(r.p, r.skill, r.changed);
@@ -973,7 +1118,7 @@ function installTab(){
       <td class="mono">${esc(p.version || "")}</td><td>${chip(p)}</td><td>${slots(p)}</td></tr>`).join("") + stale.map(staleRow).join("")}</tbody></table></div>`;
 }
 
-function renderEvals(){ stats(); skillRows(); casePanel(); }
+function renderEvals(){ managerHeader(); stats(); skillRows(); casePanel(); }
 function renderAll(){ renderEvals(); headerHosts(); installTab(); jobChip(); if (state.view === "run") renderRun(); }
 function setView(view){
   if (view === "install" && !SERVER) view = "evals";
@@ -982,6 +1127,7 @@ function setView(view){
   if (view === "run" && !JOB.active) JOB.seen = true;
   document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === view));
   document.querySelectorAll("[data-view]").forEach(p => { p.hidden = p.dataset.view !== view; });
+  managerHeader();
   if (view === "run") renderRun();
   if (view === "install") installTab();
   jobChip();
@@ -994,6 +1140,7 @@ function applyLang(){
   $("title").textContent = title; document.title = title;
   $("tab-install").textContent = t("tabInstall"); $("tab-evals").textContent = t("tabEvals");
   $("tab-install").hidden = !SERVER;
+  $("manager-side").hidden = $("manager-hero").hidden = $("theme-control").hidden = !SERVER;
   $("q").placeholder = t("search"); $("q").setAttribute("aria-label", t("search"));
   $("runhint").textContent = SERVER ? "" : t("runHint");
   renderAll();
@@ -1007,12 +1154,24 @@ document.addEventListener("change", e => { const form = e.target.closest("form[d
 document.addEventListener("click", async e => {
   const el = sel => e.target.closest(sel);
   const l = el("[data-lang]"); if (l) { lang = l.dataset.lang; try { localStorage.setItem("eval-board-lang", lang); } catch (err) {} applyLang(); return; }
+  const plugin = el("[data-plugin-nav]");
+  if (plugin) {
+    if (state.plugin !== plugin.dataset.pluginNav) {
+      state.plugin = plugin.dataset.pluginNav;
+      state.q = $("q").value = "";
+      state.filter = "all";
+      state.selected = state.skillForm = state.confirming = null;
+      renderEvals();
+    }
+    setView("evals");
+    return;
+  }
   const tab = el("[data-tab]"); if (tab) { setView(tab.dataset.tab); return; }
   const f = el("[data-filter]"); if (f) { state.filter = f.dataset.filter; skillRows(); return; }
   const cr = el("[data-case]");
   if (cr) {
     state.selected = {case: cr.dataset.case, skill: cr.dataset.from}; state.confirming = null; skillRows(); casePanel();
-    if (window.matchMedia("(max-width:1060px)").matches) $("casepanel").scrollIntoView({behavior: "smooth", block: "start"});
+    if (window.matchMedia(SERVER ? "(max-width:1260px)" : "(max-width:1060px)").matches) $("casepanel").scrollIntoView({behavior: "smooth", block: "start"});
     return;
   }
   if (el("[data-closepanel]")) { state.selected = null; skillRows(); casePanel(); return; }
@@ -1082,6 +1241,20 @@ let saved = "evals";
 try { if (localStorage.getItem("eval-board-tab") === "install") saved = "install"; } catch (e) {}
 applyLang();
 setView(saved);
+if (SERVER) {
+  const themes = ["stone", "charcoal", "black"], control = $("theme");
+  let theme = "stone";
+  try {
+    const savedTheme = localStorage.getItem("skill-manager-theme");
+    if (themes.includes(savedTheme)) theme = savedTheme;
+  } catch (e) {}
+  document.documentElement.dataset.theme = theme;
+  control.value = theme;
+  control.addEventListener("change", () => {
+    document.documentElement.dataset.theme = control.value;
+    try { localStorage.setItem("skill-manager-theme", control.value); } catch (e) {}
+  });
+}
 if (SERVER) { poll(); loadInstalled().then(renderAll); LIVE.timer = setTimeout(checkResults, 5000); }
 </script>
 </body>
