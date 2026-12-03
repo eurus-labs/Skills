@@ -3,7 +3,7 @@
 Status: draft
 Date: 2026-12-03
 Branch: `fix/vscode-eval-run-safety`
-Baseline: `origin/main` at `f873eae37667b63e70cb3886eef46d82f69abac4` (plan 27 merged)
+Baseline: `origin/main` at `1e6dd9b47283f43a114da4c7c5956cbe0fb2725a` (plan 27 and #103 merged)
 Target: `extensions/vscode/src/engine.js`, `extension.js`, `evalview.js`, `catalog.js`; `tools/skill_manager.py`
 `main()`; their tests; `extensions/vscode/README.md`; `CHANGELOG.md`
 
