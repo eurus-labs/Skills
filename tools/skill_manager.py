@@ -710,6 +710,20 @@ def serve(port=0, token=None):
     return server, "http://127.0.0.1:%d/?token=%s" % (port_ref[0], state.token)
 
 
+def reap(proc, patience=3.0):
+    """Wait for a stopped job's child so it is gone, not a zombie, when the engine exits; kill it if it will not go."""
+    if proc is None:
+        return
+    for timeout in (patience, 1.0):
+        try:
+            proc.wait(timeout=timeout)
+            return
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        except OSError:
+            return
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: any free one)")
@@ -735,6 +749,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         if server.board.job and server.board.job.status == "running":
             server.board.job.stop()
+            reap(server.board.job.proc)
         print("\nstopped")
     finally:
         server.server_close()

@@ -726,6 +726,19 @@ class Install(Server):
         self.assertEqual(found["claude"]["marketplace"], "directory /x")
 
 
+def process_alive(pid):
+    """Is the process running? A zombie (state Z in /proc) is dead: an init that does not reap leaves one behind."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        with open("/proc/%d/stat" % pid) as handle:
+            return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except (OSError, IndexError):
+        return True
+
+
 @unittest.skipIf(os.name == "nt", "SIGTERM and shell scripts are POSIX")
 class Sigterm(unittest.TestCase):
     """The engine process treats SIGTERM like Ctrl+C: it stops a running job and exits 0."""
@@ -785,11 +798,9 @@ class Sigterm(unittest.TestCase):
         deadline = time.time() + 5
         alive = True
         while alive and time.time() < deadline:
-            try:
-                os.kill(child, 0)
+            alive = process_alive(child)
+            if alive:
                 time.sleep(0.05)
-            except ProcessLookupError:
-                alive = False
         if alive:
             os.kill(child, signal.SIGKILL)
         self.assertFalse(alive, "the job's child outlived the engine")

@@ -284,10 +284,15 @@ async function ensureEngine() {
 }
 
 // Stop the engine gracefully, then kill its process tree. The handle is cleared at once, so nothing new reaches it.
+const shutdowns = new Set(); // every shutdown still in flight, so deactivate() can wait for all of them
+
 function shutdownEngine() {
   const handle = engineHandle;
   engineHandle = null;
-  return handle ? handle.shutdown() : Promise.resolve();
+  if (!handle) return Promise.resolve();
+  const done = handle.shutdown().catch(() => {}).then(() => { shutdowns.delete(done); });
+  shutdowns.add(done);
+  return done;
 }
 
 function startCatalogPolling() {
@@ -668,7 +673,8 @@ function deactivate() {
   deactivated = true;
   stopJobPolling();
   stopCatalogPolling();
-  return Promise.all([shutdownEngine(), starting ? starting.catch(() => {}) : null]).then(() => undefined);
+  const current = shutdownEngine();
+  return Promise.all([current, starting ? starting.catch(() => {}) : null, ...Array.from(shutdowns)]).then(() => undefined);
 }
 
 module.exports = { activate, deactivate };

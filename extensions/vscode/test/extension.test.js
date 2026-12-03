@@ -370,3 +370,28 @@ test('deactivate stops the engine and the eval it started', { skip: needsPython 
     fs.rmSync(pidFile, { force: true });
   }
 });
+
+test('deactivate right after a checkout change still waits for the old engine to be killed', { skip: needsPython }, async () => {
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-checkout-'));
+  let pid = 0;
+  try {
+    fs.mkdirSync(path.join(other, '.github', 'plugin'), { recursive: true });
+    fs.copyFileSync(path.join(REPO, '.github', 'plugin', 'marketplace.json'), path.join(other, '.github', 'plugin', 'marketplace.json'));
+    for (const name of ['tools', 'plugins', 'catalog.json']) fs.symlinkSync(path.join(REPO, name), path.join(other, name));
+    await extension.activate({ subscriptions: [], globalState: { get: () => undefined, update: async () => {} } });
+    handlers.page({ type: 'close-tray' }); // the earlier test's tray is still open
+    await until(() => lastRegions('page').tray === '', 'the old tray to close');
+    await runCase('analyze-requirements-compare-versions');
+    const spawns = engineSpawns();
+    pid = spawns[spawns.length - 1].child.pid;
+    assert.ok(alive(pid), 'the engine is up');
+    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: other } }];
+    handlers.folders(); // the rebind starts a shutdown it does not wait for
+    await extension.deactivate(); // and deactivate, at once, must still wait for it
+    assert.ok(!alive(pid), 'the old engine is gone when deactivate resolves');
+  } finally {
+    if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch (error) { /* gone */ } }
+    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: REPO } }];
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+});
