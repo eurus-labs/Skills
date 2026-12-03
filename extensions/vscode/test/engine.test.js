@@ -152,7 +152,7 @@ test('the engine is started with -u and --no-open in the repository, and its URL
   assert.strictEqual(handle.api.port, 5555);
   assert.strictEqual(handle.api.token, TOKEN);
   assert.ok(lines.every((l) => !l.includes(TOKEN)), 'the log never holds the token: ' + lines.join('|'));
-  handle.stop();
+  await handle.shutdown(0);
   assert.strictEqual(started.killed, true);
   assert.deepStrictEqual(await handle.exited, { code: null });
 });
@@ -235,6 +235,127 @@ test('a folder is this repository when it holds the engine and a marketplace nam
   }
 });
 
+// --- shutting the engine down ---
+
+const URL_OUT = 'Skill manager: http://127.0.0.1:5555/?token=' + TOKEN + '\n';
+
+// A fake engine process with a pid, and a fake `kill` over its process group. `group` says what is left alive.
+function fakeTree(options) {
+  const opts = options || {};
+  const state = { signals: [], spawned: [], group: true, child: null };
+  const spawn = (command, args, spawnOptions) => {
+    state.spawned.push({ command, args, options: spawnOptions });
+    const child = fakeSpawn((c) => { if (command !== 'taskkill') c.stdout.emit('data', URL_OUT); })(command, args, spawnOptions);
+    child.pid = 4242;
+    if (command === 'taskkill') {
+      child.on = (event, fn) => { if (event === 'exit') process.nextTick(() => fn(0)); return child; };
+    } else {
+      state.child = child;
+      child.kill = () => { child.killed = true; };
+    }
+    return child;
+  };
+  const kill = (pid, signal) => {
+    state.signals.push([pid, signal]);
+    if (signal === 0) {
+      if (!state.group) throw Object.assign(new Error('no such process'), { code: 'ESRCH' });
+      return true;
+    }
+    if (!state.group) throw Object.assign(new Error('no such process'), { code: 'ESRCH' });
+    if (signal === 'SIGKILL' || (signal === 'SIGTERM' && !opts.ignoreTerm)) {
+      state.group = false;
+      process.nextTick(() => state.child.emit('exit', null));
+    }
+    return true;
+  };
+  return { state, spawn, kill };
+}
+
+function fakeApi(jobs, stopResult) {
+  const calls = [];
+  return {
+    calls,
+    job: async () => { calls.push('job'); return jobs.length > 1 ? jobs.shift() : jobs[0]; },
+    stop: async () => { calls.push('stop'); if (stopResult === 'reject') throw new Error('stop refused'); return {}; }
+  };
+}
+
+test('on POSIX the engine leads its own process group, and shutdown stops a running job, then signals the group', async () => {
+  const tree = fakeTree();
+  const handle = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: tree.spawn, kill: tree.kill, platform: 'linux', timeoutMs: 1000 });
+  assert.strictEqual(tree.state.spawned[0].options.detached, true);
+  assert.strictEqual(handle.repo, '/repo');
+  handle.api = fakeApi([{ status: 'running' }, { status: 'running' }, { status: 'stopped' }]);
+  await handle.shutdown(5000);
+  assert.deepStrictEqual(handle.api.calls.slice(0, 2), ['job', 'stop'], 'the job is stopped before the tree is killed');
+  assert.ok(handle.api.calls.length >= 4, 'it polls until the job leaves running: ' + handle.api.calls);
+  const real = tree.state.signals.filter((s) => s[1] !== 0);
+  assert.deepStrictEqual(real, [[-4242, 'SIGTERM']], 'the whole group gets SIGTERM, and it is enough');
+  assert.deepStrictEqual(await handle.exited, { code: null });
+});
+
+test('an idle engine is not asked to stop, and a group that ignores SIGTERM gets SIGKILL', async () => {
+  const tree = fakeTree({ ignoreTerm: true });
+  const handle = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: tree.spawn, kill: tree.kill, platform: 'linux', timeoutMs: 1000 });
+  handle.api = fakeApi([{ status: 'idle' }]);
+  await handle.shutdown(1000);
+  assert.deepStrictEqual(handle.api.calls, ['job']);
+  assert.deepStrictEqual(tree.state.signals.filter((s) => s[1] !== 0), [[-4242, 'SIGTERM'], [-4242, 'SIGKILL']]);
+});
+
+test('a group that is already gone (ESRCH) is not an error, and shutdown twice is one shutdown', async () => {
+  const tree = fakeTree();
+  const handle = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: tree.spawn, kill: tree.kill, platform: 'linux', timeoutMs: 1000 });
+  handle.api = fakeApi([{ status: 'idle' }]);
+  tree.state.group = false;
+  const first = handle.shutdown(100);
+  assert.strictEqual(handle.shutdown(100), first);
+  await first;
+  assert.strictEqual(tree.state.child.killed, false, 'ESRCH does not fall back to killing the child');
+});
+
+test('on Windows shutdown runs taskkill /T /F on the pid, with no shell, and sends no signal', async () => {
+  const tree = fakeTree();
+  const handle = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: tree.spawn, kill: tree.kill, platform: 'win32', timeoutMs: 1000 });
+  assert.ok(!tree.state.spawned[0].options.detached);
+  handle.api = fakeApi([{ status: 'idle' }]);
+  const exiting = handle.exited;
+  tree.state.child.emit('exit', 1);
+  await handle.shutdown(100);
+  await exiting;
+  const killer = tree.state.spawned.find((s) => s.command === 'taskkill');
+  assert.deepStrictEqual(killer.args, ['/PID', '4242', '/T', '/F']);
+  assert.ok(!killer.options.shell);
+  assert.deepStrictEqual(tree.state.signals, []);
+});
+
+test('when /api/stop fails, shutdown still kills the tree and resolves', async () => {
+  const tree = fakeTree();
+  const handle = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: tree.spawn, kill: tree.kill, platform: 'linux', timeoutMs: 1000 });
+  handle.api = fakeApi([{ status: 'running' }], 'reject');
+  await handle.shutdown(1000);
+  assert.deepStrictEqual(tree.state.signals.filter((s) => s[1] !== 0), [[-4242, 'SIGTERM']]);
+});
+
+test('a job that never leaves running, or an engine that never answers, costs only graceMs', async () => {
+  const tree = fakeTree();
+  const handle = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: tree.spawn, kill: tree.kill, platform: 'linux', timeoutMs: 1000 });
+  handle.api = fakeApi([{ status: 'running' }]);
+  let began = Date.now();
+  await handle.shutdown(400);
+  assert.ok(Date.now() - began >= 380, 'it waited the grace period');
+  assert.ok(Date.now() - began < 3000);
+  assert.deepStrictEqual(tree.state.signals.filter((s) => s[1] !== 0), [[-4242, 'SIGTERM']]);
+
+  const hung = fakeTree();
+  const other = await engine.startEngine({ python: 'python3', cwd: '/repo', spawn: hung.spawn, kill: hung.kill, platform: 'linux', timeoutMs: 1000 });
+  other.api = { job: () => new Promise(() => {}), stop: () => new Promise(() => {}) };
+  began = Date.now();
+  await other.shutdown(300);
+  assert.ok(Date.now() - began < 3000);
+  assert.deepStrictEqual(hung.state.signals.filter((s) => s[1] !== 0), [[-4242, 'SIGTERM']]);
+});
+
 // --- the real engine ---
 
 const python = spawnSync('python3', ['--version']);
@@ -254,7 +375,7 @@ test('the real engine starts headless, serves /api/catalog behind its token, and
     await assert.rejects(handle.api.stop(), (e) => e.status === 409 && /nothing is running/.test(e.message));
     assert.ok(lines.every((l) => !l.includes(handle.api.token)));
   } finally {
-    handle.stop();
+    await handle.shutdown();
   }
   const ended = await handle.exited;
   assert.ok(ended.code === null || typeof ended.code === 'number');

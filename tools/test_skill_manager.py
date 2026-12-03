@@ -15,6 +15,8 @@ import json
 import os
 import re
 import shutil
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -722,6 +724,75 @@ class Install(Server):
         self.assertEqual(found["copilot"]["marketplace"], "GitHub: eurus-labs/Skills")
         self.assertEqual(found["claude"]["plugins"], {"docs": {"version": "1.3.6", "enabled": True}})
         self.assertEqual(found["claude"]["marketplace"], "directory /x")
+
+
+@unittest.skipIf(os.name == "nt", "SIGTERM and shell scripts are POSIX")
+class Sigterm(unittest.TestCase):
+    """The engine process treats SIGTERM like Ctrl+C: it stops a running job and exits 0."""
+
+    def start(self, env=None):
+        proc = subprocess.Popen([sys.executable, "-u", os.path.join(os.path.dirname(os.path.abspath(__file__)), "skill_manager.py"),
+                                 "--no-open"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        url = proc.stdout.readline().strip()
+        match = re.match(r"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)$", url)
+        self.assertTrue(match, url)
+        return proc, int(match.group(1)), match.group(2)
+
+    def finish(self, proc):
+        try:
+            code = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            self.fail("the engine did not exit within 5 s of SIGTERM")
+        out = proc.stdout.read()
+        proc.stdout.close()
+        return code, out
+
+    def test_sigterm_prints_stopped_and_exits_zero(self):
+        proc, _, _ = self.start()
+        proc.send_signal(signal.SIGTERM)
+        code, out = self.finish(proc)
+        self.assertEqual(code, 0)
+        self.assertIn("stopped", out)
+
+    def test_sigterm_with_a_job_running_stops_its_child(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        pid_file = os.path.join(tmp, "pid")
+        fake = os.path.join(tmp, "claude")
+        with open(fake, "w") as handle:
+            handle.write("#!/bin/sh\necho $$ > '%s'\nexec sleep 60\n" % pid_file)
+        os.chmod(fake, 0o755)
+        env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
+        proc, port, token = self.start(env)
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request("POST", "/api/run", body=json.dumps({"plugin": "verification", "case": "none-implement-feature", "host": "claude"}),
+                     headers={"Host": "127.0.0.1:%d" % port, "X-Board-Token": token, "Content-Type": "application/json"})
+        self.assertEqual(conn.getresponse().status, 200)
+        conn.close()
+        deadline = time.time() + 10
+        while not os.path.exists(pid_file) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(pid_file), "the fake claude never started")
+        time.sleep(0.1)
+        with open(pid_file) as handle:
+            child = int(handle.read().strip())
+        proc.send_signal(signal.SIGTERM)
+        code, out = self.finish(proc)
+        self.assertEqual(code, 0)
+        self.assertIn("stopped", out)
+        deadline = time.time() + 5
+        alive = True
+        while alive and time.time() < deadline:
+            try:
+                os.kill(child, 0)
+                time.sleep(0.05)
+            except ProcessLookupError:
+                alive = False
+        if alive:
+            os.kill(child, signal.SIGKILL)
+        self.assertFalse(alive, "the job's child outlived the engine")
 
 
 class Choices(unittest.TestCase):

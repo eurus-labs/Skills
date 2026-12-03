@@ -11,6 +11,10 @@ const URL_LINE = /^Skill manager: http:\/\/(127\.0\.0\.1):(\d{1,5})\/\?token=([A
 const START_TIMEOUT_MS = 15000;
 const REQUEST_TIMEOUT_MS = 15000;
 const TAIL_LINES = 20;
+const GRACE_MS = 2000; // how long shutdown waits for a running job to record itself as stopped
+const TERM_WAIT_MS = 1000; // how long the process group has to leave after SIGTERM before SIGKILL
+const POLL_MS = 200;
+const EXIT_WAIT_MS = 500;
 
 // {host, port, token} from the line the engine prints, or null. Only 127.0.0.1 is accepted, and a token is required.
 function parseUrlLine(line) {
@@ -100,6 +104,73 @@ class EngineApi {
   stop() { return this.request('POST', '/api/stop', {}); }
 }
 
+const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Does any process of the group still exist? ESRCH answers no; EPERM means it exists but is not ours to signal.
+function groupAlive(kill, pid) {
+  try {
+    kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return !(error && error.code === 'ESRCH');
+  }
+}
+
+// Ask the running job to stop and wait until it has, for at most graceMs. Never rejects: whatever goes wrong, the
+// caller goes on to kill the process tree.
+async function stopJobGracefully(api, graceMs) {
+  const deadline = Date.now() + graceMs;
+  const within = (promise) => Promise.race([promise, later(Math.max(0, deadline - Date.now())).then(() => { throw new Error('grace period over'); })]);
+  try {
+    const job = await within(api.job());
+    if (!job || job.status !== 'running') return;
+    await within(api.stop());
+    while (Date.now() < deadline) {
+      await later(POLL_MS);
+      const now = await within(api.job());
+      if (!now || now.status !== 'running') return;
+    }
+  } catch (error) {
+    // The engine is gone, refused, or too slow; the tree kill follows.
+  }
+}
+
+// Kill the engine and everything it started. POSIX: the engine leads its own process group (spawned detached), so
+// SIGTERM goes to the group, then SIGKILL to what is left. Windows: taskkill /T takes the tree.
+async function killTree(child, exited, io) {
+  const pid = child.pid;
+  if (!pid) {
+    try { child.kill(); } catch (error) { /* already gone */ }
+    return;
+  }
+  if (io.platform === 'win32') {
+    await new Promise((done) => {
+      try {
+        const killer = io.spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, shell: false });
+        killer.on('error', done);
+        killer.on('exit', done);
+      } catch (error) {
+        done();
+      }
+    });
+  } else {
+    const signal = (name) => {
+      try {
+        io.kill(-pid, name);
+      } catch (error) {
+        if (!error || error.code !== 'ESRCH') {
+          try { child.kill(name); } catch (inner) { /* already gone */ }
+        }
+      }
+    };
+    signal('SIGTERM');
+    const end = Date.now() + TERM_WAIT_MS;
+    while (groupAlive(io.kill, pid) && Date.now() < end) await later(50);
+    if (groupAlive(io.kill, pid)) signal('SIGKILL');
+  }
+  await Promise.race([exited, later(EXIT_WAIT_MS)]);
+}
+
 // What to tell the person when the engine cannot be used. `failure` is {code, message, tail}.
 function describeFailure(failure, python) {
   const script = 'tools/skill_manager.py';
@@ -122,13 +193,15 @@ function describeFailure(failure, python) {
   }
 }
 
-// Start the engine. Resolves {api, stop, exited} once its address line arrives, and rejects with
-// {code: 'python-not-found' | 'no-url' | 'exited', message, tail}. `spawn` and `onLine` are replaceable in tests;
-// onLine gets every output line with the token already masked.
+// Start the engine. Resolves {api, repo, shutdown, exited} once its address line arrives, and rejects with
+// {code: 'python-not-found' | 'no-url' | 'exited', message, tail}. `shutdown(graceMs)` asks a running job to stop,
+// then kills the engine's whole process tree, and resolves when that is done. `spawn`, `kill`, `platform` and
+// `onLine` are replaceable in tests; onLine gets every output line with the token already masked.
 function startEngine(options) {
   const spawn = options.spawn || childProcess.spawn;
   const timeoutMs = options.timeoutMs || START_TIMEOUT_MS;
   const onLine = options.onLine || (() => {});
+  const io = { spawn, kill: options.kill || process.kill.bind(process), platform: options.platform || process.platform };
   return new Promise((resolve, reject) => {
     const tail = [];
     let token = '';
@@ -147,13 +220,21 @@ function startEngine(options) {
     const exited = new Promise((done) => { onExit = done; });
     try {
       child = spawn(options.python, ['-u', path.join('tools', 'skill_manager.py'), '--no-open'],
-        { cwd: options.cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+        { cwd: options.cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: io.platform !== 'win32' });
     } catch (error) {
       reject(failure(error && error.code === 'ENOENT' ? 'python-not-found' : 'exited', String(error.message || error)));
       return;
     }
-    const stop = () => {
-      try { child.kill(); } catch (error) { /* already gone */ }
+    let handle = null;
+    let shuttingDown = null;
+    const shutdown = (graceMs) => {
+      if (!shuttingDown) {
+        shuttingDown = (async () => {
+          if (handle && handle.api) await stopJobGracefully(handle.api, graceMs === undefined ? GRACE_MS : graceMs);
+          await killTree(child, exited, io);
+        })();
+      }
+      return shuttingDown;
     };
     const feed = (stream) => {
       let buffer = '';
@@ -168,7 +249,8 @@ function startEngine(options) {
           if (parsed) {
             started = true;
             token = parsed.token;
-            settle(resolve, { api: new EngineApi({ host: parsed.host, port: parsed.port, token }), stop, exited });
+            handle = { api: new EngineApi({ host: parsed.host, port: parsed.port, token }), repo: options.cwd, shutdown, exited };
+            settle(resolve, handle);
           }
           const masked = maskToken(line, token);
           tail.push(masked);
@@ -190,9 +272,9 @@ function startEngine(options) {
     });
     timer = setTimeout(() => {
       settle(reject, failure('no-url', 'No address within ' + Math.round(timeoutMs / 1000) + ' s'));
-      stop();
+      shutdown(0);
     }, timeoutMs);
   });
 }
 
-module.exports = { URL_LINE, START_TIMEOUT_MS, parseUrlLine, maskToken, isSkillsRepo, ApiError, EngineApi, describeFailure, startEngine };
+module.exports = { URL_LINE, START_TIMEOUT_MS, GRACE_MS, parseUrlLine, maskToken, isSkillsRepo, ApiError, EngineApi, describeFailure, startEngine };

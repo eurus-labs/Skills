@@ -54,22 +54,20 @@ function transcripts(log, caseNames) {
   return found;
 }
 
-// Scores of the cases that finished after the run began: a case counts only when its newest run on the host is
-// not the one that was newest before the run.
-function freshScores(before, after, host, cases) {
+// What the cases of one plugin scored after the run began, as {name: {score, trusted}}. A case counts only when its
+// newest run on the host is not the one that was newest before the run, and only the run's own plugin is read: two
+// plugins may share a case name. A result whose score is null is included, so the run can show it broke.
+function freshScores(before, after, plugin, host, cases) {
   const scores = {};
   const pick = (catalog, name) => {
-    if (!catalog) return null;
-    for (const plugin of catalog.plugins) {
-      const found = plugin.cases.find((c) => c.name === name);
-      if (found) return found.latest[host] || null;
-    }
-    return null;
+    const entry = catalog && catalog.plugins.find((p) => p.name === plugin);
+    const found = entry && entry.cases.find((c) => c.name === name);
+    return found ? found.latest[host] || null : null;
   };
   cases.forEach((name) => {
     const was = pick(before, name);
     const now = pick(after, name);
-    if (now && (!was || was.stamp !== now.stamp) && now.score !== null) scores[name] = now.score;
+    if (now && (!was || was.stamp !== now.stamp)) scores[name] = { score: now.score, trusted: now.trusted === true };
   });
   return scores;
 }
@@ -90,7 +88,7 @@ function exitMessage(log) {
 }
 
 // The view model of the tray. `snapshot` is /api/job, `plan` is {plugin, host, hostLabel, cases, label}, `fresh` is
-// freshScores(). `engineGone` is set when the engine exited while the run was open.
+// freshScores() for the run's plugin. `engineGone` is set when the engine exited while the run was open.
 function jobView(snapshot, plan, fresh, engineGone) {
   const snap = snapshot || { status: 'idle' };
   const total = plan.cases.length;
@@ -101,7 +99,8 @@ function jobView(snapshot, plan, fresh, engineGone) {
   const items = plan.cases.map((name, at) => {
     const position = at + 1;
     const have = Object.prototype.hasOwnProperty.call(fresh || {}, name);
-    const score = have ? fresh[name] : null;
+    const score = have ? fresh[name].score : null;
+    const trusted = have && fresh[name].trusted === true && score !== null;
     let status;
     if (running) status = position < index ? 'finished' : position === index ? 'running' : 'queued';
     else if (snap.status === 'done') status = 'finished';
@@ -109,10 +108,12 @@ function jobView(snapshot, plan, fresh, engineGone) {
     else if (snap.status === 'failed' && position === index) status = 'failed-run';
     else status = 'stopped';
     // While the run goes on, a finished case whose score has not been read yet still shows as running.
-    if (status === 'finished') status = have ? (score >= PASS_FROM ? 'passed' : 'failed') : running ? 'running' : 'failed';
+    if (status === 'finished') status = have ? (trusted && score >= PASS_FROM ? 'passed' : 'failed') : running ? 'running' : 'failed';
     if (status === 'failed-run') status = 'failed';
     const file = files.find((f) => f.caseName === name);
-    return { name, status, score, scoreText: have && score !== null ? Math.round(score * 100) + '%' : '',
+    // Only a trusted result shows a percentage; an untrusted one says partial, or error when it has no score.
+    const broken = have && !trusted && status === 'failed' ? (score === null ? 'error' : 'partial') : '';
+    return { name, status, score, trusted, scoreText: trusted ? Math.round(score * 100) + '%' : broken,
       transcript: file ? file.path : null };
   });
   // A job that has not reported its first case yet shows the first case as running.

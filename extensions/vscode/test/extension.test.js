@@ -9,17 +9,27 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const Module = require('module');
+const childProcess = require('child_process');
 const { spawnSync } = require('child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..');
 const python = spawnSync('python3', ['--version']);
+
+// Every process the extension starts, so a test can see the engine's cwd and pid.
+const spawned = [];
+const realSpawn = childProcess.spawn;
+childProcess.spawn = function spawnAndRecord(command, args, options) {
+  const child = realSpawn.apply(this, arguments);
+  spawned.push({ command, args, options, child });
+  return child;
+};
 const skip = process.platform === 'win32' ? 'the fake executables are shell scripts' : false;
 
 const sent = { sidebar: [], page: [] };
 const terminals = [];
 const warnings = [];
 const settings = { theme: 'stone', catalogUrl: 'https://example.invalid/catalog.json', confirmInstalls: true, python: 'python3', evalMaxCostUsd: 2 };
-const handlers = { sidebar: null, page: null, close: null };
+const handlers = { sidebar: null, page: null, close: null, folders: null };
 let provider = null;
 let panel = null;
 let sidebarHtml = '';
@@ -62,7 +72,7 @@ const fakeVscode = {
     workspaceFolders: [{ uri: { scheme: 'file', fsPath: REPO } }],
     getConfiguration: () => ({ get: (key) => settings[key], update: async (key, value) => { settings[key] = value; } }),
     onDidChangeConfiguration: () => ({ dispose() {} }),
-    onDidChangeWorkspaceFolders: () => ({ dispose() {} })
+    onDidChangeWorkspaceFolders: (fn) => { handlers.folders = fn; return { dispose() {} }; }
   }
 };
 
@@ -113,8 +123,8 @@ test.before(async () => {
   await until(() => lastRegions('sidebar').main && lastRegions('sidebar').main.includes('planning'), 'the sidebar to list plugins');
 });
 
-test.after(() => {
-  extension.deactivate();
+test.after(async () => {
+  await extension.deactivate();
   fs.rmSync(bin, { recursive: true, force: true });
 });
 
@@ -253,4 +263,110 @@ test('confirming a run starts the real engine, runs the case, and fills the tray
 test('closing the tray clears it', { skip: skip || (python.status === 0 ? false : 'python3 is not installed') }, async () => {
   handlers.page({ type: 'close-tray' });
   await until(() => lastRegions('page').tray === '', 'the tray to close');
+});
+
+// --- engine safety: no eval outlives the extension, and each run keeps its plugin, host and checkout ---
+
+const needsPython = skip || (python.status === 0 ? false : 'python3 is not installed');
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+  try {
+    return !/^\d+ \(.*\) Z/.test(fs.readFileSync('/proc/' + pid + '/stat', 'utf8')); // a zombie is dead
+  } catch (error) {
+    return true;
+  }
+}
+
+async function runCase(name) {
+  handlers.page({ type: 'run-case', case: name });
+  await until(() => (lastRegions('page').dialog || '').includes('dlg'), 'the run dialog');
+  const id = /data-act="confirm" data-id="([a-f0-9]+)"/.exec(lastRegions('page').dialog)[1];
+  handlers.page({ type: 'confirm', id, dontAsk: false });
+  await until(() => (lastRegions('page').tray || '').includes('EVAL RUN'), 'the tray');
+}
+
+function engineSpawns() {
+  return spawned.filter((s) => (s.args || []).some((a) => String(a).endsWith('skill_manager.py')));
+}
+
+test('"Run the rest" asks about the plugin and host of the run, not the ones now selected', { skip: needsPython }, async () => {
+  await runCase('analyze-requirements-compare-versions');
+  await until(() => /finished|failed|stopped/.test(lastRegions('page').tray), 'the run to end', 30000);
+  handlers.sidebar({ type: 'select', plugin: 'testing' });
+  handlers.page({ type: 'eval-host', id: 'copilot' });
+  await until(() => panel.title === 'testing', 'the other plugin to open');
+  handlers.page({ type: 'run-rest' });
+  await until(() => (lastRegions('page').dialog || '').includes('dlg'), 'the retry dialog');
+  const dialog = lastRegions('page').dialog;
+  assert.match(dialog, /Run analyze-requirements-compare-versions on Claude Code\?/);
+  assert.ok(dialog.includes('claude plugin eval plugins/planning --case analyze-requirements-compare-versions'));
+  assert.ok(!dialog.includes('copilot_eval'), 'not the Copilot host that is selected now');
+  handlers.page({ type: 'cancel' });
+  handlers.sidebar({ type: 'select', plugin: 'planning' });
+  handlers.page({ type: 'eval-host', id: 'claude' });
+});
+
+test('when the checkout changes, the old engine is shut down, the tray closes with a warning, and the next run starts in the new one', { skip: needsPython }, async () => {
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-checkout-'));
+  try {
+    fs.mkdirSync(path.join(other, '.github', 'plugin'), { recursive: true });
+    fs.copyFileSync(path.join(REPO, '.github', 'plugin', 'marketplace.json'), path.join(other, '.github', 'plugin', 'marketplace.json'));
+    for (const name of ['tools', 'plugins', 'catalog.json']) fs.symlinkSync(path.join(REPO, name), path.join(other, name));
+    const first = engineSpawns();
+    assert.ok(first.length >= 1, 'an engine is up from the earlier run');
+    const old = first[first.length - 1];
+    assert.strictEqual(old.options.cwd, REPO);
+    assert.ok(lastRegions('page').tray.includes('EVAL RUN'), 'a tray is open');
+    warnings.length = 0;
+    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: other } }];
+    handlers.folders();
+    await until(() => lastRegions('page').tray === '', 'the tray to close');
+    assert.ok(warnings.some((w) => /eval run stopped because the Skills checkout changed/.test(w)), warnings.join(' | '));
+    await until(() => !alive(old.child.pid), 'the old engine to be gone', 8000);
+    await runCase('analyze-requirements-compare-versions');
+    const now = engineSpawns();
+    assert.strictEqual(now.length, first.length + 1, 'a new engine started');
+    assert.strictEqual(fs.realpathSync(now[now.length - 1].options.cwd), fs.realpathSync(other));
+    await until(() => /finished|failed|stopped/.test(lastRegions('page').tray), 'the run to end', 30000);
+    handlers.page({ type: 'close-tray' });
+  } finally {
+    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: REPO } }];
+    handlers.folders();
+    await later(300);
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+  await until(() => lastRegions('page').tray === '', 'the tray to close');
+});
+
+test('deactivate stops the engine and the eval it started', { skip: needsPython }, async () => {
+  const pidFile = path.join(bin, 'claude.pid');
+  fs.writeFileSync(path.join(bin, 'claude'), [
+    '#!/bin/sh',
+    'case "$2 $3" in',
+    '  "list --json") echo "[]";;',
+    '  "marketplace list") echo \'[{"name":"eurus-labs","source":"eurus-labs/Skills"}]\';;',
+    '  "eval plugins/planning") echo $$ > "' + pidFile + '"; exec sleep 120;;',
+    'esac', 'exit 0', ''
+  ].join('\n'), { mode: 0o755 });
+  const claudePid = () => (fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8').trim()) : 0);
+  let enginePid = 0;
+  try {
+    await runCase('analyze-requirements-compare-versions');
+    await until(() => claudePid() > 0, 'the fake claude to start');
+    const spawns = engineSpawns();
+    enginePid = spawns[spawns.length - 1].child.pid;
+    assert.ok(alive(enginePid) && alive(claudePid()), 'both run before deactivate');
+    await extension.deactivate();
+    await until(() => !alive(enginePid) && !alive(claudePid()), 'the engine and the fake claude to be gone', 5000);
+  } finally {
+    for (const pid of [enginePid, claudePid()]) {
+      if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch (error) { /* gone */ } }
+    }
+    fs.rmSync(pidFile, { force: true });
+  }
 });

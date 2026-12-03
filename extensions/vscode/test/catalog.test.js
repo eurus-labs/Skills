@@ -353,7 +353,15 @@ test('a running job overlays its cases, and a fresh score replaces the old one',
   assert.strictEqual(cat.caseResult(fires, 'claude', { status: 'running' }).pulse, true);
   assert.strictEqual(cat.caseResult(fires, 'claude', { status: 'queued' }).text, 'Queued');
   assert.strictEqual(cat.caseResult(fires, 'claude', { status: 'stopped' }).text, 'Stopped');
-  assert.deepStrictEqual([cat.caseResult(quiet, 'claude', { status: 'failed', score: 0.4 }).text, cat.caseResult(quiet, 'claude', { status: 'failed', score: 0.4 }).meta], ['40%', 'just now']);
+  assert.deepStrictEqual([cat.caseResult(quiet, 'claude', { status: 'failed', score: 0.4, trusted: true }).text, cat.caseResult(quiet, 'claude', { status: 'failed', score: 0.4, trusted: true }).meta], ['40%', 'just now']);
+});
+
+test('a fresh result that is not trusted shows partial or error, never a percentage', () => {
+  const [fires] = sample().plugins[0].cases;
+  const partial = cat.caseResult(fires, 'claude', { status: 'failed', score: 0.9, trusted: false, state: 'partial' });
+  assert.deepStrictEqual([partial.text, partial.role], ['partial', 'dim']);
+  assert.strictEqual(cat.caseResult(fires, 'claude', { status: 'failed', score: null, trusted: false, state: 'error' }).text, 'error');
+  assert.strictEqual(cat.caseResult(fires, 'claude', { status: 'passed', score: 0.9 }).text, '100%', 'with no trusted item it falls back to the catalog row');
 });
 
 test('Run buttons are disabled while a run is in progress', () => {

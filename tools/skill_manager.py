@@ -53,6 +53,7 @@ import queue
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -719,6 +720,16 @@ def main(argv=None):
     print("Only this machine can reach it. Press Ctrl+C to stop.")
     if not args.no_open:
         webbrowser.open(url)
+    # SIGTERM stops the engine the way Ctrl+C does, so a `kill` from outside, or the extension closing, ends a
+    # running job (and its child) instead of orphaning it. Handlers can only be set from the main thread.
+    def interrupt(signum, frame):
+        raise KeyboardInterrupt
+
+    previous = None
+    try:
+        previous = signal.signal(signal.SIGTERM, interrupt)
+    except (AttributeError, ValueError):
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -727,6 +738,8 @@ def main(argv=None):
         print("\nstopped")
     finally:
         server.server_close()
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
     return 0
 
 

@@ -25,8 +25,10 @@ let output;
 let context;
 let sidebar = null; // the WebviewView, once resolved
 let page = null; // the WebviewPanel, while open
-let engineHandle = null; // {api, stop, exited, url}
+let engineHandle = null; // {api, repo, shutdown, exited, url}
 let starting = null; // the engine start in progress
+let startingRepo = null; // the checkout that start is for
+let deactivated = false;
 let jobTimer = null;
 let catalogTimer = null;
 const terminalQueue = new Map(); // terminal -> what to run when it closes
@@ -98,7 +100,7 @@ function renderAll(full) {
 function rebuildJobView() {
   if (!S.job) return;
   S.job.view = evalview.jobView(S.job.snapshot, S.job.plan,
-    evalview.freshScores(S.job.before, S.catalog, S.job.plan.host, S.job.plan.cases), S.job.engineGone);
+    evalview.freshScores(S.job.before, S.catalog, S.job.plan.plugin, S.job.plan.host, S.job.plan.cases), S.job.engineGone);
 }
 
 // --- the catalog -----------------------------------------------------------------------------------------
@@ -130,7 +132,7 @@ function readCache() {
 }
 
 async function loadFromCheckout() {
-  if (engineHandle) {
+  if (engineHandle && engineHandle.repo === S.repo) {
     try {
       const parsed = catalogs.validateCatalog(await engineHandle.api.catalog());
       if (parsed.ok) {
@@ -186,9 +188,23 @@ async function loadFromGithub() {
   }
 }
 
+// An engine is tied to the checkout it started in. When the checkout changes, shut it down: its catalog and
+// transcripts would be read against the new root. An open run is closed, with a warning that says why.
+function rebindEngine() {
+  if (!engineHandle || engineHandle.repo === S.repo) return;
+  shutdownEngine();
+  if (S.dialog && S.dialog.kind === 'run') S.dialog = null;
+  if (S.job) {
+    stopJobPolling();
+    S.job = null;
+    vscode.window.showWarningMessage('Eurus Skills: the eval run stopped because the Skills checkout changed.');
+  }
+}
+
 async function loadCatalog() {
   S.repo = detectRepo();
   S.inRepo = !!S.repo;
+  rebindEngine();
   if (S.inRepo) await loadFromCheckout();
   else await loadFromGithub();
 }
@@ -224,8 +240,13 @@ async function refreshAll() {
 // --- the engine ------------------------------------------------------------------------------------------
 
 async function ensureEngine() {
-  if (engineHandle) return engineHandle;
-  if (starting) return starting;
+  if (engineHandle && engineHandle.repo === S.repo) return engineHandle;
+  if (engineHandle) await shutdownEngine();
+  if (starting) {
+    if (startingRepo === S.repo) return starting;
+    await starting.catch(() => {}); // a start for another checkout ends in a shutdown; then start again here
+    return ensureEngine();
+  }
   if (!S.repo) throw new Error('Open this repository to run evals');
   const python = config().get('python') || 'python3';
   if (!vscode.workspace.isTrusted) {
@@ -233,13 +254,19 @@ async function ensureEngine() {
     renderPage(false);
     throw new Error(S.engineError.title);
   }
-  starting = engine.startEngine({ python, cwd: S.repo, onLine: (line) => output.appendLine(line) }).then((handle) => {
+  const repo = S.repo;
+  startingRepo = repo;
+  starting = engine.startEngine({ python, cwd: repo, onLine: (line) => output.appendLine(line) }).then((handle) => {
+    if (deactivated || S.repo !== repo) {
+      // The checkout changed, or the extension closed, while the engine was starting: do not adopt it.
+      return handle.shutdown().then(() => { throw new Error('The Skills checkout changed'); });
+    }
     handle.url = 'http://127.0.0.1:' + handle.api.port + '/?token=' + handle.api.token;
     engineHandle = handle;
     S.engineError = null;
     handle.exited.then(() => {
       if (engineHandle === handle) engineHandle = null;
-      if (S.job && S.job.snapshot && S.job.snapshot.status === 'running') {
+      if (S.job && S.job.snapshot && S.job.snapshot.status === 'running' && S.job.repo === handle.repo) {
         S.job.engineGone = true;
         stopJobPolling();
         rebuildJobView();
@@ -252,19 +279,21 @@ async function ensureEngine() {
     S.engineError = engine.describeFailure(failure, python);
     renderPage(false);
     throw new Error(S.engineError.title);
-  }).finally(() => { starting = null; });
+  }).finally(() => { starting = null; startingRepo = null; });
   return starting;
 }
 
-function stopEngine() {
-  if (engineHandle) engineHandle.stop();
+// Stop the engine gracefully, then kill its process tree. The handle is cleared at once, so nothing new reaches it.
+function shutdownEngine() {
+  const handle = engineHandle;
   engineHandle = null;
+  return handle ? handle.shutdown() : Promise.resolve();
 }
 
 function startCatalogPolling() {
   stopCatalogPolling();
   catalogTimer = setInterval(async () => {
-    if (!engineHandle || !page || !page.visible) return;
+    if (!engineHandle || engineHandle.repo !== S.repo || !page || !page.visible) return;
     try {
       const parsed = catalogs.validateCatalog(await engineHandle.api.catalog());
       if (parsed.ok && JSON.stringify(parsed.catalog) !== JSON.stringify(S.catalog)) {
@@ -291,7 +320,7 @@ function stopJobPolling() {
 function startJobPolling() {
   stopJobPolling();
   const tick = async () => {
-    if (!engineHandle || !S.job) return;
+    if (!engineHandle || engineHandle.repo !== S.repo || !S.job) return;
     try {
       const snapshot = await engineHandle.api.job();
       S.job.snapshot = snapshot;
@@ -402,10 +431,13 @@ async function confirmDialog(id, dontAsk) {
   }
 }
 
-function askRun(caseNames, label) {
+// `from` is {plugin, host, hostLabel} of an earlier run ("Run the rest"); without it the selected plugin and eval
+// host are used, as for the Run buttons.
+function askRun(caseNames, label, from) {
   if (!S.inRepo || !S.catalog || S.job && S.job.view && S.job.view.running) return;
-  const plugin = S.catalog.plugins.find((p) => p.name === S.ui.selected);
+  const plugin = S.catalog.plugins.find((p) => p.name === (from ? from.plugin : S.ui.selected));
   if (!plugin) return;
+  if (from && !S.catalog.hosts.some((h) => h.id === from.host)) return;
   const known = plugin.cases.map((c) => c.name);
   const cases = caseNames.filter((n) => known.indexOf(n) >= 0);
   if (!cases.length || cases.length > 100) return;
@@ -416,8 +448,8 @@ function askRun(caseNames, label) {
     });
     return;
   }
-  const host = S.ui.evalHost;
-  const hostLabel = catalogs.hostLabel(S.catalog, host);
+  const host = from ? from.host : S.ui.evalHost;
+  const hostLabel = from ? from.hostLabel : catalogs.hostLabel(S.catalog, host);
   const kinds = {};
   plugin.cases.forEach((c) => { kinds[c.name] = c.kind; });
   const words = evalview.runDialog(host, hostLabel, cases, cost);
@@ -436,7 +468,7 @@ async function startRun(plan) {
   }
   try {
     const snapshot = await handle.api.run({ plugin: plan.plugin, cases: plan.cases, host: plan.host, arms: 'both', max_cost_usd: plan.cost });
-    S.job = { plan, snapshot, before: S.catalog, view: null, engineGone: false };
+    S.job = { plan, snapshot, before: S.catalog, view: null, engineGone: false, repo: handle.repo };
     rebuildJobView();
     startJobPolling();
     startCatalogPolling();
@@ -448,8 +480,8 @@ async function startRun(plan) {
 
 async function openTranscript(caseName) {
   const item = S.job && S.job.view && S.job.view.items.find((i) => i.name === caseName);
-  if (!item || !item.transcript || !S.repo) return;
-  const file = evalview.resolveTranscript(S.repo, item.transcript);
+  if (!item || !item.transcript || !S.repo || S.job.repo !== S.repo) return;
+  const file = evalview.resolveTranscript(S.job.repo, item.transcript);
   if (!file || !fs.existsSync(file)) {
     vscode.window.showWarningMessage('Eurus Skills: that transcript is not on disk.');
     return;
@@ -533,7 +565,12 @@ function onPageMessage(message) {
       if (plugin) askRun(plugin.cases.filter((c) => c.skills.indexOf(str(message.skill, 80)) >= 0).map((c) => c.name), str(message.skill, 80));
       break;
     case 'run-all': if (plugin) askRun(plugin.cases.map((c) => c.name), plugin.name); break;
-    case 'run-rest': if (S.job) askRun(S.job.view.remaining, S.job.plan.label.split(' · ')[0]); break;
+    case 'run-rest':
+      if (S.job) {
+        const plan = S.job.plan;
+        askRun(S.job.view.remaining, plan.label.split(' · ')[0], { plugin: plan.plugin, host: plan.host, hostLabel: plan.hostLabel });
+      }
+      break;
     case 'answer': answer(message); break;
     case 'stop': if (engineHandle && S.job) engineHandle.api.stop().catch((error) => vscode.window.showWarningMessage('Eurus Skills: ' + error.message)); break;
     case 'close-tray':
@@ -608,6 +645,7 @@ async function openSkillManager() {
 
 async function activate(extensionContext) {
   context = extensionContext;
+  deactivated = false;
   output = vscode.window.createOutputChannel('Eurus Skills');
   context.subscriptions.push(output);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider('eurusSkills.store', new StoreView()));
@@ -625,10 +663,12 @@ async function activate(extensionContext) {
   refreshInstalled();
 }
 
+// Returns the shutdown, so VS Code waits for the engine and the eval it runs to stop.
 function deactivate() {
+  deactivated = true;
   stopJobPolling();
   stopCatalogPolling();
-  stopEngine();
+  return Promise.all([shutdownEngine(), starting ? starting.catch(() => {}) : null]).then(() => undefined);
 }
 
 module.exports = { activate, deactivate };

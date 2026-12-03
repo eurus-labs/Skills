@@ -26,6 +26,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The browser skill manager adopts the Eurus Skills extension's plugin sidebar, overview and Stone,
   Charcoal and Black themes. Choose a plugin to see its skills and eval results.
 
+### Fixed
+
+- The VS Code extension no longer leaves a paid eval running when VS Code closes or the window reloads, and each run
+  keeps its own checkout, plugin and host: closing stops the engine and its eval, changing the workspace folder
+  closes the run, "Run the rest" retries the original plugin and host, a case name two plugins share is scored for the
+  run's plugin only, and a result that is not trusted no longer counts as passed. `tools/skill_manager.py` stops a
+  running job on SIGTERM as it does on Ctrl+C.
+
 ## [0.7.0] — 2026-11-27
 
 Contributor tooling only: eval results can now be kept in the repository. No plugin version changes, so installed

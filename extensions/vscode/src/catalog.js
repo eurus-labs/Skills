@@ -377,8 +377,11 @@ function caseResult(c, evalHost, item) {
     return { text: item.status === 'running' ? 'Running' : item.status === 'queued' ? 'Queued' : 'Stopped',
       role: item.status === 'running' ? 'text' : 'dim', pulse: item.status === 'running', meta: '' };
   }
-  if (item && (item.status === 'passed' || item.status === 'failed') && item.score !== null) {
+  if (item && (item.status === 'passed' || item.status === 'failed') && item.trusted === true && item.score !== null) {
     return { text: percent(item.score) + '%', role: scoreRole(item.score), pulse: false, meta: 'just now' };
+  }
+  if (item && item.status === 'failed' && (item.state === 'partial' || item.state === 'error')) {
+    return { text: item.state, role: 'dim', pulse: false, meta: 'just now' };
   }
   const latest = c.latest[evalHost];
   if (!latest) return { text: 'Not run', role: 'dim', pulse: false, meta: '' };
