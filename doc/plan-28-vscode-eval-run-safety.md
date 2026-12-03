@@ -1,6 +1,6 @@
 # Plan 28 — VS Code extension: no eval outlives the extension, and each run keeps its own plugin, host and checkout
 
-Status: approved
+Status: implemented
 Date: 2026-12-03
 Branch: `fix/vscode-eval-run-safety`
 Baseline: `origin/main` at `1e6dd9b47283f43a114da4c7c5956cbe0fb2725a` (plan 27 and #103 merged)
