@@ -135,10 +135,10 @@ test('the sidebar holds its rows from top to bottom', () => {
 
 test('the tray shows each state icon, the stop button only while running, and a transcript link', () => {
   const plan = { plugin: 'planning', host: 'claude', hostLabel: 'Claude Code', cases: ['case-one', 'case-two', 'case-three'], label: 'x' };
-  const running = ev.jobView({ status: 'running', log: ['$ claude plugin eval --case case-one', 'transcript file: plugins/p/evals/results/s/case-one.md'], progress: { index: 2, total: 3 } }, plan, { 'case-one': 1 });
+  const running = ev.jobView({ status: 'running', log: ['$ claude plugin eval --case case-one', 'transcript file: plugins/p/evals/results/s/case-one.md'], progress: { index: 2, total: 3 } }, plan, { 'case-one': { score: 1, trusted: true } });
   const tray = html.trayHtml(running);
   for (const needle of ['✓', '●', '○', 'data-act="stop"', 'Transcript', 'EVAL RUN', 'Claude Code · 1 of 3']) assert.ok(tray.includes(needle), needle);
-  const stopped = html.trayHtml(ev.jobView({ status: 'stopped', log: [], progress: { index: 2, total: 3 } }, plan, { 'case-one': 1 }));
+  const stopped = html.trayHtml(ev.jobView({ status: 'stopped', log: [], progress: { index: 2, total: 3 } }, plan, { 'case-one': { score: 1, trusted: true } }));
   assert.ok(!stopped.includes('data-act="stop"'));
   assert.ok(stopped.includes('–'));
   assert.ok(stopped.includes('data-act="close-tray"'));

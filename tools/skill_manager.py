@@ -53,6 +53,7 @@ import queue
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -709,6 +710,20 @@ def serve(port=0, token=None):
     return server, "http://127.0.0.1:%d/?token=%s" % (port_ref[0], state.token)
 
 
+def reap(proc, patience=3.0):
+    """Wait for a stopped job's child so it is gone, not a zombie, when the engine exits; kill it if it will not go."""
+    if proc is None:
+        return
+    for timeout in (patience, 1.0):
+        try:
+            proc.wait(timeout=timeout)
+            return
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        except OSError:
+            return
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--port", type=int, default=0, help="port on 127.0.0.1 (default: any free one)")
@@ -719,14 +734,27 @@ def main(argv=None):
     print("Only this machine can reach it. Press Ctrl+C to stop.")
     if not args.no_open:
         webbrowser.open(url)
+    # SIGTERM stops the engine the way Ctrl+C does, so a `kill` from outside, or the extension closing, ends a
+    # running job (and its child) instead of orphaning it. Handlers can only be set from the main thread.
+    def interrupt(signum, frame):
+        raise KeyboardInterrupt
+
+    previous = None
+    try:
+        previous = signal.signal(signal.SIGTERM, interrupt)
+    except (AttributeError, ValueError):
+        pass
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         if server.board.job and server.board.job.status == "running":
             server.board.job.stop()
+            reap(server.board.job.proc)
         print("\nstopped")
     finally:
         server.server_close()
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
     return 0
 
 

@@ -75,7 +75,7 @@ Open this repository, open a plugin, and use the Skills tab.
 4. If `claude plugin eval` says the folder is not trusted, run it once in a terminal and answer the prompt. The
    extension never passes `--trust-plugin`.
 
-The engine runs one job at a time, so Run buttons are disabled while a run is in progress. The Output channel
+Closing VS Code, reloading the window or opening another folder stops a running eval, and the engine with it. The engine runs one job at a time, so Run buttons are disabled while a run is in progress. The Output channel
 **Eurus Skills** holds the engine's output with the token masked. **Eurus Skills: Open skill manager in browser** opens
 the old page for anything this one does not show.
 

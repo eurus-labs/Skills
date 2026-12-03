@@ -15,6 +15,8 @@ function snapshot(extra) {
   return Object.assign({ status: 'running', kind: 'eval', title: 'x', host: 'claude', question: null, log: [], progress: { index: 1, total: 4, item: 'case-one' }, tally: {}, stopping: false }, extra);
 }
 
+const ok = (score) => ({ score, trusted: true });
+
 function statuses(view) {
   return view.items.map((i) => i.status);
 }
@@ -41,7 +43,7 @@ test('no question is shown once the job is no longer running', () => {
 });
 
 test('running: finished cases, the one running, and the queued ones', () => {
-  const view = ev.jobView(snapshot({ progress: { index: 3, total: 4, item: 'case-three' } }), plan, { 'case-one': 1, 'case-two': 0.5 });
+  const view = ev.jobView(snapshot({ progress: { index: 3, total: 4, item: 'case-three' } }), plan, { 'case-one': ok(1), 'case-two': ok(0.5) });
   assert.deepStrictEqual(statuses(view), ['passed', 'failed', 'running', 'queued']);
   assert.deepStrictEqual(view.items.map((i) => i.state), ['100%', '50%', 'running', 'queued']);
   assert.strictEqual(view.meta, 'Claude Code \u00b7 2 of 4');
@@ -55,7 +57,7 @@ test('a finished case whose score is not read yet still shows as running', () =>
 });
 
 test('a stopped job marks its queued cases stopped and keeps the finished ones', () => {
-  const view = ev.jobView(snapshot({ status: 'stopped', progress: { index: 3, total: 4, item: 'case-three' } }), plan, { 'case-one': 1, 'case-two': 0.95 });
+  const view = ev.jobView(snapshot({ status: 'stopped', progress: { index: 3, total: 4, item: 'case-three' } }), plan, { 'case-one': ok(1), 'case-two': ok(0.95) });
   assert.deepStrictEqual(statuses(view), ['passed', 'passed', 'stopped', 'stopped']);
   assert.strictEqual(view.running, false);
   assert.strictEqual(view.error.title, 'Stopped');
@@ -66,7 +68,7 @@ test('a stopped job marks its queued cases stopped and keeps the finished ones',
 
 test('a failed job keeps the finished cases and shows the engine message with the trust note', () => {
   const log = ['$ claude plugin eval plugins/planning --case case-three', 'claude plugin eval exited 1. If it says the directory is not trusted, run it once in a terminal.'];
-  const view = ev.jobView(snapshot({ status: 'failed', progress: { index: 3, total: 4, item: 'case-three' }, log }), plan, { 'case-one': 1, 'case-two': 1 });
+  const view = ev.jobView(snapshot({ status: 'failed', progress: { index: 3, total: 4, item: 'case-three' }, log }), plan, { 'case-one': ok(1), 'case-two': ok(1) });
   assert.deepStrictEqual(statuses(view), ['passed', 'passed', 'failed', 'stopped']);
   assert.match(view.error.title, /^claude plugin eval exited 1/);
   assert.strictEqual(view.error.body, 'If it says the folder is not trusted, run it once in a terminal and answer the prompt. The extension never passes --trust-plugin.');
@@ -74,7 +76,7 @@ test('a failed job keeps the finished cases and shows the engine message with th
 });
 
 test('an engine that exited while the run was open is an error with the finished cases kept', () => {
-  const view = ev.jobView(snapshot({ progress: { index: 2, total: 4, item: 'case-two' } }), plan, { 'case-one': 1 }, true);
+  const view = ev.jobView(snapshot({ progress: { index: 2, total: 4, item: 'case-two' } }), plan, { 'case-one': ok(1) }, true);
   assert.strictEqual(view.running, false);
   assert.strictEqual(view.question, null);
   assert.strictEqual(view.error.title, 'The eval engine stopped');
@@ -82,7 +84,7 @@ test('an engine that exited while the run was open is an error with the finished
 });
 
 test('a done job with no score for a case says "no result" instead of passing it', () => {
-  const view = ev.jobView(snapshot({ status: 'done', progress: { index: 4, total: 4, item: 'case-four' } }), plan, { 'case-one': 1, 'case-two': 1, 'case-three': 1 });
+  const view = ev.jobView(snapshot({ status: 'done', progress: { index: 4, total: 4, item: 'case-four' } }), plan, { 'case-one': ok(1), 'case-two': ok(1), 'case-three': ok(1) });
   assert.deepStrictEqual(statuses(view), ['passed', 'passed', 'passed', 'failed']);
   assert.strictEqual(view.items[3].state, 'no result');
   assert.strictEqual(view.error, null);
@@ -117,7 +119,7 @@ test('transcript lines are parsed and tied to a case', () => {
     { path: 'plugins/planning/evals/results/2026-11-28T00-00-00Z/run-7.jsonl', caseName: 'case-two' },
     { path: 'plugins/planning/evals/results/2026-11-28T00-00-00Z/case-four-without-1.md', caseName: 'case-four' }
   ]);
-  const view = ev.jobView(snapshot({ log, progress: { index: 3, total: 4, item: 'case-three' } }), plan, { 'case-one': 1 });
+  const view = ev.jobView(snapshot({ log, progress: { index: 3, total: 4, item: 'case-three' } }), plan, { 'case-one': ok(1) });
   assert.strictEqual(view.items[0].transcript, 'plugins/planning/evals/results/2026-11-28T00-00-00Z/case-one-with-1.md');
   assert.strictEqual(view.items[2].transcript, null);
 });
@@ -192,9 +194,36 @@ test('a case counts as finished by this run only when its newest run is a new on
   const quiet = after.plugins[0].cases[1];
   quiet.latest.claude = { stamp: '2026-11-28T10-00-00-000Z', score: null, runs: 3, trusted: false };
   const names = ['analyze-requirements-fires', 'analyze-requirements-quiet', 'analyze-requirements-works', 'nope'];
-  assert.deepStrictEqual(ev.freshScores(before, after, 'claude', names), { 'analyze-requirements-fires': 0.8 });
-  assert.deepStrictEqual(ev.freshScores(before, before, 'claude', names), {});
-  assert.deepStrictEqual(ev.freshScores(null, after, 'claude', names), { 'analyze-requirements-fires': 0.8 });
+  const want = { 'analyze-requirements-fires': { score: 0.8, trusted: true }, 'analyze-requirements-quiet': { score: null, trusted: false } };
+  assert.deepStrictEqual(ev.freshScores(before, after, 'planning', 'claude', names), want);
+  assert.deepStrictEqual(ev.freshScores(before, before, 'planning', 'claude', names), {});
+  assert.deepStrictEqual(ev.freshScores(null, after, 'planning', 'claude', names),
+    Object.assign({ 'analyze-requirements-works': { score: null, trusted: false } }, want), 'with no earlier catalog every result is new');
+  assert.deepStrictEqual(ev.freshScores(before, after, 'no-such-plugin', 'claude', names), {}, 'a plugin missing from the catalog gives no score');
+});
+
+test('a case name two plugins share is read from the run\'s plugin only', () => {
+  const twin = (score, stamp) => ({ name: 'none-implement-feature', kind: 'fires', skills: [], description: 'x', latest: { claude: { stamp, score, runs: 1, trusted: true } } });
+  const catalog = (testing, verification) => ({ plugins: [
+    { name: 'testing', cases: [testing] }, { name: 'verification', cases: [verification] }] });
+  const before = catalog(twin(0.1, 'a'), twin(0.2, 'a'));
+  const after = catalog(twin(0.9, 'b'), twin(0.2, 'a'));
+  const names = ['none-implement-feature'];
+  assert.deepStrictEqual(ev.freshScores(before, after, 'testing', 'claude', names), { 'none-implement-feature': { score: 0.9, trusted: true } });
+  assert.deepStrictEqual(ev.freshScores(before, after, 'verification', 'claude', names), {}, 'the testing run is not the verification run');
+  const reverse = catalog(twin(0.1, 'a'), twin(0.7, 'c'));
+  assert.deepStrictEqual(ev.freshScores(before, reverse, 'testing', 'claude', names), {});
+  assert.deepStrictEqual(ev.freshScores(before, reverse, 'verification', 'claude', names), { 'none-implement-feature': { score: 0.7, trusted: true } });
+});
+
+test('only a trusted fresh result passes; an untrusted one fails as partial, or error with no score, and stays in the rest', () => {
+  const done = snapshot({ status: 'done', progress: { index: 4, total: 4, item: 'case-four' } });
+  const fresh = { 'case-one': { score: 0.9, trusted: false }, 'case-two': { score: null, trusted: false }, 'case-three': ok(0.6), 'case-four': ok(0.59) };
+  const view = ev.jobView(done, plan, fresh);
+  assert.deepStrictEqual(statuses(view), ['failed', 'failed', 'passed', 'failed']);
+  assert.deepStrictEqual(view.items.map((i) => i.state), ['partial', 'error', '60%', '59%']);
+  assert.deepStrictEqual(view.items.map((i) => i.trusted), [false, false, true, true]);
+  assert.deepStrictEqual(view.remaining, ['case-one', 'case-two', 'case-four']);
 });
 
 test('the cost ceiling must be over 0 and at most 50', () => {
