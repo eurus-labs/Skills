@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   VS Code Marketplace. A new `extension` CI job runs its tests on Node 18 and 22, and `verify` needs it.
 - `catalog.json`, built by `python3 tools/build_catalog.py` from the marketplace, the plugins, their eval cases
   and the archived runs, with `tools/featured.json` for the store's featured card. `--check` fails when it is out
-  of date, `tools/test_build_catalog.py` runs that check, and `tools/archive_eval_results.py` rebuilds it after a
+  of date, `tests/test_build_catalog.py` runs that check, and `tools/archive_eval_results.py` rebuilds it after a
   successful archive.
 - `GET /api/catalog` in `tools/skill_manager.py`: the same schema, built from `results/` and `archive/`. No plugin
   version changes.
