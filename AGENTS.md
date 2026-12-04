@@ -73,6 +73,7 @@ Use Problem → Design → Predict → Build → Validate → Learn.
 - Reuse verified capabilities before adding abstractions or dependencies. Bundled scripts are stdlib-only Python 3.9+, except a named file-format requirement (`scripts.instructions.md`); add no application toolchain unless asked.
 - If delegating, give the goal, inputs, output contract, allowed scope, and acceptance checks; review returned artifacts rather than trusting completion summaries.
 - Read-only work (searching, summarizing logs) may go to a subagent on `model: haiku`; ask for a fixed output shape and check its result against the source.
+- A subagent raises any concern to the planning session instead of guessing; a concern the planner cannot settle goes to the user at once, before any more work depends on it.
 - Keep requirements, assumptions, decisions, and observed results distinct in the PR description (and `doc/` for lasting design).
 - Do not create a pull request unless asked, except the planning session of a handed-off plan, which opens it after review (above).
 
