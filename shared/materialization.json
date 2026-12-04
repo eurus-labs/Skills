@@ -1,0 +1,270 @@
+{
+  "skills": {
+    "docs/document-codebase": [
+      {
+        "source": "shared/scripts/analyze/derive_claims.py",
+        "destination": "scripts/analyze/derive_claims.py"
+      },
+      {
+        "source": "shared/scripts/analyze/query_graph.py",
+        "destination": "scripts/analyze/query_graph.py"
+      },
+      {
+        "source": "shared/scripts/build_dir.py",
+        "destination": "scripts/build_dir.py"
+      },
+      {
+        "source": "shared/scripts/check/assemble.py",
+        "destination": "scripts/check/assemble.py"
+      },
+      {
+        "source": "shared/scripts/check/validate_analysis.py",
+        "destination": "scripts/check/validate_analysis.py"
+      },
+      {
+        "source": "shared/scripts/check/verify_doc.py",
+        "destination": "scripts/check/verify_doc.py"
+      },
+      {
+        "source": "shared/scripts/document/authored.py",
+        "destination": "scripts/document/authored.py"
+      },
+      {
+        "source": "shared/scripts/document/build_class_graph.py",
+        "destination": "scripts/document/build_class_graph.py"
+      },
+      {
+        "source": "shared/scripts/document/build_diagrams.py",
+        "destination": "scripts/document/build_diagrams.py"
+      },
+      {
+        "source": "shared/scripts/document/build_document_model.py",
+        "destination": "scripts/document/build_document_model.py"
+      },
+      {
+        "source": "shared/scripts/document/build_flow_diagrams.py",
+        "destination": "scripts/document/build_flow_diagrams.py"
+      },
+      {
+        "source": "shared/scripts/document/manual.py",
+        "destination": "scripts/document/manual.py"
+      },
+      {
+        "source": "shared/scripts/document/manual_questions.json",
+        "destination": "scripts/document/manual_questions.json"
+      },
+      {
+        "source": "shared/scripts/document/template.py",
+        "destination": "scripts/document/template.py"
+      },
+      {
+        "source": "shared/scripts/document/validate_architecture.py",
+        "destination": "scripts/document/validate_architecture.py"
+      },
+      {
+        "source": "shared/scripts/document/validate_diagrams.py",
+        "destination": "scripts/document/validate_diagrams.py"
+      },
+      {
+        "source": "shared/scripts/document/validate_flow_diagrams.py",
+        "destination": "scripts/document/validate_flow_diagrams.py"
+      },
+      {
+        "source": "shared/scripts/document/validate_flows.py",
+        "destination": "scripts/document/validate_flows.py"
+      },
+      {
+        "source": "shared/scripts/document/validate_operations.py",
+        "destination": "scripts/document/validate_operations.py"
+      },
+      {
+        "source": "shared/scripts/draft_artifact.py",
+        "destination": "scripts/draft_artifact.py"
+      },
+      {
+        "source": "shared/scripts/findings.py",
+        "destination": "scripts/findings.py"
+      },
+      {
+        "source": "shared/scripts/migrate_build.py",
+        "destination": "scripts/migrate_build.py"
+      },
+      {
+        "source": "shared/scripts/pipeline.py",
+        "destination": "scripts/pipeline.py"
+      },
+      {
+        "source": "shared/scripts/publish/approvals.py",
+        "destination": "scripts/publish/approvals.py"
+      },
+      {
+        "source": "shared/scripts/publish/check_prose.py",
+        "destination": "scripts/publish/check_prose.py"
+      },
+      {
+        "source": "shared/scripts/publish/citations.py",
+        "destination": "scripts/publish/citations.py"
+      },
+      {
+        "source": "shared/scripts/publish/editions.py",
+        "destination": "scripts/publish/editions.py"
+      },
+      {
+        "source": "shared/scripts/publish/promote_docs.py",
+        "destination": "scripts/publish/promote_docs.py"
+      },
+      {
+        "source": "shared/scripts/publish/quality_docs.py",
+        "destination": "scripts/publish/quality_docs.py"
+      },
+      {
+        "source": "shared/scripts/publish/readability.py",
+        "destination": "scripts/publish/readability.py"
+      },
+      {
+        "source": "shared/scripts/publish/release_hygiene.py",
+        "destination": "scripts/publish/release_hygiene.py"
+      },
+      {
+        "source": "shared/scripts/publish/render_docs.py",
+        "destination": "scripts/publish/render_docs.py"
+      },
+      {
+        "source": "shared/scripts/publish/review_records.py",
+        "destination": "scripts/publish/review_records.py"
+      },
+      {
+        "source": "shared/scripts/publish/sphinx_support.py",
+        "destination": "scripts/publish/sphinx_support.py"
+      },
+      {
+        "source": "shared/scripts/publish/wire_toctree.py",
+        "destination": "scripts/publish/wire_toctree.py"
+      },
+      {
+        "source": "shared/scripts/render/prepare_stage.py",
+        "destination": "scripts/render/prepare_stage.py"
+      },
+      {
+        "source": "shared/scripts/render/snapshot_draft.py",
+        "destination": "scripts/render/snapshot_draft.py"
+      },
+      {
+        "source": "shared/scripts/render/snapshot_revision.py",
+        "destination": "scripts/render/snapshot_revision.py"
+      },
+      {
+        "source": "shared/scripts/review/seal_draft.py",
+        "destination": "scripts/review/seal_draft.py"
+      },
+      {
+        "source": "shared/scripts/review/validate_draft.py",
+        "destination": "scripts/review/validate_draft.py"
+      },
+      {
+        "source": "shared/scripts/survey/annotate_import_usage.py",
+        "destination": "scripts/survey/annotate_import_usage.py"
+      },
+      {
+        "source": "shared/scripts/survey/build_scope.py",
+        "destination": "scripts/survey/build_scope.py"
+      },
+      {
+        "source": "shared/scripts/survey/extract_config.py",
+        "destination": "scripts/survey/extract_config.py"
+      },
+      {
+        "source": "shared/scripts/survey/read_feature_map.py",
+        "destination": "scripts/survey/read_feature_map.py"
+      },
+      {
+        "source": "shared/scripts/survey/scan_repo.py",
+        "destination": "scripts/survey/scan_repo.py"
+      },
+      {
+        "source": "shared/scripts/survey/scope_record.py",
+        "destination": "scripts/survey/scope_record.py"
+      },
+      {
+        "source": "shared/scripts/survey/select_units.py",
+        "destination": "scripts/survey/select_units.py"
+      },
+      {
+        "source": "shared/scripts/survey/validate_config.py",
+        "destination": "scripts/survey/validate_config.py"
+      },
+      {
+        "source": "shared/scripts/survey/validate_index.py",
+        "destination": "scripts/survey/validate_index.py"
+      }
+    ],
+    "planning/analyze-requirements": [
+      {
+        "source": "shared/scripts/requirements/requirements.py",
+        "destination": "scripts/requirements.py"
+      }
+    ],
+    "planning/derive-software-requirements": [
+      {
+        "source": "shared/scripts/requirements/requirements.py",
+        "destination": "scripts/requirements.py"
+      }
+    ],
+    "planning/group-epics": [
+      {
+        "source": "shared/scripts/requirements/requirements.py",
+        "destination": "scripts/requirements.py"
+      }
+    ],
+    "review/review-code": [
+      {
+        "source": "shared/references/review-standard.md",
+        "destination": "references/review-standard.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "review/setup-review-rules": [
+      {
+        "source": "shared/references/review-standard.md",
+        "destination": "references/review-standard.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "testing/debug-failing-test": [
+      {
+        "source": "shared/references/framework-detection.md",
+        "destination": "references/framework-detection.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "testing/review-tests": [
+      {
+        "source": "shared/references/framework-detection.md",
+        "destination": "references/framework-detection.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "testing/write-tests": [
+      {
+        "source": "shared/references/framework-detection.md",
+        "destination": "references/framework-detection.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ]
+  }
+}

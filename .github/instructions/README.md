@@ -24,7 +24,7 @@ disagree, `CONTRIBUTING.md` is authoritative and the instruction file is the bug
 | `universal/conduct.instructions.md` | `**` |
 | `org/git-conventions.instructions.md` | `**` |
 | `domain/skill-authoring.instructions.md` | `**/SKILL.md` |
-| `domain/manifests.instructions.md` | `**/plugin.json`, `**/marketplace.json`, `**/shared.manifest` |
+| `domain/manifests.instructions.md` | `**/plugin.json`, `**/marketplace.json`, `shared/materialization.json` |
 | `domain/scripts.instructions.md` | `tools/**/*.py`, `shared/**/*.py`, `plugins/**/*.py` |
 | `project/repo-layout.instructions.md` | `**` |
 

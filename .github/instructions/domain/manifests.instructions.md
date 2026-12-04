@@ -1,7 +1,7 @@
 ---
-applyTo: "**/plugin.json,**/marketplace.json,**/shared.manifest"
+applyTo: "**/plugin.json,**/marketplace.json,shared/materialization.json"
 priority: P3
-description: Rules for plugin.json, marketplace.json, and shared.manifest — manifest location, name and description parity between plugin and catalog, the four different description fields and their audiences, and version bumping.
+description: Rules for plugin.json, marketplace.json, and shared/materialization.json — manifest location, name and description parity between plugin and catalog, the four different description fields and their audiences, and version bumping.
 ---
 
 # Manifests — Domain Standard (P3)
@@ -63,12 +63,19 @@ executes, so "documentation" and "behaviour" are the same thing here. And a mark
 copies by version — without a bump, the catalog still advertises the old one and users have no way to tell
 whether they have the corrected content or obtain it.
 
-## `shared.manifest`
+## `shared/materialization.json`
 
-Newline-delimited `src -> dest`, where `src` is relative to `shared/` and `dest` is relative to the plugin.
+One map for every shared file a skill bundles, keyed by `<plugin>/<skill>`:
 
-- Destinations are **per skill** — `skills/<skill>/references/…`, not the plugin root — because a `SKILL.md`
-  resolves bundled paths relative to its own folder.
-- The file is source, not a build artifact. `.gitignore` has `*.manifest`; the negation
-  `!plugins/*/shared.manifest` is load-bearing. Do not remove it.
+```json
+{"skills": {"testing/write-tests": [
+  {"source": "shared/scripts/detect_stack.py", "destination": "scripts/detect_stack.py"}
+]}}
+```
+
+- `source` is relative to the repository root and must lie under `shared/`. `destination` is relative to the
+  skill's folder `plugins/<plugin>/skills/<skill>/`, because a `SKILL.md` resolves bundled paths relative to
+  its own folder.
+- Keep skills sorted by ID and entries by `destination`. One source may go to several skills.
+- `tools/materialize.py` checks the whole map first and writes nothing if any entry is bad.
 - After editing `shared/`, run `python3 tools/materialize.py`. Never hand-edit a generated copy.

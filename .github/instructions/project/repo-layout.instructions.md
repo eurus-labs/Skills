@@ -37,6 +37,7 @@ CONTRIBUTING.md               the normative authoring standard
   instructions/               these files — path-scoped instructions
   plugin/marketplace.json     the marketplace manifest
 shared/                       SOURCE for content used by more than one plugin — never installed
+  materialization.json        which shared/ files each skill bundles, and where
 tools/
   materialize.py              copies shared/ into the plugins that declare it
   validate.py                 structural checks — run before every commit
@@ -44,7 +45,6 @@ plugins/
   _template/                  scaffolding; not a real plugin
   <plugin>/
     .github/plugin/plugin.json
-    shared.manifest           which shared/ paths this plugin pulls, and where
     skills/<skill>/SKILL.md
 fixtures/                     deliberately broken projects for evaluating the plugins
 ```
@@ -52,7 +52,7 @@ fixtures/                     deliberately broken projects for evaluating the pl
 ## Source versus generated
 
 `shared/` is **source only** and is never installed. `tools/materialize.py` copies its contents into each
-plugin that lists them in `shared.manifest`, and **those copies are committed** — a plugin installs standalone
+skill that lists them in `shared/materialization.json`, and **those copies are committed** — a plugin installs standalone
 and cannot reach back into the repository.
 
 - Files carrying a `GENERATED` banner are produced by tooling. Never hand-edit one.
