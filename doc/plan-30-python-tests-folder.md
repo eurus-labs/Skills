@@ -1,6 +1,6 @@
 # Plan 30 — Python tests live in `tests/`, and none is lost on the way
 
-Status: draft
+Status: approved
 Date: 2026-12-03
 Branch: `test/python-tests-folder`
 Baseline: `origin/main` at `dca103d8f9d6e5618207711202d68306efa29811`, after plans 28 and 29 and the move to a
