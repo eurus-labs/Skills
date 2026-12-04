@@ -1,6 +1,6 @@
 # Plan 29 — one map for every shared file a skill bundles
 
-Status: draft
+Status: approved
 Date: 2026-12-03
 Branch: `refactor/shared-materialization-map`
 Baseline: `origin/main` at `1e6dd9b47283f43a114da4c7c5956cbe0fb2725a`
