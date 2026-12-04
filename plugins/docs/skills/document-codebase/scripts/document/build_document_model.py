@@ -935,7 +935,7 @@ def requirements_table(prefix, operations):
 
 
 # Which procedure page is the home of which operation kinds. Declared here rather than
-# left inline in each builder so `tools/test_operations_homes.py` can prove that a preset
+# left inline in each builder so `tests/test_operations_homes.py` can prove that a preset
 # renders every kind the operations schema defines. It could not, before: `manual` split
 # the procedures four ways and dropped `run` between the pieces, and nothing noticed --
 # the two-way `covers` check is about statement kinds, so a procedure with no page is a

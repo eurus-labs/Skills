@@ -18,7 +18,7 @@ existed only at the point each one was raised. That made three things impossible
   produce a finding that blocks nothing, report `passed`, and look correct.
 
 That last one is the reason this is enforced rather than written in prose:
-`tools/test_findings_registry.py` fails when a code is raised and not declared here, when a
+`tests/test_findings_registry.py` fails when a code is raised and not declared here, when a
 code is declared here and raised nowhere, and when a script uses a severity its families do
 not define. A registry nothing checks would drift the same way the comments did.
 

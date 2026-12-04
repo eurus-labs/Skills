@@ -107,5 +107,5 @@ Copilot CLI. Before committing:
 
 ```bash
 python3 tools/validate.py && python3 tools/materialize.py
-for t in tools/test_*.py; do python3 "$t" || break; done
+for t in tests/test_*.py; do python3 "$t" || break; done
 ```

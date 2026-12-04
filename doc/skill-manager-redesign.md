@@ -94,6 +94,6 @@ while the job runs.
 
 - Keep the server's rules unchanged: `127.0.0.1` only, the token, one job at a time, and commands
   built only by the server.
-- Cover the new behaviour in `tools/test_eval_board.py` and `tools/test_skill_manager.py`:
+- Cover the new behaviour in `tests/test_eval_board.py` and `tests/test_skill_manager.py`:
   platform switching, aligned action slots, and the confirm step on every action.
 - Update `doc/running-evals.md` and `CHANGELOG.md` when the page changes.

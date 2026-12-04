@@ -559,6 +559,15 @@ def check_materialized():
                 fail("materialize", line.strip())
 
 
+def check_no_tests_in_tools():
+    """Python tests live in tests/. CI loops over tests/test_*.py, so one in tools/ would never run."""
+    folder = os.path.join(REPO, "tools")
+    for name in sorted(os.listdir(folder)):
+        if name.startswith("test_") and name.endswith(".py"):
+            fail("tools/" + name, "a test must live in tests/, where CI runs it: move it with "
+                 "`git mv tools/%s tests/%s`" % (name, name))
+
+
 def check_merge_markers():
     """Reject unresolved conflicts in the instructions installed with a plugin."""
     start = re.compile(r"^<<<<<<<(?: .*)?$")
@@ -626,6 +635,7 @@ def main():
     check_readme(names)
     check_repo_links()
     check_merge_markers()
+    check_no_tests_in_tools()
     check_tracked()
     check_materialized()
 

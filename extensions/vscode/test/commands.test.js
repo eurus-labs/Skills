@@ -10,7 +10,7 @@ const { sample } = require('./fixture');
 const table = JSON.parse(fs.readFileSync(path.join(__dirname, 'commands.json'), 'utf8'));
 const REPO = '/work/Skills';
 
-test('every row of commands.json is what build() makes (tools/test_skill_manager.py checks the Python side)', () => {
+test('every row of commands.json is what build() makes (tests/test_skill_manager.py checks the Python side)', () => {
   assert.ok(table.cases.length >= 14);
   assert.deepStrictEqual(commands.EXE, table.exe);
   assert.strictEqual(commands.MARKETPLACE, table.marketplace);
