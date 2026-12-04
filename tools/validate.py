@@ -523,8 +523,9 @@ def check_repo_links():
 def check_tracked():
     """Every file the repo depends on must be committed, not just present locally.
 
-    A .gitignore rule once swallowed plugins/*/shared.manifest: the working tree looked
-    fine and every check passed, while a fresh clone had no manifests at all.
+    A .gitignore rule once swallowed a tracked source file: the working tree looked
+    fine and every check passed, while a fresh clone lacked it. Everything under shared/
+    is required, and so is the materialization map.
     """
     result = subprocess.run(
         ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory"],
@@ -535,8 +536,6 @@ def check_tracked():
 
     ignored = set(result.stdout.split())
     required = []
-    for name in plugin_names():
-        required.append("plugins/%s/shared.manifest" % name)
     for dirpath, dirnames, filenames in os.walk(os.path.join(REPO, "shared")):
         dirnames[:] = [d for d in dirnames if d != ".git"]
         for fn in filenames:

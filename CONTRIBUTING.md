@@ -65,11 +65,15 @@ can live outside its own folder — a path into a repo-level directory is dead o
 So content used by more than one plugin is authored once under `shared/` and **copied in**:
 
 1. Put the file in `shared/references/` or `shared/scripts/`.
-2. List it in the consuming plugin's `shared.manifest`, one line per destination:
+2. List it in `shared/materialization.json` under each consuming skill, one entry per destination
+   (`destination` is relative to the skill's folder; keep skills sorted by ID and entries by `destination`):
 
-   ```
-   references/framework-detection.md -> skills/write-tests/references/framework-detection.md
-   scripts/detect_stack.py           -> skills/write-tests/scripts/detect_stack.py
+   ```json
+   "testing/write-tests": [
+     {"source": "shared/references/framework-detection.md",
+      "destination": "references/framework-detection.md"},
+     {"source": "shared/scripts/detect_stack.py", "destination": "scripts/detect_stack.py"}
+   ]
    ```
 
 3. Run `python3 tools/materialize.py`. Commit the generated copies.

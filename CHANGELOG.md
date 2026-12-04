@@ -23,6 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Every shared file a skill bundles is now listed in one map, `shared/materialization.json`, replacing the four
+  per-plugin manifests. `tools/materialize.py` checks the whole map before it writes anything. The generated
+  copies are unchanged.
 - The browser skill manager adopts the Eurus Skills extension's plugin sidebar, overview and Stone,
   Charcoal and Black themes. Choose a plugin to see its skills and eval results.
 
