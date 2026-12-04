@@ -156,6 +156,14 @@ rejects("two entries for the same final file",
                        entry("shared/references/guide.md", "scripts/./tool.py")]},
         "same final file")
 rejects("a map that is not valid JSON", "{not json", "not valid JSON")
+rejects("a skill ID that appears twice",
+        '{"skills": {"alpha/one": [{"source": "shared/scripts/tool.py", "destination": '
+        '"scripts/tool.py"}], "alpha/one": [{"source": "shared/references/guide.md", '
+        '"destination": "references/guide.md"}]}}', "key 'alpha/one' appears more than once")
+rejects("a repeated key inside an entry",
+        '{"skills": {"alpha/one": [{"source": "shared/scripts/tool.py", "source": '
+        '"shared/references/guide.md", "destination": "a.md"}]}}',
+        "key 'source' appears more than once")
 rejects("a map with an unknown top-level key",
         '{"skills": {}, "extra": 1}', 'exactly one key, "skills"')
 rejects("a map with no skills key", "{}", 'exactly one key, "skills"')

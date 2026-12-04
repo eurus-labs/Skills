@@ -12,8 +12,8 @@ is relative to plugins/<plugin>/skills/<skill>/. Skills are sorted by ID and ent
 destination. One source may go to several skills.
 
 The whole map is checked before anything is written: a missing or out-of-tree source,
-an unknown skill, a destination outside the skill folder, two entries for one file, or
-a malformed map prints the skill and entry, writes nothing and exits 1.
+an unknown skill, a destination outside the skill folder, two entries for one file, a
+repeated key (a skill ID twice would silently drop the first block), or a malformed map prints the skill and entry, writes nothing and exits 1.
 
 The copies are committed, because `copilot plugin marketplace add` reads the repository
 directly -- a plugin missing its materialized files would install broken.
@@ -81,6 +81,20 @@ def render(root, rel):
     return banner_for(rel) + body
 
 
+class DuplicateKey(ValueError):
+    pass
+
+
+def _no_duplicate_keys(pairs):
+    """object_pairs_hook: json.loads would keep only the last of a repeated key."""
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise DuplicateKey("key %r appears more than once" % key)
+        seen[key] = value
+    return seen
+
+
 def load_map(root):
     """Return ([(skill_id, destination, source_under_shared, dest_path)], [problem]).
 
@@ -90,7 +104,9 @@ def load_map(root):
     if not os.path.isfile(path):
         return [], ["%s does not exist" % MAP_REL]
     try:
-        data = json.loads(read(path))
+        data = json.loads(read(path), object_pairs_hook=_no_duplicate_keys)
+    except DuplicateKey as exc:
+        return [], ["%s: %s" % (MAP_REL, exc)]
     except ValueError as exc:
         return [], ["%s is not valid JSON: %s" % (MAP_REL, exc)]
     if not isinstance(data, dict) or set(data) != {"skills"}:
