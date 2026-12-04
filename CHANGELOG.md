@@ -26,6 +26,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Every shared file a skill bundles is now listed in one map, `shared/materialization.json`, replacing the four
   per-plugin manifests. `tools/materialize.py` checks the whole map before it writes anything. The generated
   copies are unchanged.
+- Python 3.13 is now the minimum supported version, and CI tests only 3.13 (it tested 3.9 and
+  3.13). Python 3.9 is past end of life. `presentation` 0.1.2 states the new requirement.
 - The browser skill manager adopts the Eurus Skills extension's plugin sidebar, overview and Stone,
   Charcoal and Black themes. Choose a plugin to see its skills and eval results.
 

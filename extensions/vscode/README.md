@@ -55,7 +55,7 @@ The data is one schema, `catalog.json`, with `schemaVersion: 1`.
 | `eurusSkills.theme` | `stone` | The palette: `stone`, `charcoal` or `black`. Ignored in a high-contrast VS Code theme. |
 | `eurusSkills.catalogUrl` | the GitHub raw URL above | Where to fetch the catalog outside a checkout. Must be `https://`. Machine scope, so a workspace cannot change it. |
 | `eurusSkills.confirmInstalls` | `true` | Ask before install, update and enable. The **Don't ask again** box sets it to `false`. Uninstall always asks. |
-| `eurusSkills.python` | `python3` | The Python 3.9 or later that runs `tools/skill_manager.py`. Machine scope, because it is run as a program. |
+| `eurusSkills.python` | `python3` | The Python 3.13 or later that runs `tools/skill_manager.py`. Machine scope, because it is run as a program. |
 | `eurusSkills.evalMaxCostUsd` | `2` | The cost ceiling for a Claude Code eval run. Over 0 and at most 50, as the engine requires. |
 
 In a workspace you have not trusted, the store and the installs still work, but the eval engine is not started,

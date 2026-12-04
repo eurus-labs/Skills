@@ -143,7 +143,7 @@ a pass or fail for each grader.
 ### Requirements
 
 - GitHub Copilot CLI, signed in (`copilot login`).
-- Python 3.9 or later.
+- Python 3.13 or later.
 - **bash.** On Windows install [Git for Windows](https://git-scm.com/download/win) and use its Git Bash. The
   `bash.exe` in `C:\Windows\System32` starts WSL and cannot run the scaffolds; the script skips it, and stops
   with a message when it finds no other bash.

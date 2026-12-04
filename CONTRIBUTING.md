@@ -103,7 +103,7 @@ materialized file has drifted. It warns — without failing — when a skill's d
 sibling skill in the same plugin, or overlaps one.
 
 The same check runs in CI on every pull request
-([`.github/workflows/validate.yml`](.github/workflows/validate.yml)), against Python 3.9 and 3.13. CI is the
+([`.github/workflows/validate.yml`](.github/workflows/validate.yml)), against Python 3.13. CI is the
 gate — a pull request that fails it does not merge. Running it locally first is still expected.
 
 ### The catalog and the VS Code extension

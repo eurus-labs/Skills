@@ -178,7 +178,7 @@ function describeFailure(failure, python) {
   switch (failure && failure.code) {
     case 'python-not-found':
       return { title: '`' + python + '` was not found',
-        body: 'Running evals needs `' + script + '`. Set `eurusSkills.python` to your Python 3.9 or later. ' + archive };
+        body: 'Running evals needs `' + script + '`. Set `eurusSkills.python` to your Python 3.13 or later. ' + archive };
     case 'no-url':
       return { title: 'The eval engine did not start',
         body: 'No address came from `' + script + '` within 15 s. ' + archive + ' The last output lines are in the Eurus Skills output channel.' };

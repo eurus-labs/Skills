@@ -207,7 +207,7 @@ test('an engine that exits later resolves exited', async () => {
 test('each failure says what happened and what to do, and archived scores still show', () => {
   const missing = engine.describeFailure({ code: 'python-not-found' }, 'python3');
   assert.strictEqual(missing.title, '`python3` was not found');
-  assert.match(missing.body, /Set `eurusSkills\.python` to your Python 3\.9 or later\. Scores from the archive still show\./);
+  assert.match(missing.body, /Set `eurusSkills\.python` to your Python 3\.13 or later\. Scores from the archive still show\./);
   assert.match(engine.describeFailure({ code: 'no-url' }, 'python3').body, /within 15 s/);
   assert.match(engine.describeFailure({ code: 'exited' }, 'python3').body, /exited/);
   assert.match(engine.describeFailure({ code: 'untrusted' }, 'python3').title, /not trusted/);

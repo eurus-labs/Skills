@@ -31,7 +31,7 @@ copilot plugin install presentation@eurus-labs
 
 ## Requirements
 
-- **Required:** Python 3.9+ with **`python-pptx`** and **`Pillow`**: `python3 -m pip install python-pptx Pillow`.
+- **Required:** Python 3.13+ with **`python-pptx`** and **`Pillow`**: `python3 -m pip install python-pptx Pillow`.
   The skill checks for them first and stops with that command if they are missing. **It never installs
   anything.**
 - **Optional:** LibreOffice (`soffice`) and Poppler (`pdftoppm`), to render the slide and check it visually.
