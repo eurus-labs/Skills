@@ -70,9 +70,14 @@ GOOD = {"alpha/one": [entry("shared/references/guide.md", "references/guide.md")
         "alpha/two": [entry("shared/scripts/tool.py", "scripts/tool.py")]}
 
 
-def rejects(label, skills, needle):
-    """Both modes exit 1, name the offending part, and leave the tree untouched."""
+def rejects(label, skills, needle, existing=None):
+    """Both modes exit 1, name the offending part, and leave the tree untouched.
+
+    `existing` is a file to create first, so a destination can name a directory or a file.
+    """
     root = make_repo(skills)
+    if existing:
+        write(root, existing, "already here\n")
     try:
         before = tree(root)
         for mode in (False, True):
@@ -148,6 +153,21 @@ rejects("a destination with ..",
 rejects("a destination that is absolute",
         {"alpha/one": [entry("shared/scripts/tool.py", "/tmp/materialize-escape.py")]},
         "destination is outside the skill folder")
+rejects("a destination that is an existing directory",
+        {"alpha/two": [entry("shared/scripts/tool.py", "scripts/tool.py")],
+         "alpha/one": [entry("shared/references/guide.md", "references/guide.md"),
+                       entry("shared/scripts/tool.py", "scripts/analyze")]},
+        "skill 'alpha/one' entry 2", existing="plugins/alpha/skills/one/scripts/analyze/x.txt")
+rejects("a destination under a path component that is a file",
+        {"alpha/one": [entry("shared/scripts/tool.py", "blocker/tool.py")]},
+        "a parent of the destination is a file", existing="plugins/alpha/skills/one/blocker")
+rejects("an ID with a backslash",
+        {"..\\..\\outside/one": [entry("shared/scripts/tool.py", "scripts/tool.py")]},
+        "kebab-case")
+rejects("an ID with uppercase letters",
+        {"Alpha/one": [entry("shared/scripts/tool.py", "scripts/tool.py")]}, "kebab-case")
+rejects("an ID with a trailing newline",
+        {"alpha/one\n": [entry("shared/scripts/tool.py", "scripts/tool.py")]}, "kebab-case")
 rejects("a destination that is the skill folder itself",
         {"alpha/one": [entry("shared/scripts/tool.py", ".")]},
         "destination is outside the skill folder")

@@ -12,8 +12,10 @@ is relative to plugins/<plugin>/skills/<skill>/. Skills are sorted by ID and ent
 destination. One source may go to several skills.
 
 The whole map is checked before anything is written: a missing or out-of-tree source,
-an unknown skill, a destination outside the skill folder, two entries for one file, a
-repeated key (a skill ID twice would silently drop the first block), or a malformed map prints the skill and entry, writes nothing and exits 1.
+an unknown skill, a destination outside the skill folder or one that is an existing
+directory, two entries for one file, a repeated key (a skill ID twice would silently drop
+the first block), or a malformed map prints the skill and entry, writes nothing and
+exits 1.
 
 The copies are committed, because `copilot plugin marketplace add` reads the repository
 directly -- a plugin missing its materialized files would install broken.
@@ -25,10 +27,12 @@ Usage:
 
 import json
 import os
+import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP_REL = "shared/materialization.json"
+NAME_RE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 BANNER_MD = (
     "<!-- GENERATED FILE -- DO NOT EDIT.\n"
@@ -118,10 +122,14 @@ def load_map(root):
     problems, entries, seen = [], [], {}
     for skill_id, items in skills.items():
         parts = skill_id.split("/")
-        if len(parts) != 2 or not all(parts) or "." in parts or ".." in parts:
-            problems.append("skill %r: the ID must be <plugin>/<skill>" % skill_id)
+        if len(parts) != 2 or not all(NAME_RE.fullmatch(part) for part in parts):
+            problems.append("skill %r: the ID must be <plugin>/<skill>, each a "
+                            "lowercase kebab-case name" % skill_id)
             continue
-        skill_dir = os.path.join(root, "plugins", parts[0], "skills", parts[1])
+        skill_dir = contained(os.path.join(root, "plugins"), parts[0], "skills", parts[1])
+        if skill_dir is None:
+            problems.append("skill %r: the skill folder is outside plugins/" % skill_id)
+            continue
         if not os.path.isfile(os.path.join(skill_dir, "SKILL.md")):
             problems.append("skill %r: plugins/%s/skills/%s/SKILL.md does not exist"
                             % (skill_id, parts[0], parts[1]))
@@ -150,6 +158,16 @@ def load_map(root):
             dest = contained(skill_dir, destination)
             if dest is None:
                 problems.append("%s: destination is outside the skill folder" % label)
+                continue
+            if os.path.lexists(dest) and not os.path.isfile(dest):
+                problems.append("%s: destination exists and is not a regular file" % label)
+                continue
+            parent = os.path.dirname(dest)
+            while not os.path.lexists(parent):
+                parent = os.path.dirname(parent)
+            if not os.path.isdir(parent):
+                problems.append("%s: a parent of the destination is a file, not a "
+                                "directory" % label)
                 continue
             if dest in seen:
                 problems.append("%s: same final file as %s" % (label, seen[dest]))
