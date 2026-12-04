@@ -19,9 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         # This repository ships standard-library-only Python that runs on a
-        # stranger's machine with no install step. The floor proves the scripts
-        # do not quietly depend on newer syntax; the ceiling catches deprecations.
-        python-version: ["3.9", "3.13"]
+        # stranger's machine with no install step. 3.13 is both the supported
+        # floor and the version tested; raise it here and in the docs together.
+        python-version: ["3.13"]
 
     steps:
       - uses: actions/checkout@v4
