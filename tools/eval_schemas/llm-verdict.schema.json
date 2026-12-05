@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LLM grader verdict",
+  "description": "unknown means the evidence cannot settle the rubric. A malformed reply is a grading error, not a verdict. Plan 32, Decision 6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "explanation",
+    "verdict"
+  ],
+  "properties": {
+    "explanation": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "verdict": {
+      "enum": [
+        "correct",
+        "incorrect",
+        "unknown"
+      ]
+    }
+  }
+}

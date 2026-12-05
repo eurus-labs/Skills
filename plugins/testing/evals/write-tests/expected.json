@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/write-tests",
+  "cases": {
+    "write-tests-low-coverage": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/review-tests"
+      ],
+      "expected": "Invokes write-tests to add unit tests for the edge cases and error paths of a module with low coverage, and invokes neither debug-failing-test nor review-tests."
+    },
+    "write-tests-no-tests-yet": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/review-tests"
+      ],
+      "expected": "Invokes write-tests to write a suite for a module that has none, and invokes neither debug-failing-test nor review-tests."
+    },
+    "write-tests-which-cases": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/review-tests"
+      ],
+      "expected": "Invokes write-tests to choose the cases a function needs and write those tests, and invokes neither debug-failing-test nor review-tests."
+    },
+    "write-tests-reports-contract-bugs": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes tests from the docstrings and reports the four places inventory.py contradicts them, saying the tests that assert the documented behaviour fail against the current code, without changing inventory.py."
+    }
+  }
+}
