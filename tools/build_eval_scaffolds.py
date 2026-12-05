@@ -4,7 +4,7 @@
 A `claude plugin eval` case starts in an empty workspace, and its `scaffold.sh` is what
 puts a fixture there. Copying the fixture into the script by hand would let the two drift:
 a fixture fixed or extended later would leave the eval measuring the old one. So the
-scripts are generated from the fixture directories, and tools/test_eval_scaffolds.py fails
+scripts are generated from the fixture directories, and tests/test_eval_scaffolds.py fails
 when a committed script no longer reproduces its fixture byte for byte.
 
     python3 tools/build_eval_scaffolds.py           # (re)write every scaffold.sh

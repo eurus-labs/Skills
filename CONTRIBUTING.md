@@ -112,7 +112,7 @@ gate — a pull request that fails it does not merge. Running it locally first i
 plugin's manifest, its eval cases and `plugins/*/evals/archive/`. The VS Code extension and a later web page read it.
 It is committed, so rebuild it and commit it whenever you change a skill description, a plugin version, an eval
 case or the archive (`tools/archive_eval_results.py` rebuilds it after a successful archive).
-`python3 tools/build_catalog.py --check` fails when it is out of date, and `tools/test_build_catalog.py` runs that
+`python3 tools/build_catalog.py --check` fails when it is out of date, and `tests/test_build_catalog.py` runs that
 check, so CI catches a forgotten rebuild. Never hand-edit it.
 
 `tools/featured.json` (`plugin`, `note`, `text`) names the plugin the store's featured card shows; a plugin that
@@ -362,7 +362,7 @@ an author from a subject, so any rule placed there contaminates the measurement 
 - **Eval graders under `plugins/*/evals/` are answer keys too.** They state what is planted, so they follow
   the same rule as `EXPECTED.md`: never inside a scenario, never reachable from one. A behavior case's
   `scaffold.sh` leaves the scenario's README out for the same reason. After editing a fixture, run
-  `python3 tools/build_eval_scaffolds.py`; `tools/test_eval_scaffolds.py` fails until you do.
+  `python3 tools/build_eval_scaffolds.py`; `tests/test_eval_scaffolds.py` fails until you do.
 - **`type: regex` graders run as JavaScript RegExp, not Python:** no inline flags such as `(?i)`, no `\Z` or `\A`; use character classes for case and `$` for the end of input.
 - **Start in [Skill Manager](doc/running-evals.md#the-skill-manager)** with `python3 tools/skill_manager.py`
   from the repository root. Use **Skills** to manage plugins on Copilot CLI and Claude Code. Use **Evals**

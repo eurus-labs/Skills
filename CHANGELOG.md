@@ -16,13 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   VS Code Marketplace. A new `extension` CI job runs its tests on Node 18 and 22, and `verify` needs it.
 - `catalog.json`, built by `python3 tools/build_catalog.py` from the marketplace, the plugins, their eval cases
   and the archived runs, with `tools/featured.json` for the store's featured card. `--check` fails when it is out
-  of date, `tools/test_build_catalog.py` runs that check, and `tools/archive_eval_results.py` rebuilds it after a
+  of date, `tests/test_build_catalog.py` runs that check, and `tools/archive_eval_results.py` rebuilds it after a
   successful archive.
 - `GET /api/catalog` in `tools/skill_manager.py`: the same schema, built from `results/` and `archive/`. No plugin
   version changes.
 
 ### Changed
 
+- Every Python test program moved from `tools/` to `tests/` (`tests/test_*.py`, with the helpers `component_scripts.py`
+  and `scope_fixture.py`); CI runs that folder, and `tools/validate.py` fails when a `tools/test_*.py` appears.
 - Every shared file a skill bundles is now listed in one map, `shared/materialization.json`, replacing the four
   per-plugin manifests. `tools/materialize.py` checks the whole map before it writes anything. The generated
   copies are unchanged.

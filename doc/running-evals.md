@@ -338,7 +338,7 @@ English and Vietnamese. Add result files from elsewhere with `--results [plugin=
 
 | What you see | Cause and fix |
 | ------------ | ------------- |
-| `invalid YAML frontmatter` on a case | A description with `: ` or ` #` must be quoted. `tools/test_eval_frontmatter.py` catches this; run the tests. |
+| `invalid YAML frontmatter` on a case | A description with `: ` or ` #` must be quoted. `tests/test_eval_frontmatter.py` catches this; run the tests. |
 | `Plugin under test: none resolved` | `claude plugin eval` reads `plugin.json` or `.claude-plugin/plugin.json`. Every plugin needs both copies, identical; `tools/validate.py` checks. |
 | `Not logged in · Please run /login` | Export `ANTHROPIC_API_KEY` in the same shell and run again. |
 | `grader threw: Invalid regular expression`, or a `regex` grader that never matches | `type: regex` patterns run as JavaScript RegExp: no inline flags such as `(?i)`, and no `\Z` or `\A`. Use character classes for case (`[Gg]rouping`) and `$` for the end of input. |
@@ -354,7 +354,7 @@ English and Vietnamese. Add result files from elsewhere with `--results [plugin=
 
 ## After you change a skill or a fixture
 
-1. `python3 tools/validate.py` and every `tools/test_*.py` (`for t in tools/test_*.py; do python3 "$t" || break; done`).
+1. `python3 tools/validate.py` and every `tests/test_*.py` (`for t in tests/test_*.py; do python3 "$t" || break; done`).
 2. After editing a fixture: `python3 tools/build_eval_scaffolds.py`, and update `fixtures/EXPECTED.md` in the same
    commit.
 3. Rerun the suites above on `main`, then on your branch, and compare. Several changes in one run cannot be told
