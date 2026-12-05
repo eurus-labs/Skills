@@ -1,6 +1,6 @@
 # Plan 32 — eval cases, graders and expected results as JSON, one folder per skill
 
-Status: draft
+Status: approved
 Date: 2026-12-03
 Branch: `feat/evals-expected-results`
 Baseline: `origin/main` at `9f30ac74985cd65737f1dd270d6bb25eb93039ae` (plans 28 to 31 and the Python 3.13 floor
