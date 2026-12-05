@@ -154,6 +154,70 @@ function fetchCatalogText(url, get, timeoutMs) {
   });
 }
 
+// --- where the catalog comes from -------------------------------------------------------------------------
+
+const SETTING = 'eurusSkills.catalogUrl';
+
+// The setting's value as a source: {kind: 'url', url}, {kind: 'file', path}, or {kind: 'rejected', message}.
+// An empty value is `fallbackUrl`. Only an https:// URL, an absolute path and a file:// URI are accepted; the
+// message of a rejection names the setting, so the notice tells the person what to change.
+function parseSource(value, fallbackUrl) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const v = raw || fallbackUrl;
+  const reject = (why) => ({ kind: 'rejected', message: SETTING + ' ' + why });
+  if (/^https:\/\/\S+$/i.test(v)) return { kind: 'url', url: v };
+  if (/^file:\/\//i.test(v)) {
+    try {
+      const filePath = require('url').fileURLToPath(v);
+      return require('path').isAbsolute(filePath) ? { kind: 'file', path: filePath } : reject('must be an absolute file:// URI');
+    } catch (error) {
+      return reject('is not a usable file:// URI (use file:///full/path)');
+    }
+  }
+  if (require('path').isAbsolute(v)) return { kind: 'file', path: v };
+  if (/^~/.test(v)) return reject('does not take a ~ path; write the full path');
+  if (/^http:\/\//i.test(v)) return reject('must use https://, not http://');
+  if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return reject('must be an https:// URL, an absolute path or a file:// URI');
+  return reject('does not take a relative path; write the full path');
+}
+
+// Read a local catalog under the rules of a download: a regular file, at most 1 MB (the size is checked before
+// the file is read, and the read stops one byte past the limit). `fsApi` is `fs`, replaceable in tests. Returns
+// the text, or throws {kind: 'rejected' | 'offline', message}.
+function readCatalogFile(filePath, fsApi) {
+  let fd = null;
+  try {
+    const stat = fsApi.statSync(filePath);
+    if (!stat.isFile()) throw { kind: 'rejected', message: 'The catalog path is not a file' };
+    if (stat.size > MAX_BYTES) throw { kind: 'rejected', message: 'The catalog is over 1 MB' };
+    fd = fsApi.openSync(filePath, 'r');
+    const buffer = Buffer.alloc(MAX_BYTES + 1);
+    const read = fsApi.readSync(fd, buffer, 0, MAX_BYTES + 1, 0);
+    if (read > MAX_BYTES) throw { kind: 'rejected', message: 'The catalog is over 1 MB' };
+    return buffer.subarray(0, read).toString('utf8');
+  } catch (error) {
+    if (error && (error.kind === 'rejected' || error.kind === 'offline')) throw error;
+    throw { kind: 'offline', message: (error && error.message) || 'unreadable' };
+  } finally {
+    if (fd !== null) {
+      try {
+        fsApi.closeSync(fd);
+      } catch (error) { /* nothing to do */ }
+    }
+  }
+}
+
+// Which stored catalog to show when the source failed: the cached copy of the last fetch or the one built into
+// the extension, whichever has the higher marketplace.version; a tie, or versions that cannot be compared, goes to
+// the cache, because it was fetched. Each argument is {catalog, ...} or null. Returns {from, entry} or null.
+function pickFallback(cache, bundled) {
+  if (!cache && !bundled) return null;
+  if (!bundled) return { from: 'cache', entry: cache };
+  if (!cache) return { from: 'bundled', entry: bundled };
+  return compareVersions(bundled.catalog.marketplace.version, cache.catalog.marketplace.version) > 0
+    ? { from: 'bundled', entry: bundled } : { from: 'cache', entry: cache };
+}
+
 // --- dates, versions -------------------------------------------------------------------------------------
 
 // "26 Nov" from a run stamp (2026-11-26T06-55-42-435Z) or an ISO date.
@@ -309,6 +373,8 @@ function splitAction(catalog, statuses, chosenHost) {
 function sourceLine(source) {
   if (!source) return 'No catalog yet';
   if (source.kind === 'checkout') return 'Catalog from this checkout';
+  if (source.kind === 'bundled') return 'Catalog built into this extension';
+  if (source.kind === 'file') return 'Catalog from a local file';
   return 'Catalog from GitHub' + (source.date ? ' · ' + day(source.date) : '');
 }
 
@@ -319,13 +385,23 @@ function notices(state, catalog) {
   const info = hostInfo(state.installed, host);
   const label = hostLabel(catalog, host);
   const other = catalog.hosts.find((h) => h.id !== host);
-  if (state.problem && state.problem.kind === 'offline') {
-    found.push({ kind: 'offline', title: 'Showing the catalog from ' + (day(state.problem.date) || 'an earlier visit'),
-      body: 'GitHub could not be reached. Install state is live; versions may be behind.', buttons: [{ label: 'Try again', act: 'refresh' }] });
+  const problem = state.problem;
+  if (problem && problem.kind === 'offline') {
+    const bundled = problem.from === 'bundled';
+    const reason = problem.source === 'file' ? 'The catalog file could not be read.' : 'GitHub could not be reached.';
+    found.push({ kind: 'offline',
+      title: bundled ? 'Showing the catalog built into this extension' : 'Showing the catalog from an earlier visit',
+      body: reason + ' Install state is live; versions may be behind. Installing still needs access to GitHub.' +
+        (!bundled && day(problem.date) ? ' Saved ' + day(problem.date) + '.' : ''),
+      buttons: [{ label: 'Try again', act: 'refresh' }].concat(problem.source === 'file' ? [{ label: 'Settings', act: 'settings-catalog', quiet: true }] : []) });
   }
-  if (state.problem && state.problem.kind === 'rejected') {
-    found.push({ kind: 'rejected', title: 'The downloaded catalog was rejected',
-      body: state.problem.message + '.' + (state.problem.date ? ' Still showing the catalog from ' + day(state.problem.date) + '.' : ''),
+  if (problem && problem.kind === 'rejected') {
+    const still = problem.from === 'bundled' ? ' Still showing the catalog built into this extension.'
+      : problem.date ? ' Still showing the catalog from ' + day(problem.date) + '.' : '';
+    found.push({ kind: 'rejected',
+      title: problem.source === 'file' ? 'The catalog file was rejected' : problem.source === 'setting' ? 'The catalog setting was rejected'
+        : 'The downloaded catalog was rejected',
+      body: problem.message + '.' + still,
       buttons: [{ label: 'Try again', act: 'refresh' }, { label: 'Settings', act: 'settings-catalog', quiet: true }] });
   }
   if (info.kind === 'missing-exe') {
@@ -474,7 +550,8 @@ function pluginModel(state) {
   };
 }
 
-const api = { MAX_BYTES, LOW_CONFIDENCE, KIND_LABEL, HELP_TEXT, validateCatalog, parseCatalog, fetchCatalogText, day, compareVersions,
+const api = { MAX_BYTES, LOW_CONFIDENCE, KIND_LABEL, HELP_TEXT, validateCatalog, parseCatalog, fetchCatalogText,
+  SETTING, parseSource, readCatalogFile, pickFallback, day, compareVersions,
   hostInfo, pluginStatus, summary, rowFor, matches, listRows, splitAction, sourceLine, notices, sidebarModel, caseResult,
   pluginModel, caseCounts, hostLabel, plural };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

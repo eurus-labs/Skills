@@ -73,9 +73,10 @@
         "eurusSkills.catalogUrl": {
           "type": "string",
           "default": "https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json",
-          "pattern": "^https://",
+          "pattern": "^$|^(https://|file://|/|[A-Za-z]:[\\\\/]|\\\\\\\\)",
+          "patternErrorMessage": "Use an https:// URL, an absolute file path or a file:// URI.",
           "scope": "machine",
-          "description": "Where the catalog is fetched from when the open folder is not a checkout of the eurus-labs marketplace. Must be an https:// URL."
+          "description": "Where the catalog is read from when the open folder is not a checkout of the eurus-labs marketplace: an https:// URL, an absolute file path or a file:// URI (a relative path, a ~ path and http:// are rejected). Empty means the default. If the source cannot be read, the extension shows the copy from the last successful download or the catalog built into the extension, whichever is newer."
         },
         "eurusSkills.confirmInstalls": {
           "type": "boolean",

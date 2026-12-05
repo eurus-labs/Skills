@@ -395,3 +395,212 @@ test('deactivate right after a checkout change still waits for the old engine to
     fs.rmSync(other, { recursive: true, force: true });
   }
 });
+
+// --- outside a checkout: the catalog source, and what is shown when it cannot be read ---
+
+const https = require('https');
+const { EventEmitter } = require('events');
+const { pathToFileURL } = require('url');
+const SNAPSHOT_VERSION = JSON.parse(fs.readFileSync(path.join(REPO, 'extensions', 'vscode', 'media', 'catalog.json'), 'utf8')).marketplace.version;
+
+// A catalog that is not the bundled one: one plugin, and the marketplace version the test asks for.
+function cachedText(version) {
+  const doc = JSON.parse(fs.readFileSync(path.join(REPO, 'catalog.json'), 'utf8'));
+  doc.marketplace.version = version;
+  doc.featured = null;
+  doc.plugins = [Object.assign(doc.plugins[0], { name: 'cached-plugin' })];
+  return JSON.stringify(doc);
+}
+
+const realGet = https.get;
+
+// https.get as a network that answers with `body` (status 200), or, with no body, that cannot be reached.
+function fakeNetwork(seen, body) {
+  https.get = (url, options, callback) => {
+    seen.urls.push(url);
+    const req = new EventEmitter();
+    req.setTimeout = () => {};
+    req.destroy = () => {};
+    process.nextTick(() => {
+      if (body === undefined) {
+        req.emit('error', new Error('getaddrinfo ENOTFOUND blocked.invalid'));
+        return;
+      }
+      const res = new EventEmitter();
+      res.statusCode = 200;
+      res.resume = () => {};
+      res.destroy = () => {};
+      callback(res);
+      res.emit('data', Buffer.from(body));
+      res.emit('end');
+    });
+    return req;
+  };
+}
+
+// Open the editor on a folder that is not a checkout, with the setting and the globalState cache as given.
+async function openOutside(value, cache) {
+  const store = cache ? { 'eurusSkills.catalogCache': { text: cache.text, fetchedAt: cache.fetchedAt } } : {};
+  fakeVscode.workspace.workspaceFolders = [];
+  settings.catalogUrl = value;
+  sent.sidebar.length = 0;
+  await extension.activate({ subscriptions: [], globalState: { get: (k) => store[k], update: async (k, v) => { store[k] = v; } } });
+  return store;
+}
+
+// Change the setting and reload the catalog, as VS Code does when the setting changes.
+async function reload(value) {
+  settings.catalogUrl = value;
+  sent.sidebar.length = 0;
+  handlers.folders();
+  await later(20);
+}
+
+const shows = (text, what) => until(() => (lastRegions('sidebar').main || '').includes(text), what || ('the sidebar to show ' + text));
+
+test('GitHub blocked on a first run: the bundled catalog is shown, with a notice that says so', { skip }, async () => {
+  const seen = { urls: [] };
+  fakeNetwork(seen);
+  try {
+    await openOutside('https://blocked.invalid/catalog.json', null);
+    await shows('Showing the catalog built into this extension');
+    const main = lastRegions('sidebar').main;
+    assert.ok(main.includes('Installing still needs access to GitHub.'), 'says that installing still needs GitHub');
+    assert.ok(main.includes('Try again'));
+    assert.ok(main.includes('Catalog built into this extension'), 'the footer names the source');
+    assert.strictEqual((main.match(/data-act="select"/g) || []).length, 10, 'nine rows and the featured card of the snapshot');
+    assert.ok(!main.includes('cached-plugin'));
+    assert.deepStrictEqual(seen.urls, ['https://blocked.invalid/catalog.json']);
+  } finally {
+    https.get = realGet;
+  }
+});
+
+test('a cache older than the snapshot loses to it; an equal or newer cache is shown', { skip }, async () => {
+  fakeNetwork({ urls: [] });
+  const fetchedAt = '2026-11-20T10:00:00.000Z';
+  try {
+    await openOutside('https://blocked.invalid/catalog.json', { text: cachedText('0.0.1'), fetchedAt });
+    await shows('Showing the catalog built into this extension');
+    assert.ok(!lastRegions('sidebar').main.includes('cached-plugin'), 'the older cache is not shown');
+    for (const [version, label] of [[SNAPSHOT_VERSION, 'an equal'], ['999.0.0', 'a newer']]) {
+      await openOutside('https://blocked.invalid/catalog.json', { text: cachedText(version), fetchedAt });
+      await shows('Showing the catalog from an earlier visit', label + ' cache to be shown');
+      const main = lastRegions('sidebar').main;
+      assert.ok(main.includes('cached-plugin'), label + ' cache is shown');
+      assert.ok(!main.includes('Showing the catalog built into this extension'));
+      assert.ok(main.includes('Saved 20 Nov.'));
+    }
+  } finally {
+    https.get = realGet;
+  }
+});
+
+test('a good download is cached and shown without a notice; the next failure then shows that cache', { skip }, async () => {
+  const body = cachedText('999.0.0');
+  fakeNetwork({ urls: [] }, body);
+  try {
+    const store = await openOutside('https://example.invalid/catalog.json', null);
+    await shows('cached-plugin');
+    assert.ok(!lastRegions('sidebar').main.includes('Showing the catalog'));
+    assert.strictEqual(store['eurusSkills.catalogCache'].text, body);
+    fakeNetwork({ urls: [] });
+    sent.sidebar.length = 0;
+    handlers.folders();
+    await shows('Showing the catalog from an earlier visit');
+    assert.ok(lastRegions('sidebar').main.includes('cached-plugin'));
+  } finally {
+    https.get = realGet;
+  }
+});
+
+test('the source can be an absolute path or a file:// URI, and a local catalog is never cached', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-catalog-'));
+  const seen = { urls: [] };
+  try {
+    const file = path.join(dir, 'catalog.json');
+    fs.writeFileSync(file, cachedText('0.0.1'));
+    fakeNetwork(seen);
+    const store = await openOutside(file, null);
+    await shows('cached-plugin', 'the catalog of an absolute path');
+    assert.ok(lastRegions('sidebar').main.includes('Catalog from a local file'));
+    assert.ok(!lastRegions('sidebar').main.includes('Showing the catalog'), 'no notice');
+    await reload(pathToFileURL(file).href);
+    await shows('Catalog from a local file', 'the catalog of a file:// URI');
+    assert.ok(lastRegions('sidebar').main.includes('cached-plugin'));
+    assert.strictEqual(store['eurusSkills.catalogCache'], undefined, 'a local file does not touch the cache');
+    assert.deepStrictEqual(seen.urls, [], 'a local file makes no request');
+  } finally {
+    https.get = realGet;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a missing local file is the offline notice, and the snapshot is shown', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-catalog-'));
+  try {
+    await openOutside(path.join(dir, 'missing.json'), null);
+    await shows('Showing the catalog built into this extension');
+    const main = lastRegions('sidebar').main;
+    assert.ok(main.includes('The catalog file could not be read.'));
+    assert.ok(!main.includes('was rejected'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a local file over 1 MB, or with invalid content, is the rejected notice', { skip }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-catalog-'));
+  try {
+    const big = path.join(dir, 'big.json');
+    fs.writeFileSync(big, JSON.stringify({ padding: 'x'.repeat(1024 * 1024) }));
+    await openOutside(big, null);
+    await shows('The catalog file was rejected');
+    assert.ok(lastRegions('sidebar').main.includes('The catalog is over 1 MB.'));
+    assert.ok(lastRegions('sidebar').main.includes('Still showing the catalog built into this extension.'));
+    const bad = path.join(dir, 'bad.json');
+    fs.writeFileSync(bad, '{"schemaVersion": 2, "hosts": [], "plugins": []}');
+    await reload(bad);
+    await shows('has schemaVersion 2');
+    assert.ok(lastRegions('sidebar').main.includes('The catalog file was rejected'));
+    fs.writeFileSync(bad, 'not json');
+    await reload(bad);
+    await shows('is not valid JSON');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a relative path, a ~ path, http:// and ftp:// are rejected with a notice that names the setting, and no request is made', { skip }, async () => {
+  const seen = { urls: [] };
+  fakeNetwork(seen);
+  try {
+    let first = true;
+    for (const value of ['catalog.json', '~/catalog.json', 'http://example.invalid/catalog.json', 'ftp://example.invalid/catalog.json']) {
+      if (first) await openOutside(value, null);
+      else await reload(value);
+      first = false;
+      await shows('The catalog setting was rejected', value + ' to be rejected');
+      const main = lastRegions('sidebar').main;
+      assert.ok(main.includes('eurusSkills.catalogUrl'), value + ' names the setting');
+      assert.ok(main.includes('Still showing the catalog built into this extension.'), value);
+      assert.strictEqual((main.match(/data-act="select"/g) || []).length, 10, value);
+    }
+    assert.deepStrictEqual(seen.urls, [], 'nothing is fetched for a rejected value');
+  } finally {
+    https.get = realGet;
+  }
+});
+
+test('an empty setting means the default URL', { skip }, async () => {
+  const seen = { urls: [] };
+  fakeNetwork(seen);
+  try {
+    await openOutside('', null);
+    await shows('Showing the catalog built into this extension');
+    assert.deepStrictEqual(seen.urls, ['https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json']);
+  } finally {
+    https.get = realGet;
+    settings.catalogUrl = 'https://example.invalid/catalog.json';
+  }
+});
