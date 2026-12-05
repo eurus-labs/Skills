@@ -164,8 +164,9 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-# mkdocs documentation
-/site
+# The public catalog page lives in site/ (plan 31). This repository has no mkdocs, so the template's /site
+# ignore is gone; the Pages build writes _site, which only CI makes.
+/_site
 
 # mypy
 .mypy_cache/
