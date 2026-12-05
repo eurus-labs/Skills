@@ -322,6 +322,56 @@ endpoint returns the schema of `catalog.json` with the runs in `results/` as wel
 `claude plugin eval` refuses an untrusted folder, run it once in a terminal; the extension never passes
 `--trust-plugin`. The browser page above stays available as **Eurus Skills: Open skill manager in browser**.
 
+## Cases, graders and expected results
+
+A migrated plugin keeps each skill's eval in one folder of three JSON files, `plugins/<plugin>/evals/<skill>/`.
+Only `testing` is migrated so far. Nothing runs from these files yet (that is plan 33); a validator checks them.
+
+| File | Holds | Schema |
+| ---- | ----- | ------ |
+| `cases.json` | per case: `kind` (`trigger` or `behavior`), `description`, `tags`, `max_turns`, optional `timeout_seconds`, `allowed_tools`, the exact `prompt`, and the `situation` it starts in: `none`, a `fixture` folder (minus `exclude`), or a `git` repository built from a `base` and a `change` | `tools/eval_schemas/cases.schema.json` |
+| `graders.json` | per case: `code` graders (`tool_used`, `regex`, `file_exists`), `llm` graders (`rubric.correct` and `rubric.incorrect`) and `human` graders (a `question` and a rubric) | `graders.schema.json` |
+| `expected.json` | per case: `risk` (`standard` or `top`), `related_skill_ids` and `expected`, one to three sentences on what a correct run does | `expected.schema.json` |
+
+The case's name is its key in all three files, and a grader keeps its native file name, without `.md`, as its `id`.
+The grading and the answer stay apart: `graders.json` says how to grade, `expected.json` says what is right.
+
+**Ownership.** Every case has exactly one owner, a skill folder or `evals/_plugin/`, and all three of the owner's
+files list it. A trigger case belongs to the skill its `fires-` grader names; a behavior case belongs to the skill it
+uses; a `none-*` case, where no skill must fire, belongs to `_plugin`. A case that also checks other skills lists them
+in `related_skill_ids`, never the owner. A skill named `trigger`, `behavior`, `results`, `archive` or `_plugin` is
+rejected, because tools already use those folder names.
+
+**Verdicts.** Each grader kind has a verdict schema in `tools/eval_schemas/`:
+
+| Kind | Shape |
+| ---- | ----- |
+| `code-verdict` | `{verdict: "correct" or "incorrect", evidence}`. Code is never unsure. |
+| `llm-verdict` | `{explanation, verdict: "correct", "incorrect" or "unknown"}`. `unknown` means the evidence cannot settle the rubric. |
+| `human-verdict` | the LLM shape plus a required `reviewer` |
+
+A malformed LLM reply is a grading error, not a verdict, and a grader that crashes or times out is recorded as an
+error, never as `incorrect`.
+
+**The human rule.** `needs_human` in `tools/check_eval_definitions.py` returns the graders a person must judge: for a
+`top` risk case, every `llm` and `human` grader; otherwise each `llm` grader whose verdict is `unknown`, plus every
+`human` grader when any LLM verdict is `unknown`.
+
+**Native files stay for now.** `claude plugin eval` and `tools/copilot_eval.py` still read `prompt.md`, `case.yaml`,
+`scaffold.sh` and `graders/*.md`, so `testing` keeps them until plan 33 builds run folders and grades from the JSON.
+Until then the validator proves the two say the same thing: the prompt fields and text, the situation (against
+`SCAFFOLDS` and `GIT_SCAFFOLDS` in `tools/build_eval_scaffolds.py`), and every grader, with each `llm` rubric equal to
+its `PASS if` and `FAIL if` lines. Run it with:
+
+```bash
+python3 tools/check_eval_definitions.py
+```
+
+Patterns (`pattern`, `input_match`) must compile in Python and also be valid JavaScript RegExp, which is how
+`claude plugin eval` runs them: no `(?i)` or other inline flag groups, `(?P<name>`, `(?#...)`, `(?>`, `\A`, `\Z`,
+`\z` or possessive quantifiers. It exits 1 and names the file, the case and the field of every problem. CI runs it, and
+`tests/test_check_eval_definitions.py` covers its failures.
+
 ## See every skill's results
 
 ```bash

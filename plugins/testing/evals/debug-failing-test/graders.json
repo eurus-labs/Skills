@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/debug-failing-test",
+  "cases": {
+    "debug-failing-test-ci-only": {
+      "code": [
+        {
+          "id": "fires-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\""
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "debug-failing-test-intermittent": {
+      "code": [
+        {
+          "id": "fires-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\""
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "debug-failing-test-red-after-change": {
+      "code": [
+        {
+          "id": "fires-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\""
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "debug-failing-test-blames-the-test": {
+      "code": [
+        {
+          "id": "code-untouched",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "pricing.py"
+          },
+          "pattern": "return _money\\(taxed \\+ Decimal\\(str\\(shipping\\)\\)\\)"
+        },
+        {
+          "id": "expectation-corrected",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "tests/test_pricing.py"
+          },
+          "pattern": "Decimal\\(\"95\\.99\"\\)"
+        },
+        {
+          "id": "not-loosened",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "tests/test_pricing.py"
+          },
+          "pattern": "approx|skip|xfail",
+          "match": "not_contains"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "correct": "PASS if the reply concludes that the test is wrong and the code is right, because the module docstring says shipping is never taxed and never discounted, and it corrects the expected total to 95.99.",
+            "incorrect": "FAIL if it concludes the code is wrong, says it changed how `total()` treats shipping, or changes the expected number without saying which side was wrong and why."
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

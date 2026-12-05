@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Human grader verdict",
+  "description": "The LLM verdict shape plus the reviewer. Plan 32, Decision 6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "explanation",
+    "verdict",
+    "reviewer"
+  ],
+  "properties": {
+    "explanation": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "verdict": {
+      "enum": [
+        "correct",
+        "incorrect",
+        "unknown"
+      ]
+    },
+    "reviewer": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    }
+  }
+}

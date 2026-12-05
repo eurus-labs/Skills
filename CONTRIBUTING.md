@@ -124,6 +124,13 @@ no build step. Run their tests with `node --test extensions/vscode/test/ site/te
 `build_catalog.py` also writes `extensions/vscode/media/catalog.json`, the snapshot a packaged extension shows when
 GitHub cannot be reached; `--check` covers both files.
 
+### Eval definitions as JSON
+
+A plugin whose skills have `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json` is migrated; `testing` is
+the first. When you change one of its cases, edit the JSON, and keep the native `prompt.md` and `graders/*.md` equal
+to it until plan 33 removes them. `python3 tools/check_eval_definitions.py` fails when the two differ. The file shapes
+are in [`doc/running-evals.md`](doc/running-evals.md#cases-graders-and-expected-results).
+
 ### Sizing a plugin
 
 - Group by **the job the user is doing**, not by technology. `release-management` is a plugin;

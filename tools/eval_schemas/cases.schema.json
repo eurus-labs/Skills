@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Eval cases of one skill",
+  "description": "evals/<skill>/cases.json: the question, run settings and starting situation of each case. Plan 32, Decision 3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "skill_id",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "skill_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/(?:[a-z0-9-]+|_plugin)$"
+    },
+    "cases": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "description",
+        "tags",
+        "max_turns",
+        "allowed_tools",
+        "prompt",
+        "situation"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "trigger",
+            "behavior"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_turns": {
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "type": "integer"
+        },
+        "runs": {
+          "type": "integer"
+        },
+        "allowed_tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "situation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/situation_none"
+            },
+            {
+              "$ref": "#/$defs/situation_fixture"
+            },
+            {
+              "$ref": "#/$defs/situation_git"
+            }
+          ]
+        }
+      }
+    },
+    "situation_none": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "none"
+        }
+      }
+    },
+    "situation_fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "path",
+        "exclude"
+      ],
+      "properties": {
+        "type": {
+          "const": "fixture"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "situation_git": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "base",
+        "change",
+        "branch",
+        "messages"
+      ],
+      "properties": {
+        "type": {
+          "const": "git"
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1
+        },
+        "change": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
