@@ -330,6 +330,57 @@ class SchemaSubset(TreeTest):
         self.assertIn("prompt", run.stderr)
 
 
+class JavaScriptRegExp(TreeTest):
+    """`claude plugin eval` runs patterns as JavaScript RegExp, which accepts less than Python."""
+    A = EVALS + "/alpha/"
+    REJECTED = [
+        ("(?P<n>a)(?P=n)", "(?P<"), ("(?P<n>a)(?P=n)", "(?P="), ("(?i)abc", "(?i)"), ("(?ai:a)", "inline flag"),
+        ("(?i:a)b", "(?i:"), ("(?s)a", "(?s)"), ("(?-i:a)", "(?-i:"), ("a(?#note)b", "comment"), ("\\Aabc", "\\A"),
+        ("abc\\Z", "\\Z"), ("(?>a+)b", "atomic"), ("a*+b", "*+"), ("a++b", "++"),
+        ("a?+b", "?+"), ("a{1,2}+b", "}+"),
+    ]
+    ACCEPTED = ["a\\\\Zb", "\\\\A", "[\\w-]+:(?:x)?", "(?<=a)b(?!c)(?=d)(?<n>e)\\k<n>", "a\\++b", "a[+*]+", "a+?", "[(?i)]",
+                "\\\\\\\\Z"]
+
+    def pattern_errors(self, pattern):
+        self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"][0].update(input_match=pattern))
+        # the native twin must differ too, so only look at the pattern errors
+        return [e for e in self.run_check().errors if "input_match" in e and "JavaScript" in e]
+
+    def test_each_construct_is_rejected_with_file_case_field_and_construct(self):
+        for pattern, construct in self.REJECTED:
+            errors = self.pattern_errors(pattern)
+            self.assertTrue(errors, pattern)
+            self.assertTrue(any("alpha/graders.json" in e and "alpha-fires" in e and "code[0].input_match" in e
+                                and construct in e for e in errors), (pattern, errors))
+
+    def test_backslash_z_is_named_by_the_scanner(self):
+        # Python before 3.14 rejects \\z at compile time, so the scanner is checked directly.
+        self.assertEqual(cd.js_incompatible("abc\\z"), ["\\z"])
+
+    def test_regex_pattern_field_is_checked_too(self):
+        self.edit(EVALS + "/beta/graders.json", lambda d: d["cases"]["beta-fixture"]["code"][0].update(pattern="(?i)x"))
+        self.assertFails("beta/graders.json", "beta-fixture", "code[0].pattern", "JavaScript")
+
+    def test_valid_javascript_patterns_and_escaped_backslash_pass(self):
+        for pattern in self.ACCEPTED:
+            self.assertEqual(self.pattern_errors(pattern), [], pattern)
+            self.assertEqual(cd.js_incompatible(pattern), [], pattern)
+
+    def test_escaped_backslash_then_Z_is_not_backslash_Z(self):
+        self.assertEqual(cd.js_incompatible("a\\\\Zb"), [])
+        self.assertEqual(cd.js_incompatible("\\\\\\Z"), ["\\Z"])
+
+    def test_the_testing_graders_pass(self):
+        for folder in ("debug-failing-test", "review-tests", "write-tests", "_plugin"):
+            doc = load(REPO, "plugins/testing/evals/%s/graders.json" % folder)
+            for graders in doc["cases"].values():
+                for g in graders["code"]:
+                    for key in ("pattern", "input_match"):
+                        if key in g:
+                            self.assertEqual(cd.js_incompatible(g[key]), [], g["id"])
+
+
 class RealRepository(unittest.TestCase):
     def test_testing_plugin_is_migrated_and_every_other_plugin_is_not(self):
         report = cd.run()

@@ -367,7 +367,9 @@ its `PASS if` and `FAIL if` lines. Run it with:
 python3 tools/check_eval_definitions.py
 ```
 
-It exits 1 and names the file, the case and the field of every problem. CI runs it, and
+Patterns (`pattern`, `input_match`) must compile in Python and also be valid JavaScript RegExp, which is how
+`claude plugin eval` runs them: no `(?i)` or other inline flag groups, `(?P<name>`, `(?#...)`, `(?>`, `\A`, `\Z`,
+`\z` or possessive quantifiers. It exits 1 and names the file, the case and the field of every problem. CI runs it, and
 `tests/test_check_eval_definitions.py` covers its failures.
 
 ## See every skill's results

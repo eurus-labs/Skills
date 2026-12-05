@@ -404,6 +404,44 @@ def _check_numbers(case, rel, name, report):
             report.error(rel, name, key, "must be at least 1")
 
 
+_INLINE_FLAGS = re.compile(r"\?(?:[aiLmsux]+(?:-[imsx]*)?|-[imsx]+)[:)]")
+_ESCAPES = {"A": "\\A", "Z": "\\Z", "z": "\\z"}
+
+
+def js_incompatible(pattern):
+    """Constructs in a Python-valid `pattern` that JavaScript RegExp does not accept, in order of appearance.
+
+    The pattern is scanned token by token, so an escaped backslash followed by Z (a literal backslash, then Z)
+    is not taken for `\\Z`, and nothing inside a character class counts as syntax.
+    """
+    found, i, in_class = [], 0, False
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "\\":
+            if not in_class and pattern[i + 1:i + 2] in _ESCAPES:
+                found.append(_ESCAPES[pattern[i + 1]])
+            i += 2
+            continue
+        if in_class:
+            in_class = ch != "]"
+        elif ch == "[":
+            in_class = True
+        elif ch == "(" and pattern[i + 1:i + 2] == "?":
+            rest = pattern[i + 1:]
+            if rest.startswith("?P<") or rest.startswith("?P="):
+                found.append("a Python-form group (?P%s" % rest[2])
+            elif rest.startswith("?#"):
+                found.append("a comment (?#...)")
+            elif rest.startswith("?>"):
+                found.append("an atomic group (?>")
+            elif _INLINE_FLAGS.match(rest):
+                found.append("an inline flag group (%s)" % rest[:_INLINE_FLAGS.match(rest).end()])
+        elif ch in "*+?}" and pattern[i + 1:i + 2] == "+":
+            found.append("a possessive quantifier %s+" % ch)
+        i += 1
+    return found
+
+
 def _check_grader_extras(grader, rel, name, where, report):
     weight = grader.get("weight")
     if isinstance(weight, (int, float)) and not isinstance(weight, bool) and weight <= 0:
@@ -419,6 +457,11 @@ def _check_grader_extras(grader, rel, name, where, report):
                 re.compile(grader[key])
             except re.error as exc:
                 report.error(rel, name, "%s.%s" % (where, key), "is not a valid regular expression (%s)" % exc)
+                continue
+            # `claude plugin eval` runs these as JavaScript RegExp, which Python accepts more than.
+            for construct in js_incompatible(grader[key]):
+                report.error(rel, name, "%s.%s" % (where, key),
+                             "uses %s, which JavaScript RegExp does not accept" % construct)
 
 
 def _check_unique_ids(case, rel, name, report):
