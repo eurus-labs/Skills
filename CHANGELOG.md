@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Eval cases, graders and expected results as JSON, one folder per skill (`plugins/testing/evals/<skill>/`, and `_plugin/`
+  for cases no skill owns), with schemas in `tools/eval_schemas/`, the validator `tools/check_eval_definitions.py` (which
+  also proves the JSON equals the native `prompt.md` and `graders/*.md`, and holds the `needs_human` rule), and a CI step.
+  Only `testing` is migrated; nothing runs from the JSON yet. No plugin version changes.
 - A VS Code extension in `extensions/vscode/`: a store for every plugin (install, update, enable and uninstall for
   Copilot CLI and Claude Code, each through a terminal you confirm first), a page per plugin with its eval score,
   and, when this repository is open, the eval cases of each skill with Run, grading questions, Stop and
