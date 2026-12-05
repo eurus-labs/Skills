@@ -1,6 +1,6 @@
 # Plan 31 — a public web page for the catalog, on GitHub Pages
 
-Status: draft
+Status: approved
 Date: 2026-12-03
 Branch: `feat/site-public-catalog`
 Baseline: `origin/main` at `0a7becaec27aa3a69937820c5810b5b0cc9e0d73` (plans 28, 29 and 30 and the Python 3.13
