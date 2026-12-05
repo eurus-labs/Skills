@@ -3,7 +3,8 @@
 Status: draft
 Date: 2026-12-03
 Branch: `feat/site-public-catalog`
-Baseline: `origin/main` at `5b187049b3c0249b76b99513a106bb22fc460a8a` (plan 28 merged)
+Baseline: `origin/main` at `0a7becaec27aa3a69937820c5810b5b0cc9e0d73` (plans 28, 29 and 30 and the Python 3.13
+floor merged)
 Target: a new `site/`, a new `tools/build_site.py`, a new `.github/workflows/pages.yml`, browser loading for
 three extension modules (`theme.js`, `commands.js`, `catalog.js`); the extension's catalog when GitHub is
 blocked (a bundled snapshot and a catalog source that may be a local file); `tools/build_catalog.py`; CI and
@@ -116,7 +117,7 @@ into this plan, on 2026-12-03.
       - search;
       - the install commands per host;
       - the score text for trusted, untrusted and missing runs.
-    - `tools/test_build_site.py` checks:
+    - `tests/test_build_site.py` checks:
       - the exact file list `build_site.py` writes;
       - that `catalog.json` in the output is byte-identical to the root copy;
       - the refusal to write into a non-empty folder.
@@ -167,14 +168,15 @@ into this plan, on 2026-12-03.
 In:
 
 - New: `site/` (`index.html`, `site.css`, `model.js`, `app.js`, `test/`), `tools/build_site.py`,
-  `tools/test_build_site.py` and `.github/workflows/pages.yml`.
+  `tests/test_build_site.py` (beside the other Python tests, importing the tool from `tools/` as they do) and
+  `.github/workflows/pages.yml`.
 - The browser-loading guard in `extensions/vscode/src/theme.js`, `commands.js` and `catalog.js` (Decision 3).
 - The `validate.yml` step, and the docs in Decision 11.
 - The extension's catalog fallback and source setting (Decisions 12 and 13):
   - `extensions/vscode/src/extension.js` (`loadFromGithub`), `catalog.js` (local-file reading and the
     notice wording) and `package.json` (setting pattern and description);
   - the new `extensions/vscode/media/catalog.json`;
-  - `tools/build_catalog.py` and its test;
+  - `tools/build_catalog.py` and its test, `tests/test_build_catalog.py`;
   - the extension tests.
 
 Out:
@@ -215,13 +217,13 @@ Two deviations from the default, both needed by the page:
   build step.
 - A second workflow file, for Pages.
 
-`tools/build_site.py` and its test are stdlib-only Python 3.9+.
+`tools/build_site.py` and its test are stdlib-only Python 3.13+.
 
 ## Acceptance criteria
 
 - [ ] `python3 tools/build_site.py --out /tmp/site` writes exactly the files in Decision 4, and its
   `catalog.json` equals the root one byte for byte. Running it again into the same folder without `--force`
-  exits 1 and writes nothing. Checked by `python3 tools/test_build_site.py`.
+  exits 1 and writes nothing. Checked by `python3 tests/test_build_site.py`.
 - [ ] The three modules load in a `vm` context with no `module` or `require`, and expose the same functions
   as in Node. A browser-only change to a module would show up here. Checked by `node --test site/test/`.
 - [ ] Route, search, install-command and score-text cases pass. They include a hostile route
@@ -263,7 +265,7 @@ Two deviations from the default, both needed by the page:
   - `python3 tools/build_eval_scaffolds.py --check`
   - `python3 tools/archive_eval_results.py --check`
   - `python3 tools/build_catalog.py --check`
-  - `for t in tools/test_*.py; do python3 "$t" || break; done`
+  - `for t in tests/test_*.py; do python3 "$t" || break; done`
   - `node --test extensions/vscode/test/ site/test/` on Node 22, and on Node 18 through `npx --yes node@18`
   - `npx --yes @vscode/vsce@4.1.1 package --skip-license` in `extensions/vscode`, confirming the `.vsix` has
     the previous 12 files plus `media/catalog.json`; delete it afterwards.
@@ -276,7 +278,7 @@ Two deviations from the default, both needed by the page:
 | A plugin description carries markup | `textContent` only, a strict CSP, and the hostile-route test |
 | The deploy fails until Pages is enabled | Stated in the PR; the build job alone is the CI signal; the user enables Pages, then re-runs the workflow |
 | The page and the extension drift in look | Both read `EurusTheme.PALETTES`; the screenshots are compared with the extension's design in review |
-| Plans 29 and 30 also touch CI and `AGENTS.md` | Each rebases on the latest `main`; the conflicts are one-line edits |
+| Another branch merges first and touches CI, `AGENTS.md` or `CHANGELOG.md` | Rebase on the latest `main` before pushing; the conflicts are one-line edits |
 | The bundled snapshot is old and shows plugins that changed | The notice says the catalog is built in and may be behind; the extension prefers a newer cache; each release carries the catalog of its commit |
 | A local catalog path lets a user load a hostile file | The setting is `machine` scoped, so only the user can set it; the file goes through the same size limit and validation as a download, and the webviews render text only |
 | A user expects installs to work offline after choosing a local file | The notice says installing still needs GitHub; offline install is listed as Out |
