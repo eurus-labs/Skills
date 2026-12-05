@@ -1,4 +1,7 @@
 'use strict';
+// Also loads as a plain script in a browser (the public page): the file is one function, so its names stay
+// private, and with no `module` it sets one global, EurusTheme, instead of module.exports.
+(function () {
 // The three palettes, the high-contrast mapping, plugin marks and score colors. No `vscode` import, so
 // `node --test` loads it. Colors mean something or are not used: the accent marks the primary action; green,
 // amber and red are scores and states only; plugins have no color of their own.
@@ -101,4 +104,7 @@ function scoreRole(score) {
   return pct >= 90 ? 'ok' : pct >= 60 ? 'warn' : 'bad';
 }
 
-module.exports = { THEMES, DEFAULT_THEME, PALETTES, HIGH_CONTRAST, themeName, resolve, cssVariables, mark, percent, scoreRole };
+const api = { THEMES, DEFAULT_THEME, PALETTES, HIGH_CONTRAST, themeName, resolve, cssVariables, mark, percent, scoreRole };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else globalThis.EurusTheme = api;
+})();

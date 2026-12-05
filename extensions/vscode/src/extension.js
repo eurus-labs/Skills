@@ -159,32 +159,55 @@ async function loadFromCheckout() {
   }
 }
 
+// The catalog that ships inside the extension (media/catalog.json, the catalog of the commit it was packaged
+// from), or null when the file is missing or fails the checks every catalog passes.
+function readBundled() {
+  try {
+    const parsed = catalogs.parseCatalog(fs.readFileSync(path.join(__dirname, '..', 'media', 'catalog.json'), 'utf8'));
+    return parsed.ok ? { catalog: parsed.catalog, fetchedAt: null } : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// Outside a checkout: the configured source (an https:// URL, an absolute path or a file:// URI), and when it
+// fails, the cached copy of the last fetch or the bundled snapshot, whichever has the higher marketplace.version.
 async function loadFromGithub() {
-  const url = config().get('catalogUrl') || DEFAULT_CATALOG_URL;
-  const cache = readCache();
-  const useCache = (problem) => {
-    if (cache) {
-      adopt(cache.catalog, { kind: 'github', date: cache.fetchedAt });
-      S.problem = Object.assign({ date: cache.fetchedAt }, problem);
+  const source = catalogs.parseSource(config().get('catalogUrl'), DEFAULT_CATALOG_URL);
+  const showStored = (problem) => {
+    const picked = catalogs.pickFallback(readCache(), readBundled());
+    if (picked) {
+      const stored = picked.entry;
+      adopt(stored.catalog, picked.from === 'cache' ? { kind: 'github', date: stored.fetchedAt } : { kind: 'bundled', date: null });
+      S.problem = Object.assign({ from: picked.from, date: picked.from === 'cache' ? stored.fetchedAt : null }, problem);
     } else {
       S.catalog = null;
       S.problem = problem;
     }
   };
+  if (source.kind === 'rejected') {
+    showStored({ kind: 'rejected', message: source.message, source: 'setting' });
+    return;
+  }
+  const where = source.kind === 'file' ? 'file' : 'url';
   try {
-    const body = await catalogs.fetchCatalogText(url, https.get, 15000);
+    const body = source.kind === 'file' ? catalogs.readCatalogFile(source.path, fs) : await catalogs.fetchCatalogText(source.url, https.get, 15000);
     const parsed = catalogs.parseCatalog(body);
     if (!parsed.ok) {
-      useCache({ kind: 'rejected', message: parsed.error });
+      showStored({ kind: 'rejected', message: parsed.error, source: where });
       return;
     }
-    const fetchedAt = new Date().toISOString();
-    await context.globalState.update(CACHE_KEY, { text: body, fetchedAt });
-    adopt(parsed.catalog, { kind: 'github', date: fetchedAt });
+    if (source.kind === 'file') {
+      adopt(parsed.catalog, { kind: 'file', date: null });
+    } else {
+      const fetchedAt = new Date().toISOString();
+      await context.globalState.update(CACHE_KEY, { text: body, fetchedAt });
+      adopt(parsed.catalog, { kind: 'github', date: fetchedAt });
+    }
     S.problem = null;
   } catch (failure) {
     const message = failure && failure.message ? failure.message : 'unknown error';
-    useCache(failure && failure.kind === 'rejected' ? { kind: 'rejected', message } : { kind: 'offline', message });
+    showStored({ kind: failure && failure.kind === 'rejected' ? 'rejected' : 'offline', message, source: where });
   }
 }
 

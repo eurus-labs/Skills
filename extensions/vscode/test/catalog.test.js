@@ -122,6 +122,147 @@ test('a body past 1 MB is cut off and rejected', async () => {
   await assert.rejects(cat.fetchCatalogText('https://x.test/c.json', fakeGet(200, ['x'.repeat(cat.MAX_BYTES), 'y'])), (e) => e.kind === 'rejected' && /1 MB/.test(e.message));
 });
 
+// --- the catalog source: a URL, a file, and what is shown when it fails ---
+
+const DEFAULT_URL = 'https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json';
+
+test('an https:// URL, an absolute path and a file:// URI are sources; an empty value is the default', () => {
+  assert.deepStrictEqual(cat.parseSource('https://example.test/c.json', DEFAULT_URL), { kind: 'url', url: 'https://example.test/c.json' });
+  assert.deepStrictEqual(cat.parseSource('', DEFAULT_URL), { kind: 'url', url: DEFAULT_URL });
+  assert.deepStrictEqual(cat.parseSource('   ', DEFAULT_URL), { kind: 'url', url: DEFAULT_URL });
+  assert.deepStrictEqual(cat.parseSource(undefined, DEFAULT_URL), { kind: 'url', url: DEFAULT_URL });
+  if (process.platform !== 'win32') {
+    assert.deepStrictEqual(cat.parseSource('/home/me/catalog.json', DEFAULT_URL), { kind: 'file', path: '/home/me/catalog.json' });
+    assert.deepStrictEqual(cat.parseSource('file:///home/me/my%20catalog.json', DEFAULT_URL), { kind: 'file', path: '/home/me/my catalog.json' });
+  }
+});
+
+test('a relative path, a ~ path, http:// and any other scheme are rejected with a message that names the setting', () => {
+  for (const value of ['catalog.json', './catalog.json', '../catalog.json', '~/catalog.json', '~', 'http://example.test/c.json', 'ftp://example.test/c.json',
+    'javascript:alert(1)', 'data:application/json,{}', 'file://remote-host/share/c.json', 'file:relative.json']) {
+    const source = cat.parseSource(value, DEFAULT_URL);
+    assert.strictEqual(source.kind, 'rejected', value);
+    assert.match(source.message, /^eurusSkills\.catalogUrl /, value);
+    assert.ok(!/\.$/.test(source.message), 'the notice adds the period: ' + value);
+  }
+  assert.match(cat.parseSource('http://example.test/c.json', DEFAULT_URL).message, /https/);
+  assert.match(cat.parseSource('~/c.json', DEFAULT_URL).message, /~/);
+  assert.match(cat.parseSource('c.json', DEFAULT_URL).message, /relative/);
+});
+
+function fakeFs(options) {
+  const calls = { open: 0, read: [], close: 0 };
+  const content = options.content || Buffer.alloc(0);
+  return {
+    calls,
+    statSync: () => {
+      if (options.error) throw Object.assign(new Error(options.error), { code: 'ENOENT' });
+      return { isFile: () => options.isFile !== false, size: options.size === undefined ? content.length : options.size };
+    },
+    openSync: () => { calls.open += 1; return 7; },
+    readSync: (fd, buffer, offset, length, position) => {
+      calls.read.push(length);
+      return content.copy(buffer, offset, position, position + length);
+    },
+    closeSync: () => { calls.close += 1; }
+  };
+}
+
+test('a local catalog under 1 MB is read as text', () => {
+  const body = JSON.stringify(sample());
+  const fsApi = fakeFs({ content: Buffer.from(body) });
+  assert.strictEqual(cat.readCatalogFile('/x/c.json', fsApi), body);
+  assert.strictEqual(fsApi.calls.close, 1, 'the file is closed');
+});
+
+test('a missing or unreadable local catalog is offline', () => {
+  assert.throws(() => cat.readCatalogFile('/x/c.json', fakeFs({ error: 'ENOENT: no such file' })), (e) => e.kind === 'offline' && /ENOENT/.test(e.message));
+});
+
+test('a local catalog over 1 MB is rejected by its size, and nothing is read', () => {
+  const fsApi = fakeFs({ size: cat.MAX_BYTES + 1, content: Buffer.alloc(10) });
+  assert.throws(() => cat.readCatalogFile('/x/c.json', fsApi), (e) => e.kind === 'rejected' && /1 MB/.test(e.message));
+  assert.strictEqual(fsApi.calls.open, 0);
+  assert.deepStrictEqual(fsApi.calls.read, []);
+});
+
+test('a file that grows past 1 MB after the size check is cut off one byte past the limit', () => {
+  const fsApi = fakeFs({ size: 10, content: Buffer.alloc(cat.MAX_BYTES * 3, 0x20) });
+  assert.throws(() => cat.readCatalogFile('/x/c.json', fsApi), (e) => e.kind === 'rejected' && /1 MB/.test(e.message));
+  assert.deepStrictEqual(fsApi.calls.read, [cat.MAX_BYTES + 1], 'the read never asks for more than the limit plus one byte');
+  assert.strictEqual(fsApi.calls.close, 1);
+});
+
+test('a path that is not a regular file is rejected', () => {
+  assert.throws(() => cat.readCatalogFile('/x', fakeFs({ isFile: false })), (e) => e.kind === 'rejected');
+});
+
+test('a real file is read through the real fs, and invalid content is rejected by the same validation as a download', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'eurus-source-'));
+  try {
+    const good = path.join(dir, 'good.json');
+    fs.writeFileSync(good, JSON.stringify(sample()));
+    assert.strictEqual(cat.parseCatalog(cat.readCatalogFile(good, fs)).ok, true);
+    const bad = path.join(dir, 'bad.json');
+    fs.writeFileSync(bad, '{"schemaVersion": 2}');
+    assert.strictEqual(cat.parseCatalog(cat.readCatalogFile(bad, fs)).ok, false);
+    assert.throws(() => cat.readCatalogFile(path.join(dir, 'missing.json'), fs), (e) => e.kind === 'offline');
+    assert.throws(() => cat.readCatalogFile(dir, fs), (e) => e.kind === 'rejected');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function stored(version) {
+  const catalog = sample();
+  catalog.marketplace.version = version;
+  return { catalog, fetchedAt: '2026-11-26T10:00:00Z' };
+}
+
+test('with no cache and a failed fetch the bundled catalog is shown', () => {
+  assert.strictEqual(cat.pickFallback(null, stored('0.7.0')).from, 'bundled');
+  assert.strictEqual(cat.pickFallback(null, null), null);
+});
+
+test('a cache older than the bundled catalog loses to it; an equal or newer cache wins', () => {
+  assert.strictEqual(cat.pickFallback(stored('0.6.0'), stored('0.7.0')).from, 'bundled');
+  assert.strictEqual(cat.pickFallback(stored('0.7.0'), stored('0.7.0')).from, 'cache', 'a tie goes to the cache, because it was fetched');
+  assert.strictEqual(cat.pickFallback(stored('0.8.0'), stored('0.7.0')).from, 'cache');
+  assert.strictEqual(cat.pickFallback(stored('0.9.0'), stored('0.10.0')).from, 'bundled', 'versions compare as numbers');
+  assert.strictEqual(cat.pickFallback(stored('later'), stored('0.7.0')).from, 'cache', 'a version that cannot be compared keeps the cache');
+  assert.strictEqual(cat.pickFallback(stored('0.1.0'), null).from, 'cache');
+});
+
+test('the offline notice names the catalog it shows and says installing still needs GitHub', () => {
+  const bundled = cat.sidebarModel(state({ source: { kind: 'bundled', date: null }, problem: { kind: 'offline', message: 'x', from: 'bundled', date: null } })).notices[0];
+  assert.strictEqual(bundled.title, 'Showing the catalog built into this extension');
+  assert.match(bundled.body, /GitHub could not be reached\./);
+  assert.match(bundled.body, /Installing still needs access to GitHub\./);
+  assert.ok(!/Saved/.test(bundled.body));
+  assert.deepStrictEqual(bundled.buttons.map((b) => b.label), ['Try again']);
+  const earlier = cat.sidebarModel(state({ problem: { kind: 'offline', message: 'x', from: 'cache', date: '2026-11-26T00:00:00Z' } })).notices[0];
+  assert.strictEqual(earlier.title, 'Showing the catalog from an earlier visit');
+  assert.match(earlier.body, /Installing still needs access to GitHub\./);
+  const file = cat.sidebarModel(state({ problem: { kind: 'offline', message: 'x', from: 'bundled', source: 'file', date: null } })).notices[0];
+  assert.match(file.body, /The catalog file could not be read\./);
+  assert.deepStrictEqual(file.buttons.map((b) => b.label), ['Try again', 'Settings']);
+});
+
+test('a rejected source says which, and which catalog is still shown', () => {
+  const setting = cat.sidebarModel(state({ source: { kind: 'bundled', date: null },
+    problem: { kind: 'rejected', message: 'eurusSkills.catalogUrl must use https://, not http://', source: 'setting', from: 'bundled', date: null } })).notices[0];
+  assert.strictEqual(setting.title, 'The catalog setting was rejected');
+  assert.match(setting.body, /eurusSkills\.catalogUrl must use https:\/\/, not http:\/\/\. Still showing the catalog built into this extension\./);
+  const file = cat.sidebarModel(state({ problem: { kind: 'rejected', message: 'The catalog is over 1 MB', source: 'file', from: 'cache', date: '2026-11-26T00:00:00Z' } })).notices[0];
+  assert.strictEqual(file.title, 'The catalog file was rejected');
+  assert.match(file.body, /Still showing the catalog from 26 Nov\./);
+});
+
+test('the footer names the bundled and the local-file source', () => {
+  assert.strictEqual(cat.sidebarModel(state({ source: { kind: 'bundled', date: null } })).footer.source, 'Catalog built into this extension');
+  assert.strictEqual(cat.sidebarModel(state({ source: { kind: 'file', date: null } })).footer.source, 'Catalog from a local file');
+});
+
 // --- statuses, rows, order ---
 
 test('a row shows Get, Update, Enable or the score for not installed, older, disabled and up to date', () => {
@@ -271,7 +412,8 @@ test('the setup and failure notices say what happened and give one next step', (
   assert.match(missing.body, /Install Claude Code, then refresh\. The catalog and Copilot CLI keep working\./);
 
   const offline = cat.sidebarModel(state({ problem: { kind: 'offline', message: 'x', date: '2026-11-26T00:00:00Z' } })).notices[0];
-  assert.strictEqual(offline.title, 'Showing the catalog from 26 Nov');
+  assert.strictEqual(offline.title, 'Showing the catalog from an earlier visit');
+  assert.match(offline.body, /Saved 26 Nov\./);
   assert.match(offline.body, /GitHub could not be reached\. Install state is live; versions may be behind\./);
   assert.strictEqual(offline.buttons[0].label, 'Try again');
 

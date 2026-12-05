@@ -20,6 +20,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   successful archive.
 - `GET /api/catalog` in `tools/skill_manager.py`: the same schema, built from `results/` and `archive/`. No plugin
   version changes.
+- A public catalog page in `site/`, published to GitHub Pages by `.github/workflows/pages.yml` and assembled by
+  `tools/build_site.py`: plugins, skills, eval scores per host, search, and the install commands, in the extension's
+  Stone, Charcoal and Black themes. It runs the extension's own `theme.js`, `commands.js` and `catalog.js`, which now
+  also load in a browser. Pages must be enabled once under Settings, Pages, Source: GitHub Actions.
+- The VS Code extension shows a catalog when GitHub is blocked: `build_catalog.py` also writes
+  `extensions/vscode/media/catalog.json` into the `.vsix`, and the extension shows the cached copy or that snapshot,
+  whichever has the higher `marketplace.version`. `eurusSkills.catalogUrl` also takes an absolute file path or a
+  `file://` URI, read under the same 1 MB limit and validation as a download.
 
 ### Changed
 

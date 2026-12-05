@@ -41,9 +41,21 @@ The data is one schema, `catalog.json`, with `schemaVersion: 1`.
 - **The open folder is this repository** (it holds `tools/skill_manager.py` and a marketplace named `eurus-labs`).
   The extension reads that folder's `catalog.json`. Once the engine is running, it reads `GET /api/catalog` from the
   engine instead, which also counts a run finished a moment ago.
-- **Any other folder.** The extension fetches
-  `https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json`. This is the one network call it makes. The
-  last good copy is kept and shown with its date when you are offline.
+- **Any other folder.** The extension reads the catalog from the source in `eurusSkills.catalogUrl`, by default
+  `https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json`. That fetch is the one network call it
+  makes. Each good download is kept as a cached copy.
+- **When GitHub cannot be reached,** the store still shows a catalog: the cached copy of the last good download, or
+  the catalog built into the extension (`media/catalog.json`, the catalog of the commit the `.vsix` was packaged
+  from), whichever has the higher `marketplace.version`. On a tie it uses the cached copy, because it was
+  fetched. A notice says which one you are seeing ("Showing the catalog from an earlier visit" or "Showing the
+  catalog built into this extension"), that versions may be behind, and that installing still needs access to
+  GitHub, because the install commands add `eurus-labs/Skills` as the marketplace. **Try again** fetches again.
+- **A local catalog.** Point `eurusSkills.catalogUrl` at a file instead: an absolute path such as
+  `/home/me/catalog.json` or `C:\catalogs\catalog.json`, or a `file://` URI such as
+  `file:///home/me/catalog.json`. A file goes through the same checks as a download: at most 1 MB, `schemaVersion`
+  1, safe names. A missing or unreadable file gives the offline notice; a file that is too big or invalid gives the
+  rejected notice. A relative path, a `~` path, `http://` and any other scheme are rejected with a notice that
+  names the setting. A local catalog makes no network call and does not change the cached copy.
 - **A catalog is rejected before anything is drawn** when it is over 1 MB, has a `schemaVersion` other than 1, or has
   a plugin, case or host name that is not lowercase letters, digits and hyphens. The extension then keeps showing the
   last good catalog and says why.
@@ -53,7 +65,7 @@ The data is one schema, `catalog.json`, with `schemaVersion: 1`.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `eurusSkills.theme` | `stone` | The palette: `stone`, `charcoal` or `black`. Ignored in a high-contrast VS Code theme. |
-| `eurusSkills.catalogUrl` | the GitHub raw URL above | Where to fetch the catalog outside a checkout. Must be `https://`. Machine scope, so a workspace cannot change it. |
+| `eurusSkills.catalogUrl` | the GitHub raw URL above | Where the catalog comes from outside a checkout: an `https://` URL, an absolute file path or a `file://` URI. Empty means the default. Machine scope, so a workspace cannot change it. |
 | `eurusSkills.confirmInstalls` | `true` | Ask before install, update and enable. The **Don't ask again** box sets it to `false`. Uninstall always asks. |
 | `eurusSkills.python` | `python3` | The Python 3.13 or later that runs `tools/skill_manager.py`. Machine scope, because it is run as a program. |
 | `eurusSkills.evalMaxCostUsd` | `2` | The cost ceiling for a Claude Code eval run. Over 0 and at most 50, as the engine requires. |
@@ -89,7 +101,9 @@ cd extensions/vscode
 npx --yes @vscode/vsce@4.1.1 package --skip-license --out /tmp/eurus-skills.vsix
 ```
 
-The `.vsix` is git-ignored. Attach it to a GitHub Release.
+The `.vsix` is git-ignored. Attach it to a GitHub Release. It carries `media/catalog.json`, the snapshot that
+`python3 tools/build_catalog.py` writes beside the root `catalog.json`; both are committed, so a `.vsix` holds the
+catalog of its commit.
 
 ## Test it
 
@@ -103,13 +117,17 @@ modules in `src/` without VS Code, and drive `src/extension.js` against a fake `
 
 | Module | What it holds |
 | --- | --- |
-| `src/catalog.js` | Validation, rows, filters, order, statuses, the split button, and the view models |
+| `src/catalog.js` | Validation, the catalog source and its fallback, rows, filters, order, statuses, the split button, and the view models |
 | `src/commands.js` | Install arguments and their validation, and how install state is read |
 | `src/engine.js` | The URL line, token masking, and the API client over `http`; starting the engine |
 | `src/evalview.js` | A job snapshot to the tray, transcript paths, and the run dialog |
 | `src/theme.js` | Palettes, the high-contrast mapping, plugin marks and score colors |
 | `src/html.js` | Escaping, and the two webviews with their Content-Security-Policy |
 | `src/extension.js` | The only file that imports `vscode` |
+
+`theme.js`, `commands.js` and `catalog.js` also load as plain scripts in a browser, where each sets one global
+(`EurusTheme`, `EurusCommands`, `EurusCatalog`) instead of `module.exports`. The public catalog page in `site/` uses
+them, and `site/test/` checks that both paths expose the same functions.
 
 ## Check it by hand
 

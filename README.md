@@ -3,6 +3,12 @@
 [Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) for GitHub Copilot,
 grouped into installable **plugins**. They also work in Claude Code and any other skills-compatible agent.
 
+## Browse online
+
+No checkout needed: **[eurus-labs.github.io/Skills](https://eurus-labs.github.io/Skills/)** lists every plugin with
+its skills, its eval scores on Copilot CLI and Claude Code, and the exact commands that install it. It reads the same
+[`catalog.json`](catalog.json) as the VS Code extension.
+
 ## Quick start
 
 ### Skill Manager
@@ -86,7 +92,8 @@ in a sidebar, a page per plugin with its eval score, and install, update, enable
 Claude Code, each through a terminal you confirm first. Contributors who open this repository also get the eval
 cases on the same page and can run them. It is not on the VS Code Marketplace: package it as described in its
 [README](extensions/vscode/README.md) and install the `.vsix`. It reads [`catalog.json`](catalog.json), which
-`python3 tools/build_catalog.py` builds from the plugins and their archived eval runs.
+`python3 tools/build_catalog.py` builds from the plugins and their archived eval runs. Outside this repository it
+falls back to a catalog built into the `.vsix` when GitHub cannot be reached, and its catalog source can be a local file.
 
 ## Safety
 

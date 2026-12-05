@@ -44,7 +44,12 @@ test('it declares the sidebar container, the view, and the five settings', () =>
   assert.ok(settings['eurusSkills.evalMaxCostUsd'].minimum > 0);
   assert.strictEqual(settings['eurusSkills.confirmInstalls'].default, true);
   assert.match(settings['eurusSkills.catalogUrl'].default, /^https:\/\//);
-  assert.strictEqual(settings['eurusSkills.catalogUrl'].pattern, '^https://');
+  const pattern = new RegExp(settings['eurusSkills.catalogUrl'].pattern);
+  ['', 'https://example.test/catalog.json', '/home/me/catalog.json', 'C:\\catalog.json', 'file:///home/me/catalog.json']
+    .forEach((value) => assert.ok(pattern.test(value), value));
+  ['catalog.json', '~/catalog.json', 'http://example.test/catalog.json', 'ftp://example.test/catalog.json']
+    .forEach((value) => assert.ok(!pattern.test(value), value));
+  assert.strictEqual(settings['eurusSkills.catalogUrl'].scope, 'machine');
 });
 
 test('the packaged files exclude the tests', () => {
@@ -60,7 +65,7 @@ test('only src/extension.js imports vscode', () => {
 });
 
 test('the source uses only modules Node 18 has, and nothing from the network but the catalog fetch', () => {
-  const allowed = new Set(['vscode', 'fs', 'path', 'http', 'https', 'child_process', 'crypto', './catalog', './commands', './engine', './evalview', './html', './theme']);
+  const allowed = new Set(['vscode', 'fs', 'path', 'http', 'https', 'url', 'child_process', 'crypto', './catalog', './commands', './engine', './evalview', './html', './theme']);
   for (const file of walk(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js'))) {
     const text = fs.readFileSync(file, 'utf8');
     for (const match of text.matchAll(/require\(['"]([^'"]+)['"]\)/g)) assert.ok(allowed.has(match[1]), file + ' requires ' + match[1]);
