@@ -118,8 +118,11 @@ check, so CI catches a forgotten rebuild. Never hand-edit it.
 `tools/featured.json` (`plugin`, `note`, `text`) names the plugin the store's featured card shows; a plugin that
 is not in the marketplace fails the build.
 
-`extensions/vscode/` is the only JavaScript in the repository: CommonJS, no dependency, no build step. Run its tests
-with `node --test extensions/vscode/test/` (Node 18 or later; CI runs 18 and 22). Its README says how to package it.
+`extensions/vscode/` and `site/` (the public catalog page) are the only JavaScript in the repository: no dependency,
+no build step. Run their tests with `node --test extensions/vscode/test/ site/test/` (Node 18 or later; CI runs 18 and
+22). The extension's README says how to package it; `python3 tools/build_site.py --out <dir>` assembles the page.
+`build_catalog.py` also writes `extensions/vscode/media/catalog.json`, the snapshot a packaged extension shows when
+GitHub cannot be reached; `--check` covers both files.
 
 ### Sizing a plugin
 
