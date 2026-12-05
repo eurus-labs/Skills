@@ -3,7 +3,8 @@
 Status: draft
 Date: 2026-12-03
 Branch: `feat/evals-expected-results`
-Baseline: `origin/main` at `5b187049b3c0249b76b99513a106bb22fc460a8a`
+Baseline: `origin/main` at `9f30ac74985cd65737f1dd270d6bb25eb93039ae` (plans 28 to 31 and the Python 3.13 floor
+merged)
 Target: new `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json`, only for the `testing` plugin in
 this plan; JSON schemas under `tools/eval_schemas/`; a validator `tools/check_eval_definitions.py` with its test;
 CI; and the eval docs
@@ -201,8 +202,8 @@ The user decided, on 2026-12-03:
     - No human graders are added.
 11. **CI and docs.**
     - `validate.yml` runs `python3 tools/check_eval_definitions.py`.
-    - Its test, `test_check_eval_definitions.py`, follows the test layout `main` has at the start (`tests/` if
-      plan 30 has merged).
+    - Its test is `tests/test_check_eval_definitions.py`, beside the other Python tests, importing the tool from
+      `tools/` as they do.
     - **`doc/running-evals.md`** gets a section, "Cases, graders and expected results". It covers the three
       file shapes, the verdict schemas, ownership and the human rule, and notes that `testing` keeps its
       native files until plan 33.
@@ -247,7 +248,7 @@ Out:
 
 ## Tech stack and constraints
 
-Default: stdlib-only Python 3.9+.
+Default: stdlib-only Python 3.13+.
 
 ## Acceptance criteria
 
@@ -291,8 +292,8 @@ Default: stdlib-only Python 3.9+.
   - `python3 tools/build_eval_scaffolds.py --check`
   - `python3 tools/archive_eval_results.py --check`
   - `python3 tools/build_catalog.py --check`
-  - every Python test program, under `tools/` or `tests/`, whichever `main` uses at the start
-  - `node --test extensions/vscode/test/`
+  - `for t in tests/test_*.py; do python3 "$t" || break; done`
+  - `node --test extensions/vscode/test/ site/test/`
 
 ## Risks
 
@@ -302,7 +303,7 @@ Default: stdlib-only Python 3.9+.
 | The schemas miss a native field, so plan 33 runs or grades differently | The schemas cover the full field inventory in the Baseline, and the equality check fails on any field the JSON lacks |
 | Replacing Claude's grading costs money and needs an API key for the LLM judge | That belongs to plan 33. This plan adds no runtime and no network call |
 | A `_plugin` file is mistaken for a skill's | The `_plugin` name is reserved; a skill folder named `_plugin` is rejected |
-| Plans 29, 30 and 31 also touch CI and docs | Rebase on the latest `main`; the conflicts are small |
+| Another branch merges first and touches CI, docs or `CHANGELOG.md` | Rebase on the latest `main` before pushing; the conflicts are small |
 
 ## Open questions
 
