@@ -1,9 +1,12 @@
 'use strict';
+// Also loads as a plain script in a browser (the public page): the file is one function, so its names stay
+// private, and with no `module` it sets one global, EurusCatalog, instead of module.exports.
+(function () {
 // The catalog: validation before anything is drawn, the rows and filters of the sidebar, the status of a
 // plugin in each host, the split button, and the view models of both webviews. No `vscode` import.
 
-const { mark, percent, scoreRole } = require('./theme');
-const { NAME, VERB, EXE, display, build } = require('./commands');
+const { mark, percent, scoreRole } = typeof require === 'function' ? require('./theme') : EurusTheme;
+const { NAME, VERB, EXE, display, build } = typeof require === 'function' ? require('./commands') : EurusCommands;
 
 const MAX_BYTES = 1024 * 1024;
 const LOW_CONFIDENCE = 3;
@@ -471,6 +474,9 @@ function pluginModel(state) {
   };
 }
 
-module.exports = { MAX_BYTES, LOW_CONFIDENCE, KIND_LABEL, HELP_TEXT, validateCatalog, parseCatalog, fetchCatalogText, day, compareVersions,
+const api = { MAX_BYTES, LOW_CONFIDENCE, KIND_LABEL, HELP_TEXT, validateCatalog, parseCatalog, fetchCatalogText, day, compareVersions,
   hostInfo, pluginStatus, summary, rowFor, matches, listRows, splitAction, sourceLine, notices, sidebarModel, caseResult,
   pluginModel, caseCounts, hostLabel, plural };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else globalThis.EurusCatalog = api;
+})();

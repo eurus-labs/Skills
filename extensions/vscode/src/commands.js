@@ -1,4 +1,7 @@
 'use strict';
+// Also loads as a plain script in a browser (the public page): the file is one function, so its names stay
+// private, and with no `module` it sets one global, EurusCommands, instead of module.exports.
+(function () {
 // Install commands and their validation, and how the hosts' install state is read. No `vscode` import.
 // The argument lists mirror tools/skill_manager.py plugin_command; test/commands.json pins both.
 
@@ -114,5 +117,8 @@ async function readInstalled(host, run) {
   return Object.assign({ state: parsed.marketplace ? 'ready' : 'no-marketplace', error: null }, parsed);
 }
 
-module.exports = { NAME, MARKETPLACE, GITHUB_SOURCE, EXE, ACTIONS, PLUGIN_ACTIONS, VERB, LIST_TIMEOUT_MS,
+const api = { NAME, MARKETPLACE, GITHUB_SOURCE, EXE, ACTIONS, PLUGIN_ACTIONS, VERB, LIST_TIMEOUT_MS,
   build, display, validate, parseInstalled, readInstalled };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else globalThis.EurusCommands = api;
+})();
