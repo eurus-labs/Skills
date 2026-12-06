@@ -76,6 +76,9 @@ jobs:
       - name: No drift between shared/ and its materialized copies
         run: python3 tools/materialize.py --check
 
+      - name: Eval definitions are valid and equal their native files
+        run: python3 tools/check_eval_definitions.py
+
       - name: Detection script runs and is scoped
         run: |
           # Bare invocation against a fixture must succeed; confidence must not

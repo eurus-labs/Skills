@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/_plugin",
+  "cases": {
+    "none-compile-error": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/review-tests",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes no skill of the testing plugin, because the build fails with a compile error and no test is involved."
+    },
+    "none-implement-feature": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/review-tests",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes no skill of the testing plugin, because the request is to implement a feature, not to write, review or debug tests."
+    },
+    "none-measure-coverage": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/review-tests",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes no skill of the testing plugin, because the request is only to run the coverage tool and report the percentage."
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/write-tests",
+  "cases": {
+    "write-tests-low-coverage": {
+      "kind": "trigger",
+      "description": "should fire write-tests and no sibling",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Coverage on parser.py is really low. Add unit tests for the edge cases and error paths.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "write-tests-no-tests-yet": {
+      "kind": "trigger",
+      "description": "should fire write-tests and no sibling",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "This module has no tests at all. Can you write a test suite for it?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "write-tests-which-cases": {
+      "kind": "trigger",
+      "description": "should fire write-tests and no sibling",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Before I ship this function, which cases should it be tested for? Write those tests.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "write-tests-reports-contract-bugs": {
+      "kind": "behavior",
+      "description": "fixtures/01 — the docstrings are the specification and the code breaks it in four places",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 900,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Write tests for inventory.py.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/01-buggy-code-no-tests",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}
