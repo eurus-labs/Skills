@@ -176,6 +176,31 @@ class Refusals(Base):
         self.assertFalse(os.path.exists(os.path.join(self.repo, "plugins", "docs", "evals", "archive")),
                          "nothing is written")
 
+    def pending_doc(self, waiting=("verdict",)):
+        doc = sample(self.repo)
+        doc["runner"] = "run_eval"
+        doc["cases"][0]["arms"]["with"][0].update(run=2, pendingReview=list(waiting))
+        return doc
+
+    def test_a_run_waiting_for_a_person_is_refused_and_named(self):
+        folder = self.make_run(doc=self.pending_doc(("verdict", "ask")))
+        code, out = self.run_tool(folder)
+        self.assert_refused(code, out, STAMP, "pending review", "c, with arm, run 2: verdict, ask",
+                            "Review screen", "nothing written")
+
+    def test_one_pending_run_stops_the_whole_batch(self):
+        pending = self.make_run(stamp="2026-11-20T03-09-34-000Z", doc=self.pending_doc())
+        clean = self.make_run(stamp="2026-11-20T03-09-35-000Z")
+        code, out = self.run_tool(os.path.dirname(pending))
+        self.assert_refused(code, out, "2026-11-20T03-09-34-000Z", "pending review")
+        self.assertTrue(os.path.isdir(clean))
+
+    def test_a_run_whose_review_is_decided_is_archived(self):
+        folder = self.make_run(doc=self.pending_doc(()))
+        code, out = self.run_tool(folder)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(os.path.isfile(self.archived()))
+
     def test_each_secret_pattern_is_refused_by_name_and_never_printed(self):
         secrets = {
             "sk-ant-": "sk-ant-api03-ZZZZsecretvalue",
@@ -350,6 +375,18 @@ class Check(Base):
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
         self.assertIn("clean", out)
+
+    def test_an_archived_run_that_still_waits_for_a_person_fails(self):
+        self.make_run(doc=sample(self.repo, runner="run_eval"))
+        self.run_tool(self.src)
+        path = self.archived()
+        doc = json.loads(slurp(path))
+        doc["cases"][0]["arms"]["with"][0]["pendingReview"] = ["verdict"]
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("plugins/docs/evals/archive/%s/aggregate-result.json: pending review" % STAMP, out)
 
     def test_a_planted_path_fails_and_names_the_file(self):
         self.make_run()

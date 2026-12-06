@@ -10,7 +10,9 @@
   its part below the repository root. `tracePath` becomes null, because the trace is not archived;
 - a file that still matches a secret pattern, is over 5 MB, or belongs to an unknown plugin is refused.
 
-Transcripts (`*.jsonl`, `*.md`) are never copied.
+Transcripts (`*.jsonl`, `*.md`) are never copied. A `tools/run_eval.py` run that still has graders waiting for a
+person (`pendingReview`) is refused, naming the run: the evidence a person needs lives in the transcripts and the
+evidence files, which the archive does not keep, so decide them on the Review screen first.
 
     python3 tools/archive_eval_results.py <source>...      # archive runs
     python3 tools/archive_eval_results.py --replace <src>  # overwrite an archived run whose content differs
@@ -201,6 +203,22 @@ def plugin_for(folder, doc):
     return first if isinstance(first, str) else (first or {}).get("name")
 
 
+def pending_review(doc):
+    """['<case>, <arm> arm, run <n>: <graders>'] for every run of a run_eval result with graders still waiting for
+    a person. Empty for a result that has none, and for any other kind of result."""
+    found = []
+    for case in doc.get("cases") or []:
+        if not isinstance(case, dict):
+            continue
+        for arm, runs in (case.get("arms") or {}).items():
+            for run in runs if isinstance(runs, list) else ():
+                waiting = run.get("pendingReview") if isinstance(run, dict) else None
+                if isinstance(waiting, list) and waiting:
+                    found.append("%s, %s arm, run %s: %s" % (case.get("name"), arm, run.get("run", "?"),
+                                                              ", ".join(str(w) for w in waiting)))
+    return found
+
+
 def prepare(folder, repo, email):
     """Plan one run: ({file: new text}, notes) or (None, [refusal lines]). Nothing is written."""
     stamp = os.path.basename(folder)
@@ -217,6 +235,11 @@ def prepare(folder, repo, email):
         return None, ["refused %s/aggregate-result.json: not valid JSON (%s)" % (label, exc.__class__.__name__)]
     if not isinstance(doc, dict) or "cases" not in doc:
         return None, ["refused %s/aggregate-result.json: not a claude plugin eval result" % label]
+    waiting = pending_review(doc)
+    if waiting:
+        return None, ["refused %s: pending review, %d run(s) have graders no person has decided yet (%s); decide them "
+                      "on the Review screen of tools/skill_manager.py first, because the archive keeps no transcripts "
+                      "or evidence" % (label, len(waiting), "; ".join(waiting[:3]) + ("; ..." if len(waiting) > 3 else ""))]
     plugin = plugin_for(folder, doc)
     if not isinstance(plugin, str) or not plugin:
         return None, ["refused %s: cannot tell which plugin it ran under" % label]
@@ -366,6 +389,13 @@ def check(repo=REPO, email=None, out=print):
             offenders.append("%s: absolute local path" % rel)
         for hit in dict.fromkeys(h for form in forms for h in secret_hits(form, email)):
             offenders.append("%s: secret pattern '%s'" % (rel, hit))
+        if os.path.basename(path) == "aggregate-result.json":
+            try:
+                waiting = pending_review(json.loads(text))
+            except ValueError:
+                waiting = []
+            if waiting:
+                offenders.append("%s: pending review (%s)" % (rel, "; ".join(waiting[:3])))
     for line in offenders:
         out("offender " + line)
     out("checked %d archived file(s): %s" % (len(files), "%d offender(s)" % len(offenders) if offenders else "clean"))
