@@ -218,6 +218,58 @@ class Results(unittest.TestCase):
         self.assertEqual(board.load_results([bad]), {})
 
 
+def graded_run(pending=(), errors=(), done_unknown=False, runner="run_eval", without_error=None):
+    graders = [{"id": "g", "kind": "code", "verdict": {"verdict": "correct", "evidence": "e"}, "error": None, "review": None}]
+    if done_unknown:
+        graders.append({"id": "v", "kind": "llm", "verdict": None, "error": None,
+                        "review": {"status": "done", "human": {"verdict": "unknown", "explanation": "?", "reviewer": "p"}}})
+    for e in errors:
+        graders.append({"id": "bad", "kind": "llm", "verdict": None, "error": e, "review": None})
+    run = {"run": 1, "score": 1.0, "error": None, "graders": graders, "pendingReview": list(pending)}
+    doc = {"schemaVersion": 1, "runner": runner, "partial": False, "partialReason": None,
+           "cases": [{"name": "c", "aggregates": {"score": 1.0},
+                      "arms": {"with": [run], "without": [{"run": 1, "score": 0.5, "error": without_error, "graders": [],
+                                                           "pendingReview": []}]}}]}
+    return doc
+
+
+class PendingReview(unittest.TestCase):
+    def load(self, doc):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        folder = os.path.join(tmp, "plugins", "demo", "evals", "results", "claude-2026-12-06T10-00-00Z")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "aggregate-result.json"), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        return board.load_results(board.result_files(tmp))["demo/c"][0]
+
+    def test_a_run_waiting_for_a_person_is_counted_and_never_trusted(self):
+        run = self.load(graded_run(pending=("v", "w")))
+        self.assertEqual(run["pending"], 2)
+        self.assertEqual(run["score"], 1.0)
+        self.assertFalse(board.trusted(run))
+        self.assertTrue(board.trusted(dict(run, pending=0)))
+        self.assertEqual(self.load(graded_run())["pending"], 0)
+        self.assertTrue(board.trusted(self.load(graded_run())))
+
+    def test_a_run_without_the_field_is_as_trusted_as_before(self):
+        run = {"score": 0.5, "partial": False, "errors": [], "skippedPaid": False}
+        self.assertTrue(board.trusted(run))
+
+    def test_a_grader_error_and_a_persons_unknown_make_the_run_untrusted(self):
+        errors = self.load(graded_run(errors=("the judge timed out",)))["errors"]
+        self.assertEqual(errors, ["grader bad: the judge timed out"])
+        self.assertFalse(board.trusted(self.load(graded_run(errors=("boom",)))))
+        run = self.load(graded_run(done_unknown=True))
+        self.assertEqual(run["errors"], ["grader v: a person answered unknown"])
+        self.assertFalse(board.trusted(run))
+
+    def test_the_without_arm_counts_for_a_run_eval_result_only(self):
+        self.assertFalse(board.trusted(self.load(graded_run(without_error="the without arm loaded the plugin"))))
+        self.assertTrue(board.trusted(self.load(graded_run(runner=None, without_error="x"))),
+                        "`claude plugin eval` results keep counting the with arm only")
+
+
 class Page(unittest.TestCase):
     def test_page_embeds_the_data_safely_and_has_both_languages(self):
         plugins = [{"name": "p", "skills": [["s", "Does </script> things."]],
@@ -234,8 +286,8 @@ class Page(unittest.TestCase):
 
     def test_skills_and_their_cases_share_one_evals_tab(self):
         page = board.board([], {})
-        self.assertEqual(sorted(set(__import__("re").findall(r'data-tab="([a-z]+)"', page))), ["evals", "install"])
-        self.assertEqual(sorted(set(__import__("re").findall(r'data-view="([a-z]+)"', page))), ["evals", "install", "run"])
+        self.assertEqual(sorted(set(__import__("re").findall(r'data-tab="([a-z]+)"', page))), ["evals", "install", "review"])
+        self.assertEqual(sorted(set(__import__("re").findall(r'data-view="([a-z]+)"', page))), ["evals", "install", "review", "run"])
         self.assertIn("data-expand=", page, "a skill row opens to its cases")
         self.assertIn('runFormFor(keyOf(c), c.name, t("runCase"))', page, "the case panel has the case's run form")
         self.assertIn('t("runAllOf")', page, "and the skill can run all its cases")
@@ -423,6 +475,115 @@ class LiveResults(unittest.TestCase):
         self.assertEqual(got["viewAfterFailure"], "evals", "a failed poll never opens the Run view")
         self.assertEqual(got["sigAfterFailure"], "s3")
         self.assertFalse(got["busyAfterFailure"], "a failed poll is retried on the next tick")
+
+
+REVIEW_HARNESS = """
+const els = {};
+const mk = () => ({innerHTML:"", textContent:"", hidden:false, style:{}, dataset:{}, scrollTop:0, setAttribute(){}, addEventListener(){},
+  closest(){return null}, querySelector(){return null}, querySelectorAll(){return []}});
+global.CSS = {escape: s => s};
+global.FormData = class { constructor(el){ this.f = el.fields; } get(k){ return this.f[k]; } entries(){ return Object.entries(this.f); } };
+global.document = {getElementById: id => els[id] || (els[id] = mk()), querySelectorAll: () => [], querySelector: () => null,
+  addEventListener(t, f){ global["on_" + t] = f; }, documentElement:{dataset:{}}, activeElement:null, visibilityState:"hidden"};
+global.window = {scrollTo(){}, matchMedia: () => ({matches:false})};
+const store = {};
+global.localStorage = {getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }};
+const posts = [];
+let failWith = null;
+global.fetch = async (url, opts) => {
+  if (opts && opts.method === "POST") posts.push([url, JSON.parse(opts.body)]);
+  if (failWith && opts && opts.method === "POST") return {ok: false, statusText: "x", json: async () => ({error: failWith})};
+  const body = url === "/api/reviews" ? {reviews: []} : url === "/api/state" ? {plugins: [], results: {}, hosts: []} : {};
+  return {ok: true, json: async () => body};
+};
+const ROW = {plugin:"testing", stamp:"claude-2026-12-06T10-00-00Z", case:"debug-failing-test-blames-the-test", arm:"with", run:1,
+  grader:"verdict", kind:"llm", host:"claude", rubric:{correct:"PASS if the test is wrong.", incorrect:"FAIL if the code is wrong."},
+  question:null, expected:"Blames the test.", judge:{verdict:"unknown", explanation:"cannot tell from the reply"},
+  prompt:"PROMPT TEXT", reply:"REPLY <b>TEXT</b>", toolCalls:[{tool:"Skill", input:"SKILL-INPUT"}], diff:"DIFF TEXT",
+  transcript:"plugins/testing/evals/results/claude-2026-12-06T10-00-00Z/c-with-1.jsonl", hints:[], focus:null, notes:[]};
+"""
+REVIEW_CHECKS = """
+;(async () => {
+  const out = {};
+  clearTimeout(LIVE.timer);
+  REVIEWS = [ROW, Object.assign({}, ROW, {grader: "fires", kind: "code", judge: null, rubric: null, question: "Did Copilot use the skill `x`?", host: "copilot", hints: ["line one"]})];
+  state.view = "review"; reviewTab(); renderReview();
+  out.tabEn = els["tab-review"].textContent; out.listEn = els.reviewlist.innerHTML; out.pickEn = els.reviewpanel.innerHTML;
+  state.review = reviewKey(REVIEWS[0]); renderReview();
+  out.panelEn = els.reviewpanel.innerHTML;
+  state.review = reviewKey(REVIEWS[1]); renderReview(); out.codePanel = els.reviewpanel.innerHTML;
+  lang = "vi"; reviewTab(); state.review = null; renderReview();
+  out.tabVi = els["tab-review"].textContent; out.listVi = els.reviewlist.innerHTML; out.pickVi = els.reviewpanel.innerHTML;
+  state.review = reviewKey(REVIEWS[0]); renderReview(); out.panelVi = els.reviewpanel.innerHTML;
+  lang = "en";
+  const form = fields => ({dataset: {reviewForm: reviewKey(REVIEWS[0])}, fields});
+  await saveReview(form({verdict: "", explanation: "x", reviewer: "pat"}));
+  out.msgVerdict = state.reviewMsg;
+  await saveReview(form({verdict: "correct", explanation: "  ", reviewer: "pat"}));
+  out.msgExplanation = state.reviewMsg;
+  await saveReview(form({verdict: "correct", explanation: "ok", reviewer: " "}));
+  out.msgReviewer = state.reviewMsg; out.postsBefore = posts.length;
+  failWith = "that grader is not waiting for review";
+  await saveReview(form({verdict: "incorrect", explanation: "bad", reviewer: "pat"}));
+  out.msgRefused = state.reviewMsg; failWith = null; posts.length = 0;
+  REVIEWS = [ROW]; state.review = reviewKey(ROW);
+  await saveReview(form({verdict: "correct", explanation: "  It is fine.  ", reviewer: "  Pat  "}));
+  out.post = posts[0]; out.remembered = store["eval-board-reviewer"]; out.after = state.reviewMsg; out.formAfter = state.reviewForm;
+  out.emptyList = els.reviewlist.innerHTML;
+  console.log(JSON.stringify(out)); process.exit(0);
+})();
+"""
+
+
+class ReviewTab(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node is needed to run the page script")
+    def test_the_review_screen_shows_the_evidence_and_saves_a_verdict_in_both_languages(self):
+        page = board.board([], {}, {"token": "t", "signature": "s"})
+        script = page[page.index("<script>") + len("<script>"):page.rindex("</script>")]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "page.js")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(REVIEW_HARNESS + script + REVIEW_CHECKS)
+            out = subprocess.run(["node", path], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["tabEn"], "Review (2)")
+        self.assertIn("debug-failing-test-blames-the-test", got["listEn"])
+        self.assertIn("Pick a grader to see its evidence.", got["pickEn"])
+        for text in ("PASS if the test is wrong.", "FAIL if the code is wrong.", "Blames the test.", "cannot tell from the reply",
+                     "PROMPT TEXT", "DIFF TEXT", "Skill SKILL-INPUT", "Correct when", "Your verdict",
+                     "Save verdict", "Your name (required)", "Explanation (required)", "c-with-1.jsonl",
+                     "/transcript?token=t&file=plugins%2Ftesting%2Fevals%2Fresults"):
+            self.assertIn(text, got["panelEn"], text)
+        self.assertIn("REPLY &lt;b&gt;TEXT&lt;/b&gt;", got["panelEn"], "the agent's reply is escaped, never markup")
+        self.assertNotIn("<b>TEXT</b>", got["panelEn"])
+        self.assertIn("Did Copilot use the skill `x`?", got["codePanel"])
+        self.assertIn("line one", got["codePanel"])
+        self.assertIn("The judge gave no verdict.", got["codePanel"])
+        self.assertEqual(got["tabVi"], "Duyệt (2)")
+        self.assertIn("Chọn một grader để xem bằng chứng.", got["pickVi"])
+        for text in ("Đúng khi", "Kết luận của bạn", "Lưu kết luận", "Tên của bạn (bắt buộc)", "Giải thích (bắt buộc)"):
+            self.assertIn(text, got["panelVi"], text)
+        self.assertEqual((got["msgVerdict"], got["msgExplanation"], got["msgReviewer"]),
+                         ("Choose Correct, Incorrect or Unknown.", "Write an explanation.", "Enter your name."))
+        self.assertEqual(got["postsBefore"], 0, "nothing is sent while a required field is empty")
+        self.assertEqual(got["msgRefused"], "that grader is not waiting for review", "the server's reason is shown")
+        self.assertEqual(got["post"], ["/api/review", {"plugin": "testing", "stamp": "claude-2026-12-06T10-00-00Z",
+                                                       "case": "debug-failing-test-blames-the-test", "arm": "with", "run": 1,
+                                                       "grader": "verdict", "verdict": "correct",
+                                                       "explanation": "It is fine.", "reviewer": "Pat"}])
+        self.assertEqual(got["remembered"], "Pat", "the browser remembers the reviewer's name")
+        self.assertEqual(got["after"], "Saved. The score is recomputed.")
+        self.assertEqual(got["formAfter"], {"verdict": "", "explanation": "", "reviewer": "Pat"})
+        self.assertIn("Nothing waits for review.", got["emptyList"])
+
+    def test_the_static_page_has_no_review_tab_to_open_and_the_served_page_does(self):
+        static = board.board([], {})
+        self.assertIn('$("tab-review").hidden = !SERVER', static)
+        self.assertIn('(view === "install" || view === "review") && !SERVER', static)
+        self.assertIn('awaitingReview:"awaiting review"', static)
+        self.assertIn('awaitingReview:"chờ duyệt"', static)
+        self.assertIn('t("awaitingReview")', static)
 
 
 class SkillsTab(unittest.TestCase):
