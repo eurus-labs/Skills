@@ -24,7 +24,15 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import check_eval_definitions as definitions  # noqa: E402
+import results_guard  # noqa: E402
 import run_eval  # noqa: E402
+
+RESULTS_BEFORE = results_guard.snapshot()
+
+
+def tearDownModule():
+    """No test of this module may leave run results in the real checkout (see tests/results_guard.py)."""
+    results_guard.check(RESULTS_BEFORE)
 
 DATA = os.path.join(REPO, "tests", "data", "run_eval")
 FAKE = os.path.join(DATA, "fake_host.py")

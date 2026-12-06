@@ -26,7 +26,15 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import skill_manager as ebs  # noqa: E402
+import results_guard  # noqa: E402
 import test_build_catalog as fixture  # noqa: E402
+
+RESULTS_BEFORE = results_guard.snapshot()
+
+
+def tearDownModule():
+    """No test of this module may leave run results in the real checkout (see tests/results_guard.py)."""
+    results_guard.check(RESULTS_BEFORE)
 
 REAL_WHICH = shutil.which
 
@@ -615,9 +623,11 @@ def process_alive(pid):
 class Sigterm(unittest.TestCase):
     """The engine process treats SIGTERM like Ctrl+C: it stops a running job and exits 0."""
 
-    def start(self, env=None):
-        proc = subprocess.Popen([sys.executable, "-u", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "skill_manager.py"),
-                                 "--no-open"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    def start(self, env=None, checkout=None):
+        """The engine, run from `checkout` (a temporary one when given), so a run writes its results there."""
+        root = checkout or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proc = subprocess.Popen([sys.executable, "-u", os.path.join(root, "tools", "skill_manager.py"), "--no-open"],
+                                cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
         self.addCleanup(lambda: proc.poll() is None and proc.kill())
         url = proc.stdout.readline().strip()
         match = re.match(r"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)$", url)
@@ -650,7 +660,8 @@ class Sigterm(unittest.TestCase):
             handle.write("#!/bin/sh\necho $$ > '%s'\nexec sleep 60\n" % pid_file)
         os.chmod(fake, 0o755)
         env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
-        proc, port, token = self.start(env)
+        checkout = results_guard.temp_checkout(os.path.join(tmp, "checkout"))
+        proc, port, token = self.start(env, checkout)
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         conn.request("POST", "/api/run", body=json.dumps({"plugin": "verification", "case": "none-implement-feature", "host": "claude"}),
                      headers={"Host": "127.0.0.1:%d" % port, "X-Board-Token": token, "Content-Type": "application/json"})
