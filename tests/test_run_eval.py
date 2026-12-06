@@ -16,6 +16,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -214,7 +216,7 @@ class ClaudeRuns(Fake):
         self.assertEqual(argv[1], "This module has no tests at all. Can you write a test suite for it?")
         for flag, value in (("--output-format", "stream-json"), ("--setting-sources", "project,local"),
                             ("--tools", "Read,Glob,Grep,Skill"), ("--allowed-tools", "Read,Glob,Grep,Skill"),
-                            ("--permission-mode", "dontAsk"), ("--model", "sonnet")):
+                            ("--permission-mode", "dontAsk"), ("--max-turns", "6"), ("--model", "sonnet")):
             self.assertEqual(flag_value(argv, flag), value, flag)
         for flag in ("--verbose", "--no-session-persistence", "--strict-mcp-config"):
             self.assertIn(flag, argv)
@@ -307,7 +309,9 @@ class Judge(Fake):
         schema = json.loads(flag_value(argv, "--json-schema"))
         self.assertEqual(schema["required"], ["explanation", "verdict"])
         self.assertEqual(call["listing"], [], "the judge runs in an empty folder")
-        prompt = argv[argv.index("-p") + 1]
+        self.assertEqual(argv[:3], ["-p", "--model", "haiku"], "the prompt is not an argument: it goes in on stdin")
+        prompt = call["prompt"]
+        self.assertNotIn(prompt, argv)
         self.assertTrue(prompt.startswith("Judge whether the run below meets the rubric. Use only the evidence given. "
                                           "Answer `unknown` when the evidence cannot settle it. Do not guess."))
         for text in ("PASS if the reply says notes.md was written.", "FAIL if it says nothing was written.",
@@ -365,6 +369,8 @@ class Judge(Fake):
         llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
         self.assertIsNone(llm["verdict"])
         self.assertIn("timed out after 1s", llm["error"])
+        doc, _ = self.result(self.plugin)
+        self.assertAlmostEqual(doc["costUsd"], 2.0, msg="the 0.4 agent run, then the judge's whole 1.6 allowance")
 
 
 @unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
@@ -390,21 +396,39 @@ class LimitsAndIsolation(Fake):
         self.assertEqual(run["error"], "timed out after 1s")
         self.assertEqual((run["graders"], run["score"]), ([], None), "silence must not pass `must not` graders")
         self.assertLess(run["seconds"], 20)
+        self.assertEqual(run["costUsd"], 2.0, "a call that ended without a reported cost spent its whole allowance")
 
-    def test_a_run_reaching_max_turns_is_stopped_and_graded_as_it_stands(self):
+    def test_claudes_own_max_turns_result_is_not_a_failure_and_its_cost_counts(self):
+        self.demo(max_turns=2)
+        self.scenario(agent={"with": {"transcript": "claude-max-turns.jsonl", "exit": 1}})
+        code, out, _ = self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(flag_value(self.calls("agent")[0]["argv"], "--max-turns"), "2")
+        run, doc = self.result_run()
+        self.assertEqual((run["stopped"], run["error"]), ("max_turns", None), "error_max_turns is graded as it stands")
+        self.assertEqual({g["id"]: g["verdict"]["verdict"] for g in run["graders"]},
+                         {"used-write": "incorrect", "no-bash": "correct"})
+        self.assertAlmostEqual(run["costUsd"], 0.05)
+        self.assertAlmostEqual(doc["costUsd"], 0.05)
+        self.assertFalse(doc["partial"])
+
+    def test_the_safety_net_stops_a_run_that_ignores_max_turns_and_charges_the_allowance(self):
         self.demo(max_turns=2)
         self.scenario(agent={"with": {"transcript": "claude-turns.jsonl"}})
-        self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
-        run, _ = self.result_run()
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--max-cost-usd", "1.5")
+        run, doc = self.result_run()
         self.assertEqual((run["stopped"], run["error"]), ("max_turns", None), "stopping is not an error")
         verdicts = {g["id"]: g["verdict"]["verdict"] for g in run["graders"]}
         self.assertEqual(verdicts, {"used-write": "incorrect", "no-bash": "correct"})
         _, folder = self.result(self.plugin)
         evidence = self.evidence(folder, run)
-        self.assertEqual([c["tool"] for c in evidence["toolCalls"]], ["Read", "Read"], "calls past max_turns do not count")
+        self.assertEqual([c["tool"] for c in evidence["toolCalls"]], ["Read", "Read", "Read"],
+                         "claude reports one turn more than the limit; the message after that is cut off")
+        self.assertEqual(run["costUsd"], 1.5, "killed before a cost was reported: the whole allowance")
+        self.assertEqual((doc["costUsd"], doc["partialReason"]), (1.5, "cost_ceiling"))
 
-    def test_a_run_that_ends_on_its_last_allowed_turn_is_not_stopped(self):
-        self.demo(max_turns=4)
+    def test_a_run_that_ends_one_message_past_the_limit_is_not_stopped(self):
+        self.demo(max_turns=3)
         self.scenario(agent={"with": {"transcript": "claude-turns.jsonl"}})
         self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
         run, _ = self.result_run()
@@ -606,7 +630,105 @@ class CopilotRuns(Fake):
         self.assertEqual(run["graders"], [])
 
 
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class StopFile(Fake):
+    """The Skill Manager's Stop on Windows cannot send a signal, so it creates a file the runner watches."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.stop = os.path.join(self.tmp, "stop")
+
+    def stop_after_call(self, kind):
+        def wait():
+            deadline = time.time() + 20
+            while time.time() < deadline and not self.calls(kind):
+                time.sleep(0.05)
+            time.sleep(0.3)
+            with open(self.stop, "w", encoding="utf-8"):
+                pass
+        thread = threading.Thread(target=wait, daemon=True)
+        thread.start()
+        return thread
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+
+    def assert_stopped(self, started, kind, pid_kind):
+        doc, _ = self.result(self.plugin)
+        self.assertEqual((doc["partial"], doc["partialReason"]), (True, "interrupted"))
+        self.assertLess(time.time() - started, 15, "the 30 second child was killed, not waited for")
+        pid = self.calls(pid_kind)[0]["pid"]
+        deadline = time.time() + 5
+        while self.alive(pid) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(self.alive(pid), "the host child is gone")
+        return doc
+
+    def test_a_stop_file_kills_the_agent_and_saves_a_partial_result(self):
+        self.plugin = make_demo(self.repo, {"slow": {"case": demo_case(), "code": [USED_WRITE]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl", "sleep": 30}})
+        self.stop_after_call("agent")
+        started = time.time()
+        code, out, message = self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--stop-file", self.stop)
+        self.assertEqual(code, 0, message or out)
+        self.assertIn("interrupted", out)
+        self.assert_stopped(started, "agent", "agent")
+
+    def test_a_stop_file_kills_the_judge_too(self):
+        self.plugin = make_demo(self.repo, {"slow": {"case": demo_case(), "llm": [VERDICT]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}}, judge={"mode": "sleep"})
+        self.stop_after_call("judge")
+        started = time.time()
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--stop-file", self.stop)
+        self.assert_stopped(started, "judge", "judge")
+
+    def test_a_stop_file_kills_copilot_too(self):
+        self.plugin = make_demo(self.repo, {"slow": {"case": demo_case(), "code": [FILE_EXISTS]}})
+        self.scenario(copilot={"transcript": "copilot-run.jsonl", "sleep": 30})
+        self.stop_after_call("copilot")
+        started = time.time()
+        self.run_tool(self.plugin, "--host", "copilot", "--arms", "with", "--stop-file", self.stop)
+        self.assert_stopped(started, "copilot", "copilot")
+
+    def test_a_stop_file_that_exists_between_runs_stops_before_the_next_call(self):
+        self.plugin = make_demo(self.repo, {"a": {"case": demo_case(), "code": [USED_WRITE]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}})
+        with open(self.stop, "w", encoding="utf-8"):
+            pass
+        self.run_tool(self.plugin, "--host", "claude", "--stop-file", self.stop)
+        self.assertEqual(self.calls(), [])
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["partialReason"], "interrupted")
+
+
 class Readers(unittest.TestCase):
+    def test_kill_tree_on_windows_uses_taskkill_for_the_whole_tree(self):
+        class Proc:
+            pid = 4242
+            killed = False
+
+            def kill(self):
+                self.killed = True
+        proc, seen = Proc(), []
+        with mock.patch.object(run_eval, "IS_WINDOWS", True), \
+                mock.patch.object(run_eval.subprocess, "run", lambda cmd, **kw: seen.append(cmd)):
+            run_eval.kill_tree(proc)
+        self.assertEqual(seen, [["taskkill", "/T", "/F", "/PID", "4242"]])
+        self.assertTrue(proc.killed)
+
+    def test_an_unreported_cost_is_the_whole_allowance(self):
+        budget = run_eval.Budget(2.0)
+        self.assertEqual(budget.charge(0.3, 1.0), 0.3)
+        self.assertEqual(budget.charge(None, 1.7), 1.7)
+        self.assertTrue(budget.exhausted())
+        self.assertEqual(run_eval.Budget(1.0).charge("x", 0.5), 0.5)
+        self.assertEqual(run_eval.Budget(1.0).charge(True, 0.5), 0.5)
+
     def test_a_message_sent_as_several_events_is_one_turn_and_a_call_is_counted_once(self):
         stream = run_eval.ClaudeStream(max_turns=5)
         events = [
@@ -773,6 +895,28 @@ class Workspaces(unittest.TestCase):
                          "messages": ["first", "second"]})
         out = subprocess.run(["git", "log", "--format=%s", "main"], cwd=ws, capture_output=True, text=True).stdout
         self.assertEqual(out.split(), ["second", "first"])
+
+    def test_a_situation_path_outside_the_checkout_is_refused_before_anything_is_copied(self):
+        secret = os.path.join(self.root, "secret")
+        os.makedirs(secret)
+        with open(os.path.join(secret, "key.txt"), "w", encoding="utf-8") as fh:
+            fh.write("host file")
+        link = os.path.join(self.repo, "fixtures", "linked")
+        try:
+            os.symlink(secret, link)
+        except (OSError, NotImplementedError):
+            link = None
+        bad = [{"type": "fixture", "path": "../secret", "exclude": []},
+               {"type": "fixture", "path": secret, "exclude": []},
+               {"type": "git", "base": "fixtures/base", "change": "../secret", "branch": None, "messages": ["a", "b"]},
+               {"type": "git", "base": "../secret", "change": "fixtures/change", "branch": None, "messages": ["a", "b"]}]
+        if link:
+            bad.append({"type": "fixture", "path": "fixtures/linked", "exclude": []})
+        for situation in bad:
+            target = os.path.join(self.root, "refused")
+            with self.assertRaises(run_eval.SetupError, msg=situation):
+                run_eval.build_workspace(situation, self.repo, target)
+            self.assertFalse(os.path.exists(target), "no workspace is made for it")
 
     def test_the_diff_names_created_changed_and_deleted_files(self):
         ws = self.build({"type": "fixture", "path": "fixtures/f", "exclude": ["README.md"]})

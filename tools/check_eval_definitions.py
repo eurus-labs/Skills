@@ -316,6 +316,25 @@ def _all_skill_ids(repo):
     return ids
 
 
+def resolve_in_repo(repo, rel):
+    """The real path of the folder `rel` names under `repo`, or None when it is not a folder, or when it resolves
+    outside the repository (a `..`, an absolute path or a link): a situation must never copy host files into an
+    agent's workspace."""
+    root = os.path.realpath(repo)
+    path = os.path.realpath(os.path.join(root, rel))
+    if path != root and not path.startswith(root + os.sep):
+        return None
+    return path if os.path.isdir(path) else None
+
+
+def _situation_path(repo, rel, cases_rel, name, field, report):
+    path = os.path.join(repo, rel)
+    if not os.path.isdir(path):
+        report.error(cases_rel, name, field, "%r is not a folder in the repository" % rel)
+    elif resolve_in_repo(repo, rel) is None:
+        report.error(cases_rel, name, field, "%r resolves outside the repository" % rel)
+
+
 def _check_numbers(case, rel, name, report):
     for key in ("max_turns", "timeout_seconds", "runs"):
         if isinstance(case.get(key), int) and not isinstance(case.get(key), bool) and case[key] < 1:
@@ -481,12 +500,10 @@ def _check_case(plugin, folder, name, data, skill_ids, repo, report):
     _check_numbers(case, cases_rel, name, report)
     situation = case["situation"]
     if situation["type"] == "fixture":
-        if not os.path.isdir(os.path.join(repo, situation["path"])):
-            report.error(cases_rel, name, "situation.path", "%r is not a folder in the repository" % situation["path"])
+        _situation_path(repo, situation["path"], cases_rel, name, "situation.path", report)
     elif situation["type"] == "git":
         for key in ("base", "change"):
-            if not os.path.isdir(os.path.join(repo, situation[key])):
-                report.error(cases_rel, name, "situation.%s" % key, "%r is not a folder in the repository" % situation[key])
+            _situation_path(repo, situation[key], cases_rel, name, "situation.%s" % key, report)
         if len(situation["messages"]) != 2:
             report.error(cases_rel, name, "situation.messages", "must hold exactly two commit messages")
     if graders is not None:

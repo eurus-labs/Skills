@@ -50,7 +50,8 @@ def play(step):
 def claude(argv, scenario):
     if "--json-schema" in argv:
         judge = scenario.get("judge") or {}
-        log(scenario, {"kind": "judge", "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir("."))})
+        log(scenario, {"kind": "judge", "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir(".")),
+                       "prompt": sys.stdin.read(), "pid": os.getpid()})
         mode = judge.get("mode", "valid")
         if mode == "sleep":
             time.sleep(30)
@@ -75,7 +76,8 @@ def claude(argv, scenario):
         sys.exit(0)
     arm = "with" if "--plugin-dir" in argv else "without"
     prompt = argv[argv.index("-p") + 1] if "-p" in argv else ""
-    log(scenario, {"kind": "agent", "arm": arm, "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir("."))})
+    log(scenario, {"kind": "agent", "arm": arm, "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir(".")),
+                   "pid": os.getpid()})
     steps = scenario.get("agent") or {}
     for text, by_arm in (scenario.get("agent_by_prompt") or {}).items():
         if text in prompt:
@@ -90,7 +92,7 @@ def copilot(argv, scenario):
         print("ok")
         sys.exit(0)
     log(scenario, {"kind": "copilot", "argv": argv, "env": os.environ.get("COPILOT_PLUGIN_DIR_ONLY"),
-                   "cwd": os.getcwd()})
+                   "cwd": os.getcwd(), "pid": os.getpid()})
     step = scenario.get("copilot") or {}
     if "--share" in argv:
         with open(argv[argv.index("--share") + 1], "w", encoding="utf-8") as fh:

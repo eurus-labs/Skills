@@ -204,6 +204,18 @@ class OwnershipFailures(TreeTest):
         self.edit(EVALS + "/beta/cases.json", lambda d: d["cases"]["beta-fixture"]["situation"].update(path="fixtures/none"))
         self.assertFails("beta/cases.json", "beta-fixture", "situation.path", "not a folder")
 
+    def test_situation_paths_that_leave_the_repository_are_refused(self):
+        self.edit(EVALS + "/beta/cases.json",
+                  lambda d: d["cases"]["beta-fixture"]["situation"].update(path="fixtures/../.."))
+        self.assertFails("beta/cases.json", "beta-fixture", "situation.path", "outside the repository")
+        self.edit(EVALS + "/beta/cases.json",
+                  lambda d: d["cases"]["beta-fixture"]["situation"].update(path=os.path.dirname(self.tmp)))
+        self.assertFails("beta/cases.json", "beta-fixture", "situation.path", "outside the repository")
+        self.edit(EVALS + "/beta/cases.json", lambda d: d["cases"]["beta-git"]["situation"].update(base="../"))
+        self.assertFails("beta/cases.json", "beta-git", "situation.base", "outside the repository")
+        self.edit(EVALS + "/beta/cases.json", lambda d: d["cases"]["beta-git"]["situation"].update(change="fixtures/g1/../../.."))
+        self.assertFails("beta/cases.json", "beta-git", "situation.change", "outside the repository")
+
     def test_git_path_that_does_not_exist(self):
         self.edit(EVALS + "/beta/cases.json", lambda d: d["cases"]["beta-git"]["situation"].update(change="fixtures/none"))
         self.assertFails("beta/cases.json", "beta-git", "situation.change", "not a folder")

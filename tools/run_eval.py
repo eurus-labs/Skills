@@ -56,6 +56,9 @@ SCREEN_CAP = 200000    # characters of any one text in an evidence file
 INPUT_CAP = 300        # characters of a tool call's input in a judge prompt
 RAW_CAP = 2000         # characters of a bad judge reply kept in the error
 MAX_COST_LIMIT = 50
+IS_WINDOWS = os.name == "nt"
+POLL = 0.25            # seconds between looks at the stop file while a child runs
+STOP = {"file": None}  # the --stop-file path; its existence asks the runner to stop and save a partial result
 GIT_ENV = {"GIT_AUTHOR_NAME": "Eval Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "Eval Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
 COPILOT_NOTE = ("Copilot agent runs are billed to your Copilot plan and report no cost; costUsd counts only the "
@@ -95,6 +98,14 @@ class Budget:
         """The `--max-budget-usd` value of the next call: what is left, never zero."""
         return "%.4f" % max(self.remaining(), 0.0001)
 
+    def charge(self, reported, allowance):
+        """Add a Claude call's reported cost. A call that ended without one (a timeout, a kill, a safety-net stop)
+        counts as having spent the whole `--max-budget-usd` allowance it was given. Returns what was added."""
+        usd = reported if isinstance(reported, (int, float)) and not isinstance(reported, bool) and reported >= 0 \
+            else allowance
+        self.add(usd)
+        return usd
+
 
 # ---------------------------------------------------------------------------------------------------------
 # Workspaces, built from the case's `situation` with no shell
@@ -118,18 +129,29 @@ def _git(workspace, *args):
         raise SetupError("git %s failed while building a workspace: %s" % (" ".join(args[:2]), detail))
 
 
+def inside_repo(repo, rel):
+    """The real path of `rel` under `repo`, or SetupError when it points outside the checkout (`..`, an absolute
+    path, a link): no host file may be copied into an agent's workspace."""
+    path = definitions.resolve_in_repo(repo, rel)
+    if path is None:
+        raise SetupError("situation path %r is not a folder inside the repository" % rel)
+    return path
+
+
 def build_workspace(situation, repo, workspace):
     """Fill the empty folder `workspace` from `situation` (none, fixture or git)."""
-    os.makedirs(workspace, exist_ok=True)
     kind = situation["type"]
+    if kind == "fixture":
+        source = inside_repo(repo, situation["path"])
+    elif kind == "git":
+        base, change = (inside_repo(repo, situation[k]) for k in ("base", "change"))
+    os.makedirs(workspace, exist_ok=True)
     if kind == "none":
         return workspace
     if kind == "fixture":
-        _write(workspace, build_eval_scaffolds.fixture_files(os.path.join(repo, situation["path"]),
-                                                              tuple(situation.get("exclude", ()))))
+        _write(workspace, build_eval_scaffolds.fixture_files(source, tuple(situation.get("exclude", ()))))
         return workspace
     if kind == "git":
-        base, change = (os.path.join(repo, situation[k]) for k in ("base", "change"))
         first, second = situation["messages"]
         _write(workspace, build_eval_scaffolds.fixture_files(base))
         _git(workspace, "init", "-q")
@@ -197,14 +219,75 @@ def read_workspace_file(workspace, rel):
 
 
 def kill_tree(proc):
-    """Stop a process and what it started."""
-    try:
-        if os.name == "posix":
-            os.killpg(proc.pid, signal.SIGKILL)
-        else:
+    """Stop a process and what it started. On Windows that is `taskkill /T /F`, which also ends the claude or copilot
+    child; `proc.kill()` alone would leave it running and billing."""
+    if IS_WINDOWS:
+        try:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        try:
             proc.kill()
+        except OSError:
+            pass
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError, OSError):
         pass
+
+
+def stop_requested():
+    """True once the file named by --stop-file exists: the Skill Manager's Stop, which a Windows terminate() could not
+    deliver as a signal."""
+    return bool(STOP["file"]) and os.path.exists(STOP["file"])
+
+
+def wait_polled(proc, timeout):
+    """Wait for `proc`: its exit code, "timeout" (killed) or "stop" (killed, a stop was requested)."""
+    deadline = time.time() + timeout
+    while True:
+        try:
+            return proc.wait(timeout=POLL)
+        except subprocess.TimeoutExpired:
+            pass
+        if stop_requested():
+            kill_tree(proc)
+            proc.wait()
+            return "stop"
+        if time.time() >= deadline:
+            kill_tree(proc)
+            proc.wait()
+            return "timeout"
+
+
+def run_captured(command, cwd, timeout, input_text):
+    """(exit code, stdout, stderr, "timeout" or None) of a short command fed `input_text` on stdin. A stop request
+    kills it and raises KeyboardInterrupt."""
+    proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, encoding="utf-8", errors="replace", start_new_session=not IS_WINDOWS)
+    deadline, data = time.time() + timeout, input_text
+    try:
+        while True:
+            try:
+                out, err = proc.communicate(input=data, timeout=POLL)
+                return proc.returncode, out, err, None
+            except subprocess.TimeoutExpired:
+                data = None  # the input is sent once; later calls only wait
+            if stop_requested():
+                kill_tree(proc)
+                proc.communicate()
+                raise KeyboardInterrupt
+            if time.time() >= deadline:
+                kill_tree(proc)
+                out, err = proc.communicate()
+                return None, out, err, "timeout"
+    except BaseException:
+        if proc.poll() is None:
+            kill_tree(proc)
+            proc.communicate()
+        raise
 
 
 def run_streaming(command, cwd, timeout, log_path, err_path, on_line):
@@ -213,12 +296,13 @@ def run_streaming(command, cwd, timeout, log_path, err_path, on_line):
     Returns {"code", "timed_out", "stopped", "seconds", "stderr", "start_error"}. A process past `timeout` seconds
     is killed; a stop requested by `on_line` kills it too, and neither is a crash."""
     started = time.time()
-    out = {"code": None, "timed_out": False, "stopped": False, "seconds": 0.0, "stderr": "", "start_error": None}
+    out = {"code": None, "timed_out": False, "stopped": False, "seconds": 0.0, "stderr": "", "start_error": None,
+           "interrupted": False}
     try:
         with open(err_path, "w", encoding="utf-8") as err:
             proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err,
                                     text=True, encoding="utf-8", errors="replace",
-                                    start_new_session=(os.name == "posix"))
+                                    start_new_session=not IS_WINDOWS)
     except OSError as exc:
         out["start_error"] = "could not start %s: %s" % (os.path.basename(command[0]), exc)
         return out
@@ -230,6 +314,16 @@ def run_streaming(command, cwd, timeout, log_path, err_path, on_line):
     timer = threading.Timer(timeout, expire)
     timer.daemon = True
     timer.start()
+    finished = threading.Event()
+
+    def watch():
+        while not finished.wait(POLL):
+            if stop_requested():
+                out["interrupted"] = True
+                kill_tree(proc)
+                return
+
+    threading.Thread(target=watch, daemon=True).start()
     try:
         with open(log_path, "w", encoding="utf-8", newline="\n") as log:
             for line in proc.stdout:
@@ -244,8 +338,11 @@ def run_streaming(command, cwd, timeout, log_path, err_path, on_line):
         proc.wait()
         raise
     finally:
+        finished.set()
         timer.cancel()
         proc.stdout.close()
+    if out["interrupted"]:
+        raise KeyboardInterrupt
     out["seconds"] = round(time.time() - started, 1)
     try:
         with open(err_path, encoding="utf-8", errors="replace") as fh:
@@ -274,7 +371,8 @@ def claude_agent_command(claude, case, arm, plugin_dir, model, budget):
     tools = ",".join(case["allowed_tools"])
     command = [claude, "-p", case["prompt"], "--output-format", "stream-json", "--verbose",
                "--no-session-persistence", "--setting-sources", "project,local", "--strict-mcp-config",
-               "--tools", tools, "--allowed-tools", tools, "--permission-mode", "dontAsk"]
+               "--tools", tools, "--allowed-tools", tools, "--permission-mode", "dontAsk",
+               "--max-turns", str(case["max_turns"])]
     if arm == "with":
         command += ["--plugin-dir", os.path.abspath(plugin_dir)]
     if model:
@@ -287,9 +385,12 @@ class ClaudeStream:
 
     - Every `tool_use` item of an `assistant` event is a tool call `{tool, input}`.
     - The reply and the cost are the `result` event's `result` and `total_cost_usd`.
-    - A turn is one assistant message, told apart by its id (a message can arrive as several events). Once the agent
-      starts message number `max_turns + 1` the stream is cut off there: that message is not counted, and `stopped`
-      is `"max_turns"`.
+    - `claude --max-turns` ends a run with a `result` event of subtype `error_max_turns` (`is_error` true, the cost
+      present). That is not a failure: the run is graded as it stands, with `stopped` `"max_turns"`.
+    - The runner's own count stays as a safety net. A turn is one assistant message, told apart by its id (a message
+      can arrive as several events), and claude reports one more than the limit, so once the agent starts message
+      number `max_turns + 2` the process is stopped there: that message is not counted, and `stopped` is
+      `"max_turns"`.
     - The first `system`/`init` event says what was loaded.
     """
 
@@ -320,11 +421,13 @@ class ClaudeStream:
             self.init = event
         elif kind == "result":
             self.result = event
+            if event.get("subtype") == "error_max_turns" and self.stopped is None:
+                self.stopped = "max_turns"
         elif kind == "assistant":
             message = event.get("message") if isinstance(event.get("message"), dict) else {}
             key = message.get("id") or "event-%d" % len(self._ids)
             if key not in self._ids:
-                if len(self._ids) >= self.max_turns:
+                if len(self._ids) >= self.max_turns + 1:
                     self.stopped = "max_turns"
                     return True
                 self._ids.append(key)
@@ -341,7 +444,7 @@ class ClaudeStream:
         return False
 
     def reply(self):
-        if self.stopped is None and isinstance(self.result, dict) and isinstance(self.result.get("result"), str):
+        if isinstance(self.result, dict) and isinstance(self.result.get("result"), str) and self.result["result"].strip():
             return self.result["result"]
         if self._ids and self._texts.get(self._ids[-1]):
             return "\n".join(self._texts[self._ids[-1]])
@@ -390,10 +493,11 @@ def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, 
     """One agent run on Claude Code. Returns the run record the grading reads."""
     stream = ClaudeStream(case["max_turns"])
     log = os.path.join(out_dir, base + ".jsonl")
+    allowance = float(budget.flag())
     command = claude_agent_command(claude, case, arm, plugin_dir, model, budget)
     ran = run_streaming(command, workspace, timeout, log, os.path.join(out_dir, base + ".stderr.txt"), stream.feed)
-    budget.add(stream.cost())
-    record = {"host": "claude", "transcript": [os.path.basename(log)], "seconds": ran["seconds"], "costUsd": stream.cost(),
+    charged = 0.0 if ran["start_error"] else budget.charge(stream.cost(), allowance)
+    record = {"host": "claude", "transcript": [os.path.basename(log)], "seconds": ran["seconds"], "costUsd": charged,
               "toolCalls": stream.tool_calls, "toolCallsVerified": True, "reply": stream.reply(),
               "replySource": "result", "stopped": stream.stopped, "error": None, "fatal": False,
               "isolation": "unverified", "loaded": None, "command": command}
@@ -401,11 +505,11 @@ def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, 
         record.update(error=ran["start_error"], fatal=True)
     elif ran["timed_out"]:
         record.update(error="timed out after %ds" % timeout, fatal=True)
-    elif ran["code"] not in (0, None) and not ran["stopped"]:
+    elif ran["code"] not in (0, None) and not ran["stopped"] and stream.stopped is None:
         record.update(error="claude exited %s%s" % (ran["code"], ": " + tail(ran["stderr"]) if tail(ran["stderr"]) else ""),
                       fatal=True)
-    elif isinstance(stream.result, dict) and (stream.result.get("is_error") or
-                                              str(stream.result.get("subtype", "success")).startswith("error")):
+    elif stream.stopped is None and isinstance(stream.result, dict) and (
+            stream.result.get("is_error") or str(stream.result.get("subtype", "success")).startswith("error")):
         record.update(error="claude reported %s" % (stream.result.get("subtype") or "an error"), fatal=True)
     elif stream.stopped is None and stream.result is None:
         record.update(error="claude ended without a result event", fatal=True)
@@ -442,13 +546,33 @@ def read_copilot(text):
     return reply, calls
 
 
+def run_copilot_polled(command, log_path, timeout):
+    """copilot_eval.run_copilot's contract (an error or None, seconds; a run past `timeout` is stopped and is an
+    error), plus a look at the stop file, so Stop saves a partial result and ends the child on every platform."""
+    env = dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
+    started = time.time()
+    with open(log_path, "w", encoding="utf-8") as log:
+        try:
+            proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env,
+                                    start_new_session=not IS_WINDOWS)
+        except OSError as exc:
+            return "could not start copilot: %s" % exc, 0.0
+        status = wait_polled(proc, timeout)
+    seconds = round(time.time() - started, 1)
+    if status == "stop":
+        raise KeyboardInterrupt
+    if status == "timeout":
+        return "timed out after %ds" % timeout, seconds
+    return (None if status == 0 else "copilot exited %d" % status), seconds
+
+
 def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, effort, timeout):
     command = copilot_eval.copilot_command({"name": case["name"], "prompt": case["prompt"]}, arm, workspace, plugin_dir,
                                            out_dir, model, effort)
     share = os.path.join(out_dir, base + ".md")
     command[command.index("--share") + 1] = share
     log = os.path.join(out_dir, base + ".jsonl")
-    error, seconds = copilot_eval.run_copilot(command, log, timeout)
+    error, seconds = run_copilot_polled(command, log, timeout)
     text = copilot_eval.read(log) if os.path.isfile(log) else ""
     reply, calls = read_copilot(text)
     source = "jsonl"
@@ -588,8 +712,10 @@ def judge_schema():
     return json.dumps({k: v for k, v in schema.items() if k not in definitions.ANNOTATIONS}, separators=(",", ":"))
 
 
-def judge_command(claude, prompt, model, budget):
-    return [claude, "-p", prompt, "--model", model, "--output-format", "json", "--json-schema", judge_schema(),
+def judge_command(claude, model, budget):
+    """The judge command. The prompt goes in on stdin: a diff of 40,000 characters would not fit on a Windows
+    command line."""
+    return [claude, "-p", "--model", model, "--output-format", "json", "--json-schema", judge_schema(),
             "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
             "--max-budget-usd", budget.flag()]
 
@@ -622,24 +748,24 @@ def run_judge(claude, prompt, model, budget):
     if budget.exhausted():
         return None, "not judged: the cost ceiling was reached", ""
     tmp = tempfile.mkdtemp(prefix="run-eval-judge-")
+    allowance = float(budget.flag())
     try:
         try:
-            proc = subprocess.run(judge_command(claude, prompt, model, budget), cwd=tmp, capture_output=True,
-                                  text=True, encoding="utf-8", errors="replace", timeout=JUDGE_TIMEOUT,
-                                  stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
-            return None, "the judge timed out after %ds" % JUDGE_TIMEOUT, ""
+            code, raw, err, status = run_captured(judge_command(claude, model, budget), tmp, JUDGE_TIMEOUT, prompt)
         except OSError as exc:
             return None, "could not start the judge: %s" % exc, ""
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    raw = proc.stdout or ""
+    raw = raw or ""
     try:
-        budget.add(json.loads(raw).get("total_cost_usd"))
+        reported = json.loads(raw).get("total_cost_usd")
     except (ValueError, AttributeError):
-        pass
-    if proc.returncode != 0:
-        return None, "the judge exited %d: %s" % (proc.returncode, tail((proc.stderr or "") + raw)), raw[:RAW_CAP]
+        reported = None
+    budget.charge(reported, allowance)  # no reported cost: the call counts as the whole allowance it was given
+    if status == "timeout":
+        return None, "the judge timed out after %ds" % JUDGE_TIMEOUT, ""
+    if code != 0:
+        return None, "the judge exited %d: %s" % (code, tail((err or "") + raw)), raw[:RAW_CAP]
     verdict, problem = parse_judge(raw)
     if problem:
         return None, "%s (reply: %s)" % (problem, raw[:RAW_CAP]), raw[:RAW_CAP]
@@ -844,6 +970,9 @@ def main(argv=None):
     parser.add_argument("--max-cost-usd", type=float, default=2.0,
                         help="ceiling for the whole run, agent and judge calls together, 0 to %d (default 2)" % MAX_COST_LIMIT)
     parser.add_argument("--keep", action="store_true", help="keep the scratch workspaces")
+    parser.add_argument("--stop-file", metavar="PATH",
+                        help="stop, killing the host and saving a partial result, once this file exists "
+                             "(the Skill Manager's Stop; a Windows terminate() cannot signal)")
     args = parser.parse_args(argv)
     try:
         return run(args)
@@ -893,6 +1022,7 @@ def run(args):
            "startedAt": started}
     if args.host == "copilot":
         doc["costNote"] = COPILOT_NOTE
+    STOP["file"] = os.path.abspath(args.stop_file) if args.stop_file else None
     previous = None
     try:
         previous = signal.signal(signal.SIGTERM, interrupt)  # a `kill`, or the Skill Manager's Stop, saves a partial result
@@ -914,6 +1044,7 @@ def run(args):
         doc["partial"], doc["partialReason"] = True, "setup_failed"
         print("\nstopping: %s" % exc)
     finally:
+        STOP["file"] = None
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)
     doc["costUsd"] = round(ctx["budget"].spent, 4)
@@ -942,6 +1073,8 @@ def run_all(args, plugin, plugin_dir, repo, chosen, arms, out_dir, scratch, ctx,
         runs = args.runs or case.get("runs", 1)
         for number in range(1, runs + 1):
             for arm in arms:
+                if stop_requested():
+                    raise KeyboardInterrupt
                 if budget.exhausted():
                     doc["partial"], doc["partialReason"] = True, "cost_ceiling"
                     print("\nthe cost ceiling was reached; no new call starts")
