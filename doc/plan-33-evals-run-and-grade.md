@@ -56,7 +56,8 @@ The user decided, on 2026-12-06:
    - **Arguments:**
      - `plugin_dir` (required);
      - `--host claude|copilot` (required);
-     - `--case <glob>` and `--tag <tag>`, as `copilot_eval.py` has them; `--tag` also matches `kind`;
+     - `--case <glob>`, repeatable (a case runs when any glob matches), and `--tag <tag>`, as `copilot_eval.py`
+       has them; `--tag` also matches `kind`;
      - `--arms with|with,without`, default both;
      - `--runs <n>`, which overrides each case's `runs` (default 1);
      - `--model`, the agent's model, the same for both arms;
@@ -138,13 +139,13 @@ The user decided, on 2026-12-06:
      - A `tool_used` grader matches when `tool` equals the call's name and `input_match` matches the call's
        input, serialised with `json.dumps(input)`. It counts against `min` (default 1) and `max`.
      - `"skill": "testing:write-tests"` is what `input_match` already expects, with its optional prefix.
-   - **Copilot** (`--output-format json`): the shape is not verified (Open question 1).
+   - **Copilot** (`--output-format json`): the shape is not verified. The user chose, on 2026-12-06, not to
+     supply a sample transcript for this plan.
      - Until a real transcript is checked, the Copilot reader gives only the reply and an unverified list of
        tool events, and it grades no `tool_used` grader.
      - Each Copilot `tool_used` grader goes to the Review screen as a human check. The question is asked as a
        plain fact, as `copilot_eval.fact_question` asks it today, and the tool events found are shown as hints.
-     - When Open question 1 is answered with a real file, this decision changes to a verified name map before
-       approval.
+     - A verified Copilot name map is later work, once a real transcript is checked.
    - Rejected: guessing Copilot's tool names, because a wrong guess passes every "must not fire" grader
      silently.
 
@@ -338,7 +339,7 @@ The user decided, on 2026-12-06:
     - The canned Claude lines follow the `stream-json` shape in Decision 4. The canned Copilot lines are marked
       unverified in a comment.
     - The coder makes no real `claude` or `copilot` call and spends nothing.
-    - The planner's review includes one real Claude run, under the ceiling in Open question 2.
+    - The planner's review includes one real Claude run, within 3 USD.
 
 14. **Docs.**
     - **`doc/running-evals.md`:**
@@ -395,7 +396,7 @@ Out:
 | `plugins/testing/evals/trigger/` (12) and `behavior/` (3) native case folders | Remove |
 | `tools/build_eval_scaffolds.py` `SCAFFOLDS`: three `testing` entries | Remove those entries; reuse `fixture_files` and `GIT` |
 | `claude` 2.1.337: `-p`, `--plugin-dir`, `--output-format stream-json|json`, `--json-schema`, `--max-budget-usd`, `--tools`, `--allowed-tools`, `--permission-mode dontAsk`, `--setting-sources`, `--strict-mcp-config`, `--safe-mode`, `--no-session-persistence`; no turn-limit flag listed | Used as in Decisions 3 and 6 |
-| Copilot CLI `--output-format json` is JSONL; GitHub documents tool events (`tool.execution_start`) for the Copilot SDK, not field by field for the CLI | Not verified; Decision 4 and Open question 1 |
+| Copilot CLI `--output-format json` is JSONL; GitHub documents tool events (`tool.execution_start`) for the Copilot SDK, not field by field for the CLI | Not verified; Decision 4 |
 
 ## Tech stack and constraints
 
@@ -422,8 +423,8 @@ Default: stdlib-only Python 3.13+. The board page stays dependency-free inline J
   - the cost ceiling stops new calls and marks the result partial with `cost_ceiling`;
   - an unmigrated plugin, and a migrated plugin with a definition error, are refused before any call.
 - [ ] **Copilot, with fake `copilot`.** The flags match `copilot_eval.copilot_command`. Code graders over files
-  are graded. Each `tool_used` grader is queued for review with its plain-fact question, unless Open
-  question 1 changed Decision 4. Checked by the same test.
+  are graded. Each `tool_used` grader is queued for review with its plain-fact question. Checked by the same
+  test.
 - [ ] **Review API.** These are checked by `python3 tests/test_skill_manager.py`:
   - `GET /api/reviews` lists pending graders with their evidence;
   - `POST /api/review` stores a valid human verdict, recomputes the scores and empties `pendingReview`;
@@ -439,9 +440,10 @@ Default: stdlib-only Python 3.13+. The board page stays dependency-free inline J
   - A test adds a `prompt.md` case folder to a migrated plugin in a temporary tree and gets exit 1 naming it.
 - [ ] **Archive.** `archive_eval_results.py` refuses a run with a pending review and names it. Checked by
   `python3 tests/test_archive_eval_results.py`.
-- [ ] **One real run, by the planner during review, within the Open question 2 ceiling.** The planner runs
-  `python3 tools/run_eval.py plugins/testing --host claude --case write-tests-no-tests-yet` and
-  `--case debug-failing-test-blames-the-test`, both arms. It confirms:
+- [ ] **One real run, by the planner during review, within 3 USD in total** (the user's ceiling, 2026-12-06).
+  The planner runs `python3 tools/run_eval.py plugins/testing --host claude --max-cost-usd 3 --case
+  write-tests-no-tests-yet --case debug-failing-test-blames-the-test`, both arms, on the user's Claude Code
+  sign-in. It confirms:
   - the stream-json reader finds the Skill call;
   - the init check gives `checked`, or `unverified` with the reason recorded;
   - the judge returns a schema-valid verdict;
@@ -477,13 +479,7 @@ Default: stdlib-only Python 3.13+. The board page stays dependency-free inline J
 
 ## Open questions
 
-1. **A real Copilot transcript.** Can you run this once on your machine, in an empty folder, and send the file?
+None. Settled by the user on 2026-12-06:
 
-   ```bash
-   COPILOT_PLUGIN_DIR_ONLY=true copilot -p "Which tests should I write for a function add(a, b)? Use the write-tests skill." --plugin-dir <path to Skills>/plugins/testing --allow-all-tools --no-ask-user --output-format json > copilot-sample.jsonl
-   ```
-
-   With it, Decision 4 gets a verified tool-name map before approval, and Copilot `tool_used` graders are graded
-   by code. Without it, they go to the Review screen, as Decision 4 says.
-2. **The ceiling for the planner's real run.** Proposed: `--max-cost-usd 3` in total, for the two cases in the
-   acceptance criteria, both arms, on your Claude Code sign-in.
+1. No real Copilot transcript is supplied, so Copilot `tool_used` graders go to the Review screen (Decision 4).
+2. The planner's real run during review is capped at 3 USD in total.
