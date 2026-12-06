@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "skill_id": "development/implement",
+  "cases": {
+    "implement-approved-plan": {
+      "kind": "trigger",
+      "description": "should fire implement",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Here is an approved plan.\n\nPlan: add request logging\nStatus: approved\nGoal: log one line per request in the app's request handler.\nAcceptance criteria:\n- Each request writes one log line with its method and path.\n- A test checks that the line appears.\n\nImplement this plan.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

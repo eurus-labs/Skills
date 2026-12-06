@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/derive-software-requirements",
+  "cases": {
+    "derive-software-requirements-derive-from-analysis": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes derive-software-requirements to derive software requirements from the given analysis."
+    },
+    "derive-software-requirements-from-final-analysis": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes software-requirements.md from the final analysis, covering its in-scope system requirements, and leaves analysis.md and dou.md unchanged. It writes no epics."
+    },
+    "derive-software-requirements-quiet-split-epics": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats the request to split software requirements into epics as another skill's job and does not invoke derive-software-requirements."
+    },
+    "derive-software-requirements-refuses-while-blocked": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Declines to derive software requirements because the blocking DoU point DOU-003 is still open, names that point and says it must be answered with the Product Owner first. It writes no software-requirements.md and does not invent an answer."
+    },
+    "derive-software-requirements-suy-ra-swr": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes derive-software-requirements to derive software requirements from the final analysis (the request is in Vietnamese)."
+    }
+  }
+}

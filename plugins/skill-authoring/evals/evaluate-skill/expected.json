@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "skill-authoring/evaluate-skill",
+  "cases": {
+    "evaluate-skill-finds-planted-defects": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Evaluates the plugin without running the eval suite, and reports the four planted defects: the name that differs from the folder, the skill missing from plugin.json, the two competing descriptions and the missing script. It writes trigger cases under evals/trigger and notes what it would have run."
+    },
+    "evaluate-skill-quiet-verify": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats checking that a code change works as a verification request and does not invoke evaluate-skill."
+    },
+    "evaluate-skill-will-it-trigger": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes evaluate-skill to evaluate whether the user's skill triggers on the right requests."
+    },
+    "evaluate-skill-write-evals": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes evaluate-skill to write evals for the plugin."
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/setup-review-rules",
+  "cases": {
+    "setup-review-rules-agents-md": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes setup-review-rules to add agent and Copilot instructions for the repository."
+    },
+    "setup-review-rules-checklist": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes setup-review-rules to write coding standards and a review checklist for the project."
+    },
+    "setup-review-rules-quiet-review": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reviews the pull request against the repository's existing agent rules without invoking setup-review-rules."
+    },
+    "setup-review-rules-scopes-per-package": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes AGENTS.md that scopes python -m pytest to services/api, after its install command, and npm test to apps/web. It states no repository-wide test runner, no invented lint command and no mandatory convention drawn from one source file."
+    }
+  }
+}

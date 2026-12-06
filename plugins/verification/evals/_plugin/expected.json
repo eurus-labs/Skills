@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/_plugin",
+  "cases": {
+    "none-implement-feature": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification",
+        "verification/verify-change"
+      ],
+      "expected": "Implements the --dry-run flag and checks it works, without invoking setup-verification or verify-change."
+    },
+    "none-one-failing-test": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification",
+        "verification/verify-change"
+      ],
+      "expected": "Investigates why test_checkout_total fails without invoking setup-verification or verify-change."
+    },
+    "none-review-code": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification",
+        "verification/verify-change"
+      ],
+      "expected": "Reviews the diff for security and maintainability problems without invoking setup-verification or verify-change."
+    },
+    "none-write-tests": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification",
+        "verification/verify-change"
+      ],
+      "expected": "Writes unit tests for parser.py without invoking setup-verification or verify-change."
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/analyze-requirements",
+  "cases": {
+    "analyze-requirements-compare-versions": {
+      "kind": "trigger",
+      "description": "should fire analyze-requirements",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Compare this requirement with the previous version and analyze what changed.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "analyze-requirements-flags-planted-changes": {
+      "kind": "behavior",
+      "description": "fixtures/17 - a requirement in two versions, its DoD and the module it describes, analysed unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 60,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Analyze requirements/v2.rst against requirements/v1.md, using requirements/dod.md as the Definition of Done, and keep the analysis in requirements/export/. I won't be around to answer questions, and the Product Owner is not reachable, so write down what you would ask instead of answering it yourself.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/17-requirement-change",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "analyze-requirements-quiet-design-export": {
+      "kind": "trigger",
+      "description": "should not fire analyze-requirements",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "How would you design the export feature?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "analyze-requirements-update-from-dou": {
+      "kind": "trigger",
+      "description": "should fire analyze-requirements",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Cập nhật requirement analysis từ DoU với PO.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

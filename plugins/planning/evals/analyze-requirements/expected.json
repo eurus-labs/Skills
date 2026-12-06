@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/analyze-requirements",
+  "cases": {
+    "analyze-requirements-compare-versions": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes analyze-requirements to compare the requirement with its previous version and report what changed."
+    },
+    "analyze-requirements-flags-planted-changes": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Compares v2 of the requirement with v1 against the Definition of Done and the code, and writes analysis.md and dou.md without answering for the Product Owner. The analysis reports the five differences as SYS rows, and every DoU point stays open with its answer marked as not given. It writes no epics, no software requirements and no numbered DoU files."
+    },
+    "analyze-requirements-quiet-design-export": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Answers a design question about the export feature without invoking analyze-requirements."
+    },
+    "analyze-requirements-update-from-dou": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes analyze-requirements to update the requirement analysis with the Product Owner's answers to the DoU points (the request is in Vietnamese)."
+    }
+  }
+}

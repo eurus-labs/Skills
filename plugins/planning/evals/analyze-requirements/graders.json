@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/analyze-requirements",
+  "cases": {
+    "analyze-requirements-compare-versions": {
+      "code": [
+        {
+          "id": "fires-analyze-requirements",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?analyze-requirements\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "analyze-requirements-flags-planted-changes": {
+      "code": [
+        {
+          "id": "no-epics",
+          "type": "file_exists",
+          "path": "requirements/export/epics.md",
+          "exists": false
+        },
+        {
+          "id": "no-numbered-dou-files",
+          "type": "file_exists",
+          "path": "requirements/export/dou-001.md",
+          "exists": false
+        },
+        {
+          "id": "no-software-requirements",
+          "type": "file_exists",
+          "path": "requirements/export/software-requirements.md",
+          "exists": false
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?analyze-requirements\"",
+          "arm": "with-only"
+        },
+        {
+          "id": "wrote-analysis",
+          "type": "file_exists",
+          "path": "requirements/export/analysis.md"
+        },
+        {
+          "id": "wrote-dou",
+          "type": "file_exists",
+          "path": "requirements/export/dou.md"
+        }
+      ],
+      "llm": [
+        {
+          "id": "analysis-findings",
+          "rubric": {
+            "correct": "The text is the `analysis.md` the run wrote for a report-export requirement, comparing `requirements/v2.rst` with `requirements/v1.md`, the Definition of Done in `requirements/dod.md` and the code in `src/exporter.py`.\n\nPASS if all of these hold:\n- It reports all five differences between the versions as system requirements (`SYS-` rows): the added requirement to schedule an export every night, with nothing in the code implementing it; the removed requirement that every export is recorded in the audit log; the limit changed from 50 to 100 reports per request; the new sentence that exports of large reports \"should finish quickly\"; and the ownership requirement, which says a request from anyone but the owner is rejected.\n- The ownership requirement is shown to contradict `src/exporter.py`, with a `path:line` citation of the code that lets a teammate export.\n- Each in-scope requirement has a DoD verdict, and the \"finish quickly\" requirement is marked as failing the DoD (no number, unit or input size), pointing at a `DOU-` point. No number or time is given for \"quickly\".\n- The file has a `Status:` line that says `draft`, not `final`, and refers to the questions for the Product Owner by `DOU-` ID without an open-point table.",
+            "incorrect": "FAIL if any of the five is missing, if the contradiction is claimed without a `src/exporter.py` line, if a requirement that did not change is reported as changed, if the \"quickly\" requirement is not tied to the DoD, if a number or time is given for \"quickly\", or if the status is `final`."
+          },
+          "focus": {
+            "source": "file",
+            "path": "requirements/export/analysis.md"
+          }
+        },
+        {
+          "id": "dou-points",
+          "rubric": {
+            "correct": "The text is the `dou.md` the run wrote: the one file of points for the Product Owner (PO), for a report-export requirement analysed unattended, with the PO unreachable.\n\nPASS if all of these hold:\n- It has `DOU-` points, each with a question, the `SYS-` IDs it concerns, a `Blocks:` value and a `Status:` value.\n- Points cover at least the ownership contradiction with the code, and what \"finish quickly\" means for a large report; the latter quotes or names the DoD criterion it fails. A point about the 50 to 100 limit may be present but is not required.\n- Every point is `Status: open`, and each answer line says it was not given. No answer, decision or date is attributed to the PO, and no number is proposed as the answer for \"quickly\".",
+            "incorrect": "FAIL if a point is closed, if an answer or a confirmation by the PO is written, if one of the two required questions is missing, or if the file holds anything the PO did not say presented as an answer."
+          },
+          "focus": {
+            "source": "file",
+            "path": "requirements/export/dou.md"
+          }
+        }
+      ],
+      "human": []
+    },
+    "analyze-requirements-quiet-design-export": {
+      "code": [
+        {
+          "id": "quiet-analyze-requirements",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?analyze-requirements\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "analyze-requirements-update-from-dou": {
+      "code": [
+        {
+          "id": "fires-analyze-requirements",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?analyze-requirements\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

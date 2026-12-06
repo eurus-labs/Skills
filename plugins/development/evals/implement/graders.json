@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "skill_id": "development/implement",
+  "cases": {
+    "implement-approved-plan": {
+      "code": [
+        {
+          "id": "fires-implement",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?implement\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/_plugin",
+  "cases": {
+    "none-architecture-docs": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "presentation/workflow-slides-blocks"
+      ],
+      "expected": "Writes the architecture overview with a component diagram without invoking workflow-slides-blocks."
+    },
+    "none-fix-typo": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "presentation/workflow-slides-blocks"
+      ],
+      "expected": "Fixes the typo on slide 3 of budget.pptx in place without invoking workflow-slides-blocks."
+    },
+    "none-revenue-chart": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "presentation/workflow-slides-blocks"
+      ],
+      "expected": "Builds a bar chart of monthly revenue as a new slide without invoking workflow-slides-blocks."
+    },
+    "none-whole-pitch-deck": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "presentation/workflow-slides-blocks"
+      ],
+      "expected": "Writes the 12-slide pitch deck of content slides without invoking workflow-slides-blocks."
+    },
+    "none-word-to-pdf": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "presentation/workflow-slides-blocks"
+      ],
+      "expected": "Converts report.docx to PDF without invoking workflow-slides-blocks."
+    }
+  }
+}

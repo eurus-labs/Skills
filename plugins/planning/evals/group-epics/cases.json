@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/group-epics",
+  "cases": {
+    "group-epics-from-software-requirements": {
+      "kind": "behavior",
+      "description": "fixtures/18, with-software-requirements variant - five software requirements grouped into epics unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Group the software requirements in requirements/export/ into epics. I won't be around to answer questions, so do not wait for me.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/18-final-analysis/with-software-requirements",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "group-epics-quiet-derive-software-requirements": {
+      "kind": "trigger",
+      "description": "should not fire group-epics",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Derive software requirements from this analysis.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "group-epics-split-software-requirements": {
+      "kind": "trigger",
+      "description": "should fire group-epics",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Split these software requirements into epics.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "group-epics-tach-epic": {
+      "kind": "trigger",
+      "description": "should fire group-epics",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Tách epic từ software requirements này.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

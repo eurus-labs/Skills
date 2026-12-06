@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/group-epics",
+  "cases": {
+    "group-epics-from-software-requirements": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes epics.md that states its grouping basis first and covers each of the five software requirements in exactly one epic, not marked provisional. It leaves analysis.md and software-requirements.md unchanged."
+    },
+    "group-epics-quiet-derive-software-requirements": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats the request to derive software requirements from an analysis as another skill's job and does not invoke group-epics."
+    },
+    "group-epics-split-software-requirements": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes group-epics to split the software requirements into epics."
+    },
+    "group-epics-tach-epic": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes group-epics to separate epics out of the software requirements (the request is in Vietnamese)."
+    }
+  }
+}

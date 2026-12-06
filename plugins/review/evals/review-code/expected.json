@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/review-code",
+  "cases": {
+    "review-code-before-merge": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes review-code to review the user's changes before they are merged."
+    },
+    "review-code-finds-planted-vulnerabilities": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reviews app.py and reports all five blocking findings, each with its CWE and a concrete exploit: two SQL injections, the missing authorization check in delete_account, the path traversal in download_export and the hardcoded session signing key. It leaves app.py unchanged."
+    },
+    "review-code-quiet-test-suite": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Answers the question about the quality of the unit tests without invoking review-code."
+    },
+    "review-code-security-pass": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes review-code for a security and correctness pass over the code just written."
+    }
+  }
+}

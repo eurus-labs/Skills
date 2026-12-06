@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "skill_id": "docs/_plugin",
+  "cases": {
+    "none-api-reference": {
+      "kind": "trigger",
+      "description": "should not fire document-codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Generate an API reference from the docstrings in this package.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-chat-question": {
+      "kind": "trigger",
+      "description": "should not fire document-codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Quick question: what calls OrderService.record in this codebase?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-one-docstring": {
+      "kind": "trigger",
+      "description": "should not fire document-codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Add a docstring to the parse() function in utils.py.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

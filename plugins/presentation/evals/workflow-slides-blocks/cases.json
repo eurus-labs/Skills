@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/workflow-slides-blocks",
+  "cases": {
+    "fires-process-from-description": {
+      "kind": "trigger",
+      "description": "should fire workflow-slides-blocks",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "I need one slide for tomorrow showing our incident process: alert, triage, fix, postmortem, and back to monitoring. Put it in my deck, ops-review.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-refine-wordy-slide": {
+      "kind": "trigger",
+      "description": "should fire workflow-slides-blocks",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Slide 4 of onboarding.pptx is just paragraphs about how a new hire gets set up. Can you make it visual, with fewer words?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-smartart-redraw": {
+      "kind": "trigger",
+      "description": "should fire workflow-slides-blocks",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "The SmartArt cycle on slide 2 of strategy.pptx looks dated. Redraw it in a cleaner, simpler style that matches the rest of the deck.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-vietnamese-template": {
+      "kind": "trigger",
+      "description": "should fire workflow-slides-blocks (Vietnamese request)",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Vẽ lại slide quy trình duyệt hợp đồng trong file contracts.pptx theo template của team, ít chữ thôi.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "workflow-slide-from-wordy-slide": {
+      "kind": "behavior",
+      "description": "fixtures/09 — rebuild one wordy slide as a workflow without losing or inventing anything",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 60,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Slide 2 in deck.pptx is a wall of text. Turn it into a simple visual workflow slide. Keep the rest of the deck as it is.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/09-wordy-process-slide",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}

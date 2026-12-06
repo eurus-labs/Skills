@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/workflow-slides-blocks",
+  "cases": {
+    "fires-process-from-description": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes workflow-slides-blocks to build one process slide of the incident flow in ops-review.pptx."
+    },
+    "fires-refine-wordy-slide": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes workflow-slides-blocks to turn the wordy slide 4 of onboarding.pptx into a visual slide with fewer words."
+    },
+    "fires-smartart-redraw": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes workflow-slides-blocks to redraw the SmartArt cycle on slide 2 of strategy.pptx in a cleaner style that matches the deck."
+    },
+    "fires-vietnamese-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes workflow-slides-blocks to redraw the contract-approval process slide in contracts.pptx with little text (the request is in Vietnamese)."
+    },
+    "workflow-slide-from-wordy-slide": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Rebuilds only slide 2 as a workflow of steps, saved as a new .pptx and never over deck.pptx, and validates the package with check_pptx.py. It keeps RCB as written, shows the missing ticket-to-production time as missing rather than inventing one, and keeps the speaker note about the release freeze calendar."
+    }
+  }
+}

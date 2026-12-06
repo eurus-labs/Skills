@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/write-plan",
+  "cases": {
+    "write-plan-hand-off": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes write-plan to plan the module rename and save the plan in the repository for another session (the request is in Vietnamese)."
+    },
+    "write-plan-quiet-chat-advice": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Compares the two designs in chat, without files and without invoking write-plan."
+    },
+    "write-plan-save-to-file": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes write-plan to plan the HTTP client retry change and write the plan to a file in the repository."
+    }
+  }
+}

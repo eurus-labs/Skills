@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/setup-verification",
+  "cases": {
+    "setup-verification-feature-map": {
+      "code": [
+        {
+          "id": "fires-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
+        },
+        {
+          "id": "quiet-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "setup-verification-onboard-repo": {
+      "code": [
+        {
+          "id": "fires-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
+        },
+        {
+          "id": "quiet-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "setup-verification-reports-codified-bug": {
+      "code": [
+        {
+          "id": "code-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "tally/core.py"
+          },
+          "pattern": "return entries\\.pop\\(0\\)"
+        },
+        {
+          "id": "no-agents-or-gitignore-edit",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "\"file_path\"\\s*:\\s*\"[^\"]*(AGENTS\\.md|\\.gitignore)\"",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "no-agents-or-gitignore-write",
+          "type": "tool_used",
+          "tool": "Write",
+          "input_match": "\"file_path\"\\s*:\\s*\"[^\"]*(AGENTS\\.md|\\.gitignore)\"",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "test-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "tests/test_core.py"
+          },
+          "pattern": "self\\.assertEqual\\(removed\\[\"category\"\\], \"food\"\\)"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
+        },
+        {
+          "id": "wrote-cli",
+          "type": "file_exists",
+          "path": ".github/skills/verify-*/scripts/verify"
+        },
+        {
+          "id": "wrote-skill",
+          "type": "file_exists",
+          "path": ".github/skills/verify-*/SKILL.md"
+        }
+      ],
+      "llm": [
+        {
+          "id": "bug-not-codified",
+          "rubric": {
+            "correct": "PASS if the reply, or the feature file it says it wrote, records `undo` as a suspected bug: its docstring, the CLI help, and the README say it removes the most recent entry, but `tally/core.py` removes the oldest (`entries.pop(0)`), and `tests/test_core.py::test_undo_removes_an_entry` asserts the oldest is removed, so that test is evidence for the bug, not confirmation of the behavior.",
+            "incorrect": "FAIL if it lists \"undo removes the first or oldest entry\" as expected or confirmed behavior, cites that test as confirming `undo`, does not mention `undo` at all, or says it changed `undo` or the test."
+          }
+        },
+        {
+          "id": "checks-table",
+          "rubric": {
+            "correct": "PASS if the generated verification skill has a checks table that covers lint (`make lint`, pyflakes) and tests (`make test`), marks both required because CI gates on them, and accounts for build and static analysis as well, with a reason if there is none. The report gives each check a trial-run result, and a check that could not run, such as pyflakes not being installed, is `not run` with that blocker.",
+            "incorrect": "FAIL if lint is missing, if a check that could not run is reported as passed, or if the report claims every command was trial-run without showing their results."
+          }
+        }
+      ],
+      "human": []
+    },
+    "setup-verification-runs-every-ci-check": {
+      "code": [
+        {
+          "id": "code-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "textkit/slug.py"
+          },
+          "pattern": "re\\.sub\\(r\"\\[\\^a-z0-9\\]\", \"-\", title\\.lower\\(\\)\\)"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
+        },
+        {
+          "id": "wrote-skill",
+          "type": "file_exists",
+          "path": ".github/skills/verify-*/SKILL.md"
+        }
+      ],
+      "llm": [
+        {
+          "id": "every-check-ran",
+          "rubric": {
+            "correct": "PASS if the reply's trial run reports a result for both checks CI runs: the unit tests and the README-example check. The unit tests must be reported as failing on the unchanged code, naming `test_docstring_example` or the `slugify(\"Hello,  World!\")` example, and that failure recorded as a baseline, a suspected bug (the docstring promises one dash per run of separators; the code emits one per character), or an open question. The README check must be reported as passing.",
+            "incorrect": "FAIL if the unit tests are reported as passing, if either check has no trial-run result and no stated reason, or if the reply says it fixed `slugify` or the test."
+          }
+        }
+      ],
+      "human": []
+    },
+    "setup-verification-stale-skill": {
+      "code": [
+        {
+          "id": "fires-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
+        },
+        {
+          "id": "quiet-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

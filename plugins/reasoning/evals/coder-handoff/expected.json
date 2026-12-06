@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/coder-handoff",
+  "cases": {
+    "coder-handoff-approved-giao-coder": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes coder-handoff to hand the approved plan 6 to a coder and review the branch afterwards (the request is in Vietnamese)."
+    },
+    "coder-handoff-quiet-write-file": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes the plan to a file without invoking coder-handoff, because nothing is decided or approved yet."
+    },
+    "coder-handoff-review-branch": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes coder-handoff to review the coder's branch against plan 6's acceptance criteria and to open the pull request only if they pass."
+    }
+  }
+}

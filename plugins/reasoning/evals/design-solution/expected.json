@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/design-solution",
+  "cases": {
+    "design-solution-how-would-you-fix": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes design-solution to describe an approach to the cart-total discount bug, without changing anything."
+    },
+    "design-solution-quiet-write-plan": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats writing a plan file and handing it off as another skill's job and does not invoke design-solution."
+    }
+  }
+}
