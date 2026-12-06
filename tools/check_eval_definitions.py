@@ -8,8 +8,8 @@ library only:
 - each file against its schema in tools/eval_schemas/ (a JSON Schema subset, see SUPPORTED below);
 - the places the schemas cannot reach: `skill_id` against the file's place, every case owned exactly once, the
   three files listing the same cases, `related_skill_ids`, situation paths, and regexes that compile;
-- that a migrated plugin keeps no native case folder (`evals/trigger/*/`, `evals/behavior/*/`): its JSON is the only
-  source, and the next plugin to migrate converts and deletes in the same change.
+- that no plugin keeps a native case folder (`evals/trigger/*/`, `evals/behavior/*/`): no tool reads that format any
+  more, so a case's JSON is its only source.
 
     python3 tools/check_eval_definitions.py          # exit 1 on the first problem found, naming file, case, field
 
@@ -412,6 +412,18 @@ def _check_unique_ids(case, rel, name, report):
             seen.add(grader["id"])
 
 
+def _check_native(plugin, evals_dir, report):
+    """Reject a native case folder (`evals/trigger/<case>/`, `evals/behavior/<case>/`) in any plugin."""
+    for kind in KINDS:
+        root = os.path.join(evals_dir, kind)
+        if os.path.isdir(root):
+            for name in sorted(os.listdir(root)):
+                if os.path.isdir(os.path.join(root, name)):
+                    report.error("plugins/%s/evals/%s/%s" % (plugin, kind, name), None, None,
+                                 "is a native case folder; no tool reads that format any more, so convert it to "
+                                 "evals/<skill>/ JSON and delete it")
+
+
 def _check_plugin(plugin, repo, schemas, skill_ids, report):
     """Check one migrated plugin; returns (cases, files, graders) counted."""
     plugin_dir = os.path.join(repo, "plugins", plugin)
@@ -425,15 +437,6 @@ def _check_plugin(plugin, repo, schemas, skill_ids, report):
         if os.path.isfile(os.path.join(evals_dir, reserved, "cases.json")):
             report.error("plugins/%s/evals/%s/cases.json" % (plugin, reserved), None, None,
                          "%r is a reserved folder name under evals/, not a skill" % reserved)
-    for kind in KINDS:
-        root = os.path.join(evals_dir, kind)
-        if os.path.isdir(root):
-            for name in sorted(os.listdir(root)):
-                if os.path.isdir(os.path.join(root, name)):
-                    report.error("plugins/%s/evals/%s/%s" % (plugin, kind, name), None, None,
-                                 "is a native case folder; a migrated plugin keeps its cases in the JSON only, "
-                                 "so delete it")
-
     folders = sorted(n for n in os.listdir(evals_dir)
                      if os.path.isdir(os.path.join(evals_dir, n)) and n not in KINDS + ("results", "archive"))
     owners = {}  # case name -> folders that list it
@@ -549,6 +552,7 @@ def run(repo=REPO, schema_dir=SCHEMA_DIR, only=None):
     for plugin in plugins:
         if only is not None and plugin != only:
             continue
+        _check_native(plugin, os.path.join(plugins_dir, plugin, "evals"), report)
         if not is_migrated(os.path.join(plugins_dir, plugin)):
             report.lines.append("%s: not migrated" % plugin)
             continue

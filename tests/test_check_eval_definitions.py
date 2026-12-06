@@ -222,7 +222,16 @@ class OwnershipFailures(TreeTest):
 
 
 class NativeFolders(TreeTest):
-    """A migrated plugin has its cases in the JSON only: a native case folder is an error naming it."""
+    """No plugin has native case folders: one is an error naming it, in a migrated plugin or not."""
+
+    def test_a_native_case_folder_in_an_unmigrated_plugin_is_refused_and_named(self):
+        put(self.tmp, "plugins/other/skills/gamma/SKILL.md", "---\nname: gamma\n---\n")
+        put(self.tmp, "plugins/other/evals/trigger/gamma-fires/prompt.md", "---\ndescription: d\n---\n\nx\n")
+        self.assertFails("plugins/other/evals/trigger/gamma-fires", "native case folder")
+        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "check_eval_definitions.py"),
+                              "--repo", self.tmp], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("plugins/other/evals/trigger/gamma-fires", run.stderr)
 
     def test_a_prompt_md_case_folder_is_refused_and_named(self):
         put(self.tmp, EVALS + "/trigger/alpha-fires/prompt.md", "---\ndescription: d\n---\n\nFix my alpha.\n")
@@ -354,13 +363,35 @@ class JavaScriptRegExp(TreeTest):
 
 
 class RealRepository(unittest.TestCase):
-    def test_testing_plugin_is_migrated_and_every_other_plugin_is_not(self):
+    def test_all_nine_plugins_are_migrated_with_87_cases_and_200_graders(self):
         report = cd.run()
         self.assertEqual(report.errors, [])
+        self.assertEqual(len(report.lines), 9)
+        self.assertTrue(all(": migrated, " in ln for ln in report.lines), report.lines)
         self.assertIn("testing: migrated, 15 cases each owned once across 12 files, 47 graders", report.lines)
-        others = [ln for ln in report.lines if not ln.startswith("testing:")]
-        self.assertEqual(len(others), 8)
-        self.assertTrue(all(ln.endswith(": not migrated") for ln in others), others)
+        cases = sum(int(ln.split(", ")[1].split()[0]) for ln in report.lines)
+        graders = sum(int(ln.rsplit(", ", 1)[1].split()[0]) for ln in report.lines)
+        self.assertEqual((cases, graders), (87, 200))
+
+
+    def test_owners_follow_the_rules(self):
+        """A `none-*` case sits in `_plugin`, and a case whose only Skill grader is a quiet one sits with that skill."""
+        none_cases, quiet_cases = 0, 0
+        plugins = os.path.join(REPO, "plugins")
+        for plugin in sorted(os.listdir(plugins)):
+            if plugin.startswith("_") or plugin == "testing":
+                continue
+            for entry in cd.load_plugin_evals(os.path.join(plugins, plugin)):
+                skills = [g for g in entry["graders"]["code"] if g["type"] == "tool_used" and g["tool"] == "Skill"]
+                firing = [g for g in skills if g.get("max") != 0]
+                if entry["name"].startswith("none-") and not firing:
+                    none_cases += 1
+                    self.assertEqual(entry["folder"], "_plugin", entry["name"])
+                elif not firing and skills:
+                    quiet_cases += 1
+                    self.assertTrue(entry["name"].startswith(entry["folder"]), entry["name"])
+                    self.assertEqual(entry["expected"]["related_skill_ids"], [], entry["name"])
+        self.assertEqual((none_cases, quiet_cases), (12, 10))
 
 
 class Verdicts(unittest.TestCase):
