@@ -1,6 +1,6 @@
 # Plan 33 — run and grade evals from the JSON, with a review screen for people
 
-Status: approved
+Status: implemented
 Date: 2026-12-06
 Branch: `feat/evals-run-and-grade`
 Baseline: `origin/main` at `4508792625d6ac5af9a86ab28a2da33ac1e0e323` (plan 32 merged)
