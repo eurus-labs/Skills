@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Skill manager: see every skill's goal, install state and eval status, install plugins, and run evals.
 
-For people who develop the skills in this repository. It serves one local page with two tabs:
+For people who develop the skills in this repository. It serves one local page with three tabs:
 
 - Evals: the eval board (tools/build_eval_board.py). One row per skill with its goal, its plugin's
   version, its install state per host, eval coverage in three directions (must fire, must stay quiet,
@@ -12,13 +12,19 @@ For people who develop the skills in this repository. It serves one local page w
   Install/Update (Enable for a disabled plugin) and Uninstall buttons sit in fixed slots. Install all,
   Update all and Uninstall all act on many plugins. A plugin the host has installed from this
   marketplace that the checkout no longer lists (a renamed one) gets a row with Uninstall only.
+- Review: the graders a person has to decide after a tools/run_eval.py run (the judge was unsure, a `top` risk case,
+  Copilot's unverified tool events). A row opens the evidence (the rubric, the judge's explanation, the prompt, the
+  reply, the tool calls, the diff, the transcript); the form records Correct, Incorrect or Unknown, an explanation
+  and the reviewer's name in the result file and recomputes its scores (`GET /api/reviews`, `POST /api/review`).
 
 An open page picks up a new or rewritten eval result within about 5 seconds, whatever wrote it (a run
 here, a terminal, or folders copied in), and keeps the open skill, case, search and forms.
 
 A run opens a Run view: progress through its cases, Stop, the waiting grading question with Yes, No
-and Skip, the transcripts, a tally of the answers, and the live output. It starts tools/copilot_eval.py
-(Copilot CLI) or `claude plugin eval` (Claude Code) on this machine. The hosts are build_eval_board.HOSTS.
+and Skip, the transcripts, a tally of the answers, and the live output. For a plugin whose evals are JSON
+(`check_eval_definitions.is_migrated`) it starts tools/run_eval.py on either host and asks nothing during the run:
+every question goes to the Review tab. For any other plugin it starts tools/copilot_eval.py (Copilot CLI) or
+`claude plugin eval` (Claude Code). The hosts are build_eval_board.HOSTS.
 
     python3 tools/skill_manager.py              # opens http://127.0.0.1:<port>/?token=…
     python3 tools/skill_manager.py --port 8765 --no-open
@@ -34,6 +40,8 @@ What it can do, and what it refuses:
 - It runs only eval cases that exist under plugins/*/evals and plugin commands it builds itself for
   plugins listed in the marketplace, with validated options, one job at a time. It never runs a
   command given by the page.
+- A review request names a listed plugin, a results folder under that plugin and a grader still waiting there; it
+  writes only that result file, atomically, under a lock, once per grader.
 - An eval run is billed to your plan (Copilot) or key (Claude), and lets the agent run commands in a
   scratch workspace as you. Installing changes your Copilot or Claude Code configuration. The page
   asks you to confirm both.
@@ -45,6 +53,7 @@ Standard library only.
 
 import argparse
 import contextlib
+import glob
 import hashlib
 import html
 import json
@@ -66,7 +75,9 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_catalog  # noqa: E402
 import build_eval_board as board  # noqa: E402
+import check_eval_definitions as definitions  # noqa: E402
 import copilot_eval  # noqa: E402
+import run_eval  # noqa: E402
 
 REPO = board.REPO
 MARKETPLACE = "eurus-labs"
@@ -173,8 +184,9 @@ class Job:
                 "seconds": round(time.time() - self.started), "progress": self.progress,
                 "tally": dict(self.tally), "stopping": self.stopping.is_set(),
                 "arms": spec.get("arms"), "model": spec.get("model") or None,
-                # Only claude plugin eval takes a cost ceiling; the Copilot runner has none to show.
-                "maxCostUsd": spec.get("max_cost_usd") if spec["host"] == "claude" else None}
+                # claude plugin eval and tools/run_eval.py take a cost ceiling; copilot_eval.py has none to show.
+                "maxCostUsd": spec.get("max_cost_usd")
+                if spec["host"] == "claude" or spec.get("runner") == "run_eval" else None}
 
 
 def stream(job, command):
@@ -246,6 +258,32 @@ def run_claude(job, spec, kinds):
             job.log("claude plugin eval exited %s. If it says the directory is not trusted, run it once in a "
                     "terminal and answer the prompt; this manager never passes --trust-plugin." % code)
     job.status = "stopped" if job.stopping.is_set() else "failed" if failed else "done"
+
+
+def run_eval_command(spec):
+    """The tools/run_eval.py command for a plugin whose evals are JSON. An exact case name is a valid glob."""
+    command = [sys.executable, os.path.join("tools", "run_eval.py"), os.path.join("plugins", spec["plugin"]),
+               "--host", spec["host"], "--arms", "with" if spec["arms"] == "with" else "with,without",
+               "--max-cost-usd", "%g" % spec["max_cost_usd"]]
+    for case in spec["cases"]:
+        command += ["--case", case]
+    if spec["model"]:
+        command += ["--model", spec["model"]]
+    if spec["effort"]:
+        command += ["--reasoning-effort", spec["effort"]]
+    return command
+
+
+def run_runner(job, spec):
+    """One tools/run_eval.py process for all the cases. Stop ends it with SIGTERM, which saves a partial result."""
+    code = stream(job, run_eval_command(spec))
+    if job.stopping.is_set():
+        job.status = "stopped"
+    elif code != 0:
+        job.log("run_eval.py exited %s. Its last lines say why." % code)
+        job.status = "failed"
+    else:
+        job.status = "done"
 
 
 def plugin_command(host, action, plugin=None, source=None):
@@ -474,6 +512,166 @@ def results_signature(repo=None):
     return hashlib.sha1(json.dumps(entries).encode("utf-8")).hexdigest(), len(entries)
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Review: the graders a person decides after a tools/run_eval.py run
+
+REVIEW_LOCK = threading.Lock()
+STAMP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+REVIEW_CAPS = {"explanation": 20000, "reviewer": 120}
+
+
+def listed_plugins(repo=None):
+    """The plugins the marketplace lists, by name."""
+    try:
+        market = build_catalog.read_json(os.path.join(repo or REPO, build_catalog.MARKETPLACE_FILE))
+    except build_catalog.CatalogError as exc:
+        raise ValueError("cannot read the marketplace: %s" % exc)
+    return [p["name"] for p in market.get("plugins") or []
+            if isinstance(p, dict) and isinstance(p.get("name"), str) and PLUGIN_NAME.match(p["name"])]
+
+
+def results_folder(repo, plugin, stamp):
+    """plugins/<plugin>/evals/results/<stamp>, for a listed plugin and a stamp that is a folder there holding a
+    result. Nothing else is ever opened for a review."""
+    if not isinstance(plugin, str) or plugin not in listed_plugins(repo):
+        raise ValueError("unknown plugin: %s" % (plugin if isinstance(plugin, str) and len(plugin) < 80 else "?"))
+    if not isinstance(stamp, str) or not STAMP.match(stamp) or ".." in stamp:
+        raise ValueError("the stamp is not a results folder name")
+    base = os.path.realpath(os.path.join(repo, "plugins", plugin, "evals", "results"))
+    folder = os.path.realpath(os.path.join(base, stamp))
+    if os.path.dirname(folder) != base or not os.path.isfile(os.path.join(folder, "aggregate-result.json")):
+        raise ValueError("no such results folder: %s" % stamp)
+    return folder
+
+
+def read_json_file(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _text(value):
+    return run_eval.cap(value if isinstance(value, str) else "", run_eval.SCREEN_CAP, "text")
+
+
+def review_entry(repo, plugin, stamp, folder, doc, case, arm, run, grader, evidence, time_of_run):
+    details = (evidence.get("graders") or {}).get(grader["id"]) or {}
+    texts = {"prompt": evidence.get("prompt"), "reply": evidence.get("reply"), "diff": evidence.get("diff")}
+    cut = [k for k, v in texts.items() if isinstance(v, str) and len(v) > run_eval.SCREEN_CAP]
+    judge = grader.get("verdict") if grader.get("kind") == "llm" and isinstance(grader.get("verdict"), dict) else None
+    transcript = run.get("transcript")
+    safe = isinstance(transcript, str) and transcript == os.path.basename(transcript) and transcript.endswith((".jsonl", ".md"))
+    focus = details.get("focus") if isinstance(details.get("focus"), dict) else None
+    entry = {
+        "plugin": plugin, "stamp": stamp, "case": case.get("name"), "owner": case.get("owner"),
+        "host": doc.get("host") or "claude", "time": time_of_run, "arm": arm, "run": run.get("run"),
+        "grader": grader["id"], "kind": grader.get("kind"), "type": grader.get("type") or details.get("type"),
+        "rubric": details.get("rubric") if isinstance(details.get("rubric"), dict) else None,
+        "question": details.get("question"), "expected": _text(evidence.get("expected")),
+        "judge": judge, "hints": [str(h)[:300] for h in details.get("hints") or []][:10],
+        "prompt": _text(texts["prompt"]), "reply": _text(texts["reply"]), "diff": _text(texts["diff"]),
+        "toolCalls": [{"tool": str(c.get("tool")), "input": _text(c.get("input"))}
+                      for c in (evidence.get("toolCalls") or []) if isinstance(c, dict)],
+        "toolCallsVerified": bool(evidence.get("toolCallsVerified")),
+        "focus": {"path": str(focus.get("path")), "text": _text(focus.get("text"))} if focus else None,
+        "transcript": "plugins/%s/evals/results/%s/%s" % (plugin, stamp, transcript) if safe else None,
+        "notes": (["The %s is cut to %d characters." % (", ".join(cut), run_eval.SCREEN_CAP)] if cut else []) +
+                 ([] if evidence else ["The evidence file of this run is missing."]) +
+                 (["Tool events are not verified for this host; the hints are not a verdict."]
+                  if evidence and not evidence.get("toolCallsVerified") else []),
+    }
+    return entry
+
+
+def list_reviews(repo=None):
+    """Every grader still waiting for a person under plugins/*/evals/results/, newest run first, with its evidence."""
+    repo = repo or REPO
+    found = []
+    for plugin in listed_plugins(repo):
+        pattern = os.path.join(repo, "plugins", plugin, "evals", "results", "*", "aggregate-result.json")
+        for path in glob.glob(pattern):
+            try:
+                doc = read_json_file(path)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict):
+                continue
+            folder = os.path.dirname(path)
+            stamp = os.path.basename(folder)
+            when = board.stamp_time(stamp, path)
+            for case in doc.get("cases") or []:
+                for arm in ("with", "without"):
+                    for run in (case.get("arms") or {}).get(arm) or []:
+                        waiting = [g for g in run.get("graders") or []
+                                   if isinstance(g, dict) and (g.get("review") or {}).get("status") == "pending"]
+                        if not waiting:
+                            continue
+                        name = run.get("evidence")
+                        try:
+                            ok = isinstance(name, str) and name == os.path.basename(name) and name.endswith(".json")
+                            evidence = read_json_file(os.path.join(folder, name)) if ok else {}
+                        except (OSError, ValueError):
+                            evidence = {}
+                        for grader in waiting:
+                            found.append(review_entry(repo, plugin, stamp, folder, doc, case, arm, run, grader,
+                                                      evidence if isinstance(evidence, dict) else {}, when))
+    found.sort(key=lambda r: (-(r["time"] or 0), r["plugin"], str(r["case"]), r["arm"], r["run"] or 0, r["grader"]))
+    return found
+
+
+def submit_review(body, repo=None):
+    """Store a person's verdict for one pending grader and recompute the scores of its run, case and result.
+
+    ValueError says why a request is refused; RuntimeError means the grader was already decided. Nothing is written
+    on a refusal."""
+    repo = repo or REPO
+    folder = results_folder(repo, body.get("plugin"), body.get("stamp"))
+    case_name, arm, number, grader_id = (body.get(k) for k in ("case", "arm", "run", "grader"))
+    if not isinstance(case_name, str) or not isinstance(grader_id, str):
+        raise ValueError("name the case and the grader")
+    if arm not in ("with", "without"):
+        raise ValueError("arm must be with or without")
+    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+        raise ValueError("run must be a whole number from 1")
+    human = {}
+    for key in ("explanation", "verdict", "reviewer"):
+        value = body.get(key)
+        if not isinstance(value, str):
+            raise ValueError("%s is required" % key)
+        human[key] = value.strip() if key != "verdict" else value
+        if key in REVIEW_CAPS and len(human[key]) > REVIEW_CAPS[key]:
+            raise ValueError("%s is longer than %d characters" % (key, REVIEW_CAPS[key]))
+    problems = definitions.check_verdict("human", human)
+    if problems:
+        raise ValueError("; ".join(problems))
+    path = os.path.join(folder, "aggregate-result.json")
+    with REVIEW_LOCK:
+        try:
+            doc = read_json_file(path)
+        except (OSError, ValueError):
+            raise ValueError("the result file cannot be read")
+        case = next((c for c in doc.get("cases") or [] if isinstance(c, dict) and c.get("name") == case_name), None)
+        runs = ((case or {}).get("arms") or {}).get(arm) or []
+        if case is None or number > len(runs):
+            raise ValueError("no such run: %s, %s arm, run %s" % (case_name, arm, number))
+        run = runs[number - 1]
+        grader = next((g for g in run.get("graders") or [] if isinstance(g, dict) and g.get("id") == grader_id), None)
+        review = (grader or {}).get("review") if isinstance((grader or {}).get("review"), dict) else {}
+        if grader is None or review.get("status") not in ("pending", "done"):
+            raise ValueError("grader %s is not waiting for review" % grader_id)
+        if review["status"] == "done":
+            by = (review.get("human") or {}).get("reviewer", "someone")
+            raise RuntimeError("grader %s was already decided by %s" % (grader_id, by))
+        grader["review"] = {"status": "done", "human": human, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        run_eval.summarize(doc)
+        tmp = os.path.join(folder, ".aggregate-result.%d.tmp" % os.getpid())
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(doc, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp, path)
+    return {"ok": True, "score": run.get("score"), "caseScore": case["aggregates"].get("score"),
+            "pending": len(run.get("pendingReview") or []), "overallScore": doc["aggregates"].get("overallScore")}
+
+
 class Manager:
     """The state the handlers share: the token and at most one job."""
 
@@ -547,6 +745,9 @@ class Manager:
         title = cases[0] if len(cases) == 1 else "%s: %d cases" % (body.get("label") or plugin, len(cases))
         spec = {"kind": "eval", "title": title, "plugin": plugin, "cases": cases, "host": host, "arms": arms,
                 "model": model, "effort": effort, "max_cost_usd": cost}
+        if definitions.is_migrated(os.path.join(REPO, "plugins", plugin)):
+            spec["runner"] = "run_eval"
+            return self._claim(spec, lambda job: run_runner(job, spec))
         if host == "copilot":
             return self._claim(spec, lambda job: run_copilot(job, spec))
         return self._claim(spec, lambda job: run_claude(job, spec, kinds))
@@ -657,6 +858,11 @@ def make_handler(state, port_ref):
                 return self._send(200, {"signature": signature, "count": count})
             if url.path == "/api/installed":
                 return self._send(200, installed())
+            if url.path == "/api/reviews":
+                try:
+                    return self._send(200, {"reviews": list_reviews()})
+                except ValueError as exc:
+                    return self._send(500, {"error": str(exc)})
             if url.path == "/api/job":
                 return self._send(200, state.job.snapshot() if state.job else {"status": "idle"})
             return self._send(404, {"error": "not found"})
@@ -666,7 +872,7 @@ def make_handler(state, port_ref):
             if not self._authorized(url) or not url.path.startswith("/api/"):
                 return self._send(403, {"error": "forbidden"})
             length = int(self.headers.get("Content-Length") or 0)
-            if length > 10000:
+            if length > (70000 if url.path == "/api/review" else 10000):
                 return self._send(413, {"error": "request too large"})
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
@@ -678,6 +884,13 @@ def make_handler(state, port_ref):
                 try:
                     start = state.run_eval if url.path == "/api/run" else state.run_install
                     return self._send(200, start(body))
+                except ValueError as exc:
+                    return self._send(400, {"error": str(exc)})
+                except RuntimeError as exc:
+                    return self._send(409, {"error": str(exc)})
+            if url.path == "/api/review":
+                try:
+                    return self._send(200, submit_review(body))
                 except ValueError as exc:
                     return self._send(400, {"error": str(exc)})
                 except RuntimeError as exc:
