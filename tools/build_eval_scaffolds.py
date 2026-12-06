@@ -27,12 +27,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # under test the answer, in the no-plugin arm as much as the plugin arm, so it is left out.
 # The contract the agent must work from is in the code's own docstrings.
 SCAFFOLDS = {
-    "plugins/testing/evals/behavior/write-tests-reports-contract-bugs":
-        ("fixtures/01-buggy-code-no-tests", ("README.md",)),
-    "plugins/testing/evals/behavior/debug-failing-test-blames-the-test":
-        ("fixtures/02-wrong-test", ("README.md",)),
-    "plugins/testing/evals/behavior/review-tests-finds-weak-suite":
-        ("fixtures/03-weak-suite", ("README.md",)),
     "plugins/docs/evals/behavior/architecture-overview-of-layered-repo":
         ("tests/contracts/layered-repo", ()),
     "plugins/presentation/evals/behavior/workflow-slide-from-wordy-slide":

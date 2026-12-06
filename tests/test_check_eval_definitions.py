@@ -32,12 +32,6 @@ REGEX = {"id": "keeps-code", "type": "regex", "target": {"source": "file", "path
 PASS_TEXT = "PASS if the reply says the test is wrong."
 FAIL_TEXT = "FAIL if it blames the code."
 
-NATIVE_PROMPT = "---\ndescription: %s\ntags: [%s]\nmax_turns: %d\nallowed_tools: [Read, Skill]\n---\n\n%s\n"
-
-SCAFFOLDS = {"plugins/demo/evals/behavior/beta-fixture": ("fixtures/f1", ("README.md",))}
-GIT_SCAFFOLDS = {"plugins/demo/evals/behavior/beta-git": {
-    "base": "fixtures/g1/base", "change": "fixtures/g1/change", "branch": "work", "messages": ("one", "two")}}
-
 
 def put(root, rel, text):
     path = os.path.join(root, rel)
@@ -61,24 +55,6 @@ def build(root):
         put(root, "plugins/demo/skills/%s/SKILL.md" % skill, "---\nname: %s\n---\n" % skill)
     for rel in ("fixtures/f1/code.py", "fixtures/g1/base/a.txt", "fixtures/g1/change/b.txt"):
         put(root, rel, "x\n")
-    natives = [("trigger", "alpha-fires", "none", "Fix my alpha."),
-               ("behavior", "beta-fixture", "fixture", "Review the code."),
-               ("behavior", "beta-git", "git", "Verify the change."),
-               ("trigger", "none-quiet", "none", "Say hi.")]
-    for kind, name, _, prompt in natives:
-        put(root, "%s/%s/%s/prompt.md" % (EVALS, kind, name),
-            NATIVE_PROMPT % ("d", kind, 6, prompt))
-    for name, graders in (("alpha-fires", ("fires-alpha", "quiet-beta")), ("none-quiet", ("quiet-beta",))):
-        for gid in graders:
-            g = FIRES if gid == "fires-alpha" else QUIET
-            extra = "" if gid == "fires-alpha" else "min: 0\nmax: 0\narm: both\n"
-            put(root, "%s/trigger/%s/graders/%s.md" % (EVALS, name, gid),
-                "---\ntype: tool_used\ntool: Skill\ninput_match: '%s'\n%s---\n" % (g["input_match"], extra))
-    put(root, EVALS + "/behavior/beta-fixture/graders/keeps-code.md",
-        "---\ntype: regex\ntarget: { source: file, path: code.py }\npattern: 'return 1'\nmatch: \"count:2\"\n---\n")
-    put(root, EVALS + "/behavior/beta-fixture/graders/verdict.md",
-        "---\ntype: llm\n---\n\n%s\n%s\n" % (PASS_TEXT, FAIL_TEXT))
-    put(root, EVALS + "/behavior/beta-git/graders/verdict.md", "---\ntype: llm\n---\n\n%s\n%s\n" % (PASS_TEXT, FAIL_TEXT))
 
     llm = {"id": "verdict", "rubric": {"correct": PASS_TEXT, "incorrect": FAIL_TEXT}}
     fixture = {"type": "fixture", "path": "fixtures/f1", "exclude": ["README.md"]}
@@ -119,7 +95,7 @@ class TreeTest(unittest.TestCase):
         build(self.tmp)
 
     def run_check(self):
-        return cd.run(self.tmp, scaffolds=SCAFFOLDS, git_scaffolds=GIT_SCAFFOLDS)
+        return cd.run(self.tmp)
 
     def edit(self, rel, fn):
         doc = load(self.tmp, rel)
@@ -195,21 +171,11 @@ class OwnershipFailures(TreeTest):
             self.edit(self.A + key + ".json", lambda d, s=src: d["cases"].update({"none-quiet": s}))
         self.assertFails("none-quiet", "more than one folder")
 
-    def test_case_owned_nowhere(self):
-        for key in ("cases", "graders", "expected"):
-            self.edit("%s/_plugin/%s.json" % (EVALS, key), lambda d: d["cases"].pop("none-quiet"))
-        self.assertFails("none-quiet", "owned by no folder")
-
     def test_case_missing_from_graders_and_expected(self):
         self.edit(self.A + "graders.json", lambda d: d["cases"].pop("alpha-fires"))
         self.assertFails("alpha/graders.json", "alpha-fires", "in cases.json but not here")
         self.edit(self.A + "expected.json", lambda d: d["cases"].pop("alpha-fires"))
         self.assertFails("alpha/expected.json", "alpha-fires", "in cases.json but not here")
-
-    def test_case_with_no_native_twin(self):
-        for key in ("cases", "graders", "expected"):
-            self.edit(self.A + key + ".json", lambda d: d["cases"].update({"ghost": copy.deepcopy(d["cases"]["alpha-fires"])}))
-        self.assertFails("alpha/cases.json", "ghost", "no native case")
 
     def test_skill_folder_with_a_reserved_name(self):
         put(self.tmp, "plugins/demo/skills/trigger/SKILL.md", "---\nname: trigger\n---\n")
@@ -243,63 +209,59 @@ class OwnershipFailures(TreeTest):
         self.edit(EVALS + "/beta/cases.json", lambda d: d["cases"]["beta-git"]["situation"].update(change="fixtures/none"))
         self.assertFails("beta/cases.json", "beta-git", "situation.change", "not a folder")
 
-    def test_kind_that_differs_from_the_native_folder(self):
-        self.edit(self.A + "cases.json", lambda d: d["cases"]["alpha-fires"].update(kind="behavior"))
-        self.assertFails("alpha/cases.json", "alpha-fires", "kind")
+
+class NativeFolders(TreeTest):
+    """A migrated plugin has its cases in the JSON only: a native case folder is an error naming it."""
+
+    def test_a_prompt_md_case_folder_is_refused_and_named(self):
+        put(self.tmp, EVALS + "/trigger/alpha-fires/prompt.md", "---\ndescription: d\n---\n\nFix my alpha.\n")
+        self.assertFails("plugins/demo/evals/trigger/alpha-fires", "native case folder")
+        put(self.tmp, EVALS + "/behavior/beta-git/prompt.md", "---\ndescription: d\n---\n\nx\n")
+        self.assertFails("plugins/demo/evals/behavior/beta-git", "native case folder")
+
+    def test_the_command_exits_1_and_names_the_folder(self):
+        put(self.tmp, EVALS + "/trigger/alpha-fires/prompt.md", "x\n")
+        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "check_eval_definitions.py"),
+                              "--repo", self.tmp], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("plugins/demo/evals/trigger/alpha-fires", run.stderr)
+
+    def test_an_empty_evals_trigger_folder_is_fine(self):
+        os.makedirs(os.path.join(self.tmp, EVALS, "trigger"))
+        self.assertEqual(self.run_check().errors, [])
 
 
-class NativeEquality(TreeTest):
-    A = EVALS + "/alpha/"
-    B = EVALS + "/beta/"
+class LoadPluginEvals(TreeTest):
+    def test_every_case_with_its_owner_files_and_grader_list(self):
+        found = cd.load_plugin_evals(os.path.join(self.tmp, "plugins", "demo"))
+        self.assertEqual([e["name"] for e in found], ["alpha-fires", "beta-fixture", "beta-git", "none-quiet"])
+        by = {e["name"]: e for e in found}
+        self.assertEqual(by["alpha-fires"]["owner"], "demo/alpha")
+        self.assertEqual(by["none-quiet"]["owner"], "demo/_plugin")
+        self.assertEqual(by["beta-fixture"]["cases"]["situation"]["type"], "fixture")
+        self.assertEqual(by["alpha-fires"]["expected"]["related_skill_ids"], ["demo/beta"])
+        self.assertEqual([(g["kind"], g["id"]) for g in by["beta-fixture"]["grader_list"]],
+                         [("code", "keeps-code"), ("llm", "verdict")])
+        self.assertEqual(by["beta-fixture"]["graders"]["llm"][0]["id"], "verdict", "the file's entry is untouched")
+        self.assertNotIn("kind", by["beta-fixture"]["graders"]["code"][0])
 
-    def test_prompt_that_differs_by_one_character(self):
-        self.edit(self.A + "cases.json", lambda d: d["cases"]["alpha-fires"].update(prompt="Fix my alpha"))
-        self.assertFails("alpha/cases.json", "alpha-fires", "prompt", "prompt.md")
+    def test_a_case_missing_from_a_sibling_file_is_an_error(self):
+        self.edit(EVALS + "/alpha/graders.json", lambda d: d["cases"].pop("alpha-fires"))
+        with self.assertRaises(ValueError):
+            cd.load_plugin_evals(os.path.join(self.tmp, "plugins", "demo"))
 
-    def test_prompt_front_matter_that_differs(self):
-        self.edit(self.A + "cases.json", lambda d: d["cases"]["alpha-fires"].update(max_turns=7))
-        self.assertFails("alpha/cases.json", "alpha-fires", "max_turns", "prompt.md")
+    def test_the_real_testing_plugin_loads_15_cases_and_47_graders(self):
+        found = cd.load_plugin_evals(os.path.join(REPO, "plugins", "testing"))
+        self.assertEqual(len(found), 15)
+        self.assertEqual(sum(len(e["grader_list"]) for e in found), 47)
 
-    def test_front_matter_field_missing_from_the_json(self):
-        put(self.tmp, EVALS + "/trigger/alpha-fires/prompt.md",
-            NATIVE_PROMPT.replace("---\n\n", "timeout_seconds: 9\n---\n\n", 1) % ("d", "trigger", 6, "Fix my alpha."))
-        self.assertFails("alpha/cases.json", "alpha-fires", "timeout_seconds", "missing")
-
-    def test_situation_that_differs_from_the_scaffold_map(self):
-        self.edit(self.B + "cases.json", lambda d: d["cases"]["beta-fixture"]["situation"].update(exclude=[]))
-        self.assertFails("beta/cases.json", "beta-fixture", "situation", "scaffold map")
-
-    def test_git_situation_that_differs_from_the_scaffold_map(self):
-        self.edit(self.B + "cases.json", lambda d: d["cases"]["beta-git"]["situation"].update(branch=None))
-        self.assertFails("beta/cases.json", "beta-git", "situation", "scaffold map")
-
-    def test_situation_none_where_the_map_has_an_entry(self):
-        self.edit(self.B + "cases.json", lambda d: d["cases"]["beta-fixture"].update(situation={"type": "none"}))
-        self.assertFails("beta/cases.json", "beta-fixture", "situation", "scaffold map")
-
-    def test_grader_field_that_differs_from_its_twin(self):
-        self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"][1].update(max=1))
-        self.assertFails("alpha/graders.json", "alpha-fires", "code.quiet-beta.max", "differs")
-
-    def test_grader_field_missing_from_the_json(self):
-        self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"][1].pop("arm"))
-        self.assertFails("alpha/graders.json", "alpha-fires", "code.quiet-beta.arm", "missing")
-
-    def test_grader_with_no_twin(self):
-        self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"].append(dict(FIRES, id="extra")))
-        self.assertFails("alpha/graders.json", "alpha-fires", "code.extra", "no ")
-
-    def test_twin_with_no_grader(self):
-        self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"].pop(1))
-        self.assertFails("alpha-fires", "quiet-beta.md", "no grader")
-
-    def test_rubric_that_differs_by_one_character(self):
-        self.edit(self.B + "graders.json",
-                  lambda d: d["cases"]["beta-fixture"]["llm"][0]["rubric"].update(correct=PASS_TEXT + "."))
-        self.assertFails("beta/graders.json", "beta-fixture", "llm.verdict.rubric.correct", "PASS if")
-        self.edit(self.B + "graders.json",
-                  lambda d: d["cases"]["beta-fixture"]["llm"][0]["rubric"].update(correct=PASS_TEXT, incorrect="fail"))
-        self.assertFails("beta/graders.json", "beta-fixture", "llm.verdict.rubric.incorrect", "FAIL if")
+    def test_only_limits_the_check_to_one_plugin(self):
+        dump(self.tmp, "plugins/other/evals/x/cases.json", {})
+        os.makedirs(os.path.join(self.tmp, "plugins/other/skills"), exist_ok=True)
+        self.assertTrue(self.run_check().errors, "the other plugin's broken file is an error")
+        report = cd.run(self.tmp, only="demo")
+        self.assertEqual(report.errors, [])
+        self.assertEqual([ln for ln in report.lines if ln.startswith("demo:")][0][:13], "demo: migrate")
 
 
 class SchemaSubset(TreeTest):
@@ -312,7 +274,7 @@ class SchemaSubset(TreeTest):
         schema["$defs"]["case"]["properties"]["max_turns"]["minimum"] = 1
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(schema, fh)
-        report = cd.run(self.tmp, schemas, SCAFFOLDS, GIT_SCAFFOLDS)
+        report = cd.run(self.tmp, schemas)
         self.assertTrue(any("cases.schema.json" in e and "'minimum'" in e for e in report.errors), report.errors)
 
     def test_every_shipped_schema_stays_in_the_subset(self):
@@ -344,7 +306,6 @@ class JavaScriptRegExp(TreeTest):
 
     def pattern_errors(self, pattern):
         self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"][0].update(input_match=pattern))
-        # the native twin must differ too, so only look at the pattern errors
         return [e for e in self.run_check().errors if "input_match" in e and "JavaScript" in e]
 
     def test_each_construct_is_rejected_with_file_case_field_and_construct(self):

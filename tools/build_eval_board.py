@@ -29,6 +29,8 @@ import time
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_eval_definitions as definitions  # noqa: E402
 
 SKILL_IN_MATCH = re.compile(r"\(\?:\[\\w-\]\+:\)\?([a-z0-9-]+)")
 
@@ -115,6 +117,39 @@ def grader(path):
     return g
 
 
+def json_grader(grader):
+    """A JSON grader in the dict shape `grader()` builds from a native file. A human grader has no native twin:
+    its rubric is its question."""
+    kind = grader["kind"]
+    g = {"name": grader["id"], "type": grader.get("type", kind),
+         "rubric": "%s\n%s" % (grader["rubric"]["correct"], grader["rubric"]["incorrect"]) if kind == "llm" else
+         grader["question"] if kind == "human" else ""}
+    if g["type"] == "tool_used":
+        g["tool"] = grader["tool"]
+        g["match"] = grader.get("input_match", "")
+        match = SKILL_IN_MATCH.search(g["match"])
+        g["skill"] = match.group(1) if match and g["tool"] == "Skill" else None
+        g["min"] = grader.get("min", 1)
+        g["max"] = grader.get("max")
+    return g
+
+
+def json_cases(plugin_dir, names):
+    """The cases of a migrated plugin, in the order and shape the native files gave them: by kind, then name."""
+    cases = []
+    for entry in sorted(definitions.load_plugin_evals(plugin_dir), key=lambda e: (e["cases"]["kind"], e["name"])):
+        case = entry["cases"]
+        graders = [json_grader(g) for g in sorted(entry["grader_list"], key=lambda g: g["id"] + ".md")]
+        fires = sorted({g["skill"] for g in graders if g.get("skill") and g["min"] >= 1})
+        quiet = sorted({g["skill"] for g in graders if g.get("skill") and g["max"] == 0})
+        cases.append({
+            "name": entry["name"], "kind": case["kind"], "description": case["description"],
+            "prompt": case["prompt"].strip(), "graders": graders, "fires": fires, "quiet": quiet,
+            "skills": sorted(set(fires) | {s for s in quiet if s in names}) or names,
+        })
+    return cases
+
+
 def catalog(repo=REPO):
     """Every plugin with eval cases: its skills and its cases, each case tied to the skills it tests."""
     plugins = []
@@ -126,7 +161,10 @@ def catalog(repo=REPO):
         skills = skills_of(plugin_dir, manifest)
         names = [s[0] for s in skills]
         cases = []
-        for prompt in sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md"))):
+        if definitions.is_migrated(plugin_dir):
+            # A migrated plugin's cases are its JSON; it has no native case folders (check_eval_definitions).
+            cases = json_cases(plugin_dir, names)
+        for prompt in ([] if cases else sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md")))):
             case_dir = os.path.dirname(prompt)
             fields, body = frontmatter(read(prompt))
             graders = [grader(p) for p in sorted(glob.glob(os.path.join(case_dir, "graders", "*.md")))]

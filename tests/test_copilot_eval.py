@@ -190,9 +190,9 @@ class EndToEnd(unittest.TestCase):
 @unittest.skipUnless(ce.bash(), "the scaffolds need bash")
 class MatchModes(unittest.TestCase):
     def test_not_contains_passes_on_the_untouched_test_and_fails_once_loosened(self):
-        case = ce.load_case(os.path.join(REPO, "plugins", "testing", "evals", "behavior",
-                                         "debug-failing-test-blames-the-test"))
-        grader = [g for g in case["graders"] if g["name"] == "not-loosened"][0]
+        case = ce.load_case(os.path.join(REPO, "plugins", "verification", "evals", "behavior",
+                                         "verify-change-catches-unwired-expiry"))
+        grader = [g for g in case["graders"] if g["name"] == "code-unchanged"][0]
         self.assertEqual(grader["mode"], "not_contains")
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
@@ -200,7 +200,7 @@ class MatchModes(unittest.TestCase):
         self.assertTrue(ce.auto_grade(grader, workspace))
         path = os.path.join(workspace, grader["target"])
         with open(path, "a") as fh:
-            fh.write("\n# pytest.mark.skip\n")
+            fh.write("\nself.is_expired(token)\n")
         self.assertFalse(ce.auto_grade(grader, workspace))
 
     def test_count_and_flags(self):

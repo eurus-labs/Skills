@@ -69,6 +69,24 @@ class Catalog(unittest.TestCase):
         self.assertEqual(tree["tool"], "Bash")
         self.assertIn("stash", tree["match"])
 
+    def test_a_migrated_plugin_takes_its_cases_from_the_json(self):
+        cases = self.plugins["testing"]["cases"]
+        self.assertEqual(len(cases), 15)
+        self.assertEqual([c["kind"] for c in cases], ["behavior"] * 3 + ["trigger"] * 12, "behavior first, then trigger")
+        self.assertEqual([c["name"] for c in cases[3:5]], ["debug-failing-test-ci-only", "debug-failing-test-intermittent"])
+        fires = [c for c in cases if c["name"] == "write-tests-no-tests-yet"][0]
+        self.assertEqual((fires["fires"], fires["quiet"]), (["write-tests"], ["debug-failing-test", "review-tests"]))
+        self.assertEqual(fires["prompt"], "This module has no tests at all. Can you write a test suite for it?")
+        self.assertEqual([g["name"] for g in fires["graders"]],
+                         ["fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests"])
+        quiet = fires["graders"][1]
+        self.assertEqual((quiet["type"], quiet["tool"], quiet["skill"], quiet["min"], quiet["max"]),
+                         ("tool_used", "Skill", "debug-failing-test", 0, 0))
+        behavior = [c for c in cases if c["name"] == "debug-failing-test-blames-the-test"][0]
+        llm = [g for g in behavior["graders"] if g["type"] == "llm"][0]
+        self.assertTrue(llm["rubric"].startswith("PASS if") and "\nFAIL if" in llm["rubric"], "the two lines joined by a newline")
+        self.assertTrue(all(g["rubric"] == "" for g in behavior["graders"] if g["type"] != "llm"))
+
     def test_plugins_carry_their_version_and_skills_their_last_change(self):
         plugin = self.plugins["verification"]
         self.assertRegex(plugin["version"], r"^\d+\.\d+\.\d+$")
