@@ -29,6 +29,8 @@ import time
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_eval_definitions as definitions  # noqa: E402
 
 SKILL_IN_MATCH = re.compile(r"\(\?:\[\\w-\]\+:\)\?([a-z0-9-]+)")
 
@@ -115,6 +117,39 @@ def grader(path):
     return g
 
 
+def json_grader(grader):
+    """A JSON grader in the dict shape `grader()` builds from a native file. A human grader has no native twin:
+    its rubric is its question."""
+    kind = grader["kind"]
+    g = {"name": grader["id"], "type": grader.get("type", kind),
+         "rubric": "%s\n%s" % (grader["rubric"]["correct"], grader["rubric"]["incorrect"]) if kind == "llm" else
+         grader["question"] if kind == "human" else ""}
+    if g["type"] == "tool_used":
+        g["tool"] = grader["tool"]
+        g["match"] = grader.get("input_match", "")
+        match = SKILL_IN_MATCH.search(g["match"])
+        g["skill"] = match.group(1) if match and g["tool"] == "Skill" else None
+        g["min"] = grader.get("min", 1)
+        g["max"] = grader.get("max")
+    return g
+
+
+def json_cases(plugin_dir, names):
+    """The cases of a migrated plugin, in the order and shape the native files gave them: by kind, then name."""
+    cases = []
+    for entry in sorted(definitions.load_plugin_evals(plugin_dir), key=lambda e: (e["cases"]["kind"], e["name"])):
+        case = entry["cases"]
+        graders = [json_grader(g) for g in sorted(entry["grader_list"], key=lambda g: g["id"] + ".md")]
+        fires = sorted({g["skill"] for g in graders if g.get("skill") and g["min"] >= 1})
+        quiet = sorted({g["skill"] for g in graders if g.get("skill") and g["max"] == 0})
+        cases.append({
+            "name": entry["name"], "kind": case["kind"], "description": case["description"],
+            "prompt": case["prompt"].strip(), "graders": graders, "fires": fires, "quiet": quiet,
+            "skills": sorted(set(fires) | {s for s in quiet if s in names}) or names,
+        })
+    return cases
+
+
 def catalog(repo=REPO):
     """Every plugin with eval cases: its skills and its cases, each case tied to the skills it tests."""
     plugins = []
@@ -126,7 +161,10 @@ def catalog(repo=REPO):
         skills = skills_of(plugin_dir, manifest)
         names = [s[0] for s in skills]
         cases = []
-        for prompt in sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md"))):
+        if definitions.is_migrated(plugin_dir):
+            # A migrated plugin's cases are its JSON; it has no native case folders (check_eval_definitions).
+            cases = json_cases(plugin_dir, names)
+        for prompt in ([] if cases else sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md")))):
             case_dir = os.path.dirname(prompt)
             fields, body = frontmatter(read(prompt))
             graders = [grader(p) for p in sorted(glob.glob(os.path.join(case_dir, "graders", "*.md")))]
@@ -166,6 +204,29 @@ def plugin_of(path, doc):
     return names[0] if len(names) == 1 else None
 
 
+def run_problems(doc, arms):
+    """(errors, pending) of one case's runs.
+
+    `errors` is the distinct run errors, plus a grader that errored and a grader a person answered `unknown`.
+    `claude plugin eval` and copilot_eval.py results count the with arm only. A tools/run_eval.py result
+    (`"runner": "run_eval"`) counts both arms, because a without arm that loaded the plugin makes the delta lie.
+    `pending` is the number of graders still waiting for a person, in both arms."""
+    both = [r for arm in ("with", "without") for r in (arms.get(arm) or []) if isinstance(r, dict)]
+    counted = both if doc.get("runner") == "run_eval" else [r for r in (arms.get("with") or []) if isinstance(r, dict)]
+    errors = {r.get("error") for r in counted if r.get("error")}
+    for run in counted:
+        for g in run.get("graders") or []:
+            if not isinstance(g, dict):
+                continue
+            review = g.get("review") if isinstance(g.get("review"), dict) else {}
+            if g.get("error"):
+                errors.add("grader %s: %s" % (g.get("id"), g["error"]))
+            elif review.get("status") == "done" and (review.get("human") or {}).get("verdict") == "unknown":
+                errors.add("grader %s: a person answered unknown" % g.get("id"))
+    pending = sum(len(r.get("pendingReview") or []) for r in both)
+    return sorted(errors), pending
+
+
 def load_results(entries):
     """{"<plugin>/<case>": [run, ...] newest first}, from aggregate-result.json documents
     (schemaVersion 1). Each entry is a path, or (plugin, path) when the plugin is given."""
@@ -191,7 +252,7 @@ def load_results(entries):
             agg = case.get("aggregates") or {}
             arms = case.get("arms") or {}
             with_runs = arms.get("with") or []
-            errors = sorted({r.get("error") for r in with_runs if isinstance(r, dict) and r.get("error")})
+            errors, pending = run_problems(doc, arms)
             runs.setdefault("%s/%s" % (plugin, case.get("name")), []).append({
                 "stamp": stamp,
                 # An archived run has its aggregate-result.json and report.html only; transcripts are not kept.
@@ -207,6 +268,8 @@ def load_results(entries):
                 "partial": bool(doc.get("partial")),
                 "partialReason": doc.get("partialReason"),
                 "skippedPaid": any(isinstance(r, dict) and r.get("skippedPaidGraders") for r in with_runs),
+                # Graders a person has yet to decide (tools/run_eval.py); the score is not trusted until it is 0.
+                "pending": pending,
             })
     for history in runs.values():
         history.sort(key=lambda r: r["stamp"], reverse=True)
@@ -214,8 +277,10 @@ def load_results(entries):
 
 
 def trusted(run):
-    """A run whose score means something: the suite finished and no run of the case errored."""
-    return run["score"] is not None and not run["partial"] and not run["errors"] and not run["skippedPaid"]
+    """A run whose score means something: the suite finished, no run of the case errored and no grader still waits
+    for a person."""
+    return (run["score"] is not None and not run["partial"] and not run["errors"] and not run["skippedPaid"]
+            and not run.get("pending"))
 
 
 def result_files(repo=REPO):
@@ -375,6 +440,19 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
 .gtag{font-family:var(--mono);font-size:.68rem;padding:1px 6px;border-radius:5px;background:var(--bg);border:1px solid var(--line)}
 .gtag.tool{color:var(--trig)} .gtag.llm{color:var(--beh)} .gtag.regex{color:var(--warn)}
 
+/* Review: the graders a person decides. */
+.reviewgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:16px;align-items:start}
+@media (max-width:1060px){.reviewgrid{grid-template-columns:minmax(0,1fr)}}
+.reviewgrid .casepanel p{max-width:none}
+.evid{font-family:var(--mono);font-size:.78rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+details.ev>summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:3px 0}
+.reviewform{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.reviewform label.field{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
+.reviewform textarea,.reviewform input[type=text]{font:inherit;font-size:.88rem;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0;width:100%}
+.reviewform textarea{min-height:92px;resize:vertical}
+.verdicts{display:flex;gap:8px;flex-wrap:wrap}
+.verdicts label.ans{cursor:pointer}
+.verdicts input{margin:0}
 .runform{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .runform label{display:flex;flex-direction:column;gap:3px;font-size:.76rem;color:var(--muted)}
 .runform select,.runform input{font:inherit;font-size:.85rem;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0}
@@ -465,7 +543,8 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
 [data-manager] .btn:not(.ghost):not(.danger){color:var(--on-accent)}
 [data-manager] .btn.ghost{border-color:var(--line);background:var(--raised);font-weight:600}
 [data-manager] .btn.danger{color:var(--bad);border-color:var(--bad)}
-[data-manager] input[type=search],[data-manager] .runform select,[data-manager] .runform input{border-color:var(--input-border);background:var(--raised)}
+[data-manager] input[type=search],[data-manager] .runform select,[data-manager] .runform input,
+[data-manager] .reviewform textarea,[data-manager] .reviewform input[type=text]{border-color:var(--input-border);background:var(--raised)}
 [data-manager] .stat,[data-manager] .skilllist,[data-manager] .casepanel,[data-manager] .card,
 [data-manager] .grid,[data-manager] .log{border-radius:14px}
 [data-manager] .stat{padding:14px 18px;gap:4px}
@@ -549,6 +628,7 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
   <nav class="tabs" role="tablist" aria-label="Views">
     <button type="button" role="tab" data-tab="evals" id="tab-evals"></button>
     <button type="button" role="tab" data-tab="install" id="tab-install" hidden></button>
+    <button type="button" role="tab" data-tab="review" id="tab-review" hidden></button>
   </nav>
   <div class="hoststatus" id="hoststatus"></div>
   <button type="button" class="pill warn" id="jobchip" hidden></button>
@@ -575,6 +655,11 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
   <div class="platforms" id="platforms"></div>
   <div id="installconfirm"></div>
   <div id="installbody" style="display:flex;flex-direction:column;gap:12px"></div>
+</div>
+
+<div data-view="review" hidden>
+  <section><h2 data-i18n="reviewTitle"></h2><p class="muted" data-i18n="reviewLede"></p></section>
+  <div class="reviewgrid"><div class="skilllist" id="reviewlist"></div><aside class="casepanel" id="reviewpanel" aria-live="polite"></aside></div>
 </div>
 
 <div data-view="run" hidden>
@@ -618,10 +703,20 @@ const T = {
   mDone:"Finished. The scores are on the Evals tab.", mStopped:"Stopped. What was graded so far is saved.", mFailed:"Failed. The output says why.",
   mStopping:"Stopping. It takes effect at the next question or when the current command ends.",
   transcripts:"Transcripts", noTranscripts:"No transcript yet.", tally:"Answers so far", output:"Output", jobChip:"● {s}: {t}",
-  tabInstall:"Skills", tabEvals:"Evals",
+  tabInstall:"Skills", tabEvals:"Evals", tabReview:"Review",
+  awaitingReview:"awaiting review",
+  reviewTitle:"Review", reviewLede:"Graders that need a person: the judge was unsure, the case is high risk, or the host's tool events are not verified. Read the evidence, then give your verdict and your name. The run's score stays untrusted until every grader of it is decided.",
+  reviewEmpty:"Nothing waits for review.", reviewPick:"Pick a grader to see its evidence.", loading:"Loading…",
+  armRun:"{arm} arm, run {n}", question:"Question", rubricCorrect:"Correct when", rubricIncorrect:"Incorrect when",
+  expectedLabel:"What a correct run does", judgeLabel:"The judge said", noJudge:"The judge gave no verdict.", noneLabel:"none",
+  promptLabel:"Prompt sent to the agent", replyLabel:"The agent's final reply", callsLabel:"Tool calls", diffLabel:"Changed files (diff)", focusLabel:"File under judgement",
+  hintsLabel:"Hints from the transcript (not a verdict)", transcriptLabel:"Transcript",
+  verdictLabel:"Your verdict", v_correct:"Correct", v_incorrect:"Incorrect", v_unknown:"Unknown",
+  explanationLabel:"Explanation (required)", reviewerLabel:"Your name (required)", saveVerdict:"Save verdict",
+  needVerdict:"Choose Correct, Incorrect or Unknown.", needExplanation:"Write an explanation.", needReviewer:"Enter your name.", saved:"Saved. The score is recomputed.",
   colInstalled:"Installed", colLatest:"Latest runs",
   stNoEvals:"no evals", stNotRun:"not run", stUntrusted:"no trusted run", stPartly:"partly run ({k}/{n})", stNeedsWork:"needs work", stPassing:"passing", stChanged:"changed since last run", stLatestUntrusted:"latest run untrusted ({k})", untrustedN:"{k} untrusted",
-  runAll:"Run all cases…", passOf:"{p}/{n} pass", loading:"Loading…", notFound:"not found on PATH", notInstalled:"not installed",
+  runAll:"Run all cases…", passOf:"{p}/{n} pass", notFound:"not found on PATH", notInstalled:"not installed",
   installTitle:"Install plugins", installLede:"Choose a platform, then install, update or remove this marketplace's plugins in it. Every action shows its command and runs only after you confirm.",
   marketplace:"Marketplace", notRegistered:"not registered", registerFirst:"Register the marketplace first: the plugin actions need it.",
   fromCheckout:"Register from this checkout", fromGithub:"Register from GitHub", updateMarket:"Update marketplace",
@@ -657,10 +752,20 @@ const T = {
   mDone:"Xong. Điểm ở tab Evals.", mStopped:"Đã dừng. Phần đã chấm vẫn được lưu.", mFailed:"Lỗi. Xem output để biết lý do.",
   mStopping:"Đang dừng. Có hiệu lực ở câu hỏi tiếp theo hoặc khi lệnh hiện tại kết thúc.",
   transcripts:"Transcript", noTranscripts:"Chưa có transcript.", tally:"Đã trả lời", output:"Output", jobChip:"● {s}: {t}",
-  tabInstall:"Skills", tabEvals:"Evals",
+  tabInstall:"Skills", tabEvals:"Evals", tabReview:"Duyệt",
+  awaitingReview:"chờ duyệt",
+  reviewTitle:"Duyệt", reviewLede:"Các grader cần một người quyết định: judge không chắc, case rủi ro cao, hoặc sự kiện công cụ của host chưa được xác minh. Đọc bằng chứng, rồi cho kết luận và tên của bạn. Điểm của lượt chạy chưa được tin cho đến khi mọi grader của nó có kết luận.",
+  reviewEmpty:"Không có gì chờ duyệt.", reviewPick:"Chọn một grader để xem bằng chứng.", loading:"Đang tải…",
+  armRun:"lượt {arm}, lần {n}", question:"Câu hỏi", rubricCorrect:"Đúng khi", rubricIncorrect:"Sai khi",
+  expectedLabel:"Một lượt chạy đúng sẽ làm gì", judgeLabel:"Judge đã nói", noJudge:"Judge không đưa ra kết luận.", noneLabel:"không có",
+  promptLabel:"Câu hỏi gửi agent", replyLabel:"Câu trả lời cuối của agent", callsLabel:"Lệnh gọi công cụ", diffLabel:"File đã đổi (diff)", focusLabel:"File đang được chấm",
+  hintsLabel:"Gợi ý từ transcript (không phải kết luận)", transcriptLabel:"Transcript",
+  verdictLabel:"Kết luận của bạn", v_correct:"Đúng", v_incorrect:"Sai", v_unknown:"Chưa rõ",
+  explanationLabel:"Giải thích (bắt buộc)", reviewerLabel:"Tên của bạn (bắt buộc)", saveVerdict:"Lưu kết luận",
+  needVerdict:"Chọn Đúng, Sai hoặc Chưa rõ.", needExplanation:"Hãy viết lời giải thích.", needReviewer:"Hãy nhập tên của bạn.", saved:"Đã lưu. Điểm đã được tính lại.",
   colInstalled:"Đã cài", colLatest:"Lần chạy gần nhất",
   stNoEvals:"chưa có eval", stNotRun:"chưa chạy", stUntrusted:"chưa có lần chạy tin được", stPartly:"chạy một phần ({k}/{n})", stNeedsWork:"cần sửa", stPassing:"đạt", stChanged:"đã đổi từ lần chạy cuối", stLatestUntrusted:"lần chạy mới nhất không tin được ({k})", untrustedN:"{k} không tin được",
-  runAll:"Chạy mọi case…", passOf:"{p}/{n} đạt", loading:"Đang tải…", notFound:"không có trong PATH", notInstalled:"chưa cài",
+  runAll:"Chạy mọi case…", passOf:"{p}/{n} đạt", notFound:"không có trong PATH", notInstalled:"chưa cài",
   installTitle:"Cài plugin", installLede:"Chọn một nền tảng, rồi cài, cập nhật hoặc gỡ các plugin của marketplace này trên đó. Mỗi thao tác hiện lệnh sẽ chạy và chỉ chạy sau khi bạn xác nhận.",
   marketplace:"Marketplace", notRegistered:"chưa đăng ký", registerFirst:"Hãy đăng ký marketplace trước: các thao tác với plugin cần nó.",
   fromCheckout:"Đăng ký từ bản checkout này", fromGithub:"Đăng ký từ GitHub", updateMarket:"Cập nhật marketplace",
@@ -674,7 +779,8 @@ try { const saved = localStorage.getItem("eval-board-lang"); if (saved === "vi" 
 /* view: what is shown; back: where the Run view returns to; expanded: skills whose cases are shown;
    skillForm: the skill whose run-all form is open; selected: the case in the panel. */
 const state = {view:"evals", back:"evals", q:"", filter:"all", expanded:new Set(), skillForm:null, selected:null,
-  form:{}, confirming:null, installing:null, platform:null, plugin:""};
+  form:{}, confirming:null, installing:null, platform:null, plugin:"",
+  review:null, reviewForm:{verdict:"", explanation:"", reviewer:""}, reviewMsg:""};
 let INSTALLED = null;
 const t = k => T[lang][k];
 const fill = (s, o) => Object.keys(o).reduce((a, k) => a.split("{" + k + "}").join(o[k]), s);
@@ -683,7 +789,7 @@ const $ = id => document.getElementById(id);
 let ALL = [], HOSTS = [];
 function setData(d){ DATA = d; HOSTS = DATA.hosts || []; ALL = DATA.plugins.flatMap(p => p.cases.map(c => Object.assign({plugin:p.name}, c))); }
 setData(DATA);
-const trusted = r => r.score != null && !r.partial && !r.errors.length && !r.skippedPaid;
+const trusted = r => r.score != null && !r.partial && !r.errors.length && !r.skippedPaid && !r.pending;
 const keyOf = c => c.plugin + "/" + c.name;
 const f2 = v => v == null ? "—" : (+v).toFixed(2);
 const hostOf = id => HOSTS.find(h => h.id === id) || {id, label: id, short: id, exe: id};
@@ -700,7 +806,8 @@ function scored(r){
 function hostPill(host, h){
   const r = h[0], label = `<b class="host">${esc(hostName(host))}</b>`;
   if (trusted(r)) { const [cls, txt] = scored(r); return `<span class="pill ${cls}">${label}${txt}</span>`; }
-  const warn = `<span class="pill warn" title="${esc(r.errors.join("; ") || r.partialReason || "")}">${label}${t("untrusted")}</span>`;
+  const waiting = r.pending && !r.errors.length && !r.partial ? ` (${r.pending})` : "";
+  const warn = `<span class="pill warn" title="${esc(r.errors.join("; ") || r.partialReason || "")}">${label}${r.pending ? t("awaitingReview") + waiting : t("untrusted")}</span>`;
   const prev = h.find(trusted);
   if (!prev) return warn;
   const [, txt] = scored(prev);
@@ -854,7 +961,7 @@ function caseRow(c, skillKey){
 /* The case panel: one case at a time, so each case has exactly one Run form on the page. */
 const GTAG = {tool_used: "tool", llm: "llm", regex: "regex", file_exists: "file"};
 function graderLine(g){
-  let what = g.type === "llm" ? g.rubric : "";
+  let what = g.type === "llm" || g.type === "human" ? g.rubric : "";
   if (g.type === "tool_used") {
     const target = g.skill ? `Skill ${g.skill}` : g.tool;
     what = g.max === 0 ? `${t("mustNot")} ${target}` : `${t("must")} ${target}`;
@@ -869,7 +976,7 @@ function historyTable(key){
   if (!h.length) return "";
   return `<div><span class="eyebrow">${t("history")}</span><div class="tw"><table><thead><tr><th>${t("when")}</th><th>${t("host")}</th><th>${t("score")}</th><th>Δ</th><th>${t("runs")}</th><th>${t("note")}</th></tr></thead><tbody>`+
     h.map(r => `<tr><td class="mono">${esc(r.stamp)}</td><td>${esc(hostName(r.host))}${r.model ? " · " + esc(r.model) : ""}</td><td class="num">${f2(r.score)}</td><td class="num">${f2(r.delta)}</td><td class="num">${r.runs}</td><td>${
-      esc([r.partial ? `${t("partial")}${r.partialReason ? ": " + r.partialReason : ""}` : "", r.errors.length ? `${t("error")}: ${r.errors.join("; ")}` : "", r.skippedPaid ? t("skippedPaid") : "", r.archived ? t("archived") : ""].filter(Boolean).join(" · "))}</td></tr>`).join("")+
+      esc([r.partial ? `${t("partial")}${r.partialReason ? ": " + r.partialReason : ""}` : "", r.errors.length ? `${t("error")}: ${r.errors.join("; ")}` : "", r.skippedPaid ? t("skippedPaid") : "", r.pending ? `${t("awaitingReview")}: ${r.pending}` : "", r.archived ? t("archived") : ""].filter(Boolean).join(" · "))}</td></tr>`).join("")+
     `</tbody></table></div></div>`;
 }
 function casePanel(){
@@ -1020,7 +1127,7 @@ function redrawResults(d){
   const a = document.activeElement, keep = a && a.closest && a.closest("#skilllist,#casepanel,#filters");
   const sel = keep ? ["data-expand", "data-skillrun", "data-case", "data-closepanel", "data-filter"].map(n => a.hasAttribute(n) ? `[${n}="${CSS.escape(a.getAttribute(n))}"]` : "").find(Boolean) : "";
   const panel = $("casepanel"), top = panel.scrollTop;
-  setData(d); renderEvals();
+  setData(d); renderEvals(); loadReviews();
   panel.scrollTop = top;
   const again = sel && document.querySelector(sel); if (again) again.focus();
 }
@@ -1118,10 +1225,85 @@ function installTab(){
       <td class="mono">${esc(p.version || "")}</td><td>${chip(p)}</td><td>${slots(p)}</td></tr>`).join("") + stale.map(staleRow).join("")}</tbody></table></div>`;
 }
 
+/* Review: the graders a person decides, from /api/reviews. The form's values live in state, so a redraw
+   (a new result, a saved verdict) never loses what was typed, and setHTML leaves an unchanged panel alone. */
+let REVIEWS = null;
+const reviewKey = r => [r.plugin, r.stamp, r.case, r.arm, r.run, r.grader].join("|");
+async function loadReviews(){
+  if (!SERVER) return;
+  try { const r = await api("/api/reviews"); REVIEWS = Array.isArray(r.reviews) ? r.reviews : []; }
+  catch (err) { REVIEWS = {error: err.message}; }
+  reviewTab();
+  if (state.view === "review" && !typing()) renderReview();
+}
+function reviewTab(){
+  const n = Array.isArray(REVIEWS) ? REVIEWS.length : 0;
+  $("tab-review").textContent = t("tabReview") + (n ? ` (${n})` : "");
+}
+function reviewPanel(r){
+  const f = state.reviewForm;
+  const block = (label, body) => `<div><span class="eyebrow">${label}</span>${body}</div>`;
+  const fold = (label, text, open) => `<details class="ev"${open ? " open" : ""}><summary>${label}</summary><div class="evid">${esc(text) || "—"}</div></details>`;
+  const calls = r.toolCalls.map(c => c.tool + " " + String(c.input).slice(0, 300)).join("\n");
+  const judge = r.judge ? `<p><span class="pill ${r.judge.verdict === "correct" ? "ok" : r.judge.verdict === "incorrect" ? "bad" : "warn"}">${esc(r.judge.verdict)}</span> ${esc(r.judge.explanation)}</p>` : `<p class="muted">${t("noJudge")}</p>`;
+  const radio = v => `<label class="ans ${v === "correct" ? "y" : v === "incorrect" ? "n" : ""}"><input type="radio" name="verdict" value="${v}"${f.verdict === v ? " checked" : ""}> ${t("v_" + v)}</label>`;
+  const link = r.transcript ? `<a class="chip" target="_blank" rel="noopener" href="/transcript?token=${encodeURIComponent(SERVER.token)}&file=${encodeURIComponent(r.transcript)}">${esc(r.transcript.split("/").pop())}</a>` : "";
+  return `<div class="hd"><div><span class="eyebrow">${esc(r.plugin)} · ${esc(hostName(r.host))} · ${esc(fill(t("armRun"), {arm: r.arm, n: r.run}))}</span><h3 class="mono">${esc(r.case)} · ${esc(r.grader)}</h3></div></div>
+    ${r.question ? block(t("question"), `<p><b>${esc(r.question)}</b></p>`) : ""}
+    ${r.rubric ? block(t("rubricCorrect"), `<p>${esc(r.rubric.correct)}</p>`) + block(t("rubricIncorrect"), `<p>${esc(r.rubric.incorrect)}</p>`) : ""}
+    ${block(t("expectedLabel"), `<p>${esc(r.expected)}</p>`)}
+    ${block(t("judgeLabel"), judge)}
+    ${r.hints && r.hints.length ? block(t("hintsLabel"), `<div class="evid">${esc(r.hints.join("\n"))}</div>`) : ""}
+    ${fold(t("promptLabel"), r.prompt, false)}${fold(t("replyLabel"), r.reply, true)}${fold(t("callsLabel"), calls, false)}${fold(t("diffLabel"), r.diff, false)}
+    ${r.focus ? fold(t("focusLabel") + ": " + r.focus.path, r.focus.text, false) : ""}
+    ${r.notes && r.notes.length ? `<p class="muted">${esc(r.notes.join(" "))}</p>` : ""}
+    ${link ? block(t("transcriptLabel"), `<div class="actions">${link}</div>`) : ""}
+    <form class="reviewform" data-review-form="${esc(reviewKey(r))}">
+      <span class="eyebrow">${t("verdictLabel")}</span>
+      <div class="verdicts">${radio("correct")}${radio("incorrect")}${radio("unknown")}</div>
+      <label class="field">${t("explanationLabel")}<textarea name="explanation" required>${esc(f.explanation)}</textarea></label>
+      <label class="field">${t("reviewerLabel")}<input type="text" name="reviewer" value="${esc(f.reviewer)}" autocomplete="name" required></label>
+      <div class="actions"><button type="submit" class="btn">${t("saveVerdict")}</button></div>
+      ${state.reviewMsg ? `<p class="notice">${esc(state.reviewMsg)}</p>` : ""}
+    </form>`;
+}
+function renderReview(){
+  const list = $("reviewlist"), panel = $("reviewpanel");
+  if (!REVIEWS) { setHTML(list, `<div class="empty">${t("loading")}</div>`); setHTML(panel, ""); return; }
+  if (REVIEWS.error) { setHTML(list, `<div class="empty">${esc(REVIEWS.error)}</div>`); setHTML(panel, ""); return; }
+  if (state.review && !REVIEWS.some(r => reviewKey(r) === state.review)) state.review = null;
+  if (!REVIEWS.length) { setHTML(list, `<div class="empty">${t("reviewEmpty")}</div>${state.reviewMsg ? `<p class="notice">${esc(state.reviewMsg)}</p>` : ""}`); setHTML(panel, ""); return; }
+  setHTML(list, REVIEWS.map(r => `<button type="button" class="caserow" data-review="${esc(reviewKey(r))}" aria-current="${reviewKey(r) === state.review}">
+      <span class="cn">${esc(r.plugin)} / ${esc(r.case)}</span>
+      <span class="tags"><span class="pill idle">${esc(hostName(r.host))}</span><span class="pill ${r.kind === "llm" ? "beh" : "trig"}">${esc(r.kind)}</span></span>
+      <span class="cd">${esc(r.grader)} · ${esc(fill(t("armRun"), {arm: r.arm, n: r.run}))} · ${esc(r.stamp)}</span></button>`).join(""));
+  const cur = REVIEWS.find(r => reviewKey(r) === state.review);
+  setHTML(panel, cur ? reviewPanel(cur) : `<span class="muted">${t("reviewPick")}</span>`);
+}
+function readReviewForm(form){
+  const fd = new FormData(form), f = state.reviewForm;
+  f.verdict = String(fd.get("verdict") || ""); f.explanation = String(fd.get("explanation") || ""); f.reviewer = String(fd.get("reviewer") || "");
+}
+async function saveReview(form){
+  const r = (Array.isArray(REVIEWS) ? REVIEWS : []).find(x => reviewKey(x) === form.dataset.reviewForm); if (!r) return;
+  readReviewForm(form);
+  const f = state.reviewForm, name = f.reviewer.trim();
+  const missing = !f.verdict ? "needVerdict" : !f.explanation.trim() ? "needExplanation" : !name ? "needReviewer" : "";
+  if (missing) { state.reviewMsg = t(missing); renderReview(); return; }
+  try {
+    await api("/api/review", {plugin: r.plugin, stamp: r.stamp, case: r.case, arm: r.arm, run: r.run, grader: r.grader,
+      verdict: f.verdict, explanation: f.explanation.trim(), reviewer: name});
+    try { localStorage.setItem("eval-board-reviewer", name); } catch (err) {}
+    state.reviewForm = {verdict: "", explanation: "", reviewer: name}; state.review = null; state.reviewMsg = t("saved");
+    setData(await api("/api/state"));
+  } catch (err) { state.reviewMsg = err.message; }
+  await loadReviews(); renderEvals(); renderReview();
+}
+
 function renderEvals(){ managerHeader(); stats(); skillRows(); casePanel(); }
-function renderAll(){ renderEvals(); headerHosts(); installTab(); jobChip(); if (state.view === "run") renderRun(); }
+function renderAll(){ renderEvals(); headerHosts(); installTab(); reviewTab(); jobChip(); if (state.view === "run") renderRun(); if (state.view === "review") renderReview(); }
 function setView(view){
-  if (view === "install" && !SERVER) view = "evals";
+  if ((view === "install" || view === "review") && !SERVER) view = "evals";
   if (view !== "run") { state.back = view; try { localStorage.setItem("eval-board-tab", view); } catch (e) {} }
   state.view = view;
   if (view === "run" && !JOB.active) JOB.seen = true;
@@ -1130,6 +1312,7 @@ function setView(view){
   managerHeader();
   if (view === "run") renderRun();
   if (view === "install") installTab();
+  if (view === "review") { renderReview(); loadReviews(); }
   jobChip();
 }
 function applyLang(){
@@ -1139,7 +1322,7 @@ function applyLang(){
   const title = SERVER ? t("titleManager") : t("title");
   $("title").textContent = title; document.title = title;
   $("tab-install").textContent = t("tabInstall"); $("tab-evals").textContent = t("tabEvals");
-  $("tab-install").hidden = !SERVER;
+  $("tab-install").hidden = !SERVER; $("tab-review").hidden = !SERVER;
   $("manager-side").hidden = $("manager-hero").hidden = $("theme-control").hidden = !SERVER;
   $("q").placeholder = t("search"); $("q").setAttribute("aria-label", t("search"));
   $("runhint").textContent = SERVER ? "" : t("runHint");
@@ -1147,10 +1330,16 @@ function applyLang(){
 }
 
 document.addEventListener("submit", e => {
+  const review = e.target.closest("form[data-review-form]");
+  if (review) { e.preventDefault(); saveReview(review); return; }
   const form = e.target.closest("form[data-run]"); if (!form) return;
   e.preventDefault(); const k = form.dataset.run; formOf(k, form); state.confirming = k; renderEvals();
 });
-document.addEventListener("change", e => { const form = e.target.closest("form[data-run]"); if (form) formOf(form.dataset.run, form); });
+document.addEventListener("change", e => {
+  const review = e.target.closest("form[data-review-form]"); if (review) { readReviewForm(review); return; }
+  const form = e.target.closest("form[data-run]"); if (form) formOf(form.dataset.run, form);
+});
+document.addEventListener("input", e => { const review = e.target.closest && e.target.closest("form[data-review-form]"); if (review) readReviewForm(review); });
 document.addEventListener("click", async e => {
   const el = sel => e.target.closest(sel);
   const l = el("[data-lang]"); if (l) { lang = l.dataset.lang; try { localStorage.setItem("eval-board-lang", lang); } catch (err) {} applyLang(); return; }
@@ -1182,6 +1371,8 @@ document.addEventListener("click", async e => {
     if (state.expanded.has(k)) { state.expanded.delete(k); if (state.skillForm === k) state.skillForm = null; } else state.expanded.add(k);
     skillRows(); return;
   }
+  const rv = el("[data-review]");
+  if (rv) { state.review = rv.dataset.review; state.reviewMsg = ""; state.reviewForm.verdict = state.reviewForm.explanation = ""; renderReview(); return; }
   if (el("#runback")) { setView(state.back); return; }
   if (el("#jobchip") || el("[data-showrun]")) { setView("run"); return; }
   if (!SERVER) return;
@@ -1239,6 +1430,7 @@ $("q").addEventListener("input", e => { state.q = e.target.value; skillRows(); }
 let saved = "evals";
 /* An older page saved "skills", the tab that folded into Evals. */
 try { if (localStorage.getItem("eval-board-tab") === "install") saved = "install"; } catch (e) {}
+try { state.reviewForm.reviewer = localStorage.getItem("eval-board-reviewer") || ""; } catch (e) {}
 applyLang();
 setView(saved);
 if (SERVER) {
@@ -1255,7 +1447,7 @@ if (SERVER) {
     try { localStorage.setItem("skill-manager-theme", control.value); } catch (e) {}
   });
 }
-if (SERVER) { poll(); loadInstalled().then(renderAll); LIVE.timer = setTimeout(checkResults, 5000); }
+if (SERVER) { poll(); loadInstalled().then(renderAll); loadReviews(); LIVE.timer = setTimeout(checkResults, 5000); }
 </script>
 </body>
 </html>

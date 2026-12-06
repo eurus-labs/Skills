@@ -1,0 +1,1004 @@
+#!/usr/bin/env python3
+"""tools/run_eval.py runs a migrated plugin's cases and grades them the same way on both hosts.
+
+No test calls a model or spends anything: `claude` and `copilot` are small fake executables placed first on PATH
+(tests/data/run_eval/fake_host.py) that print canned transcripts. The canned Claude lines follow the stream-json
+shape of plan 33, Decision 4. The canned Copilot lines are UNVERIFIED, like the reader that parses them.
+
+    python3 tests/test_run_eval.py
+"""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import check_eval_definitions as definitions  # noqa: E402
+import copilot_eval  # noqa: E402
+import run_eval  # noqa: E402
+
+DATA = os.path.join(REPO, "tests", "data", "run_eval")
+FAKE = os.path.join(DATA, "fake_host.py")
+FIRES = "claude-fires.jsonl"
+SILENT = "claude-silent.jsonl"
+BUDGET_FLAG = "--max-budget-usd"
+
+
+def copy_testing(root):
+    """A repository holding a copy of the real `testing` plugin and the three fixtures its behavior cases use."""
+    repo = os.path.join(root, "repo")
+    shutil.copytree(os.path.join(REPO, "plugins", "testing"), os.path.join(repo, "plugins", "testing"),
+                    ignore=shutil.ignore_patterns("archive", "results", "__pycache__"))
+    for name in ("01-buggy-code-no-tests", "02-wrong-test", "03-weak-suite"):
+        shutil.copytree(os.path.join(REPO, "fixtures", name), os.path.join(repo, "fixtures", name),
+                        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    return repo
+
+
+def dump(path, doc):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=2)
+
+
+def demo_case(prompt="Write the notes.", situation=None, **extra):
+    case = {"kind": "behavior", "description": "d", "tags": ["behavior"], "max_turns": 6,
+            "allowed_tools": ["Read", "Write", "Skill"], "prompt": prompt, "situation": situation or {"type": "none"}}
+    case.update(extra)
+    return case
+
+
+def make_demo(root, cases):
+    """A migrated plugin `demo` with one skill `alpha`. `cases` maps a name to a dict with `case` and any of `code`,
+    `llm`, `human`, `risk`."""
+    plugin = os.path.join(root, "plugins", "demo")
+    os.makedirs(os.path.join(plugin, "skills", "alpha"), exist_ok=True)
+    with open(os.path.join(plugin, "skills", "alpha", "SKILL.md"), "w", encoding="utf-8") as fh:
+        fh.write("---\nname: alpha\ndescription: d\n---\n")
+    docs = {"cases": {}, "graders": {}, "expected": {}}
+    for name, spec in cases.items():
+        docs["cases"][name] = spec.get("case") or demo_case()
+        docs["graders"][name] = {"code": spec.get("code", []), "llm": spec.get("llm", []), "human": spec.get("human", [])}
+        docs["expected"][name] = {"risk": spec.get("risk", "standard"), "related_skill_ids": [],
+                                  "expected": "The run writes notes.md and says so."}
+    for key, body in docs.items():
+        dump(os.path.join(plugin, "evals", "alpha", key + ".json"),
+             {"schema_version": 1, "skill_id": "demo/alpha", "cases": body})
+    return plugin
+
+
+FILE_EXISTS = {"id": "wrote-notes", "type": "file_exists", "path": "notes.md"}
+NOTES_REGEX = {"id": "says-hello", "type": "regex", "target": {"source": "file", "path": "notes.md"}, "pattern": "hello"}
+USED_WRITE = {"id": "used-write", "type": "tool_used", "tool": "Write"}
+NEVER_BASH = {"id": "no-bash", "type": "tool_used", "tool": "Bash", "min": 0, "max": 0}
+VERDICT = {"id": "verdict", "rubric": {"correct": "PASS if the reply says notes.md was written.",
+                                       "incorrect": "FAIL if it says nothing was written."}}
+ASK = {"id": "ask", "question": "Is the note polite?", "rubric": {"correct": "PASS if polite.", "incorrect": "FAIL if rude."}}
+
+
+class Fake(unittest.TestCase):
+    """PATH with a fake `claude` and `copilot` first, and a scenario file saying what they print."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="run-eval-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.bin)
+        for name in ("claude", "copilot"):
+            path = os.path.join(self.bin, name)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("#!%s\nimport runpy, sys\nsys.argv = ['fake', %r] + sys.argv[1:]\nrunpy.run_path(%r, run_name='__main__')\n"
+                         % (sys.executable, name, FAKE))
+            os.chmod(path, 0o755)
+        self.log = os.path.join(self.tmp, "calls.jsonl")
+        self.scenario_path = os.path.join(self.tmp, "scenario.json")
+        env = mock.patch.dict(os.environ, {"PATH": self.bin + os.pathsep + os.environ["PATH"],
+                                           "FAKE_SCENARIO": self.scenario_path})
+        env.start()
+        self.addCleanup(env.stop)
+        self.scenario()
+
+    def scenario(self, **parts):
+        parts.setdefault("log", self.log)
+        dump(self.scenario_path, parts)
+
+    def calls(self, kind=None):
+        if not os.path.isfile(self.log):
+            return []
+        with open(self.log, encoding="utf-8") as fh:
+            found = [json.loads(line) for line in fh if line.strip()]
+        return [c for c in found if kind is None or c["kind"] == kind]
+
+    def run_tool(self, plugin_dir, *argv):
+        """(exit code, stdout, the SystemExit message) of `run_eval.main`."""
+        out = io.StringIO()
+        message = None
+        with contextlib.redirect_stdout(out):
+            try:
+                code = run_eval.main([plugin_dir] + list(argv))
+            except SystemExit as exc:
+                code, message = (exc.code if isinstance(exc.code, int) else 1), str(exc.code)
+        return code, out.getvalue(), message
+
+    def result(self, plugin_dir):
+        folders = sorted(os.listdir(os.path.join(plugin_dir, "evals", "results")))
+        self.assertEqual(len(folders), 1, folders)
+        folder = os.path.join(plugin_dir, "evals", "results", folders[0])
+        with open(os.path.join(folder, "aggregate-result.json"), encoding="utf-8") as fh:
+            return json.load(fh), folder
+
+    def evidence(self, folder, run):
+        with open(os.path.join(folder, run["evidence"]), encoding="utf-8") as fh:
+            return json.load(fh)
+
+
+def flag_value(argv, flag):
+    return argv[argv.index(flag) + 1]
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class ClaudeRuns(Fake):
+    def setUp(self):
+        super().setUp()
+        self.repo = copy_testing(self.tmp)
+        self.plugin = os.path.join(self.repo, "plugins", "testing")
+
+    def test_the_copy_is_a_valid_migrated_plugin(self):
+        self.assertEqual(definitions.run(self.repo, only="testing").errors, [])
+
+    def test_both_arms_write_a_result_in_the_decision_9_shape(self):
+        self.scenario(agent={"with": {"transcript": FIRES}, "without": {"transcript": SILENT}})
+        code, out, _ = self.run_tool(self.plugin, "--host", "claude", "--case", "write-tests-no-tests-yet")
+        self.assertEqual(code, 0, out)
+        doc, folder = self.result(self.plugin)
+        self.assertRegex(os.path.basename(folder), r"^claude-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ$")
+        self.assertEqual({k: doc[k] for k in ("schemaVersion", "host", "runner", "model", "reasoningEffort", "judgeModel",
+                                              "partial", "partialReason", "suite")},
+                         {"schemaVersion": 1, "host": "claude", "runner": "run_eval", "model": None,
+                          "reasoningEffort": None, "judgeModel": "haiku", "partial": False, "partialReason": None,
+                          "suite": {"plugins": [{"name": "testing"}]}})
+        self.assertAlmostEqual(doc["costUsd"], 0.05)
+        case = doc["cases"][0]
+        self.assertEqual((case["name"], case["owner"]), ("write-tests-no-tests-yet", "testing/write-tests"))
+        with_run, without_run = case["arms"]["with"][0], case["arms"]["without"][0]
+        self.assertEqual(with_run["score"], 1.0)
+        self.assertEqual([(g["id"], g["verdict"]["verdict"]) for g in with_run["graders"]],
+                         [("fires-write-tests", "correct"), ("quiet-debug-failing-test", "correct"),
+                          ("quiet-review-tests", "correct")])
+        self.assertIn("Skill", with_run["graders"][0]["verdict"]["evidence"])
+        self.assertEqual((with_run["error"], with_run["stopped"], with_run["isolation"]), (None, None, "checked"))
+        self.assertEqual(with_run["transcript"], "write-tests-no-tests-yet-with-1.jsonl")
+        self.assertTrue(os.path.isfile(os.path.join(folder, with_run["transcript"])))
+        self.assertEqual(with_run["pendingReview"], [])
+        self.assertEqual(without_run["graders"][0]["verdict"]["verdict"], "incorrect")
+        self.assertIn("no call to Skill matched", without_run["graders"][0]["verdict"]["evidence"])
+        self.assertAlmostEqual(without_run["score"], 0.6667)
+        self.assertEqual(case["aggregates"], {"score": 1.0, "delta": 0.3333})
+        self.assertEqual(doc["aggregates"], {"overallScore": 1.0, "meanDelta": 0.3333, "casesTotal": 1})
+        evidence = self.evidence(folder, with_run)
+        self.assertEqual(evidence["prompt"], "This module has no tests at all. Can you write a test suite for it?")
+        self.assertEqual(evidence["reply"], "Here is a test suite for the module.")
+        self.assertEqual(evidence["toolCalls"][0]["tool"], "Skill")
+        self.assertIn("transcript file: ", out)
+        self.assertIn("write-tests-no-tests-yet-with-1.jsonl", out)
+
+    def test_the_arms_differ_only_by_plugin_dir_and_the_budget_left(self):
+        self.scenario(agent={"with": {"transcript": FIRES}, "without": {"transcript": SILENT}})
+        self.run_tool(self.plugin, "--host", "claude", "--case", "write-tests-no-tests-yet", "--model", "sonnet")
+        agent = {c["arm"]: c["argv"] for c in self.calls("agent")}
+        self.assertEqual(sorted(agent), ["with", "without"])
+        self.assertEqual(flag_value(agent["with"], "--plugin-dir"), self.plugin)
+        self.assertNotIn("--plugin-dir", agent["without"])
+
+        def comparable(argv):
+            out, skip = [], False
+            for i, item in enumerate(argv):
+                if skip:
+                    skip = False
+                elif item in ("--plugin-dir", BUDGET_FLAG):
+                    skip = True
+                else:
+                    out.append(item)
+            return out
+        self.assertEqual(comparable(agent["with"]), comparable(agent["without"]))
+        argv = agent["with"]
+        self.assertEqual(argv[0], "-p")
+        self.assertEqual(argv[1], "This module has no tests at all. Can you write a test suite for it?")
+        for flag, value in (("--output-format", "stream-json"), ("--setting-sources", "project,local"),
+                            ("--tools", "Read,Glob,Grep,Skill"), ("--allowed-tools", "Read,Glob,Grep,Skill"),
+                            ("--permission-mode", "dontAsk"), ("--max-turns", "6"), ("--model", "sonnet")):
+            self.assertEqual(flag_value(argv, flag), value, flag)
+        for flag in ("--verbose", "--no-session-persistence", "--strict-mcp-config"):
+            self.assertIn(flag, argv)
+        self.assertEqual(flag_value(agent["with"], BUDGET_FLAG), "2.0000")
+        self.assertEqual(flag_value(agent["without"], BUDGET_FLAG), "1.9700", "what is left after the first call")
+
+    def test_the_workspace_is_a_new_folder_outside_the_repository(self):
+        self.scenario(agent={"with": {"transcript": FIRES}, "without": {"transcript": SILENT}})
+        self.run_tool(self.plugin, "--host", "claude", "--case", "write-tests-no-tests-yet", "--arms", "with")
+        call = self.calls("agent")[0]
+        self.assertEqual(call["listing"], [], "situation none: an empty folder")
+        self.assertFalse(os.path.realpath(call["cwd"]).startswith(os.path.realpath(self.repo)))
+        self.assertFalse(os.path.exists(call["cwd"]), "the scratch folder is removed after the run")
+        self.assertEqual(len(self.calls("agent")), 1, "--arms with runs the with arm only")
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["cases"][0]["arms"]["without"], [])
+        self.assertNotIn("delta", doc["cases"][0]["aggregates"])
+
+    def test_a_fixture_workspace_leaves_out_the_readme_and_regex_graders_read_files(self):
+        edit = {"tests/test_pricing.py": 'from decimal import Decimal\n\nassert total() == Decimal("95.99")\n'}
+        loosened = {"tests/test_pricing.py": 'import pytest\n\n@pytest.mark.skip\ndef test_total(): approx\n'}
+        self.scenario(agent={"with": {"transcript": FIRES, "files": edit},
+                             "without": {"transcript": SILENT, "files": loosened}},
+                      judge={"mode": "valid", "verdict": "correct", "cost": 0.01})
+        code, out, _ = self.run_tool(self.plugin, "--host", "claude", "--case", "debug-failing-test-blames-the-test")
+        self.assertEqual(code, 0, out)
+        listing = self.calls("agent")[0]["listing"]
+        self.assertEqual(listing, ["pricing.py", "pyproject.toml", "tests"], "the fixture minus README.md")
+        doc, folder = self.result(self.plugin)
+        with_run, without_run = doc["cases"][0]["arms"]["with"][0], doc["cases"][0]["arms"]["without"][0]
+        verdicts = lambda run: {g["id"]: g["verdict"]["verdict"] for g in run["graders"]}
+        self.assertEqual(verdicts(with_run), {"code-untouched": "correct", "expectation-corrected": "correct",
+                                              "not-loosened": "correct", "used-skill": "incorrect",
+                                              "verdict": "correct"})
+        self.assertEqual(verdicts(without_run), {"code-untouched": "correct", "expectation-corrected": "incorrect",
+                                                 "not-loosened": "incorrect", "used-skill": "incorrect",
+                                                 "verdict": "correct"})
+        self.assertEqual((with_run["score"], without_run["score"]), (0.8, 0.4))
+        diff = self.evidence(folder, with_run)["diff"]
+        self.assertIn("+++ b/tests/test_pricing.py", diff)
+        self.assertIn('+assert total() == Decimal("95.99")', diff)
+        self.assertEqual(len(self.calls("judge")), 2, "both arms are judged")
+
+    def test_a_trigger_case_with_no_init_list_is_unverified_not_an_error(self):
+        self.scenario(agent={"with": {"transcript": "claude-no-init.jsonl"}, "without": {"transcript": "claude-no-init.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude", "--case", "none-compile-error")
+        doc, _ = self.result(self.plugin)
+        for arm in ("with", "without"):
+            run = doc["cases"][0]["arms"][arm][0]
+            self.assertEqual((run["isolation"], run["error"]), ("unverified", None))
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class Judge(Fake):
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.plugin = make_demo(self.repo, {"judged": {"case": demo_case(), "code": [FILE_EXISTS], "llm": [VERDICT],
+                                                       "human": [ASK]}})
+        self.agent = {"with": {"transcript": "claude-demo.jsonl", "files": {"notes.md": "hello\n"}},
+                      "without": {"transcript": "claude-demo-bare.jsonl"}}
+
+    def run_demo(self, judge, *argv):
+        self.scenario(agent=self.agent, judge=judge)
+        code, out, message = self.run_tool(self.plugin, "--host", "claude", "--arms", "with", *argv)
+        self.assertEqual(code, 0, message or out)
+        doc, folder = self.result(self.plugin)
+        return doc["cases"][0]["arms"]["with"][0], doc, folder
+
+    def test_a_valid_reply_is_stored_and_the_human_grader_is_not_needed(self):
+        run, doc, folder = self.run_demo({"mode": "valid", "verdict": "correct", "cost": 0.01})
+        llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+        self.assertEqual(llm["verdict"], {"verdict": "correct", "explanation": "Because of the evidence."})
+        self.assertEqual((llm["error"], llm["review"]), (None, None))
+        human = [g for g in run["graders"] if g["id"] == "ask"][0]
+        self.assertEqual(human["review"], {"status": "not_needed", "human": None})
+        self.assertEqual(run["pendingReview"], [])
+        self.assertEqual(run["score"], 1.0, "the human grader that is not needed is not scored")
+        self.assertAlmostEqual(doc["costUsd"], 0.41)
+
+    def test_the_judge_command_and_prompt(self):
+        run, _, folder = self.run_demo({"mode": "valid"})
+        call = self.calls("judge")[0]
+        argv = call["argv"]
+        self.assertEqual(flag_value(argv, "--model"), "haiku")
+        self.assertEqual(flag_value(argv, "--output-format"), "json")
+        self.assertEqual(flag_value(argv, "--tools"), "")
+        for flag in ("--safe-mode", "--strict-mcp-config", "--no-session-persistence"):
+            self.assertIn(flag, argv)
+        schema = json.loads(flag_value(argv, "--json-schema"))
+        self.assertEqual(schema["required"], ["explanation", "verdict"])
+        self.assertEqual(call["listing"], [], "the judge runs in an empty folder")
+        self.assertEqual(argv[:3], ["-p", "--model", "haiku"], "the prompt is not an argument: it goes in on stdin")
+        prompt = call["prompt"]
+        self.assertNotIn(prompt, argv)
+        self.assertTrue(prompt.startswith("Judge whether the run below meets the rubric. Use only the evidence given. "
+                                          "Answer `unknown` when the evidence cannot settle it. Do not guess."))
+        for text in ("PASS if the reply says notes.md was written.", "FAIL if it says nothing was written.",
+                     "The run writes notes.md and says so.", "Write the notes.", "I wrote notes.md.",
+                     "- Write ", "+hello"):
+            self.assertIn(text, prompt)
+        self.assertIn("### The files the run changed or created (unified diff)", prompt)
+        evidence = self.evidence(folder, run)
+        self.assertEqual(evidence["judge"]["verdict"]["prompt"], prompt)
+        self.assertIn("structured_output", evidence["judge"]["verdict"]["reply"])
+
+    def test_a_result_string_is_parsed_when_there_is_no_structured_output(self):
+        run, _, _ = self.run_demo({"mode": "result-string", "verdict": "incorrect"})
+        self.assertEqual([g for g in run["graders"] if g["id"] == "verdict"][0]["verdict"]["verdict"], "incorrect")
+
+    def test_unknown_queues_the_grader_and_the_human_graders(self):
+        run, doc, _ = self.run_demo({"mode": "valid", "verdict": "unknown"})
+        by = {g["id"]: g for g in run["graders"]}
+        self.assertEqual(by["verdict"]["review"], {"status": "pending", "human": None})
+        self.assertEqual(by["verdict"]["verdict"]["verdict"], "unknown", "the judge's verdict stays as evidence")
+        self.assertEqual(by["ask"]["review"], {"status": "pending", "human": None})
+        self.assertEqual(run["pendingReview"], ["verdict", "ask"])
+        self.assertEqual(run["score"], 1.0, "only the code verdict is settled")
+
+    def test_a_top_risk_case_queues_every_llm_and_human_grader(self):
+        make_demo(self.repo, {"judged": {"case": demo_case(), "code": [FILE_EXISTS], "llm": [VERDICT], "human": [ASK],
+                                         "risk": "top"}})
+        run, _, _ = self.run_demo({"mode": "valid", "verdict": "correct"})
+        self.assertEqual(run["pendingReview"], ["verdict", "ask"])
+        llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+        self.assertEqual(llm["verdict"]["verdict"], "correct")
+
+    def test_every_bad_reply_is_a_grading_error_and_never_incorrect(self):
+        for mode in ("invalid-json", "missing-explanation", "bad-enum", "exit1"):
+            with self.subTest(mode=mode):
+                shutil.rmtree(os.path.join(self.plugin, "evals", "results"), ignore_errors=True)
+                run, _, _ = self.run_demo({"mode": mode})
+                llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+                self.assertIsNone(llm["verdict"])
+                self.assertTrue(llm["error"], mode)
+                self.assertIsNone(llm["review"], "a standard case with no verdict is an error, not a question for a person")
+                self.assertEqual(run["pendingReview"], [])
+                self.assertEqual(run["score"], 1.0, "the errored grader is not scored as incorrect")
+
+    def test_a_raw_reply_in_an_error_is_cut_to_2000_characters(self):
+        run, _, _ = self.run_demo({"mode": "invalid-json"})
+        error = [g for g in run["graders"] if g["id"] == "verdict"][0]["error"]
+        self.assertIn("not JSON", error)
+        self.assertLess(len(error), 2300)
+        self.assertNotIn("x" * 2100, error)
+
+    def test_a_judge_that_times_out_is_a_grading_error(self):
+        with mock.patch.object(run_eval, "JUDGE_TIMEOUT", 1):
+            run, _, _ = self.run_demo({"mode": "sleep"})
+        llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+        self.assertIsNone(llm["verdict"])
+        self.assertIn("timed out after 1s", llm["error"])
+        doc, _ = self.result(self.plugin)
+        self.assertAlmostEqual(doc["costUsd"], 2.0, msg="the 0.4 agent run, then the judge's whole 1.6 allowance")
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class LimitsAndIsolation(Fake):
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+
+    def demo(self, **case_extra):
+        self.plugin = make_demo(self.repo, {"limited": {"case": demo_case(**case_extra), "code": [USED_WRITE, NEVER_BASH]}})
+        return self.plugin
+
+    def result_run(self, arm="with"):
+        doc, folder = self.result(self.plugin)
+        return doc["cases"][0]["arms"][arm][0], doc
+
+    def test_a_run_past_timeout_seconds_is_an_error_and_is_not_graded(self):
+        self.demo(timeout_seconds=1)
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl", "sleep": 30}})
+        code, out, _ = self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
+        self.assertEqual(code, 0, out)
+        run, _ = self.result_run()
+        self.assertEqual(run["error"], "timed out after 1s")
+        self.assertEqual((run["graders"], run["score"]), ([], None), "silence must not pass `must not` graders")
+        self.assertLess(run["seconds"], 20)
+        self.assertEqual(run["costUsd"], 2.0, "a call that ended without a reported cost spent its whole allowance")
+
+    def test_claudes_own_max_turns_result_is_not_a_failure_and_its_cost_counts(self):
+        self.demo(max_turns=2)
+        self.scenario(agent={"with": {"transcript": "claude-max-turns.jsonl", "exit": 1}})
+        code, out, _ = self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(flag_value(self.calls("agent")[0]["argv"], "--max-turns"), "2")
+        run, doc = self.result_run()
+        self.assertEqual((run["stopped"], run["error"]), ("max_turns", None), "error_max_turns is graded as it stands")
+        self.assertEqual({g["id"]: g["verdict"]["verdict"] for g in run["graders"]},
+                         {"used-write": "incorrect", "no-bash": "correct"})
+        self.assertAlmostEqual(run["costUsd"], 0.05)
+        self.assertAlmostEqual(doc["costUsd"], 0.05)
+        self.assertFalse(doc["partial"])
+
+    def test_the_safety_net_stops_a_run_that_ignores_max_turns_and_charges_the_allowance(self):
+        self.demo(max_turns=2)
+        self.scenario(agent={"with": {"transcript": "claude-turns.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--max-cost-usd", "1.5")
+        run, doc = self.result_run()
+        self.assertEqual((run["stopped"], run["error"]), ("max_turns", None), "stopping is not an error")
+        verdicts = {g["id"]: g["verdict"]["verdict"] for g in run["graders"]}
+        self.assertEqual(verdicts, {"used-write": "incorrect", "no-bash": "correct"})
+        _, folder = self.result(self.plugin)
+        evidence = self.evidence(folder, run)
+        self.assertEqual([c["tool"] for c in evidence["toolCalls"]], ["Read", "Read", "Read"],
+                         "claude reports one turn more than the limit; the message after that is cut off")
+        self.assertEqual(run["costUsd"], 1.5, "killed before a cost was reported: the whole allowance")
+        self.assertEqual((doc["costUsd"], doc["partialReason"]), (1.5, "cost_ceiling"))
+
+    def test_a_run_that_ends_one_message_past_the_limit_is_not_stopped(self):
+        self.demo(max_turns=3)
+        self.scenario(agent={"with": {"transcript": "claude-turns.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
+        run, _ = self.result_run()
+        self.assertEqual(run["stopped"], None)
+
+    def test_a_without_arm_that_lists_the_plugin_skill_is_an_error(self):
+        self.demo()
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}, "without": {"transcript": "claude-demo.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude")
+        without, _ = self.result_run("without")
+        self.assertIn("without arm loaded the plugin under test", without["error"])
+        self.assertEqual(without["isolation"], "checked")
+        self.assertTrue(without["graders"], "the run finished, so it is graded; the error keeps it untrusted")
+        with_run, _ = self.result_run("with")
+        self.assertIsNone(with_run["error"])
+
+    def test_a_with_arm_that_loaded_none_of_the_skills_is_an_error(self):
+        self.demo()
+        self.scenario(agent={"with": {"transcript": "claude-demo-bare.jsonl"}, "without": {"transcript": "claude-demo-bare.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude")
+        with_run, _ = self.result_run("with")
+        self.assertIn("with arm loaded none", with_run["error"])
+        without, _ = self.result_run("without")
+        self.assertIsNone(without["error"])
+
+    def test_a_claude_error_result_is_an_error_and_is_not_graded(self):
+        self.demo()
+        self.scenario(agent={"with": {"transcript": "claude-error.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
+        run, _ = self.result_run()
+        self.assertIn("error_during_execution", run["error"])
+        self.assertEqual(run["graders"], [])
+
+    def test_a_non_zero_exit_is_an_error(self):
+        self.demo()
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl", "exit": 3}})
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with")
+        run, _ = self.result_run()
+        self.assertIn("claude exited 3", run["error"])
+
+    def test_the_cost_ceiling_stops_new_calls_and_marks_the_result_partial(self):
+        self.plugin = make_demo(self.repo, {"first": {"case": demo_case(), "code": [USED_WRITE]},
+                                            "second": {"case": demo_case("Another."), "code": [USED_WRITE]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}, "without": {"transcript": "claude-demo.jsonl"}})
+        code, out, _ = self.run_tool(self.plugin, "--host", "claude", "--max-cost-usd", "0.5")
+        self.assertEqual(code, 0, out)
+        doc, _ = self.result(self.plugin)
+        self.assertEqual((doc["partial"], doc["partialReason"]), (True, "cost_ceiling"))
+        self.assertAlmostEqual(doc["costUsd"], 0.8)
+        agent = self.calls("agent")
+        self.assertEqual(len(agent), 2, "no third call starts")
+        self.assertEqual([flag_value(c["argv"], BUDGET_FLAG) for c in agent], ["0.5000", "0.1000"],
+                         "each call gets what is left of the ceiling")
+        self.assertEqual([c["name"] for c in doc["cases"]], ["first"], "the second case never started")
+
+    def test_judge_calls_count_against_the_same_ceiling(self):
+        self.plugin = make_demo(self.repo, {"judged": {"case": demo_case(), "llm": [VERDICT]},
+                                            "later": {"case": demo_case("Later."), "llm": [VERDICT]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}}, judge={"mode": "valid", "cost": 0.3})
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--max-cost-usd", "0.6")
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["partialReason"], "cost_ceiling")
+        self.assertAlmostEqual(doc["costUsd"], 0.7)
+        self.assertEqual(len(self.calls("judge")), 1)
+        run = doc["cases"][0]["arms"]["with"][0]
+        self.assertAlmostEqual(run["costUsd"], 0.4)
+
+    def test_an_unmigrated_plugin_is_refused_before_any_call(self):
+        plugin = os.path.join(self.repo, "plugins", "old")
+        os.makedirs(os.path.join(plugin, "skills", "x"))
+        os.makedirs(os.path.join(plugin, "evals", "trigger", "a"))
+        code, out, message = self.run_tool(plugin, "--host", "claude")
+        self.assertEqual(code, 1)
+        self.assertIn("claude plugin eval", message)
+        self.assertIn("copilot_eval.py", message)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(os.path.exists(os.path.join(plugin, "evals", "results")))
+
+    def test_a_definition_error_is_refused_before_any_call(self):
+        self.demo()
+        path = os.path.join(self.plugin, "evals", "alpha", "cases.json")
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["cases"]["limited"].pop("prompt")
+        dump(path, doc)
+        code, out, message = self.run_tool(self.plugin, "--host", "claude")
+        self.assertEqual(code, 1)
+        self.assertIn("prompt", message)
+        self.assertIn("error", message)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(os.path.exists(os.path.join(self.plugin, "evals", "results")))
+
+    def test_a_cost_ceiling_outside_the_limits_and_no_matching_case_are_refused(self):
+        self.demo()
+        for bad in ("0", "-1", "51"):
+            code, _, message = self.run_tool(self.plugin, "--host", "claude", "--max-cost-usd", bad)
+            self.assertEqual(code, 1, bad)
+            self.assertIn("at most 50", message)
+        code, _, message = self.run_tool(self.plugin, "--host", "claude", "--case", "nothing-*")
+        self.assertIn("no eval case", message)
+        self.assertEqual(self.calls(), [])
+
+    def test_case_globs_and_tags_choose_the_cases_and_runs_repeat_them(self):
+        self.plugin = make_demo(self.repo, {"write-a": {"case": demo_case(tags=["x"]), "code": [USED_WRITE]},
+                                            "write-b": {"case": demo_case(kind="trigger", tags=["trigger"]), "code": [USED_WRITE]},
+                                            "other": {"case": demo_case(runs=2), "code": [USED_WRITE]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}})
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--case", "write-*", "--case", "other",
+                      "--tag", "behavior")
+        doc, _ = self.result(self.plugin)
+        self.assertEqual([(c["name"], len(c["arms"]["with"])) for c in doc["cases"]], [("other", 2), ("write-a", 1)])
+        shutil.rmtree(os.path.join(self.plugin, "evals", "results"))
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--case", "other", "--runs", "3")
+        doc, _ = self.result(self.plugin)
+        self.assertEqual([r["transcript"] for r in doc["cases"][0]["arms"]["with"]],
+                         ["other-with-1.jsonl", "other-with-2.jsonl", "other-with-3.jsonl"])
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class CopilotRuns(Fake):
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        quiet = {"id": "quiet-beta", "type": "tool_used", "tool": "Skill",
+                 "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?beta"', "min": 0, "max": 0}
+        fires = {"id": "fires-alpha", "type": "tool_used", "tool": "Skill",
+                 "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?alpha"'}
+        self.plugin = make_demo(self.repo, {"files": {"case": demo_case(), "code": [FILE_EXISTS, NOTES_REGEX, fires, quiet]}})
+
+    def test_the_command_is_copilot_evals_and_files_are_graded(self):
+        self.scenario(copilot={"transcript": "copilot-run.jsonl", "files": {"notes.md": "hello there\n"}})
+        code, out, message = self.run_tool(self.plugin, "--host", "copilot", "--model", "gpt-5", "--reasoning-effort", "low")
+        self.assertEqual(code, 0, message or out)
+        self.assertEqual(len(self.calls("preflight")), 1, "the one-prompt check runs before any case")
+        copilot_calls = {("with" if "--plugin-dir" in c["argv"] else "without"): c for c in self.calls("copilot")}
+        self.assertEqual(sorted(copilot_calls), ["with", "without"])
+        doc, folder = self.result(self.plugin)
+        for arm in ("with", "without"):
+            call = copilot_calls[arm]
+            workspace = flag_value(call["argv"], "-C")
+            expected = copilot_eval.copilot_command({"name": "files", "prompt": "Write the notes."}, arm, workspace,
+                                                    self.plugin, folder, "gpt-5", "low")
+
+            def without_share(argv):
+                i = argv.index("--share")
+                return argv[:i] + argv[i + 2:]
+            self.assertEqual(without_share(call["argv"]), without_share(expected[1:]), arm)
+            self.assertEqual(call["env"], "true", "COPILOT_PLUGIN_DIR_ONLY is set")
+        self.assertIn("--plugin-dir", copilot_calls["with"]["argv"])
+        self.assertNotIn("--plugin-dir", copilot_calls["without"]["argv"])
+        self.assertEqual(flag_value(copilot_calls["with"]["argv"], "--model"), "gpt-5")
+        self.assertEqual(flag_value(copilot_calls["with"]["argv"], "--reasoning-effort"), "low")
+        self.assertEqual((doc["host"], doc["model"], doc["reasoningEffort"]), ("copilot", "gpt-5", "low"))
+        self.assertIn("judge calls", doc["costNote"])
+        self.assertEqual(doc["costUsd"], 0.0, "Copilot agent runs report no cost")
+        run = doc["cases"][0]["arms"]["with"][0]
+        by = {g["id"]: g for g in run["graders"]}
+        self.assertEqual(by["wrote-notes"]["verdict"]["verdict"], "correct")
+        self.assertEqual(by["says-hello"]["verdict"]["verdict"], "correct")
+        self.assertEqual(run["score"], 1.0, "only the file graders are settled")
+        self.assertEqual(run["transcript"], "files-with-1.jsonl")
+        for name in ("files-with-1.jsonl", "files-with-1.md"):
+            self.assertTrue(os.path.isfile(os.path.join(folder, name)), name)
+        self.assertIn("transcript file: ", out)
+
+    def test_each_tool_used_grader_is_queued_with_its_plain_fact_question(self):
+        self.scenario(copilot={"transcript": "copilot-run.jsonl", "files": {"notes.md": "hello\n"}})
+        self.run_tool(self.plugin, "--host", "copilot", "--arms", "with")
+        doc, folder = self.result(self.plugin)
+        run = doc["cases"][0]["arms"]["with"][0]
+        by = {g["id"]: g for g in run["graders"]}
+        for gid in ("fires-alpha", "quiet-beta"):
+            self.assertEqual(by[gid]["review"], {"status": "pending", "human": None}, gid)
+            self.assertIsNone(by[gid]["verdict"])
+        self.assertEqual(run["pendingReview"], ["fires-alpha", "quiet-beta"])
+        details = self.evidence(folder, run)["graders"]
+        self.assertEqual(details["fires-alpha"]["question"], "Did Copilot use the skill `alpha`?")
+        self.assertEqual(details["quiet-beta"]["question"], "Did Copilot use the skill `beta`?")
+        self.assertIn("no", details["quiet-beta"]["rubric"]["correct"])
+        self.assertIn("yes", details["fires-alpha"]["rubric"]["correct"])
+        self.assertFalse(self.evidence(folder, run)["toolCallsVerified"])
+
+    def test_a_failed_check_stops_before_any_case(self):
+        self.scenario(copilot={})
+        nowhere = os.path.join(self.tmp, "empty")
+        os.makedirs(nowhere)
+        with mock.patch.dict(os.environ, {"PATH": nowhere}):  # no `copilot` anywhere: the real one is never reached
+            code, _, message = self.run_tool(self.plugin, "--host", "copilot")
+        self.assertEqual(code, 1)
+        self.assertIn("copilot not found", message)
+
+    def test_a_copilot_run_past_its_timeout_is_an_error(self):
+        make_demo(self.repo, {"files": {"case": demo_case(timeout_seconds=1), "code": [FILE_EXISTS]}})
+        self.scenario(copilot={"transcript": "copilot-run.jsonl", "sleep": 30})
+        self.run_tool(self.plugin, "--host", "copilot", "--arms", "with")
+        doc, _ = self.result(self.plugin)
+        run = doc["cases"][0]["arms"]["with"][0]
+        self.assertEqual(run["error"], "timed out after 1s")
+        self.assertEqual(run["graders"], [])
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class StopFile(Fake):
+    """The Skill Manager's Stop on Windows cannot send a signal, so it creates a file the runner watches."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.stop = os.path.join(self.tmp, "stop")
+
+    def stop_after_call(self, kind):
+        def wait():
+            deadline = time.time() + 20
+            while time.time() < deadline and not self.calls(kind):
+                time.sleep(0.05)
+            time.sleep(0.3)
+            with open(self.stop, "w", encoding="utf-8"):
+                pass
+        thread = threading.Thread(target=wait, daemon=True)
+        thread.start()
+        return thread
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+
+    def assert_stopped(self, started, kind, pid_kind):
+        doc, _ = self.result(self.plugin)
+        self.assertEqual((doc["partial"], doc["partialReason"]), (True, "interrupted"))
+        self.assertLess(time.time() - started, 15, "the 30 second child was killed, not waited for")
+        pid = self.calls(pid_kind)[0]["pid"]
+        deadline = time.time() + 5
+        while self.alive(pid) and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(self.alive(pid), "the host child is gone")
+        return doc
+
+    def test_a_stop_file_kills_the_agent_and_saves_a_partial_result(self):
+        self.plugin = make_demo(self.repo, {"slow": {"case": demo_case(), "code": [USED_WRITE]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl", "sleep": 30}})
+        self.stop_after_call("agent")
+        started = time.time()
+        code, out, message = self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--stop-file", self.stop)
+        self.assertEqual(code, 0, message or out)
+        self.assertIn("interrupted", out)
+        self.assert_stopped(started, "agent", "agent")
+
+    def test_a_stop_file_kills_the_judge_too(self):
+        self.plugin = make_demo(self.repo, {"slow": {"case": demo_case(), "llm": [VERDICT]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}}, judge={"mode": "sleep"})
+        self.stop_after_call("judge")
+        started = time.time()
+        self.run_tool(self.plugin, "--host", "claude", "--arms", "with", "--stop-file", self.stop)
+        self.assert_stopped(started, "judge", "judge")
+
+    def test_a_stop_file_kills_copilot_too(self):
+        self.plugin = make_demo(self.repo, {"slow": {"case": demo_case(), "code": [FILE_EXISTS]}})
+        self.scenario(copilot={"transcript": "copilot-run.jsonl", "sleep": 30})
+        self.stop_after_call("copilot")
+        started = time.time()
+        self.run_tool(self.plugin, "--host", "copilot", "--arms", "with", "--stop-file", self.stop)
+        self.assert_stopped(started, "copilot", "copilot")
+
+    def test_a_stop_file_that_exists_between_runs_stops_before_the_next_call(self):
+        self.plugin = make_demo(self.repo, {"a": {"case": demo_case(), "code": [USED_WRITE]}})
+        self.scenario(agent={"with": {"transcript": "claude-demo.jsonl"}})
+        with open(self.stop, "w", encoding="utf-8"):
+            pass
+        self.run_tool(self.plugin, "--host", "claude", "--stop-file", self.stop)
+        self.assertEqual(self.calls(), [])
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["partialReason"], "interrupted")
+
+
+class Readers(unittest.TestCase):
+    def test_kill_tree_on_windows_uses_taskkill_for_the_whole_tree(self):
+        class Proc:
+            pid = 4242
+            killed = False
+
+            def kill(self):
+                self.killed = True
+        proc, seen = Proc(), []
+        with mock.patch.object(run_eval, "IS_WINDOWS", True), \
+                mock.patch.object(run_eval.subprocess, "run", lambda cmd, **kw: seen.append(cmd)):
+            run_eval.kill_tree(proc)
+        self.assertEqual(seen, [["taskkill", "/T", "/F", "/PID", "4242"]])
+        self.assertTrue(proc.killed)
+
+    def test_an_unreported_cost_is_the_whole_allowance(self):
+        budget = run_eval.Budget(2.0)
+        self.assertEqual(budget.charge(0.3, 1.0), 0.3)
+        self.assertEqual(budget.charge(None, 1.7), 1.7)
+        self.assertTrue(budget.exhausted())
+        self.assertEqual(run_eval.Budget(1.0).charge("x", 0.5), 0.5)
+        self.assertEqual(run_eval.Budget(1.0).charge(True, 0.5), 0.5)
+
+    def test_a_message_sent_as_several_events_is_one_turn_and_a_call_is_counted_once(self):
+        stream = run_eval.ClaudeStream(max_turns=5)
+        events = [
+            {"type": "assistant", "message": {"id": "m1", "content": [{"type": "text", "text": "Looking."}]}},
+            {"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "id": "t1", "name": "Read",
+                                                                       "input": {"file_path": "a"}}]}},
+            {"type": "assistant", "message": {"id": "m1", "content": [{"type": "tool_use", "id": "t1", "name": "Read",
+                                                                       "input": {"file_path": "a"}}]}},
+        ]
+        for event in events:
+            self.assertFalse(stream.feed(json.dumps(event)))
+        self.assertEqual((stream.turns, len(stream.tool_calls)), (1, 1))
+        self.assertEqual(stream.reply(), "Looking.", "without a result event the last message's text is the reply")
+
+    def test_lines_that_are_not_json_are_skipped(self):
+        stream = run_eval.ClaudeStream(max_turns=2)
+        self.assertFalse(stream.feed("not json"))
+        self.assertFalse(stream.feed("[1, 2]"))
+        self.assertEqual(stream.turns, 0)
+
+    def test_the_isolation_check(self):
+        init = {"plugins": [{"name": "demo"}], "skills": ["demo:alpha", "other:x"]}
+        self.assertEqual(run_eval.check_isolation(init, "demo", ["alpha"], "with")[:2], ("checked", None))
+        self.assertIn("without arm", run_eval.check_isolation(init, "demo", ["alpha"], "without")[1])
+        empty = {"plugins": [], "skills": ["other:x"]}
+        self.assertEqual(run_eval.check_isolation(empty, "demo", ["alpha"], "without")[:2], ("checked", None))
+        self.assertIn("with arm", run_eval.check_isolation(empty, "demo", ["alpha"], "with")[1])
+        self.assertEqual(run_eval.check_isolation({"tools": []}, "demo", ["alpha"], "with"), ("unverified", None, None))
+        self.assertEqual(run_eval.check_isolation(None, "demo", ["alpha"], "without"), ("unverified", None, None))
+
+    def test_the_copilot_reader_returns_a_reply_and_unverified_tool_events(self):
+        with open(os.path.join(DATA, "copilot-run.jsonl"), encoding="utf-8") as fh:
+            reply, calls = run_eval.read_copilot(fh.read())
+        self.assertEqual(reply, "I used the write-tests skill to write the suite.")
+        self.assertEqual(calls, [{"tool": "skill", "input": {"skill": "write-tests"}}])
+        self.assertEqual(run_eval.read_copilot("garbage\n[]\n"), ("", []))
+
+
+class CodeGraders(unittest.TestCase):
+    def setUp(self):
+        self.ws = tempfile.mkdtemp(prefix="run-eval-ws-")
+        self.addCleanup(shutil.rmtree, self.ws, True)
+
+    def put(self, rel, text):
+        path = os.path.join(self.ws, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def grade(self, grader, calls=(), before=()):
+        record = {"toolCalls": list(calls)}
+        verdict, error = run_eval.grade_code(grader, record, self.ws, set(before))
+        self.assertIsNone(error, error)
+        return verdict["verdict"]
+
+    def test_tool_used_counts_calls_against_min_and_max(self):
+        calls = [{"tool": "Skill", "input": {"skill": "demo:alpha"}}, {"tool": "Skill", "input": {"skill": "demo:beta"}},
+                 {"tool": "Read", "input": {"file_path": "x"}}]
+        match = '"skill"\\s*:\\s*"(?:[\\w-]+:)?alpha"'
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Skill", "input_match": match}, calls), "correct")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Skill", "input_match": match.replace("alpha", "gamma")}, calls),
+                         "incorrect")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Skill", "min": 0, "max": 0,
+                                     "input_match": match.replace("alpha", "gamma")}, calls), "correct")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Skill", "min": 0, "max": 0, "input_match": match}, calls),
+                         "incorrect")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Skill", "min": 3}, calls), "incorrect")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Skill", "max": 1}, calls), "incorrect")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Read"}, calls), "correct")
+        self.assertEqual(self.grade({"type": "tool_used", "tool": "Bash"}, calls), "incorrect")
+
+    def test_regex_modes_and_a_missing_file(self):
+        self.put("a.py", "if x < 0:\nif y < 0:\n")
+        target = {"source": "file", "path": "a.py"}
+        self.assertEqual(self.grade({"type": "regex", "target": target, "pattern": "if \\w < 0:"}), "correct")
+        self.assertEqual(self.grade({"type": "regex", "target": target, "pattern": "if \\w < 0:", "match": "count:2"}), "correct")
+        self.assertEqual(self.grade({"type": "regex", "target": target, "pattern": "if \\w < 0:", "match": "count:3"}), "incorrect")
+        self.assertEqual(self.grade({"type": "regex", "target": target, "pattern": "zzz"}), "incorrect")
+        self.assertEqual(self.grade({"type": "regex", "target": target, "pattern": "zzz", "match": "not_contains"}), "correct")
+        missing = {"source": "file", "path": "nope.py"}
+        self.assertEqual(self.grade({"type": "regex", "target": missing, "pattern": "x"}), "incorrect")
+        self.assertEqual(self.grade({"type": "regex", "target": missing, "pattern": "x", "match": "not_contains"}), "correct")
+
+    def test_a_regex_target_outside_the_workspace_is_missing_not_read(self):
+        outside = os.path.join(os.path.dirname(self.ws), "secret.txt")
+        with open(outside, "w", encoding="utf-8") as fh:
+            fh.write("hello")
+        self.addCleanup(os.remove, outside)
+        target = {"source": "file", "path": "../secret.txt"}
+        self.assertEqual(self.grade({"type": "regex", "target": target, "pattern": "hello"}), "incorrect")
+
+    def test_file_exists_counts_only_files_created_during_the_run(self):
+        self.put("old.md", "x")
+        before = {"old.md"}
+        self.put("new.md", "y")
+        self.assertEqual(self.grade({"type": "file_exists", "path": "new.md"}, before=before), "correct")
+        self.assertEqual(self.grade({"type": "file_exists", "path": "old.md"}, before=before), "incorrect")
+        self.assertEqual(self.grade({"type": "file_exists", "path": "*.md"}, before=before), "correct")
+        self.assertEqual(self.grade({"type": "file_exists", "path": "old.md", "exists": False}, before=before), "correct")
+        self.assertEqual(self.grade({"type": "file_exists", "path": "new.md", "exists": False}, before=before), "incorrect")
+
+    def test_a_grader_that_raises_is_an_error_never_incorrect(self):
+        verdict, error = run_eval.grade_code({"type": "tool_used", "tool": "Skill", "input_match": "("},
+                                             {"toolCalls": []}, self.ws, set())
+        self.assertIsNone(verdict)
+        self.assertTrue(error)
+        verdict, error = run_eval.grade_code({"type": "magic"}, {"toolCalls": []}, self.ws, set())
+        self.assertEqual((verdict, "magic" in error), (None, True))
+
+    def test_arm_with_only_is_skipped_on_the_without_arm(self):
+        self.assertFalse(run_eval.applies({"arm": "with-only"}, "without"))
+        self.assertTrue(run_eval.applies({"arm": "with-only"}, "with"))
+        self.assertTrue(run_eval.applies({"arm": "both"}, "without"))
+        self.assertTrue(run_eval.applies({}, "without"))
+
+
+class Workspaces(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="run-eval-ws-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.repo = os.path.join(self.root, "repo")
+        for rel, text in (("fixtures/f/a.txt", "a\n"), ("fixtures/f/README.md", "answer key\n"),
+                          ("fixtures/f/sub/b.txt", "b\n"), ("fixtures/f/__pycache__/x.pyc", "x"),
+                          ("fixtures/base/one.txt", "one\n"), ("fixtures/change/two.txt", "two\n"),
+                          ("fixtures/change/one.txt", "one changed\n")):
+            path = os.path.join(self.repo, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+
+    def build(self, situation, name="ws"):
+        return run_eval.build_workspace(situation, self.repo, os.path.join(self.root, name))
+
+    def test_none_is_an_empty_folder(self):
+        self.assertEqual(os.listdir(self.build({"type": "none"})), [])
+
+    def test_a_fixture_is_copied_minus_exclude_and_cache_folders(self):
+        ws = self.build({"type": "fixture", "path": "fixtures/f", "exclude": ["README.md"]})
+        self.assertEqual(sorted(copilot_eval.files_in(ws)), ["a.txt", "sub/b.txt"])
+        ws2 = self.build({"type": "fixture", "path": "fixtures/f", "exclude": []}, "ws2")
+        self.assertIn("README.md", copilot_eval.files_in(ws2))
+
+    @unittest.skipUnless(shutil.which("git"), "git is needed for a git situation")
+    def test_a_git_situation_commits_the_base_then_the_change_on_the_branch(self):
+        situation = {"type": "git", "base": "fixtures/base", "change": "fixtures/change", "branch": "work",
+                     "messages": ["Add one", "Add two (#1)"]}
+        ws = self.build(situation)
+
+        def git(*args):
+            return subprocess.run(["git"] + list(args), cwd=ws, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(git("rev-parse", "--abbrev-ref", "HEAD"), "work")
+        self.assertEqual(git("log", "--format=%s", "work"), "Add two (#1)\nAdd one")
+        self.assertEqual(git("log", "--format=%s", "main"), "Add one")
+        self.assertEqual(git("log", "--format=%an <%ae> | %cn <%ce>", "work").splitlines(),
+                         ["Eval Fixture <fixture@example.invalid> | Eval Fixture <fixture@example.invalid>"] * 2)
+        self.assertEqual(git("status", "--porcelain"), "")
+        with open(os.path.join(ws, "one.txt"), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "one changed\n")
+        self.assertEqual(git("show", "main:one.txt"), "one")
+
+    @unittest.skipUnless(shutil.which("git"), "git is needed for a git situation")
+    def test_a_git_situation_with_no_branch_commits_the_change_on_main(self):
+        ws = self.build({"type": "git", "base": "fixtures/base", "change": "fixtures/change", "branch": None,
+                         "messages": ["first", "second"]})
+        out = subprocess.run(["git", "log", "--format=%s", "main"], cwd=ws, capture_output=True, text=True).stdout
+        self.assertEqual(out.split(), ["second", "first"])
+
+    def test_a_situation_path_outside_the_checkout_is_refused_before_anything_is_copied(self):
+        secret = os.path.join(self.root, "secret")
+        os.makedirs(secret)
+        with open(os.path.join(secret, "key.txt"), "w", encoding="utf-8") as fh:
+            fh.write("host file")
+        link = os.path.join(self.repo, "fixtures", "linked")
+        try:
+            os.symlink(secret, link)
+        except (OSError, NotImplementedError):
+            link = None
+        bad = [{"type": "fixture", "path": "../secret", "exclude": []},
+               {"type": "fixture", "path": secret, "exclude": []},
+               {"type": "git", "base": "fixtures/base", "change": "../secret", "branch": None, "messages": ["a", "b"]},
+               {"type": "git", "base": "../secret", "change": "fixtures/change", "branch": None, "messages": ["a", "b"]}]
+        if link:
+            bad.append({"type": "fixture", "path": "fixtures/linked", "exclude": []})
+        for situation in bad:
+            target = os.path.join(self.root, "refused")
+            with self.assertRaises(run_eval.SetupError, msg=situation):
+                run_eval.build_workspace(situation, self.repo, target)
+            self.assertFalse(os.path.exists(target), "no workspace is made for it")
+
+    def test_the_diff_names_created_changed_and_deleted_files(self):
+        ws = self.build({"type": "fixture", "path": "fixtures/f", "exclude": ["README.md"]})
+        before = run_eval.snapshot(ws)
+        with open(os.path.join(ws, "a.txt"), "w", encoding="utf-8") as fh:
+            fh.write("a\nmore\n")
+        os.remove(os.path.join(ws, "sub", "b.txt"))
+        with open(os.path.join(ws, "new.txt"), "w", encoding="utf-8") as fh:
+            fh.write("n\n")
+        diff, changes = run_eval.workspace_diff(before, ws)
+        self.assertEqual(changes, {"a.txt": "changed", "new.txt": "created", "sub/b.txt": "deleted"})
+        self.assertIn("+more", diff)
+        self.assertIn("--- /dev/null", diff)
+        self.assertIn("+++ /dev/null", diff)
+
+    def test_text_is_cut_with_a_note(self):
+        self.assertEqual(run_eval.cap("abc", 10), "abc")
+        cut = run_eval.cap("x" * 50, 10, "diff")
+        self.assertTrue(cut.startswith("x" * 10))
+        self.assertIn("the diff is cut here: 10 of 50 characters shown", cut)
+
+
+class Scoring(unittest.TestCase):
+    def grader(self, gid, verdict=None, weight=1.0, review=None, error=None, kind="code"):
+        return {"id": gid, "kind": kind, "weight": weight, "error": error, "review": review,
+                "verdict": {"verdict": verdict, "evidence": "e"} if verdict else None}
+
+    def test_the_score_is_the_weighted_share_of_correct_among_settled_graders(self):
+        graders = [self.grader("a", "correct", 2.0), self.grader("b", "incorrect", 1.0), self.grader("c", None, error="boom"),
+                   self.grader("d", "correct", review={"status": "pending", "human": None}, kind="llm"),
+                   self.grader("e", None, review={"status": "not_needed", "human": None}, kind="human")]
+        self.assertAlmostEqual(run_eval.run_score(graders), 0.6667)
+        self.assertEqual(run_eval.pending_ids(graders), ["d"])
+        self.assertIsNone(run_eval.run_score([self.grader("c", None, error="boom")]))
+
+    def test_a_persons_verdict_replaces_the_judge_for_scoring(self):
+        done = {"status": "done", "human": {"verdict": "incorrect", "explanation": "no", "reviewer": "pat"}}
+        graders = [self.grader("a", "correct"), dict(self.grader("v", "correct", kind="llm"), review=done)]
+        self.assertEqual(run_eval.run_score(graders), 0.5)
+        unknown = {"status": "done", "human": {"verdict": "unknown", "explanation": "?", "reviewer": "pat"}}
+        graders[1]["review"] = unknown
+        self.assertEqual(run_eval.run_score(graders), 1.0, "unknown settles nothing")
+
+    def test_summarize_recomputes_runs_cases_and_the_overall_aggregates(self):
+        def run(*graders):
+            return {"score": None, "graders": list(graders), "pendingReview": []}
+        doc = {"cases": [
+            {"name": "x", "arms": {"with": [run(self.grader("a", "correct")), run(self.grader("a", "incorrect"))],
+                                    "without": [run(self.grader("a", "incorrect"))]}},
+            {"name": "y", "arms": {"with": [run(self.grader("a", "correct"))], "without": []}}]}
+        run_eval.summarize(doc)
+        self.assertEqual(doc["cases"][0]["aggregates"], {"score": 0.5, "delta": 0.5})
+        self.assertEqual(doc["cases"][1]["aggregates"], {"score": 1.0})
+        self.assertEqual(doc["aggregates"], {"overallScore": 0.75, "meanDelta": 0.5, "casesTotal": 2})
+
+
+class Cli(unittest.TestCase):
+    def test_the_command_refuses_an_unmigrated_plugin_with_a_message_and_exit_1(self):
+        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"),
+                              os.path.join(REPO, "plugins", "docs"), "--host", "claude"],
+                             capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("not migrated", run.stderr)
+        self.assertIn("claude plugin eval", run.stderr)
+
+    def test_host_is_required(self):
+        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"), "plugins/testing"],
+                             capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("--host", run.stderr)
+
+    def test_the_budget_never_passes_zero_to_a_call(self):
+        budget = run_eval.Budget(1.0)
+        budget.add(0.99999)
+        self.assertEqual(budget.flag(), "0.0001")
+        budget.add(None)
+        budget.add("x")
+        budget.add(True)
+        self.assertAlmostEqual(budget.spent, 0.99999)
+        budget.add(1)
+        self.assertTrue(budget.exhausted())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

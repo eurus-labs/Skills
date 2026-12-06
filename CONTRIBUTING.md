@@ -127,9 +127,11 @@ GitHub cannot be reached; `--check` covers both files.
 ### Eval definitions as JSON
 
 A plugin whose skills have `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json` is migrated; `testing` is
-the first. When you change one of its cases, edit the JSON, and keep the native `prompt.md` and `graders/*.md` equal
-to it until plan 33 removes them. `python3 tools/check_eval_definitions.py` fails when the two differ. The file shapes
-are in [`doc/running-evals.md`](doc/running-evals.md#cases-graders-and-expected-results).
+the first. A migrated plugin's evals are edited only in that JSON: it keeps no `prompt.md`, `case.yaml`, `scaffold.sh` or
+`graders/*.md`, and `python3 tools/check_eval_definitions.py` fails on a native case folder. Convert a plugin and delete
+its native files in the same change. `python3 tools/run_eval.py plugins/<plugin> --host claude|copilot` runs and grades
+it; `claude plugin eval` no longer finds its cases. The file shapes are in
+[`doc/running-evals.md`](doc/running-evals.md#cases-graders-and-expected-results).
 
 ### Sizing a plugin
 
@@ -386,6 +388,9 @@ an author from a subject, so any rule placed there contaminates the measurement 
   with every absolute local path replaced by `<local>`, and refuses a secret pattern or a file over 5 MB.
   Only the tool writes `archive/`; `--check` verifies it, and the board and skill manager read it with
   `results/`.
+- **Run a migrated plugin on either host** with `python3 tools/run_eval.py plugins/<plugin> --host claude|copilot`
+  (today `testing`). It builds each workspace from the case's JSON, grades by script and a Haiku judge, and queues what a
+  person must decide on the Review tab of Skill Manager.
 - **Run the same cases on GitHub Copilot CLI** with `python3 tools/copilot_eval.py plugins/<plugin>`. Each
   case runs in a fresh workspace from its `scaffold.sh`, with the plugin (`--plugin-dir`) and without it.
   Add `--run` to have the script start `copilot -p` for each arm. Without it, you start Copilot yourself.

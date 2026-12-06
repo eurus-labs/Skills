@@ -8,13 +8,14 @@ library only:
 - each file against its schema in tools/eval_schemas/ (a JSON Schema subset, see SUPPORTED below);
 - the places the schemas cannot reach: `skill_id` against the file's place, every case owned exactly once, the
   three files listing the same cases, `related_skill_ids`, situation paths, and regexes that compile;
-- while the native files stay (until plan 33), that the JSON and the native `prompt.md`, the scaffold maps in
-  tools/build_eval_scaffolds.py and `graders/*.md` say the same thing.
+- that a migrated plugin keeps no native case folder (`evals/trigger/*/`, `evals/behavior/*/`): its JSON is the only
+  source, and the next plugin to migrate converts and deletes in the same change.
 
     python3 tools/check_eval_definitions.py          # exit 1 on the first problem found, naming file, case, field
 
-It also holds `needs_human`, the rule for which graders a person must judge, and `check_verdict`, which checks
-a grader verdict against its schema. Nothing here runs a case, calls a model or touches the network.
+It also holds `load_plugin_evals`, which reads a migrated plugin's cases for the runner and the eval board,
+`needs_human`, the rule for which graders a person must judge, and `check_verdict`, which checks a grader verdict
+against its schema. Nothing here runs a case, calls a model or touches the network.
 """
 
 import json
@@ -24,9 +25,6 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA_DIR = os.path.join(REPO, "tools", "eval_schemas")
-
-sys.path.insert(0, os.path.join(REPO, "tools"))
-import build_eval_scaffolds  # noqa: E402
 
 # Folders under evals/ that tools already use. A skill with one of these names is rejected, and `_plugin` is the
 # folder for cases no single skill owns.
@@ -223,96 +221,48 @@ def needs_human(expected_case, graders_case, llm_verdicts):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# The native files, read just far enough to compare
-
-
-def _scalar(text):
-    text = text.strip()
-    if len(text) >= 2 and text[0] == text[-1] == '"':
-        return json.loads(text)
-    if len(text) >= 2 and text[0] == text[-1] == "'":
-        return text[1:-1].replace("''", "'")
-    if re.fullmatch(r"-?\d+", text):
-        return int(text)
-    if text in ("true", "false"):
-        return text == "true"
-    if text in ("null", "~"):
-        return None
-    if text and text[0] in "[{&*!|>%@`":
-        raise ValueError("unsupported YAML value %r" % text)
-    return text
-
-
-def _split_flow(text):
-    """Split a flow collection's body on top-level commas."""
-    parts, depth, quote, current = [], 0, None, ""
-    for ch in text:
-        if quote:
-            current += ch
-            if ch == quote:
-                quote = None
-        elif ch in "\"'":
-            quote = ch
-            current += ch
-        elif ch in "[{":
-            depth += 1
-            current += ch
-        elif ch in "]}":
-            depth -= 1
-            current += ch
-        elif ch == "," and depth == 0:
-            parts.append(current)
-            current = ""
-        else:
-            current += ch
-    if current.strip():
-        parts.append(current)
-    return parts
-
-
-def _value(text):
-    text = text.strip()
-    if text.startswith("[") and text.endswith("]"):
-        return [_value(p) for p in _split_flow(text[1:-1])]
-    if text.startswith("{") and text.endswith("}"):
-        out = {}
-        for part in _split_flow(text[1:-1]):
-            key, sep, rest = part.partition(":")
-            if not sep:
-                raise ValueError("unsupported YAML mapping entry %r" % part)
-            out[key.strip()] = _value(rest)
-        return out
-    return _scalar(text)
-
-
-def parse_native(text):
-    """A native prompt.md or grader file as (front matter dict, body text after the closing `---` line)."""
-    match = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
-    if not match:
-        raise ValueError("has no front matter between two --- lines")
-    fields = {}
-    for line in match.group(1).splitlines():
-        if not line.strip():
-            continue
-        m = re.match(r"^([A-Za-z0-9_]+):\s*(.*)$", line)
-        if not m:
-            raise ValueError("front matter line %r is not a `key: value` pair" % line)
-        fields[m.group(1)] = _value(m.group(2))
-    return fields, match.group(2)
-
-
-def parse_rubric(body):
-    """The PASS if and FAIL if lines of an llm grader's body, each whole, as (correct, incorrect)."""
-    lines = [ln for ln in body.splitlines() if ln.strip()]
-    passes = [ln for ln in lines if ln.startswith("PASS if")]
-    fails = [ln for ln in lines if ln.startswith("FAIL if")]
-    if len(passes) != 1 or len(fails) != 1 or len(lines) != 2:
-        raise ValueError("an llm grader needs exactly one `PASS if` line and one `FAIL if` line and nothing else")
-    return passes[0], fails[0]
-
-
-# ---------------------------------------------------------------------------------------------------------
 # The repository
+
+
+def is_migrated(plugin_dir):
+    """True when some folder under the plugin's evals/ holds a cases.json."""
+    evals_dir = os.path.join(plugin_dir, "evals")
+    return os.path.isdir(evals_dir) and any(
+        os.path.isfile(os.path.join(evals_dir, n, "cases.json")) for n in sorted(os.listdir(evals_dir))
+        if os.path.isdir(os.path.join(evals_dir, n)))
+
+
+def load_plugin_evals(plugin_dir):
+    """Every case of a migrated plugin, sorted by name.
+
+    Each entry holds `name`, `owner` (the skill id, `testing/write-tests`), `folder`, the case's `cases`, `graders`
+    and `expected` entries as written in the JSON, and `grader_list`: every grader of the case, code then llm then
+    human, each a copy with its `kind` added. Raises ValueError when a file cannot be read, is not JSON, or does
+    not list the same case as its two siblings; it does not check the files (`run` does)."""
+    evals_dir = os.path.join(plugin_dir, "evals")
+    found = []
+    for folder in sorted(os.listdir(evals_dir)):
+        folder_dir = os.path.join(evals_dir, folder)
+        if folder in RESERVED[:-1] or not os.path.isfile(os.path.join(folder_dir, "cases.json")):
+            continue
+        docs = {}
+        for f in FILES:
+            path = os.path.join(folder_dir, f + ".json")
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    docs[f] = json.load(fh)
+            except (OSError, ValueError) as exc:
+                raise ValueError("%s cannot be read (%s)" % (path, exc))
+        for name, case in docs["cases"].get("cases", {}).items():
+            graders = docs["graders"].get("cases", {}).get(name)
+            expected = docs["expected"].get("cases", {}).get(name)
+            if graders is None or expected is None:
+                raise ValueError("%s: case %r is missing from graders.json or expected.json" % (folder_dir, name))
+            found.append({
+                "name": name, "owner": docs["cases"].get("skill_id"), "folder": folder,
+                "cases": case, "graders": graders, "expected": expected,
+                "grader_list": [dict(g, kind=kind) for kind in ("code", "llm", "human") for g in graders.get(kind, ())]})
+    return sorted(found, key=lambda e: e["name"])
 
 
 class Report:
@@ -340,11 +290,6 @@ def _load_json(path, rel, report):
     return None
 
 
-def _read(path):
-    with open(path, encoding="utf-8") as fh:
-        return fh.read()
-
-
 def _split_error(path):
     """('cases.<name>.rest' field path) as (case name or None, the field inside the case)."""
     m = re.match(r"^cases\.([^.\[]+)(?:\.(.*))?$", path)
@@ -360,21 +305,6 @@ def _skills(plugin_dir):
     return sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n, "SKILL.md")))
 
 
-def _native_cases(plugin_dir):
-    """{case name: (kind, case dir)} of the native cases, and the names found in more than one kind."""
-    found, twice = {}, set()
-    for kind in KINDS:
-        root = os.path.join(plugin_dir, "evals", kind)
-        if not os.path.isdir(root):
-            continue
-        for name in sorted(os.listdir(root)):
-            if os.path.isfile(os.path.join(root, name, "prompt.md")):
-                if name in found:
-                    twice.add(name)
-                found[name] = (kind, os.path.join(root, name))
-    return found, twice
-
-
 def _all_skill_ids(repo):
     ids = set()
     root = os.path.join(repo, "plugins")
@@ -386,16 +316,23 @@ def _all_skill_ids(repo):
     return ids
 
 
-def expected_situation(case_rel, scaffolds, git_scaffolds):
-    """The situation a native case's scaffold map entry describes, in the cases file's shape."""
-    if case_rel in scaffolds:
-        path, exclude = scaffolds[case_rel]
-        return {"type": "fixture", "path": path, "exclude": list(exclude)}
-    if case_rel in git_scaffolds:
-        spec = git_scaffolds[case_rel]
-        return {"type": "git", "base": spec["base"], "change": spec["change"], "branch": spec["branch"],
-                "messages": list(spec["messages"])}
-    return {"type": "none"}
+def resolve_in_repo(repo, rel):
+    """The real path of the folder `rel` names under `repo`, or None when it is not a folder, or when it resolves
+    outside the repository (a `..`, an absolute path or a link): a situation must never copy host files into an
+    agent's workspace."""
+    root = os.path.realpath(repo)
+    path = os.path.realpath(os.path.join(root, rel))
+    if path != root and not path.startswith(root + os.sep):
+        return None
+    return path if os.path.isdir(path) else None
+
+
+def _situation_path(repo, rel, cases_rel, name, field, report):
+    path = os.path.join(repo, rel)
+    if not os.path.isdir(path):
+        report.error(cases_rel, name, field, "%r is not a folder in the repository" % rel)
+    elif resolve_in_repo(repo, rel) is None:
+        report.error(cases_rel, name, field, "%r resolves outside the repository" % rel)
 
 
 def _check_numbers(case, rel, name, report):
@@ -475,91 +412,7 @@ def _check_unique_ids(case, rel, name, report):
             seen.add(grader["id"])
 
 
-def _check_native_prompt(case, native_dir, rel, name, report):
-    native_rel = os.path.relpath(os.path.join(native_dir, "prompt.md"), report.repo)
-    try:
-        fields, body = parse_native(_read(os.path.join(native_dir, "prompt.md")))
-    except ValueError as exc:
-        report.error(native_rel, name, None, str(exc))
-        return
-    json_fields = {k: v for k, v in case.items() if k not in ("kind", "prompt", "situation")}
-    for key in sorted(set(fields) | set(json_fields)):
-        if key not in json_fields:
-            report.error(rel, name, key, "is missing; %s has it" % native_rel)
-        elif key not in fields:
-            report.error(rel, name, key, "is not in %s" % native_rel)
-        elif fields[key] != json_fields[key]:
-            report.error(rel, name, key, "differs from %s (%r there, %r here)" % (native_rel, fields[key], json_fields[key]))
-    if body.startswith("\n"):
-        body = body[1:]
-    if body != case.get("prompt", "") + "\n":
-        report.error(rel, name, "prompt", "differs from the body of %s" % native_rel)
-
-
-def _check_native_graders(graders_case, native_dir, rel, name, report):
-    native_root = os.path.join(native_dir, "graders")
-    native_rel = os.path.relpath(native_root, report.repo)
-    twins = {}
-    if os.path.isdir(native_root):
-        for fname in sorted(os.listdir(native_root)):
-            if fname.endswith(".md"):
-                twins[fname[:-3]] = os.path.join(native_root, fname)
-    # human graders have no native twin: the native format has no human grader.
-    json_graders = {}
-    for kind in ("code", "llm"):
-        for grader in graders_case.get(kind, ()):
-            if isinstance(grader, dict) and isinstance(grader.get("id"), str):
-                json_graders[grader["id"]] = (kind, grader)
-    for gid in sorted(set(twins) | set(json_graders)):
-        if gid not in json_graders:
-            report.error(rel, name, None, "%s/%s.md has no grader with that id here" % (native_rel, gid))
-            continue
-        kind, grader = json_graders[gid]
-        if gid not in twins:
-            report.error(rel, name, "%s.%s" % (kind, gid), "has no %s/%s.md" % (native_rel, gid))
-            continue
-        twin_rel = os.path.relpath(twins[gid], report.repo)
-        try:
-            fields, body = parse_native(_read(twins[gid]))
-        except ValueError as exc:
-            report.error(twin_rel, name, None, str(exc))
-            continue
-        if kind == "code":
-            mine = {k: v for k, v in grader.items() if k != "id"}
-            for key in sorted(set(fields) | set(mine)):
-                if key not in mine:
-                    report.error(rel, name, "%s.%s.%s" % (kind, gid, key), "is missing; %s has it" % twin_rel)
-                elif key not in fields:
-                    report.error(rel, name, "%s.%s.%s" % (kind, gid, key), "is not in %s" % twin_rel)
-                elif fields[key] != mine[key]:
-                    report.error(rel, name, "%s.%s.%s" % (kind, gid, key),
-                                 "differs from %s (%r there, %r here)" % (twin_rel, fields[key], mine[key]))
-            if body.strip():
-                report.error(twin_rel, name, None, "a code grader has text after its front matter")
-            continue
-        if fields.get("type") != "llm":
-            report.error(rel, name, "llm.%s" % gid, "is an llm grader but %s has type %r" % (twin_rel, fields.get("type")))
-            continue
-        for key in sorted((set(fields) - {"type"}) | (set(grader) - {"id", "rubric"})):
-            if key not in grader:
-                report.error(rel, name, "llm.%s.%s" % (gid, key), "is missing; %s has it" % twin_rel)
-            elif key not in fields:
-                report.error(rel, name, "llm.%s.%s" % (gid, key), "is not in %s" % twin_rel)
-            elif fields[key] != grader[key]:
-                report.error(rel, name, "llm.%s.%s" % (gid, key), "differs from %s" % twin_rel)
-        try:
-            correct, incorrect = parse_rubric(body)
-        except ValueError as exc:
-            report.error(twin_rel, name, None, str(exc))
-            continue
-        rubric = grader.get("rubric", {})
-        if rubric.get("correct") != correct:
-            report.error(rel, name, "llm.%s.rubric.correct" % gid, "differs from the PASS if line of %s" % twin_rel)
-        if rubric.get("incorrect") != incorrect:
-            report.error(rel, name, "llm.%s.rubric.incorrect" % gid, "differs from the FAIL if line of %s" % twin_rel)
-
-
-def _check_plugin(plugin, repo, schemas, skill_ids, scaffolds, git_scaffolds, report):
+def _check_plugin(plugin, repo, schemas, skill_ids, report):
     """Check one migrated plugin; returns (cases, files, graders) counted."""
     plugin_dir = os.path.join(repo, "plugins", plugin)
     evals_dir = os.path.join(plugin_dir, "evals")
@@ -572,9 +425,14 @@ def _check_plugin(plugin, repo, schemas, skill_ids, scaffolds, git_scaffolds, re
         if os.path.isfile(os.path.join(evals_dir, reserved, "cases.json")):
             report.error("plugins/%s/evals/%s/cases.json" % (plugin, reserved), None, None,
                          "%r is a reserved folder name under evals/, not a skill" % reserved)
-    native, twice = _native_cases(plugin_dir)
-    for name in sorted(twice):
-        report.error("plugins/%s/evals" % plugin, name, None, "exists as both a trigger and a behavior case")
+    for kind in KINDS:
+        root = os.path.join(evals_dir, kind)
+        if os.path.isdir(root):
+            for name in sorted(os.listdir(root)):
+                if os.path.isdir(os.path.join(root, name)):
+                    report.error("plugins/%s/evals/%s/%s" % (plugin, kind, name), None, None,
+                                 "is a native case folder; a migrated plugin keeps its cases in the JSON only, "
+                                 "so delete it")
 
     folders = sorted(n for n in os.listdir(evals_dir)
                      if os.path.isdir(os.path.join(evals_dir, n)) and n not in KINDS + ("results", "archive"))
@@ -622,18 +480,15 @@ def _check_plugin(plugin, repo, schemas, skill_ids, scaffolds, git_scaffolds, re
             owners.setdefault(name, []).append(folder)
         for name in sorted(names["cases"]):
             counted["cases"] += 1
-            _check_case(plugin, folder, name, data, native, skill_ids, scaffolds, git_scaffolds, repo, report)
+            _check_case(plugin, folder, name, data, skill_ids, repo, report)
             counted["graders"] += sum(len(data["graders"]["cases"].get(name, {}).get(k, ())) for k in ("code", "llm"))
     for name, kinds in sorted(owners.items()):
         if len(kinds) > 1:
             report.error("plugins/%s/evals" % plugin, name, None, "is owned by more than one folder (%s)" % ", ".join(kinds))
-    for name in sorted(set(native) - set(owners)):
-        report.error("plugins/%s/evals/%s/%s" % ((plugin,) + native[name][:1] + (name,)), name, None,
-                     "is owned by no folder; list it in evals/<skill>/ or evals/%s/" % PLUGIN_FOLDER)
     return counted["cases"], counted["files"], counted["graders"]
 
 
-def _check_case(plugin, folder, name, data, native, skill_ids, scaffolds, git_scaffolds, repo, report):
+def _check_case(plugin, folder, name, data, skill_ids, repo, report):
     cases_rel = "plugins/%s/evals/%s/cases.json" % (plugin, folder)
     graders_rel = "plugins/%s/evals/%s/graders.json" % (plugin, folder)
     expected_rel = "plugins/%s/evals/%s/expected.json" % (plugin, folder)
@@ -645,12 +500,10 @@ def _check_case(plugin, folder, name, data, native, skill_ids, scaffolds, git_sc
     _check_numbers(case, cases_rel, name, report)
     situation = case["situation"]
     if situation["type"] == "fixture":
-        if not os.path.isdir(os.path.join(repo, situation["path"])):
-            report.error(cases_rel, name, "situation.path", "%r is not a folder in the repository" % situation["path"])
+        _situation_path(repo, situation["path"], cases_rel, name, "situation.path", report)
     elif situation["type"] == "git":
         for key in ("base", "change"):
-            if not os.path.isdir(os.path.join(repo, situation[key])):
-                report.error(cases_rel, name, "situation.%s" % key, "%r is not a folder in the repository" % situation[key])
+            _situation_path(repo, situation[key], cases_rel, name, "situation.%s" % key, report)
         if len(situation["messages"]) != 2:
             report.error(cases_rel, name, "situation.messages", "must hold exactly two commit messages")
     if graders is not None:
@@ -664,29 +517,13 @@ def _check_case(plugin, folder, name, data, native, skill_ids, scaffolds, git_sc
                 report.error(expected_rel, name, "related_skill_ids[%d]" % i, "names the owner %r" % sid)
             elif sid not in skill_ids:
                 report.error(expected_rel, name, "related_skill_ids[%d]" % i, "%r is not a skill in this repository" % sid)
-    # The native files, until plan 33 replaces them.
-    if name not in native:
-        report.error(cases_rel, name, None, "has no native case folder under plugins/%s/evals/trigger or behavior" % plugin)
-        return
-    kind, native_dir = native[name]
-    if case["kind"] != kind:
-        report.error(cases_rel, name, "kind", "is %r but the native case is under evals/%s" % (case["kind"], kind))
-    _check_native_prompt(case, native_dir, cases_rel, name, report)
-    case_rel = os.path.relpath(native_dir, repo).replace(os.sep, "/")
-    wanted = expected_situation(case_rel, scaffolds, git_scaffolds)
-    if situation != wanted:
-        report.error(cases_rel, name, "situation", "differs from the scaffold map entry for %s (%s there, %s here)"
-                     % (case_rel, json.dumps(wanted), json.dumps(situation)))
-    if graders is not None:
-        _check_native_graders(graders, native_dir, graders_rel, name, report)
 
 
-def run(repo=REPO, schema_dir=SCHEMA_DIR, scaffolds=None, git_scaffolds=None):
-    """Check every plugin under `repo`. Returns a Report with `errors` and summary `lines`."""
+def run(repo=REPO, schema_dir=SCHEMA_DIR, only=None):
+    """Check every plugin under `repo`, or only the plugin named `only`. Returns a Report with `errors` and
+    summary `lines`."""
     report = Report()
     report.repo = repo
-    scaffolds = build_eval_scaffolds.SCAFFOLDS if scaffolds is None else scaffolds
-    git_scaffolds = build_eval_scaffolds.GIT_SCAFFOLDS if git_scaffolds is None else git_scaffolds
     schemas = {}
     for f in FILES:
         rel = os.path.relpath(os.path.join(schema_dir, f + ".schema.json"), repo)
@@ -710,15 +547,13 @@ def run(repo=REPO, schema_dir=SCHEMA_DIR, scaffolds=None, git_scaffolds=None):
     plugins = sorted(n for n in os.listdir(plugins_dir)
                      if os.path.isdir(os.path.join(plugins_dir, n)) and not n.startswith(("_", ".")))
     for plugin in plugins:
-        evals_dir = os.path.join(plugins_dir, plugin, "evals")
-        migrated = os.path.isdir(evals_dir) and any(
-            os.path.isfile(os.path.join(evals_dir, n, "cases.json"))
-            for n in sorted(os.listdir(evals_dir)) if os.path.isdir(os.path.join(evals_dir, n)))
-        if not migrated:
+        if only is not None and plugin != only:
+            continue
+        if not is_migrated(os.path.join(plugins_dir, plugin)):
             report.lines.append("%s: not migrated" % plugin)
             continue
         try:
-            cases, files, graders = _check_plugin(plugin, repo, schemas, skill_ids, scaffolds, git_scaffolds, report)
+            cases, files, graders = _check_plugin(plugin, repo, schemas, skill_ids, report)
         except SchemaError as exc:
             report.error("tools/eval_schemas", None, None, str(exc))
             continue

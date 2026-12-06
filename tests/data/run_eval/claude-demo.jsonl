@@ -1,0 +1,4 @@
+{"type": "system", "subtype": "init", "session_id": "s5", "tools": ["Read", "Write"], "plugins": [{"name": "demo", "path": "/plugin"}], "skills": ["demo:alpha"]}
+{"type": "assistant", "message": {"id": "msg_1", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {"file_path": "notes.md", "content": "hello"}}]}}
+{"type": "assistant", "message": {"id": "msg_2", "role": "assistant", "content": [{"type": "text", "text": "I wrote notes.md."}]}}
+{"type": "result", "subtype": "success", "is_error": false, "result": "I wrote notes.md.", "total_cost_usd": 0.4, "num_turns": 2}

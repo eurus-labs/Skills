@@ -815,6 +815,434 @@ class Choices(unittest.TestCase):
         self.assertLess(time.time() - started, 1.0)
 
 
+STAMP_DIR = "claude-2026-12-06T10-00-00Z"
+
+
+def make_review_repo(root, copilot_grader=True):
+    """A repository with the marketplace listing `demo` and one tools/run_eval.py result that waits for a person:
+    the with arm has a code grader, an llm grader the judge was unsure of and a human grader; the without arm is done."""
+    def put(rel, doc):
+        path = os.path.join(root, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=2)
+    put(".github/plugin/marketplace.json", {"name": "m", "plugins": [{"name": "demo", "version": "0.1.0"}]})
+    code = {"id": "wrote", "kind": "code", "type": "file_exists", "weight": 1.0, "error": None, "review": None,
+            "verdict": {"verdict": "correct", "evidence": "notes.md created"}}
+    llm = {"id": "verdict", "kind": "llm", "weight": 1.0, "error": None,
+           "verdict": {"verdict": "unknown", "explanation": "cannot tell"}, "review": {"status": "pending", "human": None}}
+    human = {"id": "ask", "kind": "human", "weight": 1.0, "error": None, "verdict": None,
+             "review": {"status": "pending", "human": None}}
+    done = dict(code, id="wrote", verdict={"verdict": "incorrect", "evidence": "no file"})
+    doc = {"schemaVersion": 1, "host": "claude", "runner": "run_eval", "model": None, "partial": False, "partialReason": None,
+           "suite": {"plugins": [{"name": "demo"}]}, "aggregates": {}, "startedAt": "2026-12-06T10-00-00Z",
+           "cases": [{"name": "judged", "owner": "demo/alpha", "aggregates": {}, "arms": {
+               "with": [{"run": 1, "score": 1.0, "error": None, "stopped": None, "isolation": "checked", "seconds": 1.0,
+                         "costUsd": 0.1, "transcript": "judged-with-1.jsonl", "evidence": "judged-with-1.evidence.json",
+                         "graders": [code, llm, human], "pendingReview": ["verdict", "ask"]}],
+               "without": [{"run": 1, "score": 0.0, "error": None, "stopped": None, "isolation": "checked", "seconds": 1.0,
+                            "costUsd": 0.1, "transcript": "judged-without-1.jsonl", "evidence": "judged-without-1.evidence.json",
+                            "graders": [done], "pendingReview": []}]}}]}
+    base = "plugins/demo/evals/results/" + STAMP_DIR + "/"
+    put(base + "aggregate-result.json", doc)
+    put(base + "judged-with-1.evidence.json", {
+        "case": "judged", "arm": "with", "run": 1, "prompt": "Write the notes.", "expected": "Writes notes.md.",
+        "reply": "I wrote notes.md.", "toolCalls": [{"tool": "Write", "input": "{\"file_path\": \"notes.md\"}"}],
+        "toolCallsVerified": True, "diff": "+++ b/notes.md\n+hello\n",
+        "graders": {"verdict": {"kind": "llm", "rubric": {"correct": "PASS if written.", "incorrect": "FAIL if not."},
+                                "focus": {"path": "notes.md", "text": "hello"}},
+                    "ask": {"kind": "human", "question": "Is it polite?", "rubric": {"correct": "PASS", "incorrect": "FAIL"}}},
+        "judge": {}})
+    with open(os.path.join(root, "plugins", "demo", "evals", "results", STAMP_DIR, "judged-with-1.jsonl"), "w") as fh:
+        fh.write("a transcript line\n")
+    return os.path.join(root, *base.split("/"), "aggregate-result.json")
+
+
+class ReviewApi(Server):
+    def setUp(self):
+        super().setUp()
+        self.repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo, True)
+        self.path = make_review_repo(self.repo)
+        patcher = patch.object(ebs, "REPO", self.repo)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def body(self, **changes):
+        base = {"plugin": "demo", "stamp": STAMP_DIR, "case": "judged", "arm": "with", "run": 1, "grader": "verdict",
+                "verdict": "correct", "explanation": "The reply says the file was written.", "reviewer": "Pat"}
+        base.update(changes)
+        return base
+
+    def raw(self):
+        with open(self.path, "rb") as fh:
+            return fh.read()
+
+    def doc(self):
+        return json.loads(self.raw())
+
+    def test_both_endpoints_need_the_token_and_this_servers_host(self):
+        self.assertEqual(self.request("GET", "/api/reviews", token=None)[0], 403)
+        self.assertEqual(self.request("GET", "/api/reviews", token="wrong")[0], 403)
+        self.assertEqual(self.request("GET", "/api/reviews", host="evil.example:%d" % self.port)[0], 403)
+        before = self.raw()
+        self.assertEqual(self.request("POST", "/api/review", self.body(), token=None)[0], 403)
+        self.assertEqual(self.request("POST", "/api/review", self.body(), token="wrong")[0], 403)
+        self.assertEqual(self.request("POST", "/api/review", self.body(), host="evil.example:%d" % self.port)[0], 403)
+        self.assertEqual(self.raw(), before)
+
+    def test_the_list_holds_each_pending_grader_with_its_evidence(self):
+        status, data = self.request("GET", "/api/reviews")
+        self.assertEqual(status, 200)
+        rows = data["reviews"]
+        self.assertEqual([r["grader"] for r in rows], ["ask", "verdict"])
+        llm = rows[1]
+        self.assertEqual((llm["plugin"], llm["stamp"], llm["case"], llm["arm"], llm["run"], llm["kind"], llm["host"]),
+                         ("demo", STAMP_DIR, "judged", "with", 1, "llm", "claude"))
+        self.assertEqual(llm["rubric"], {"correct": "PASS if written.", "incorrect": "FAIL if not."})
+        self.assertEqual(llm["judge"], {"verdict": "unknown", "explanation": "cannot tell"})
+        self.assertEqual((llm["prompt"], llm["reply"], llm["expected"]),
+                         ("Write the notes.", "I wrote notes.md.", "Writes notes.md."))
+        self.assertEqual(llm["toolCalls"], [{"tool": "Write", "input": "{\"file_path\": \"notes.md\"}"}])
+        self.assertIn("+hello", llm["diff"])
+        self.assertEqual(llm["focus"], {"path": "notes.md", "text": "hello"})
+        self.assertEqual(llm["transcript"], "plugins/demo/evals/results/%s/judged-with-1.jsonl" % STAMP_DIR)
+        self.assertEqual(rows[0]["question"], "Is it polite?")
+        self.assertIsNone(rows[0]["judge"])
+        self.assertNotIn("EXPECTED.md", json.dumps(data), "the screen never shows the answer key")
+
+    def test_the_transcript_link_is_served_by_the_existing_rule(self):
+        link = self.request("GET", "/api/reviews")[1]["reviews"][0]["transcript"]
+        status, body = self.request("GET", "/transcript?token=t0k3n&raw=1&file=" + link, token=None)
+        self.assertEqual((status, body), (200, "a transcript line\n"))
+
+    def test_a_long_text_is_cut_with_a_note(self):
+        evidence = os.path.join(os.path.dirname(self.path), "judged-with-1.evidence.json")
+        with open(evidence, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["diff"] = "x" * 250000
+        with open(evidence, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        row = self.request("GET", "/api/reviews")[1]["reviews"][1]
+        self.assertLess(len(row["diff"]), 200200)
+        self.assertIn("is cut here", row["diff"])
+        self.assertTrue(any("diff is cut" in n for n in row["notes"]))
+
+    def test_a_missing_evidence_file_still_lists_the_grader(self):
+        os.remove(os.path.join(os.path.dirname(self.path), "judged-with-1.evidence.json"))
+        row = self.request("GET", "/api/reviews")[1]["reviews"][1]
+        self.assertEqual(row["grader"], "verdict")
+        self.assertTrue(any("evidence file" in n for n in row["notes"]))
+
+    def test_a_valid_verdict_is_stored_scores_are_recomputed_and_the_run_is_cleared_once_all_are_decided(self):
+        status, data = self.request("POST", "/api/review", self.body())
+        self.assertEqual((status, data["ok"], data["pending"]), (200, True, 1), data)
+        doc = self.doc()
+        run = doc["cases"][0]["arms"]["with"][0]
+        llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+        self.assertEqual(llm["review"]["status"], "done")
+        self.assertEqual(llm["review"]["human"], {"explanation": "The reply says the file was written.",
+                                                  "verdict": "correct", "reviewer": "Pat"})
+        self.assertEqual(llm["verdict"]["verdict"], "unknown", "the judge's verdict stays as evidence")
+        self.assertEqual(run["pendingReview"], ["ask"])
+        self.assertEqual(run["score"], 1.0)
+        status, data = self.request("POST", "/api/review", self.body(grader="ask", verdict="incorrect", explanation="Rude."))
+        self.assertEqual(status, 200)
+        doc = self.doc()
+        run = doc["cases"][0]["arms"]["with"][0]
+        self.assertEqual(run["pendingReview"], [])
+        self.assertAlmostEqual(run["score"], 0.6667, msg="one code and one llm correct, one human incorrect")
+        self.assertEqual(doc["cases"][0]["aggregates"], {"score": 0.6667, "delta": 0.6667})
+        self.assertEqual(doc["aggregates"], {"overallScore": 0.6667, "meanDelta": 0.6667, "casesTotal": 1})
+        self.assertEqual(self.request("GET", "/api/reviews")[1]["reviews"], [])
+
+    def test_the_board_reads_the_decided_result_as_trusted_and_the_pending_one_as_not(self):
+        import build_eval_board as board
+        run = board.load_results([self.path])["demo/judged"][0]
+        self.assertEqual(run["pending"], 2)
+        self.assertFalse(board.trusted(run))
+        self.request("POST", "/api/review", self.body())
+        self.request("POST", "/api/review", self.body(grader="ask"))
+        run = board.load_results([self.path])["demo/judged"][0]
+        self.assertEqual((run["pending"], run["errors"]), (0, []))
+        self.assertTrue(board.trusted(run))
+
+    def test_a_persons_unknown_settles_nothing_and_leaves_the_run_untrusted(self):
+        import build_eval_board as board
+        self.request("POST", "/api/review", self.body(verdict="unknown", explanation="Cannot tell either."))
+        self.request("POST", "/api/review", self.body(grader="ask", verdict="correct"))
+        run = board.load_results([self.path])["demo/judged"][0]
+        self.assertEqual(run["pending"], 0)
+        self.assertFalse(board.trusted(run))
+        self.assertEqual(self.doc()["cases"][0]["arms"]["with"][0]["score"], 1.0)
+
+    def test_a_lock_held_by_another_process_makes_the_request_wait_then_refuse_and_stays(self):
+        lock = os.path.join(os.path.dirname(self.path), ebs.LOCK_NAME)
+        with open(lock, "w", encoding="utf-8"):
+            pass
+        before = self.raw()
+        with patch.object(ebs, "LOCK_WAIT", 0.3):
+            started = time.time()
+            status, data = self.request("POST", "/api/review", self.body())
+        self.assertEqual(status, 409)
+        self.assertIn("another Skill Manager is saving", data["error"])
+        self.assertGreaterEqual(time.time() - started, 0.25, "it retried before refusing")
+        self.assertEqual(self.raw(), before)
+        self.assertTrue(os.path.exists(lock), "a lock that is not ours is never removed")
+
+    def test_a_request_waits_for_a_lock_that_is_released(self):
+        folder = os.path.dirname(self.path)
+        holder = ebs.review_file_lock(folder)
+        holder.__enter__()
+        threading.Timer(0.4, holder.__exit__).start()
+        status, _ = self.request("POST", "/api/review", self.body())
+        self.assertEqual(status, 200)
+        self.assertFalse(os.path.exists(os.path.join(folder, ebs.LOCK_NAME)))
+
+    def test_a_stale_lock_is_taken_over_and_our_lock_is_always_removed(self):
+        folder = os.path.dirname(self.path)
+        lock = os.path.join(folder, ebs.LOCK_NAME)
+        with open(lock, "w", encoding="utf-8"):
+            pass
+        old = time.time() - 120
+        os.utime(lock, (old, old))
+        self.assertEqual(self.request("POST", "/api/review", self.body())[0], 200)
+        self.assertFalse(os.path.exists(lock))
+        self.assertEqual(self.request("POST", "/api/review", self.body(reviewer="Sam"))[0], 409, "refused after the lock")
+        self.assertFalse(os.path.exists(lock), "removed when the request fails inside the lock too")
+        with self.assertRaises(ZeroDivisionError):
+            with ebs.review_file_lock(folder):
+                1 / 0
+        self.assertFalse(os.path.exists(lock), "removed when the body raises")
+
+    def test_the_path_is_built_from_listed_names_only(self):
+        folder = ebs.results_folder(self.repo, "demo", STAMP_DIR)
+        self.assertEqual(folder, os.path.join(self.repo, "plugins", "demo", "evals", "results", STAMP_DIR))
+        for plugin, stamp in (("demo/../demo", STAMP_DIR), ("demo", STAMP_DIR + "/"), ("demo", "./" + STAMP_DIR),
+                              ("demo", STAMP_DIR.lower()), (None, STAMP_DIR), ("demo", None)):
+            with self.assertRaises(ValueError, msg=(plugin, stamp)):
+                ebs.results_folder(self.repo, plugin, stamp)
+
+    def test_every_bad_request_is_refused_and_writes_nothing(self):
+        before = self.raw()
+        os.makedirs(os.path.join(self.repo, "plugins", "demo", "evals", "results", "empty-folder"))
+        bad = [
+            ("an unknown plugin", self.body(plugin="nope")),
+            ("a path as the plugin", self.body(plugin="../demo")),
+            ("a stamp with ..", self.body(stamp="..")),
+            ("a stamp that climbs out", self.body(stamp="../results/" + STAMP_DIR)),
+            ("a stamp that is a path", self.body(stamp="/etc")),
+            ("a stamp outside results/", self.body(stamp="../../skills")),
+            ("a stamp that is not a folder there", self.body(stamp="claude-2030-01-01T00-00-00Z")),
+            ("a folder with no result", self.body(stamp="empty-folder")),
+            ("a stamp that is not text", self.body(stamp=7)),
+            ("a grader that is not pending", self.body(grader="wrote")),
+            ("a grader that does not exist", self.body(grader="ghost")),
+            ("an unknown case", self.body(case="ghost")),
+            ("an unknown arm", self.body(arm="both")),
+            ("a run past the last", self.body(run=2)),
+            ("run zero", self.body(run=0)),
+            ("a run that is text", self.body(run="1")),
+            ("an empty explanation", self.body(explanation="")),
+            ("a blank explanation", self.body(explanation="   \n")),
+            ("a missing explanation", {k: v for k, v in self.body().items() if k != "explanation"}),
+            ("a missing reviewer", {k: v for k, v in self.body().items() if k != "reviewer"}),
+            ("a blank reviewer", self.body(reviewer="  ")),
+            ("a verdict outside the enum", self.body(verdict="maybe")),
+            ("a missing verdict", {k: v for k, v in self.body().items() if k != "verdict"}),
+            ("a reviewer that is too long", self.body(reviewer="x" * 500)),
+        ]
+        for why, body in bad:
+            status, data = self.request("POST", "/api/review", body)
+            self.assertIn(status, (400, 409), (why, data))
+            self.assertIn("error", data, why)
+            self.assertEqual(self.raw(), before, why)
+        left = [n for n in os.listdir(os.path.dirname(self.path)) if n.startswith(".")]
+        self.assertEqual(left, [], "no temporary file is left behind")
+
+    def test_a_second_answer_for_the_same_grader_is_refused_and_the_first_stays(self):
+        self.assertEqual(self.request("POST", "/api/review", self.body(reviewer="Pat"))[0], 200)
+        after_first = self.raw()
+        status, data = self.request("POST", "/api/review", self.body(reviewer="Sam", verdict="incorrect"))
+        self.assertEqual(status, 409)
+        self.assertIn("already decided by Pat", data["error"])
+        self.assertEqual(self.raw(), after_first)
+
+    def test_two_answers_at_once_store_exactly_one(self):
+        results = []
+
+        def send(name):
+            results.append(self.request("POST", "/api/review", self.body(reviewer=name))[0])
+        threads = [threading.Thread(target=send, args=(n,)) for n in ("Pat", "Sam", "Lee", "Kim")]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(sorted(results), [200, 409, 409, 409])
+        llm = [g for g in self.doc()["cases"][0]["arms"]["with"][0]["graders"] if g["id"] == "verdict"][0]
+        self.assertIn(llm["review"]["human"]["reviewer"], ("Pat", "Sam", "Lee", "Kim"))
+
+    def test_a_large_explanation_fits_but_a_huge_request_does_not(self):
+        self.assertEqual(self.request("POST", "/api/review", self.body(explanation="x" * 15000))[0], 200)
+        self.assertEqual(self.request("POST", "/api/review", self.body(grader="ask", explanation="x" * 80000))[0], 413)
+
+    def test_an_unlisted_plugin_folder_is_never_read(self):
+        os.makedirs(os.path.join(self.repo, "plugins", "hidden", "evals", "results", STAMP_DIR))
+        shutil.copy(self.path, os.path.join(self.repo, "plugins", "hidden", "evals", "results", STAMP_DIR))
+        self.assertEqual([r["plugin"] for r in self.request("GET", "/api/reviews")[1]["reviews"]], ["demo", "demo"])
+        self.assertEqual(self.request("POST", "/api/review", self.body(plugin="hidden"))[0], 400)
+
+
+class MigratedRun(Server):
+    """A plugin whose evals are JSON runs through tools/run_eval.py, on either host; nothing is started for real."""
+
+    def run_and_wait(self, body, which=("copilot", "claude"), code=0):
+        commands = []
+
+        class FakeProc:
+            def __init__(self, command, *a, **k):
+                commands.append(command)
+                self.stdout = io.StringIO("transcript file: plugins/testing/evals/results/x/a-with-1.jsonl\nwrote it\n")
+                self.terminated = False
+
+            def wait(self):
+                return code
+
+            def poll(self):
+                return code
+
+            def terminate(self):
+                self.terminated = True
+
+        with patch("shutil.which", side_effect=on_path(*which)), patch.object(ebs, "spawn", FakeProc):
+            status, data = self.request("POST", "/api/run", body)
+            self.assertEqual(status, 200, data)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        return commands, job
+
+    def test_a_claude_run_is_one_run_eval_process_with_every_case_and_option(self):
+        body = {"plugin": "testing", "cases": ["write-tests-no-tests-yet", "review-tests-why-not-caught"], "host": "claude",
+                "arms": "with", "model": "sonnet", "max_cost_usd": 3}
+        commands, job = self.run_and_wait(body)
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][:-2], [sys.executable, os.path.join("tools", "run_eval.py"), "plugins/testing", "--host", "claude",
+                                            "--arms", "with", "--max-cost-usd", "3", "--case", "write-tests-no-tests-yet",
+                                            "--case", "review-tests-why-not-caught", "--model", "sonnet"])
+        self.assertEqual(commands[0][-2], "--stop-file")
+        self.assertFalse(os.path.exists(os.path.dirname(commands[0][-1])), "the stop file's folder is removed after the run")
+        self.assertEqual(job["status"], "done")
+        self.assertEqual(job["maxCostUsd"], 3.0)
+        self.assertIn("transcript file: plugins/testing/evals/results/x/a-with-1.jsonl", job["log"],
+                      "the page and the extension list the transcripts from these lines")
+        self.assertIsNone(job["question"], "a run_eval run asks nothing")
+
+    def test_a_copilot_run_goes_through_run_eval_too_and_shows_its_ceiling(self):
+        body = {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "copilot", "effort": "low", "model": "gpt-5"}
+        commands, job = self.run_and_wait(body)
+        self.assertEqual(commands[0][commands[0].index("--host") + 1], "copilot")
+        self.assertEqual(commands[0][commands[0].index("--arms") + 1], "with,without")
+        self.assertEqual(commands[0][commands[0].index("--reasoning-effort") + 1], "low")
+        self.assertEqual(commands[0][commands[0].index("--max-cost-usd") + 1], "2")
+        self.assertEqual(job["maxCostUsd"], 2.0, "Copilot judge calls are covered by the ceiling")
+        self.assertEqual(job["host"], "copilot")
+
+    def test_a_failed_run_says_so_and_an_unknown_case_is_refused(self):
+        commands, job = self.run_and_wait({"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"}, code=1)
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("run_eval.py exited 1", "\n".join(job["log"]))
+        with patch("shutil.which", side_effect=on_path("claude")):
+            self.assertEqual(self.request("POST", "/api/run", {"plugin": "testing", "case": "ghost", "host": "claude"})[0], 400)
+
+    def test_stop_creates_the_stop_file_and_the_runner_saves_before_any_terminate(self):
+        started = threading.Event()
+        seen = []
+
+        class Cooperative:
+            """Like run_eval.py: it ends by itself once the stop file appears."""
+
+            def __init__(self, command, *a, **k):
+                self.stop_file = command[command.index("--stop-file") + 1]
+                self.terminated = False
+                outer = self
+
+                class Out:
+                    def __iter__(inner):
+                        started.set()
+                        deadline = time.time() + 10
+                        while not os.path.exists(outer.stop_file) and time.time() < deadline:
+                            time.sleep(0.02)
+                        seen.append(os.path.exists(outer.stop_file))
+                        return iter(["interrupted; saving what was graded\n"])
+                self.stdout = Out()
+
+            def wait(self):
+                return 0
+
+            def poll(self):
+                return None
+
+            def terminate(self):
+                self.terminated = True
+
+        procs = []
+        original = Cooperative.__init__
+
+        def tracking(self, *a, **k):
+            original(self, *a, **k)
+            procs.append(self)
+        Cooperative.__init__ = tracking
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Cooperative), \
+                patch.object(ebs, "STOP_GRACE", 5.0):
+            self.request("POST", "/api/run", {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"})
+            self.assertTrue(started.wait(10))
+            self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        self.assertEqual(job["status"], "stopped")
+        self.assertEqual(seen, [True], "the stop file was there for the runner")
+        self.assertFalse(procs[0].terminated, "no terminate while the runner is saving")
+
+    def test_stop_terminates_the_process_and_the_job_is_stopped(self):
+        started = threading.Event()
+        release = threading.Event()
+        procs = []
+
+        class Blocking:
+            def __init__(self, command, *a, **k):
+                procs.append(self)
+                self.terminated = False
+
+                class Out:
+                    def __iter__(inner):
+                        started.set()
+                        release.wait(10)
+                        return iter(["partial\n"])
+                self.stdout = Out()
+
+            def wait(self):
+                return 0
+
+            def poll(self):
+                return None if not self.terminated else 0
+
+            def terminate(self):
+                self.terminated = True
+                release.set()
+
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Blocking), \
+                patch.object(ebs, "STOP_GRACE", 0.1):
+            self.request("POST", "/api/run", {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"})
+            self.assertTrue(started.wait(10))
+            self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        self.assertEqual(job["status"], "stopped")
+        self.assertTrue(procs[0].terminated)
+
+    def test_an_unmigrated_plugin_still_runs_claude_plugin_eval(self):
+        self.assertFalse(ebs.definitions.is_migrated(os.path.join(ebs.REPO, "plugins", "verification")))
+        commands, _ = self.run_and_wait({"plugin": "verification", "case": "none-implement-feature", "host": "claude"})
+        self.assertEqual(commands[0][1:3], ["plugin", "eval"])
+
+
 class StaticPage(unittest.TestCase):
     def test_the_static_board_has_no_run_controls(self):
         import build_eval_board as board
