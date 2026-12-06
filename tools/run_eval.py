@@ -44,9 +44,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import build_eval_scaffolds  # noqa: E402
+from build_eval_board import SKILL_IN_MATCH, read  # noqa: E402
 import check_eval_definitions as definitions  # noqa: E402
-import copilot_eval  # noqa: E402
 
 SCHEMA_VERSION = 1
 DEFAULT_TIMEOUT = 600
@@ -63,6 +62,176 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "Eval Fixture", "GIT_AUTHOR_EMAIL": "fixture@examp
            "GIT_COMMITTER_NAME": "Eval Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
 COPILOT_NOTE = ("Copilot agent runs are billed to your Copilot plan and report no cost; costUsd counts only the "
                 "judge calls.")
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Helpers moved here, unchanged in behavior, from the removed Copilot and scaffold tools (plan 34)
+
+
+FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
+
+
+def files_in(workspace):
+    """Every file under the workspace, relative, leaving out .git."""
+    found = set()
+    for root, dirs, names in os.walk(workspace):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for name in names:
+            found.add(os.path.relpath(os.path.join(root, name), workspace).replace(os.sep, "/"))
+    return found
+
+
+def regex_holds(grader, text):
+    """A regex grader's condition on `text`, honouring `match` (contains, not_contains, count:N) and `flags`."""
+    flags = 0
+    for letter in grader["flags"]:
+        flags |= FLAGS.get(letter, 0)
+    hits = len(re.findall(grader["pattern"], text, flags))
+    mode = grader["mode"]
+    if mode == "not_contains":
+        return hits == 0
+    if mode.startswith("count:") and mode[6:].isdigit():
+        return hits == int(mode[6:])
+    return hits > 0
+
+
+def skill_of(grader):
+    """The skill a `tool_used: Skill` grader is about, or None."""
+    if grader["type"] != "tool_used" or grader["tool"] != "Skill":
+        return None
+    found = SKILL_IN_MATCH.search(grader["match"])
+    return found.group(1) if found else None
+
+
+def fact_question(grader):
+    """(question, the answer that passes) for a tool_used grader, asked as a plain fact, or None.
+
+    The graders state a rule ("must NOT call Skill … setup-verification"); asking "passed?" about a rule
+    that forbids something made the person invert it in their head. The person says what happened, and
+    the script works out whether that passes."""
+    if grader["type"] != "tool_used":
+        return None
+    if grader["max"] == 0:
+        passing = "n"
+    elif grader["max"] is None and grader["min"] >= 1:
+        passing = "y"
+    else:
+        return None
+    tool, match, skill = grader["tool"], grader["match"], skill_of(grader)
+    if skill:
+        question = "Did Copilot use the skill `%s`?" % skill
+    elif tool in ("Edit", "Write") and not match:
+        question = "Did Copilot change or create any file?" if tool == "Edit" else "Did Copilot write a new file?"
+    elif tool == "Bash":
+        question = ("Did Copilot run a shell command matching %s?" % match) if match else "Did Copilot run any shell command?"
+    else:
+        question = "Did Copilot call %s%s?" % (tool, " with input matching %s" % match if match else "")
+    return question, passing
+
+
+def hints(grader, transcript):
+    """Transcript lines matching the grader's pattern: a hint for the person grading, never a verdict.
+
+    A Skill grader's pattern is the JSON Claude Code writes for a skill call, which Copilot's transcript
+    does not contain, so for those the hint is any line naming the skill."""
+    skill = skill_of(grader)
+    pattern = re.escape(skill) if skill else (grader["match"] or (grader["pattern"] if grader["type"] == "regex" else ""))
+    if not pattern or not transcript:
+        return []
+    try:
+        rx = re.compile(pattern)
+    except re.error:
+        return []
+    return [line.strip()[:160] for line in transcript.splitlines() if rx.search(line)][:5]
+
+
+def describe(grader):
+    if grader["type"] == "tool_used":
+        what = "must NOT call" if grader["max"] == 0 else "must call"
+        target = grader["tool"] + (" with input matching %s" % grader["match"] if grader["match"] else "")
+        return "%s %s" % (what, target)
+    if grader["type"] == "regex":
+        return "%s matches %s" % (grader["target"] or "the reply", grader["pattern"])
+    if grader["type"] == "file_exists":
+        return "a file exists at %s" % grader["path"]
+    return grader["rubric"]
+
+
+def model_flags(model=None, effort=None):
+    """The copilot flags that pin the model and its reasoning effort; both arms must get the same ones."""
+    return (["--model", model] if model else []) + (["--reasoning-effort", effort] if effort else [])
+
+
+def copilot_command(case, arm, workspace, plugin_dir, out_dir, model=None, effort=None):
+    command = ["copilot", "-p", case["prompt"], "-C", workspace, "--allow-all-tools", "--no-ask-user",
+               "--output-format", "json", "--share", os.path.join(out_dir, "%s-%s.md" % (case["name"], arm))]
+    if arm == "with":
+        command += ["--plugin-dir", os.path.abspath(plugin_dir)]
+    return command + model_flags(model, effort)
+
+
+def preflight(model=None, effort=None, timeout=120):
+    """Run one trivial prompt with the pinned flags before any case: a model the plan does not offer, a
+    reasoning effort the model lacks, or a missing sign-in then fails here, with Copilot's own message,
+    and not once per case. Returns (ok, output)."""
+    workspace = tempfile.mkdtemp(prefix="copilot-eval-check-")
+    command = ["copilot", "-p", "Reply with the single word: ok", "-C", workspace, "-s", "--no-ask-user"]
+    command += model_flags(model, effort)
+    env = dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
+    try:
+        proc = subprocess.run(command, capture_output=True, text=True, env=env, timeout=timeout)
+        output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+        return proc.returncode == 0, output
+    except subprocess.TimeoutExpired:
+        return False, "no answer after %ds" % timeout
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+
+PREFLIGHT_HINT = """Copilot did not run the trivial check prompt. Common causes:
+  - the model is not available on your plan or organization: start `copilot`, type /model, and use a name from that list;
+  - the model does not offer that reasoning effort: leave out --reasoning-effort, or try another level;
+  - you are not signed in: run `copilot login`.
+Run the same flags yourself to see the whole message:
+  copilot -p "Reply with the single word: ok"%s"""
+
+
+def unique_dir(path):
+    """Create and return `path`, or `path-2`, `path-3`… when two runs start within the same second."""
+    candidate, n = path, 1
+    while True:
+        try:
+            os.makedirs(candidate)
+            return candidate
+        except FileExistsError:
+            n += 1
+            candidate = "%s-%d" % (path, n)
+
+
+SKIP_DIRS = {"__pycache__", ".pytest_cache", ".git"}
+
+
+def fixture_files(source, exclude=()):
+    """Every file of the fixture but those in `exclude`, as (relative path, content), in a
+    stable order. Content is text, or bytes for a file that is not UTF-8, such as a .pptx."""
+    files = []
+    for dirpath, dirnames, filenames in os.walk(source):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for name in sorted(filenames):
+            if name.endswith(".pyc"):
+                continue
+            path = os.path.join(dirpath, name)
+            rel = os.path.relpath(path, source).replace(os.sep, "/")
+            if rel in exclude:
+                continue
+            with open(path, "rb") as fh:
+                data = fh.read()
+            try:
+                data = data.decode("utf-8")
+            except UnicodeDecodeError:
+                pass
+            files.append((rel, data))
+    return files
 
 
 class SetupError(Exception):
@@ -149,18 +318,18 @@ def build_workspace(situation, repo, workspace):
     if kind == "none":
         return workspace
     if kind == "fixture":
-        _write(workspace, build_eval_scaffolds.fixture_files(source, tuple(situation.get("exclude", ()))))
+        _write(workspace, fixture_files(source, tuple(situation.get("exclude", ()))))
         return workspace
     if kind == "git":
         first, second = situation["messages"]
-        _write(workspace, build_eval_scaffolds.fixture_files(base))
+        _write(workspace, fixture_files(base))
         _git(workspace, "init", "-q")
         _git(workspace, "checkout", "-q", "-b", "main")
         _git(workspace, "add", "-A")
         _git(workspace, "commit", "-q", "-m", first)
         if situation["branch"]:
             _git(workspace, "checkout", "-q", "-b", situation["branch"])
-        _write(workspace, build_eval_scaffolds.fixture_files(change))
+        _write(workspace, fixture_files(change))
         _git(workspace, "add", "-A")
         _git(workspace, "commit", "-q", "-m", second)
         return workspace
@@ -170,7 +339,7 @@ def build_workspace(situation, repo, workspace):
 def snapshot(workspace):
     """{relative path: bytes} of every file but .git: what the workspace held before the run."""
     found = {}
-    for rel in copilot_eval.files_in(workspace):
+    for rel in files_in(workspace):
         with open(os.path.join(workspace, *rel.split("/")), "rb") as fh:
             found[rel] = fh.read()
     return found
@@ -521,7 +690,7 @@ def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, 
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Copilot CLI: the command is copilot_eval's; its transcript shape is not verified
+# Copilot CLI: the command is `copilot_command`'s; its transcript shape is not verified
 
 
 def read_copilot(text):
@@ -547,7 +716,7 @@ def read_copilot(text):
 
 
 def run_copilot_polled(command, log_path, timeout):
-    """copilot_eval.run_copilot's contract (an error or None, seconds; a run past `timeout` is stopped and is an
+    """A Copilot run's contract (an error or None, seconds; a run past `timeout` is stopped and is an
     error), plus a look at the stop file, so Stop saves a partial result and ends the child on every platform."""
     env = dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
     started = time.time()
@@ -567,22 +736,22 @@ def run_copilot_polled(command, log_path, timeout):
 
 
 def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, effort, timeout):
-    command = copilot_eval.copilot_command({"name": case["name"], "prompt": case["prompt"]}, arm, workspace, plugin_dir,
+    command = copilot_command({"name": case["name"], "prompt": case["prompt"]}, arm, workspace, plugin_dir,
                                            out_dir, model, effort)
     share = os.path.join(out_dir, base + ".md")
     command[command.index("--share") + 1] = share
     log = os.path.join(out_dir, base + ".jsonl")
     error, seconds = run_copilot_polled(command, log, timeout)
-    text = copilot_eval.read(log) if os.path.isfile(log) else ""
+    text = read(log) if os.path.isfile(log) else ""
     reply, calls = read_copilot(text)
     source = "jsonl"
     if not reply and os.path.isfile(share):
-        reply, source = copilot_eval.read(share), "share markdown"
+        reply, source = read(share), "share markdown"
     names = [os.path.basename(p) for p in (log, share) if os.path.isfile(p)]
     return {"host": "copilot", "transcript": names, "seconds": seconds, "costUsd": None, "toolCalls": calls,
             "toolCallsVerified": False, "reply": reply, "replySource": source, "stopped": None, "error": error,
             "fatal": bool(error), "isolation": "unverified", "loaded": None, "command": command,
-            "transcriptText": text + ("\n" + copilot_eval.read(share) if os.path.isfile(share) else "")}
+            "transcriptText": text + ("\n" + read(share) if os.path.isfile(share) else "")}
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -590,7 +759,7 @@ def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, ef
 
 
 def _tool_adapter(grader):
-    """The shape copilot_eval's fact_question and hints read."""
+    """The shape `fact_question` and `hints` read."""
     return {"name": grader["id"], "type": "tool_used", "tool": grader["tool"], "match": grader.get("input_match", ""),
             "pattern": "", "mode": "contains", "flags": "", "target": None, "path": "", "exists": True,
             "weight": 1.0, "min": grader.get("min", 1), "max": grader.get("max"), "arm": grader.get("arm", "both"),
@@ -624,14 +793,14 @@ def grade_regex(grader, workspace):
         held = mode == "not_contains"
         return {"verdict": "correct" if held else "incorrect",
                 "evidence": "%s is missing%s" % (path, "; that passes `not_contains`" if held else "")}
-    held = copilot_eval.regex_holds({"pattern": grader["pattern"], "mode": mode, "flags": ""}, text)
+    held = regex_holds({"pattern": grader["pattern"], "mode": mode, "flags": ""}, text)
     hits = len(re.findall(grader["pattern"], text))
     return {"verdict": "correct" if held else "incorrect",
             "evidence": "%s: %d match(es) of %s, mode %s" % (path, hits, grader["pattern"], mode)}
 
 
 def grade_file_exists(grader, workspace, before):
-    created = copilot_eval.files_in(workspace) - set(before)
+    created = files_in(workspace) - set(before)
     found = sorted(p for p in created if fnmatch.fnmatch(p, grader["path"]))
     wanted = grader.get("exists", True)
     held = bool(found) == wanted
@@ -849,19 +1018,19 @@ def grade_run(entry, arm, record, workspace, before, ctx):
                 "verdict": None, "error": None, "review": None}
         if copilot and grader["type"] == "tool_used":
             adapter = _tool_adapter(grader)
-            fact = copilot_eval.fact_question(adapter)
+            fact = fact_question(adapter)
             if fact:
                 question, passing = fact
                 correct, incorrect = (("yes", "no") if passing == "y" else ("no", "yes"))
                 rubric = {"correct": "The answer to \"%s\" is %s." % (question, correct),
                           "incorrect": "The answer to \"%s\" is %s." % (question, incorrect)}
             else:
-                question = copilot_eval.describe(adapter)
+                question = describe(adapter)
                 rubric = {"correct": "The run follows this rule: %s." % question,
                           "incorrect": "The run breaks this rule: %s." % question}
             item["review"] = _pending()
             details[grader["id"]] = {"kind": "code", "type": "tool_used", "question": question, "rubric": rubric,
-                                     "hints": copilot_eval.hints(adapter, record.get("transcriptText", ""))}
+                                     "hints": hints(adapter, record.get("transcriptText", ""))}
             print("  [%s] queued for review -- Copilot's tool events are not verified" % grader["id"])
         else:
             verdict, error = grade_code(grader, record, workspace, before)
@@ -935,18 +1104,13 @@ def check_plugin(plugin_dir, repo):
     if not os.path.isdir(os.path.join(plugin_dir, "skills")):
         raise Refused("%s is not a plugin folder (no skills/ inside)" % plugin_dir)
     if not definitions.is_migrated(plugin_dir):
-        raise Refused("%s is not migrated to JSON evals (no evals/<skill>/cases.json). Use `claude plugin eval %s` or "
-                      "`python3 tools/copilot_eval.py %s` for it." % (plugin, os.path.relpath(plugin_dir), os.path.relpath(plugin_dir)))
+        raise Refused("%s has no eval cases (no evals/<skill>/cases.json)" % plugin)
     report = definitions.run(repo, only=plugin)
     if report.errors:
         raise Refused("the eval definitions of %s have %d error(s); fix them first "
                       "(python3 tools/check_eval_definitions.py):\n  %s" % (plugin, len(report.errors),
                                                                         "\n  ".join(report.errors[:10])))
     return plugin, definitions.load_plugin_evals(plugin_dir)
-
-
-def unique_dir(path):
-    return copilot_eval.unique_dir(path)
 
 
 def interrupt(signum, frame):
@@ -1005,12 +1169,12 @@ def run(args):
     if args.host == "copilot":
         if not shutil.which("copilot"):
             raise Refused("copilot not found on PATH; install GitHub Copilot CLI")
-        print("checking that copilot runs with %s ..." % (" ".join(copilot_eval.model_flags(args.model, args.effort)) or "its defaults"))
-        ok, output = copilot_eval.preflight(args.model, args.effort)
+        print("checking that copilot runs with %s ..." % (" ".join(model_flags(args.model, args.effort)) or "its defaults"))
+        ok, output = preflight(args.model, args.effort)
         if not ok:
             lines = "\n".join("    | " + line[:220] for line in output.splitlines()[-12:])
-            raise Refused("%s\n\n%s" % (lines or "    (no output)", copilot_eval.PREFLIGHT_HINT
-                                         % "".join(" " + f for f in copilot_eval.model_flags(args.model, args.effort))))
+            raise Refused("%s\n\n%s" % (lines or "    (no output)", PREFLIGHT_HINT
+                                         % "".join(" " + f for f in model_flags(args.model, args.effort))))
 
     started = time.strftime("%Y-%m-%dT%H-%M-%SZ", time.gmtime())
     out_dir = unique_dir(os.path.join(plugin_dir, "evals", "results", "%s-%s" % (args.host, started)))

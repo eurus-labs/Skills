@@ -36,7 +36,7 @@ SKILL_IN_MATCH = re.compile(r"\(\?:\[\\w-\]\+:\)\?([a-z0-9-]+)")
 
 
 def frontmatter(text):
-    """The YAML frontmatter of a case or grader file as {key: raw value}, one line per key."""
+    """The YAML frontmatter of a SKILL.md as {key: raw value}, one line per key."""
     if not text.startswith("---"):
         return {}, text
     end = text.find("\n---", 3)
@@ -104,22 +104,8 @@ def skills_of(plugin_dir, manifest):
     return found
 
 
-def grader(path):
-    fields, body = frontmatter(read(path))
-    g = {"name": os.path.basename(path)[:-3], "type": fields.get("type", "?"), "rubric": body}
-    if g["type"] == "tool_used":
-        g["tool"] = fields.get("tool", "")
-        g["match"] = unquote(fields.get("input_match", ""))
-        match = SKILL_IN_MATCH.search(g["match"])
-        g["skill"] = match.group(1) if match and g["tool"] == "Skill" else None
-        g["min"] = int(fields["min"]) if fields.get("min", "").isdigit() else 1
-        g["max"] = int(fields["max"]) if fields.get("max", "").isdigit() else None
-    return g
-
-
 def json_grader(grader):
-    """A JSON grader in the dict shape `grader()` builds from a native file. A human grader has no native twin:
-    its rubric is its question."""
+    """A JSON grader in the dict shape the board shows. A human grader's rubric is its question."""
     kind = grader["kind"]
     g = {"name": grader["id"], "type": grader.get("type", kind),
          "rubric": "%s\n%s" % (grader["rubric"]["correct"], grader["rubric"]["incorrect"]) if kind == "llm" else
@@ -135,7 +121,7 @@ def json_grader(grader):
 
 
 def json_cases(plugin_dir, names):
-    """The cases of a migrated plugin, in the order and shape the native files gave them: by kind, then name."""
+    """The cases of a plugin from its JSON, ordered by kind, then name."""
     cases = []
     for entry in sorted(definitions.load_plugin_evals(plugin_dir), key=lambda e: (e["cases"]["kind"], e["name"])):
         case = entry["cases"]
@@ -160,27 +146,7 @@ def catalog(repo=REPO):
         manifest = json.loads(read(os.path.join(plugin_dir, ".github", "plugin", "plugin.json")))
         skills = skills_of(plugin_dir, manifest)
         names = [s[0] for s in skills]
-        cases = []
-        if definitions.is_migrated(plugin_dir):
-            # A migrated plugin's cases are its JSON; it has no native case folders (check_eval_definitions).
-            cases = json_cases(plugin_dir, names)
-        for prompt in ([] if cases else sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md")))):
-            case_dir = os.path.dirname(prompt)
-            fields, body = frontmatter(read(prompt))
-            graders = [grader(p) for p in sorted(glob.glob(os.path.join(case_dir, "graders", "*.md")))]
-            fires = sorted({g["skill"] for g in graders if g.get("skill") and g["min"] >= 1})
-            quiet = sorted({g["skill"] for g in graders if g.get("skill") and g["max"] == 0})
-            cases.append({
-                "name": os.path.basename(case_dir),
-                "kind": os.path.basename(os.path.dirname(case_dir)),
-                "description": unquote(fields.get("description", "")),
-                "prompt": body,
-                "graders": graders,
-                "fires": fires,
-                # A case that names no skill at all is about the plugin's whole surface.
-                "quiet": quiet,
-                "skills": sorted(set(fires) | {s for s in quiet if s in names}) or names,
-            })
+        cases = json_cases(plugin_dir, names) if definitions.is_migrated(plugin_dir) else []
         plugins.append({"name": plugin, "version": manifest.get("version"),
                         "description": manifest.get("description", ""), "skills": skills, "cases": cases})
     return plugins
@@ -208,7 +174,8 @@ def run_problems(doc, arms):
     """(errors, pending) of one case's runs.
 
     `errors` is the distinct run errors, plus a grader that errored and a grader a person answered `unknown`.
-    `claude plugin eval` and copilot_eval.py results count the with arm only. A tools/run_eval.py result
+    Results written by the removed runners (`claude plugin eval`, no `host`; the Copilot script, `"host": "copilot"`)
+    count the with arm only. A tools/run_eval.py result
     (`"runner": "run_eval"`) counts both arms, because a without arm that loaded the plugin makes the delta lie.
     `pending` is the number of graders still waiting for a person, in both arms."""
     both = [r for arm in ("with", "without") for r in (arms.get(arm) or []) if isinstance(r, dict)]
@@ -258,7 +225,7 @@ def load_results(entries):
                 # An archived run has its aggregate-result.json and report.html only; transcripts are not kept.
                 "archived": bool(ARCHIVE_DIR.search(os.path.abspath(path))),
                 "time": stamp_time(stamp, path),
-                # claude plugin eval writes no host; tools/copilot_eval.py writes "copilot".
+                # claude plugin eval wrote no host; the removed Copilot script wrote "copilot".
                 "host": doc.get("host") or "claude",
                 "model": doc.get("model"),
                 "score": agg.get("score"),

@@ -20,11 +20,9 @@ For people who develop the skills in this repository. It serves one local page w
 An open page picks up a new or rewritten eval result within about 5 seconds, whatever wrote it (a run
 here, a terminal, or folders copied in), and keeps the open skill, case, search and forms.
 
-A run opens a Run view: progress through its cases, Stop, the waiting grading question with Yes, No
-and Skip, the transcripts, a tally of the answers, and the live output. For a plugin whose evals are JSON
-(`check_eval_definitions.is_migrated`) it starts tools/run_eval.py on either host and asks nothing during the run:
-every question goes to the Review tab. For any other plugin it starts tools/copilot_eval.py (Copilot CLI) or
-`claude plugin eval` (Claude Code). The hosts are build_eval_board.HOSTS.
+A run opens a Run view: progress through its cases, Stop, the transcripts and the live output. It starts
+tools/run_eval.py on either host and asks nothing during the run: every question goes to the Review tab. The hosts are
+build_eval_board.HOSTS.
 
     python3 tools/skill_manager.py              # opens http://127.0.0.1:<port>/?token=…
     python3 tools/skill_manager.py --port 8765 --no-open
@@ -45,14 +43,12 @@ What it can do, and what it refuses:
 - An eval run is billed to your plan (Copilot) or key (Claude), and lets the agent run commands in a
   scratch workspace as you. Installing changes your Copilot or Claude Code configuration. The page
   asks you to confirm both.
-- It never passes `--trust-plugin`. If `claude plugin eval` refuses an untrusted directory, run it
-  once in a terminal and answer the prompt.
+- It never passes `--trust-plugin`.
 
 Standard library only.
 """
 
 import argparse
-import contextlib
 import glob
 import hashlib
 import html
@@ -77,7 +73,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_catalog  # noqa: E402
 import build_eval_board as board  # noqa: E402
 import check_eval_definitions as definitions  # noqa: E402
-import copilot_eval  # noqa: E402
 import run_eval  # noqa: E402
 
 REPO = board.REPO
@@ -92,25 +87,6 @@ HOSTS = {h["id"]: h["exe"] for h in board.HOSTS}  # host id -> executable; the p
 STOP = object()
 STOP_GRACE = 10.0  # seconds a run_eval process gets to save a partial result after the stop file appears
 spawn = subprocess.Popen  # the one place a long-running command starts; the tests replace it
-
-
-class LineWriter:
-    """A file-like stdout that hands each finished line to `emit`."""
-
-    def __init__(self, emit):
-        self.emit, self.buffer = emit, ""
-
-    def write(self, text):
-        self.buffer += text
-        while "\n" in self.buffer:
-            line, self.buffer = self.buffer.split("\n", 1)
-            self.emit(line)
-        return len(text)
-
-    def flush(self):
-        if self.buffer:
-            self.emit(self.buffer)
-            self.buffer = ""
 
 
 class Job:
@@ -138,7 +114,8 @@ class Job:
         self.progress = {"index": index, "total": total, "item": item}
 
     def ask(self, prompt=""):
-        """The `answer` callable copilot_eval.main uses: the question goes to the page and waits."""
+        """A question for the page: it waits for an answer. tools/run_eval.py asks nothing during a run, so nothing
+        calls this now; it stays with `answer` and /api/answer, which the VS Code extension's API includes."""
         if self.stopping.is_set():
             raise KeyboardInterrupt
         text = prompt.strip()
@@ -203,9 +180,7 @@ class Job:
                 "seconds": round(time.time() - self.started), "progress": self.progress,
                 "tally": dict(self.tally), "stopping": self.stopping.is_set(),
                 "arms": spec.get("arms"), "model": spec.get("model") or None,
-                # claude plugin eval and tools/run_eval.py take a cost ceiling; copilot_eval.py has none to show.
-                "maxCostUsd": spec.get("max_cost_usd")
-                if spec["host"] == "claude" or spec.get("runner") == "run_eval" else None}
+                "maxCostUsd": spec.get("max_cost_usd")}
 
 
 def stream(job, command):
@@ -220,63 +195,6 @@ def stream(job, command):
     for line in job.proc.stdout:
         job.log(line.rstrip("\n"))
     return job.proc.wait()
-
-
-def run_copilot(job, spec):
-    """Each case in turn through copilot_eval.main; the Copilot check runs before the first only."""
-    writer = LineWriter(job.log)
-    try:
-        for index, case in enumerate(spec["cases"]):
-            if job.stopping.is_set():
-                break
-            job.step(index + 1, len(spec["cases"]), case)
-            argv = [os.path.join(REPO, "plugins", spec["plugin"]), "--case", case, "--arms",
-                    "with" if spec["arms"] == "with" else "with,without", "--run"]
-            if index:
-                argv.append("--no-check")
-            if spec["model"]:
-                argv += ["--model", spec["model"]]
-            if spec["effort"]:
-                argv += ["--reasoning-effort", spec["effort"]]
-            with contextlib.redirect_stdout(writer):
-                copilot_eval.main(argv, answer=job.ask)
-            writer.flush()
-        job.status = "stopped" if job.stopping.is_set() else "done"
-    except SystemExit as exc:
-        writer.flush()
-        if exc.code not in (0, None):
-            job.log(str(exc.code))
-        job.status = "failed" if exc.code not in (0, None) else "done"
-    except KeyboardInterrupt:
-        writer.flush()
-        job.status = "stopped"
-
-
-def claude_command(spec, case, kind, claude):
-    command = [claude, "plugin", "eval", "plugins/%s" % spec["plugin"], "--case", case, "--no-publish",
-               "--scaffold", "--max-cost-usd", "%g" % spec["max_cost_usd"]]
-    if kind == "behavior":
-        command += ["--allow-tools", "Bash", "Write", "Edit"]
-    if spec["arms"] == "with":
-        command += ["--ablation", "none"]
-    if spec["model"]:
-        command += ["--model", spec["model"]]
-    return command
-
-
-def run_claude(job, spec, kinds):
-    claude = shutil.which("claude")
-    failed = False
-    for index, case in enumerate(spec["cases"]):
-        if job.stopping.is_set():
-            break
-        job.step(index + 1, len(spec["cases"]), case)
-        code = stream(job, claude_command(spec, case, kinds[case], claude))
-        if code not in (0,) and not job.stopping.is_set():
-            failed = True
-            job.log("claude plugin eval exited %s. If it says the directory is not trusted, run it once in a "
-                    "terminal and answer the prompt; this manager never passes --trust-plugin." % code)
-    job.status = "stopped" if job.stopping.is_set() else "failed" if failed else "done"
 
 
 def run_eval_command(spec):
@@ -822,13 +740,8 @@ class Manager:
         title = cases[0] if len(cases) == 1 else "%s: %d cases" % (body.get("label") or plugin, len(cases))
         spec = {"kind": "eval", "title": title, "plugin": plugin, "cases": cases, "host": host, "arms": arms,
                 "model": model, "effort": effort, "max_cost_usd": cost}
-        if definitions.is_migrated(os.path.join(REPO, "plugins", plugin)):
-            spec["runner"] = "run_eval"
-            spec["stop_file"] = os.path.join(tempfile.mkdtemp(prefix="skill-manager-stop-"), "stop")
-            return self._claim(spec, lambda job: run_runner(job, spec))
-        if host == "copilot":
-            return self._claim(spec, lambda job: run_copilot(job, spec))
-        return self._claim(spec, lambda job: run_claude(job, spec, kinds))
+        spec["stop_file"] = os.path.join(tempfile.mkdtemp(prefix="skill-manager-stop-"), "stop")
+        return self._claim(spec, lambda job: run_runner(job, spec))
 
     def run_install(self, body):
         host = body.get("host")

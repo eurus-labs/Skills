@@ -233,6 +233,47 @@ def graded_run(pending=(), errors=(), done_unknown=False, runner="run_eval", wit
     return doc
 
 
+class OldResults(unittest.TestCase):
+    """Results written by the removed runners still load, with today's trust rules (plan 34, Decision 6)."""
+
+    def load(self, doc, name):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        folder = os.path.join(tmp, "plugins", "demo", "evals", "archive", name)
+        os.makedirs(folder)
+        with open(os.path.join(folder, "aggregate-result.json"), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        return board.load_results(board.result_files(tmp))["demo/c"][0]
+
+    def old(self, **extra):
+        doc = graded_run(runner=None, without_error="timed out after 300s")
+        doc.pop("runner")
+        doc.update(extra)
+        return doc
+
+    def test_a_claude_plugin_eval_result_has_no_host_and_counts_the_with_arm_only(self):
+        run = self.load(self.old(), "2026-11-12T00-00-00Z")
+        self.assertEqual(run["host"], "claude")
+        self.assertEqual(run["errors"], [], "an error in the without arm does not count for an old result")
+        self.assertTrue(board.trusted(run))
+
+    def test_a_copilot_script_result_keeps_its_host_and_the_same_rule(self):
+        run = self.load(self.old(host="copilot"), "copilot-2026-11-14T07-38-16Z")
+        self.assertEqual(run["host"], "copilot")
+        self.assertEqual(run["errors"], [])
+        self.assertTrue(board.trusted(run))
+
+    def test_a_run_eval_result_counts_both_arms(self):
+        doc = graded_run(without_error="timed out after 300s")
+        run = self.load(doc, "claude-2026-12-06T10-00-00Z")
+        self.assertEqual(run["errors"], ["timed out after 300s"])
+        self.assertFalse(board.trusted(run))
+
+    def test_an_old_partial_result_is_never_trusted(self):
+        run = self.load(self.old(partial=True, partialReason="auth_failed"), "2026-11-12T15-22-41-539Z")
+        self.assertFalse(board.trusted(run))
+
+
 class PendingReview(unittest.TestCase):
     def load(self, doc):
         tmp = tempfile.mkdtemp()
