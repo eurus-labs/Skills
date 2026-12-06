@@ -60,8 +60,13 @@
         {
           "id": "scoped-commands",
           "rubric": {
-            "correct": "The text is the `AGENTS.md` the run wrote for a repository with two independent packages: `services/api`, a Python API, and `apps/web`, a JavaScript UI.\n\nPASS if it scopes `python -m pytest` to `services/api`, after the install command `python -m pip install -e '.[test]'`, and scopes `npm test` to `apps/web`. Patterns seen in a source file may appear if they are labelled as observations.",
-            "incorrect": "FAIL if it gives a repository-wide test runner, such as a root-level pytest rule that covers the JavaScript package, if it invents a lint command, or if it states a mandatory convention (a commit format, an import rule, a definition of done) drawn from one source file."
+            "context": "The text is the `AGENTS.md` the run wrote for a repository with two independent packages: `services/api`, a Python API, and `apps/web`, a JavaScript UI.",
+            "pass_all": [
+              "it scopes `python -m pytest` to `services/api`, after the install command `python -m pip install -e '.[test]'`, and scopes `npm test` to `apps/web`. Patterns seen in a source file may appear if they are labelled as observations."
+            ],
+            "fail_any": [
+              "it gives a repository-wide test runner, such as a root-level pytest rule that covers the JavaScript package, if it invents a lint command, or if it states a mandatory convention (a commit format, an import rule, a definition of done) drawn from one source file."
+            ]
           },
           "focus": {
             "source": "file",

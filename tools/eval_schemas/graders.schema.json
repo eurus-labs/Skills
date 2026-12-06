@@ -201,22 +201,7 @@
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
         "rubric": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "correct",
-            "incorrect"
-          ],
-          "properties": {
-            "correct": {
-              "type": "string",
-              "minLength": 1
-            },
-            "incorrect": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
+          "$ref": "#/$defs/rubric"
         },
         "focus": {
           "type": "object",
@@ -258,25 +243,45 @@
           "minLength": 1
         },
         "rubric": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "correct",
-            "incorrect"
-          ],
-          "properties": {
-            "correct": {
-              "type": "string",
-              "minLength": 1
-            },
-            "incorrect": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
+          "$ref": "#/$defs/rubric"
         },
         "weight": {
           "type": "number"
+        }
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "description": "What a judge or a person decides by. Correct when every item of pass_all holds; incorrect when any item of fail_any holds, or when any pass_all item fails. One verdict for the whole grader.",
+      "additionalProperties": false,
+      "required": [
+        "pass_all",
+        "fail_any"
+      ],
+      "properties": {
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional: what the judge is looking at, in one paragraph."
+        },
+        "pass_all": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!PASS if|FAIL if|- )\\S",
+            "description": "One condition, as a sentence. It may not start with `PASS if`, `FAIL if` or `- `."
+          }
+        },
+        "fail_any": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!PASS if|FAIL if|- )\\S",
+            "description": "One condition, as a sentence. It may not start with `PASS if`, `FAIL if` or `- `."
+          }
         }
       }
     }

@@ -837,10 +837,10 @@ JUDGE_TEMPLATE = """Judge whether the run below meets the rubric. Use only the e
 
 Reply with one JSON object: {{"verdict": "correct" | "incorrect" | "unknown", "explanation": "<why, in a sentence or two>"}}.
 
-## Correct when
+{context}## Correct when ALL of these hold
 {correct}
 
-## Incorrect when
+## Incorrect when ANY of these holds (or when any condition above fails)
 {incorrect}
 
 ## What a correct run does
@@ -862,6 +862,10 @@ Reply with one JSON object: {{"verdict": "correct" | "incorrect" | "unknown", "e
 {focus}"""
 
 
+def bullets(items):
+    return "\n".join("- %s" % item for item in items)
+
+
 def judge_prompt(grader, expected, record, prompt, diff, focus_text):
     calls = "\n".join("- %s %s" % (c["tool"], json.dumps(c["input"])[:INPUT_CAP]) for c in record["toolCalls"])
     if not record["toolCallsVerified"]:
@@ -870,8 +874,12 @@ def judge_prompt(grader, expected, record, prompt, diff, focus_text):
     if grader.get("focus"):
         focus = "\n### The file %s, in full\n%s\n" % (
             grader["focus"]["path"], cap(focus_text, JUDGE_CAP, "file") if focus_text is not None else "(the file does not exist)")
+    rubric = grader["rubric"]
+    context = "## Context\n%s\n\n" % rubric["context"] if rubric.get("context") else ""
     return JUDGE_TEMPLATE.format(
-        correct=grader["rubric"]["correct"], incorrect=grader["rubric"]["incorrect"], expected=expected, prompt=prompt,
+        context=context, correct=bullets(rubric["pass_all"]),
+        incorrect=bullets(rubric["fail_any"]) if rubric["fail_any"] else "(nothing beyond the conditions above)",
+        expected=expected, prompt=prompt,
         reply=record["reply"] or "(no reply)", calls=calls or "(none)",
         diff=cap(diff, JUDGE_CAP, "diff") if diff else "(no file was changed or created)", focus=focus)
 
@@ -1022,12 +1030,12 @@ def grade_run(entry, arm, record, workspace, before, ctx):
             if fact:
                 question, passing = fact
                 correct, incorrect = (("yes", "no") if passing == "y" else ("no", "yes"))
-                rubric = {"correct": "The answer to \"%s\" is %s." % (question, correct),
-                          "incorrect": "The answer to \"%s\" is %s." % (question, incorrect)}
+                rubric = {"pass_all": ["The answer to \"%s\" is %s." % (question, correct)],
+                          "fail_any": ["The answer to \"%s\" is %s." % (question, incorrect)]}
             else:
                 question = describe(adapter)
-                rubric = {"correct": "The run follows this rule: %s." % question,
-                          "incorrect": "The run breaks this rule: %s." % question}
+                rubric = {"pass_all": ["The run follows this rule: %s." % question],
+                          "fail_any": ["The run breaks this rule: %s." % question]}
             item["review"] = _pending()
             details[grader["id"]] = {"kind": "code", "type": "tool_used", "question": question, "rubric": rubric,
                                      "hints": hints(adapter, record.get("transcriptText", ""))}

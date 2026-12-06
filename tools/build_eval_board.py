@@ -104,11 +104,23 @@ def skills_of(plugin_dir, manifest):
     return found
 
 
+def rubric_text(rubric):
+    """A rubric as one text: its context, then `PASS if all of these hold:` and `FAIL if any of these holds:` with a
+    `- ` bullet per condition. A rubric in the old two-text shape (`correct`, `incorrect`) is those two texts."""
+    if "pass_all" not in rubric:
+        return "%s\n%s" % (rubric.get("correct", ""), rubric.get("incorrect", ""))
+    parts = [rubric["context"]] if rubric.get("context") else []
+    parts.append("PASS if all of these hold:\n" + "\n".join("- " + item for item in rubric["pass_all"]))
+    if rubric.get("fail_any"):
+        parts.append("FAIL if any of these holds:\n" + "\n".join("- " + item for item in rubric["fail_any"]))
+    return "\n".join(parts)
+
+
 def json_grader(grader):
     """A JSON grader in the dict shape the board shows. A human grader's rubric is its question."""
     kind = grader["kind"]
     g = {"name": grader["id"], "type": grader.get("type", kind),
-         "rubric": "%s\n%s" % (grader["rubric"]["correct"], grader["rubric"]["incorrect"]) if kind == "llm" else
+         "rubric": rubric_text(grader["rubric"]) if kind == "llm" else
          grader["question"] if kind == "human" else ""}
     if g["type"] == "tool_used":
         g["tool"] = grader["tool"]
@@ -412,6 +424,9 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
 @media (max-width:1060px){.reviewgrid{grid-template-columns:minmax(0,1fr)}}
 .reviewgrid .casepanel p{max-width:none}
 .evid{font-family:var(--mono);font-size:.78rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+td.gwhat{white-space:pre-line}
+ul.rubric{margin:6px 0 10px;padding-left:20px;font-size:.88rem}
+ul.rubric li{margin:3px 0}
 details.ev>summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:3px 0}
 .reviewform{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
 .reviewform label.field{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
@@ -675,6 +690,7 @@ const T = {
   reviewTitle:"Review", reviewLede:"Graders that need a person: the judge was unsure, the case is high risk, or the host's tool events are not verified. Read the evidence, then give your verdict and your name. The run's score stays untrusted until every grader of it is decided.",
   reviewEmpty:"Nothing waits for review.", reviewPick:"Pick a grader to see its evidence.", loading:"Loading…",
   armRun:"{arm} arm, run {n}", question:"Question", rubricCorrect:"Correct when", rubricIncorrect:"Incorrect when",
+  rubricContext:"Context", rubricPass:"Correct when ALL of these hold", rubricFail:"Incorrect when ANY of these holds",
   expectedLabel:"What a correct run does", judgeLabel:"The judge said", noJudge:"The judge gave no verdict.", noneLabel:"none",
   promptLabel:"Prompt sent to the agent", replyLabel:"The agent's final reply", callsLabel:"Tool calls", diffLabel:"Changed files (diff)", focusLabel:"File under judgement",
   hintsLabel:"Hints from the transcript (not a verdict)", transcriptLabel:"Transcript",
@@ -724,6 +740,7 @@ const T = {
   reviewTitle:"Duyệt", reviewLede:"Các grader cần một người quyết định: judge không chắc, case rủi ro cao, hoặc sự kiện công cụ của host chưa được xác minh. Đọc bằng chứng, rồi cho kết luận và tên của bạn. Điểm của lượt chạy chưa được tin cho đến khi mọi grader của nó có kết luận.",
   reviewEmpty:"Không có gì chờ duyệt.", reviewPick:"Chọn một grader để xem bằng chứng.", loading:"Đang tải…",
   armRun:"lượt {arm}, lần {n}", question:"Câu hỏi", rubricCorrect:"Đúng khi", rubricIncorrect:"Sai khi",
+  rubricContext:"Ngữ cảnh", rubricPass:"Đúng khi TẤT CẢ điều sau đúng", rubricFail:"Sai khi BẤT KỲ điều sau đúng",
   expectedLabel:"Một lượt chạy đúng sẽ làm gì", judgeLabel:"Judge đã nói", noJudge:"Judge không đưa ra kết luận.", noneLabel:"không có",
   promptLabel:"Câu hỏi gửi agent", replyLabel:"Câu trả lời cuối của agent", callsLabel:"Lệnh gọi công cụ", diffLabel:"File đã đổi (diff)", focusLabel:"File đang được chấm",
   hintsLabel:"Gợi ý từ transcript (không phải kết luận)", transcriptLabel:"Transcript",
@@ -936,7 +953,7 @@ function graderLine(g){
     if (g.tool === "Skill" && g.max !== 0) what += ` — ${t("indicator")}`;
   }
   const tag = GTAG[g.type] || g.type;
-  return `<tr><td class="mono">${esc(g.name)}</td><td><span class="gtag ${esc(tag)}">${esc(tag)}</span></td><td>${esc(what)}</td></tr>`;
+  return `<tr><td class="mono">${esc(g.name)}</td><td><span class="gtag ${esc(tag)}">${esc(tag)}</span></td><td class="gwhat">${esc(what)}</td></tr>`;
 }
 function historyTable(key){
   const h = DATA.results[key] || [];
@@ -1207,6 +1224,13 @@ function reviewTab(){
   const n = Array.isArray(REVIEWS) ? REVIEWS.length : 0;
   $("tab-review").textContent = t("tabReview") + (n ? ` (${n})` : "");
 }
+function rubricBlocks(rubric, block){
+  if (!rubric) return "";
+  const list = items => `<ul class="rubric">${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`;
+  if (!Array.isArray(rubric.pass_all)) return block(t("rubricCorrect"), `<p>${esc(rubric.correct)}</p>`) + block(t("rubricIncorrect"), `<p>${esc(rubric.incorrect)}</p>`);
+  return (rubric.context ? block(t("rubricContext"), `<p>${esc(rubric.context)}</p>`) : "") + block(t("rubricPass"), list(rubric.pass_all)) +
+    (rubric.fail_any && rubric.fail_any.length ? block(t("rubricFail"), list(rubric.fail_any)) : "");
+}
 function reviewPanel(r){
   const f = state.reviewForm;
   const block = (label, body) => `<div><span class="eyebrow">${label}</span>${body}</div>`;
@@ -1217,7 +1241,7 @@ function reviewPanel(r){
   const link = r.transcript ? `<a class="chip" target="_blank" rel="noopener" href="/transcript?token=${encodeURIComponent(SERVER.token)}&file=${encodeURIComponent(r.transcript)}">${esc(r.transcript.split("/").pop())}</a>` : "";
   return `<div class="hd"><div><span class="eyebrow">${esc(r.plugin)} · ${esc(hostName(r.host))} · ${esc(fill(t("armRun"), {arm: r.arm, n: r.run}))}</span><h3 class="mono">${esc(r.case)} · ${esc(r.grader)}</h3></div></div>
     ${r.question ? block(t("question"), `<p><b>${esc(r.question)}</b></p>`) : ""}
-    ${r.rubric ? block(t("rubricCorrect"), `<p>${esc(r.rubric.correct)}</p>`) + block(t("rubricIncorrect"), `<p>${esc(r.rubric.incorrect)}</p>`) : ""}
+    ${rubricBlocks(r.rubric, block)}
     ${block(t("expectedLabel"), `<p>${esc(r.expected)}</p>`)}
     ${block(t("judgeLabel"), judge)}
     ${r.hints && r.hints.length ? block(t("hintsLabel"), `<div class="evid">${esc(r.hints.join("\n"))}</div>`) : ""}

@@ -80,9 +80,10 @@ FILE_EXISTS = {"id": "wrote-notes", "type": "file_exists", "path": "notes.md"}
 NOTES_REGEX = {"id": "says-hello", "type": "regex", "target": {"source": "file", "path": "notes.md"}, "pattern": "hello"}
 USED_WRITE = {"id": "used-write", "type": "tool_used", "tool": "Write"}
 NEVER_BASH = {"id": "no-bash", "type": "tool_used", "tool": "Bash", "min": 0, "max": 0}
-VERDICT = {"id": "verdict", "rubric": {"correct": "PASS if the reply says notes.md was written.",
-                                       "incorrect": "FAIL if it says nothing was written."}}
-ASK = {"id": "ask", "question": "Is the note polite?", "rubric": {"correct": "PASS if polite.", "incorrect": "FAIL if rude."}}
+VERDICT = {"id": "verdict", "rubric": {"context": "The reply is the evidence.",
+                                       "pass_all": ["the reply says notes.md was written.", "the reply names the folder."],
+                                       "fail_any": ["it says nothing was written."]}}
+ASK = {"id": "ask", "question": "Is the note polite?", "rubric": {"pass_all": ["polite."], "fail_any": ["rude."]}}
 
 
 class Fake(unittest.TestCase):
@@ -313,7 +314,10 @@ class Judge(Fake):
         self.assertNotIn(prompt, argv)
         self.assertTrue(prompt.startswith("Judge whether the run below meets the rubric. Use only the evidence given. "
                                           "Answer `unknown` when the evidence cannot settle it. Do not guess."))
-        for text in ("PASS if the reply says notes.md was written.", "FAIL if it says nothing was written.",
+        for text in ("## Context\nThe reply is the evidence.\n\n## Correct when ALL of these hold\n"
+                     "- the reply says notes.md was written.\n- the reply names the folder.\n\n"
+                     "## Incorrect when ANY of these holds (or when any condition above fails)\n"
+                     "- it says nothing was written.\n\n## What a correct run does",
                      "The run writes notes.md and says so.", "Write the notes.", "I wrote notes.md.",
                      "- Write ", "+hello"):
             self.assertIn(text, prompt)
@@ -605,8 +609,10 @@ class CopilotRuns(Fake):
         details = self.evidence(folder, run)["graders"]
         self.assertEqual(details["fires-alpha"]["question"], "Did Copilot use the skill `alpha`?")
         self.assertEqual(details["quiet-beta"]["question"], "Did Copilot use the skill `beta`?")
-        self.assertIn("no", details["quiet-beta"]["rubric"]["correct"])
-        self.assertIn("yes", details["fires-alpha"]["rubric"]["correct"])
+        self.assertIn("is no.", details["quiet-beta"]["rubric"]["pass_all"][0])
+        self.assertIn("is yes.", details["fires-alpha"]["rubric"]["pass_all"][0])
+        self.assertIn("is yes.", details["quiet-beta"]["rubric"]["fail_any"][0])
+        self.assertEqual(set(details["quiet-beta"]["rubric"]), {"pass_all", "fail_any"})
         self.assertFalse(self.evidence(folder, run)["toolCallsVerified"])
 
     def test_a_failed_check_stops_before_any_case(self):

@@ -84,8 +84,18 @@ class Catalog(unittest.TestCase):
                          ("tool_used", "Skill", "debug-failing-test", 0, 0))
         behavior = [c for c in cases if c["name"] == "debug-failing-test-blames-the-test"][0]
         llm = [g for g in behavior["graders"] if g["type"] == "llm"][0]
-        self.assertTrue(llm["rubric"].startswith("PASS if") and "\nFAIL if" in llm["rubric"], "the two lines joined by a newline")
+        self.assertTrue(llm["rubric"].startswith("PASS if all of these hold:\n- "), llm["rubric"])
+        self.assertIn("\nFAIL if any of these holds:\n- ", llm["rubric"])
         self.assertTrue(all(g["rubric"] == "" for g in behavior["graders"] if g["type"] != "llm"))
+
+    def test_the_catalog_rubric_text_lists_the_conditions(self):
+        text = board.rubric_text({"context": "The text is a page.", "pass_all": ["it has a flow.", "it has refs."],
+                                  "fail_any": ["a step has no reference."]})
+        self.assertEqual(text, "The text is a page.\nPASS if all of these hold:\n- it has a flow.\n- it has refs."
+                               "\nFAIL if any of these holds:\n- a step has no reference.")
+        self.assertEqual(board.rubric_text({"pass_all": ["x."], "fail_any": []}), "PASS if all of these hold:\n- x.")
+        self.assertEqual(board.rubric_text({"correct": "PASS if a.", "incorrect": "FAIL if b."}), "PASS if a.\nFAIL if b.",
+                         "the old two-text shape still reads")
 
     def test_plugins_carry_their_version_and_skills_their_last_change(self):
         plugin = self.plugins["verification"]
@@ -538,7 +548,8 @@ global.fetch = async (url, opts) => {
   return {ok: true, json: async () => body};
 };
 const ROW = {plugin:"testing", stamp:"claude-2026-12-06T10-00-00Z", case:"debug-failing-test-blames-the-test", arm:"with", run:1,
-  grader:"verdict", kind:"llm", host:"claude", rubric:{correct:"PASS if the test is wrong.", incorrect:"FAIL if the code is wrong."},
+  grader:"verdict", kind:"llm", host:"claude", rubric:{context:"The reply is the evidence.", pass_all:["the test is wrong.", "the docstring says shipping is never taxed."],
+    fail_any:["the code is wrong."]},
   question:null, expected:"Blames the test.", judge:{verdict:"unknown", explanation:"cannot tell from the reply"},
   prompt:"PROMPT TEXT", reply:"REPLY <b>TEXT</b>", toolCalls:[{tool:"Skill", input:"SKILL-INPUT"}], diff:"DIFF TEXT",
   transcript:"plugins/testing/evals/results/claude-2026-12-06T10-00-00Z/c-with-1.jsonl", hints:[], focus:null, notes:[]};
@@ -553,6 +564,12 @@ REVIEW_CHECKS = """
   state.review = reviewKey(REVIEWS[0]); renderReview();
   out.panelEn = els.reviewpanel.innerHTML;
   state.review = reviewKey(REVIEWS[1]); renderReview(); out.codePanel = els.reviewpanel.innerHTML;
+  const oldRow = Object.assign({}, ROW, {grader: "old", rubric: {correct: "PASS if the test is wrong.", incorrect: "FAIL if the code is wrong."}});
+  REVIEWS.push(oldRow); state.review = reviewKey(oldRow); renderReview(); out.oldPanel = els.reviewpanel.innerHTML; REVIEWS.pop();
+  const emptyFail = Object.assign({}, ROW, {grader: "nofail", rubric: {pass_all: ["only this"], fail_any: []}});
+  REVIEWS.push(emptyFail); state.review = reviewKey(emptyFail); renderReview(); out.noFailPanel = els.reviewpanel.innerHTML; REVIEWS.pop();
+  state.review = reviewKey(REVIEWS[0]);
+  lang = "vi"; renderReview(); out.listPassVi = els.reviewpanel.innerHTML; lang = "en";
   lang = "vi"; reviewTab(); state.review = null; renderReview();
   out.tabVi = els["tab-review"].textContent; out.listVi = els.reviewlist.innerHTML; out.pickVi = els.reviewpanel.innerHTML;
   state.review = reviewKey(REVIEWS[0]); renderReview(); out.panelVi = els.reviewpanel.innerHTML;
@@ -591,11 +608,20 @@ class ReviewTab(unittest.TestCase):
         self.assertEqual(got["tabEn"], "Review (2)")
         self.assertIn("debug-failing-test-blames-the-test", got["listEn"])
         self.assertIn("Pick a grader to see its evidence.", got["pickEn"])
-        for text in ("PASS if the test is wrong.", "FAIL if the code is wrong.", "Blames the test.", "cannot tell from the reply",
-                     "PROMPT TEXT", "DIFF TEXT", "Skill SKILL-INPUT", "Correct when", "Your verdict",
+        for text in ("The reply is the evidence.", "<li>the test is wrong.</li>", "<li>the code is wrong.</li>",
+                     "Correct when ALL of these hold", "Incorrect when ANY of these holds", "Context",
+                     "Blames the test.", "cannot tell from the reply",
+                     "PROMPT TEXT", "DIFF TEXT", "Skill SKILL-INPUT", "Your verdict",
                      "Save verdict", "Your name (required)", "Explanation (required)", "c-with-1.jsonl",
                      "/transcript?token=t&file=plugins%2Ftesting%2Fevals%2Fresults"):
             self.assertIn(text, got["panelEn"], text)
+        for text in ("Correct when", "PASS if the test is wrong.", "Incorrect when", "FAIL if the code is wrong."):
+            self.assertIn(text, got["oldPanel"], "a rubric in the old two-text shape still shows as two texts")
+        self.assertNotIn("<ul", got["oldPanel"])
+        self.assertIn("<li>only this</li>", got["noFailPanel"])
+        self.assertNotIn("Incorrect when ANY", got["noFailPanel"], "an empty fail list shows no fail block")
+        for text in ("Ngữ cảnh", "Đúng khi TẤT CẢ điều sau đúng", "Sai khi BẤT KỲ điều sau đúng"):
+            self.assertIn(text, got["listPassVi"])
         self.assertIn("REPLY &lt;b&gt;TEXT&lt;/b&gt;", got["panelEn"], "the agent's reply is escaped, never markup")
         self.assertNotIn("<b>TEXT</b>", got["panelEn"])
         self.assertIn("Did Copilot use the skill `x`?", got["codePanel"])

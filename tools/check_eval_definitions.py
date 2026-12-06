@@ -37,7 +37,7 @@ KINDS = ("trigger", "behavior")
 # check this tool would silently skip. ANNOTATIONS are not checks. `additionalProperties` is `false`, or a
 # schema the value of every key must meet (the `cases` maps are keyed by case name).
 SUPPORTED = ("type", "required", "properties", "additionalProperties", "enum", "const", "items", "minLength",
-             "pattern", "oneOf", "$ref")
+             "pattern", "oneOf", "$ref", "minItems")
 ANNOTATIONS = ("$schema", "$id", "$comment", "$defs", "title", "description")
 
 
@@ -139,6 +139,9 @@ def validate(value, schema, root, path=""):
                 errors.append((_field(path, name), "is not a known field"))
             elif isinstance(extra, dict):
                 errors += validate(sub, extra, root, _field(path, name))
+    if isinstance(value, list) and "minItems" in schema and len(value) < schema["minItems"]:
+        errors.append((path, "must not be empty" if schema["minItems"] == 1 else
+                       "must have at least %d items" % schema["minItems"]))
     if isinstance(value, list) and "items" in schema:
         for i, item in enumerate(value):
             errors += validate(item, schema["items"], root, "%s[%d]" % (path, i))
