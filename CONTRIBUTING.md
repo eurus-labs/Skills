@@ -126,12 +126,18 @@ GitHub cannot be reached; `--check` covers both files.
 
 ### Eval definitions as JSON
 
-A plugin whose skills have `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json` is migrated; `testing` is
-the first. A migrated plugin's evals are edited only in that JSON: it keeps no `prompt.md`, `case.yaml`, `scaffold.sh` or
-`graders/*.md`, and `python3 tools/check_eval_definitions.py` fails on a native case folder. Convert a plugin and delete
-its native files in the same change. `python3 tools/run_eval.py plugins/<plugin> --host claude|copilot` runs and grades
-it; `claude plugin eval` no longer finds its cases. The file shapes are in
+Every plugin keeps its evals as `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json`, and
+`evals/_plugin/` for cases no single skill owns. They are edited only in that JSON: no plugin keeps a `prompt.md`,
+`case.yaml`, `scaffold.sh` or `graders/*.md`, and `python3 tools/check_eval_definitions.py` fails on a native case folder
+in any plugin. A new plugin's evals start in `evals/<skill>/`, one folder per skill. `python3 tools/run_eval.py
+plugins/<plugin> --host claude|copilot` runs and grades them; it is the only runner, and `claude plugin eval` does not
+read these files. An `llm` or `human` grader's `rubric` is a list of conditions, `{context?, pass_all, fail_any}`: it is
+correct when every `pass_all` condition holds and incorrect when any `fail_any` condition holds, and no item starts with
+`PASS if`, `FAIL if` or `- `. The file shapes are in
 [`doc/running-evals.md`](doc/running-evals.md#cases-graders-and-expected-results).
+
+`evaluate-skill` writes a suite in `claude plugin eval`'s format, which is right for other people's repositories. In this
+repository, convert the result to the JSON layout above before you commit it.
 
 ### Sizing a plugin
 
@@ -372,9 +378,9 @@ an author from a subject, so any rule placed there contaminates the measurement 
   either order.
 - Update `EXPECTED.md` in the same commit. A scenario with a stale answer key is scored wrong.
 - **Eval graders under `plugins/*/evals/` are answer keys too.** They state what is planted, so they follow
-  the same rule as `EXPECTED.md`: never inside a scenario, never reachable from one. A behavior case's
-  `scaffold.sh` leaves the scenario's README out for the same reason. After editing a fixture, run
-  `python3 tools/build_eval_scaffolds.py`; `tests/test_eval_scaffolds.py` fails until you do.
+  the same rule as `EXPECTED.md`: never inside a scenario, never reachable from one. The runner
+  leaves the scenario's README out of a case's workspace for the same reason. A fixture change needs no regeneration
+  step: the runner copies the fixture folder itself.
 - **`type: regex` graders run as JavaScript RegExp, not Python:** no inline flags such as `(?i)`, no `\Z` or `\A`; use character classes for case and `$` for the end of input.
 - **Start in [Skill Manager](doc/running-evals.md#the-skill-manager)** with `python3 tools/skill_manager.py`
   from the repository root. Use **Skills** to manage plugins on Copilot CLI and Claude Code. Use **Evals**
@@ -388,17 +394,13 @@ an author from a subject, so any rule placed there contaminates the measurement 
   with every absolute local path replaced by `<local>`, and refuses a secret pattern or a file over 5 MB.
   Only the tool writes `archive/`; `--check` verifies it, and the board and skill manager read it with
   `results/`.
-- **Run a migrated plugin on either host** with `python3 tools/run_eval.py plugins/<plugin> --host claude|copilot`
-  (today `testing`). It builds each workspace from the case's JSON, grades by script and a Haiku judge, and queues what a
-  person must decide on the Review tab of Skill Manager.
-- **Run the same cases on GitHub Copilot CLI** with `python3 tools/copilot_eval.py plugins/<plugin>`. Each
-  case runs in a fresh workspace from its `scaffold.sh`, with the plugin (`--plugin-dir`) and without it.
-  Add `--run` to have the script start `copilot -p` for each arm. Without it, you start Copilot yourself.
-  The script checks the file graders itself and asks you to grade the rest, so grade before you open
-  `fixtures/EXPECTED.md`. Results land beside the Claude ones, marked `"host": "copilot"`, and the eval
-  board shows each host's score apart.
-- **Step by step, with troubleshooting:** [`doc/running-evals.md`](doc/running-evals.md) covers both runners,
-  the credential, the Windows setup, how a run is graded, and what each error means.
+- **Run any plugin on either host** with `python3 tools/run_eval.py plugins/<plugin> --host claude|copilot`. It builds
+  each workspace from the case's JSON, grades by script and a Haiku judge, and queues what a person must decide on the
+  Review tab of Skill Manager. Grade before you open `fixtures/EXPECTED.md`. Results are marked with their host, and the
+  eval board shows each host's score apart. Results that `claude plugin eval` or the removed Copilot script wrote
+  earlier still show.
+- **Step by step, with troubleshooting:** [`doc/running-evals.md`](doc/running-evals.md) covers the runner, how a run is
+  graded, and what each error means.
 - `fixtures/04-security/app.py` is genuinely exploitable. Never copy from it, never run it against real data,
   and leave its file-level warning banner intact.
 

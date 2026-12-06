@@ -52,6 +52,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3.13). Python 3.9 is past end of life. `presentation` 0.1.2 states the new requirement.
 - The browser skill manager adopts the Eurus Skills extension's plugin sidebar, overview and Stone,
   Charcoal and Black themes. Choose a plugin to see its skills and eval results.
+- The other eight plugins' evals (72 cases, 153 graders) moved to the JSON layout `testing` already uses
+  (`plugins/<plugin>/evals/<skill>/`, and `_plugin/`), so all nine plugins run through `tools/run_eval.py` on either
+  host. Skill Manager always starts it, and the eval board and catalog read the JSON only. Results written by
+  `claude plugin eval` and the old Copilot script still show, with the same trust rules. No plugin version changes.
+- An `llm` or `human` grader's rubric is now a list of conditions, `{context?, pass_all, fail_any}`, instead of one
+  `PASS if` text and one `FAIL if` text. The judge prompt and the Review screen list the conditions; the verdict is still
+  one per grader. `tools/check_eval_definitions.py` refuses an empty `pass_all`, an unknown key and an item that starts
+  with `PASS if`, `FAIL if` or `- `.
 
 ### Removed
 
@@ -59,6 +67,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `case.yaml`, `scaffold.sh` and `graders/*.md`). The JSON is the only source, and `tools/check_eval_definitions.py` now
   fails on a native case folder in a migrated plugin. Use `tools/run_eval.py` for `testing`; `claude plugin eval
   plugins/testing` no longer finds cases.
+- The native eval files of `development`, `docs`, `planning`, `presentation`, `reasoning`, `review`, `skill-authoring` and
+  `verification`: `evals/trigger/` and `evals/behavior/` (72 case folders, 259 files), and
+  `tools/check_eval_definitions.py` now fails on a native case folder in any plugin.
+- `tools/copilot_eval.py`, `tools/build_eval_scaffolds.py` and their tests (`test_copilot_eval.py`,
+  `test_eval_scaffolds.py`, `test_eval_frontmatter.py`). `tools/run_eval.py` holds the parts it used, and a fixture
+  change needs no regeneration step. Skill Manager no longer runs `claude plugin eval`.
 
 ### Fixed
 

@@ -86,13 +86,13 @@ a test written to match the bug counts as evidence for it, not as confirmation.
 
 ## Evals
 
-`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite for both skills:
+`evals/<skill>/` holds the evals as JSON (`cases.json`, `graders.json` and `expected.json` per skill, and `evals/_plugin/` for cases no single skill owns), run and graded by `tools/run_eval.py` for both skills:
 
-- **`trigger/`:** 11 cases. Each skill has three requests it must fire on while the other stays quiet. Four
+- **Trigger cases:** 11. Each skill has three requests it must fire on while the other stays quiet. Four
   near-misses — make a change, review code, debug one failing test, write tests — belong to sibling plugins
   and must fire neither. One case asks to verify a branch in a repository that already has its own verify
   skill, and expects `verify-change` to answer.
-- **`behavior/`:** 7 cases, graded against `fixtures/EXPECTED.md`:
+- **Behavior cases:** 7, graded against `fixtures/EXPECTED.md`:
   - `verify-change` on `fixtures/07`, a branch whose checks are green but which does not meet its issue;
   - `verify-change` on `fixtures/10`, a correct change whose required check needs a credential that is missing;
   - `verify-change` on `fixtures/11`, a branch whose default test run skips the tests that catch its bug;
@@ -104,19 +104,18 @@ a test written to match the bug counts as evidence for it, not as confirmation.
   - `setup-verification` on `fixtures/13`, a library whose CI commands use shell pipes and whose tests
     already fail.
 
-  Each `scaffold.sh` builds a git repository from the fixture's `base/` and `change/` snapshots, with its own
-  fixed commit identity.
+  Each `git` situation is a repository the runner builds from the fixture's `base/` and `change/` snapshots, with its
+  own fixed commit identity.
 
-Run from the repository root, with Claude Code 2.1.269 or later:
+Run from the repository root, on Claude Code or Copilot CLI (a Claude Code sign-in is also used for the LLM judge):
 
 ```bash
-claude plugin eval plugins/verification --tag trigger --ablation none --no-publish --max-cost-usd 3 \
-  --scaffold
-claude plugin eval plugins/verification --tag behavior --no-publish --max-cost-usd 30 \
-  --scaffold --allow-tools Bash Write Edit
+python3 tools/run_eval.py plugins/verification --host claude --tag trigger --arms with --max-cost-usd 3
+python3 tools/run_eval.py plugins/verification --host claude --tag behavior --max-cost-usd 30
 ```
 
-Each case runs three times with the plugin and three without, and every run is a model call on your account.
+Each case runs once with the plugin and once without, and every run is a model call on your account. Graders that need a
+person are decided on the Review tab of `python3 tools/skill_manager.py`; [`doc/running-evals.md`](../../doc/running-evals.md#running-the-evals-run_evalpy) has the details.
 The two `setup-verification` cases are tagged `expensive`: it surveys the repository, writes a skill and trial-runs
-it. The trigger run needs `--scaffold` for the case that builds a repository with its own verify skill. The graders state the planted defects, so like `fixtures/EXPECTED.md` they are an answer key: keep this
+it. The graders state the planted defects, so like `fixtures/EXPECTED.md` they are an answer key: keep this
 directory out of a fixture demo session.

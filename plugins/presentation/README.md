@@ -39,24 +39,25 @@ copilot plugin install presentation@eurus-labs
 
 ## Evals
 
-`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite:
+`evals/<skill>/` holds the evals as JSON (`cases.json`, `graders.json` and `expected.json` per skill, and `evals/_plugin/` for cases no single skill owns), run and graded by `tools/run_eval.py`:
 
-- **`trigger/`:** 9 cases. Four requests the skill must fire on, one of them in Vietnamese, and five
+- **Trigger cases:** 9. Four requests the skill must fire on, one of them in Vietnamese, and five
   near-misses it must stay quiet on: a whole pitch deck, a typo fix, a data chart, codebase docs, and a file
   conversion.
-- **`behavior/`:** 1 case on `fixtures/09`, graded against `fixtures/EXPECTED.md`. Slide 2 of a three-slide
+- **Behavior case:** 1, on `fixtures/09`, graded against `fixtures/EXPECTED.md`. Slide 2 of a three-slide
   deck must become a visual flow, with:
   - the rest of the deck, the speaker's note, and the user's file left intact;
   - no invented numbers;
   - no guessed expansion of an acronym.
 
-Run from the repository root, with Claude Code 2.1.269 or later:
+Run from the repository root, on Claude Code or Copilot CLI:
 
 ```bash
-claude plugin eval plugins/presentation --tag trigger --ablation none --no-publish --max-cost-usd 3
-claude plugin eval plugins/presentation --tag behavior --no-publish --max-cost-usd 5 \
-  --scaffold --allow-tools Bash Write Edit
+python3 tools/run_eval.py plugins/presentation --host claude --tag trigger --arms with --max-cost-usd 3
+python3 tools/run_eval.py plugins/presentation --host claude --tag behavior --max-cost-usd 5
 ```
+
+[`doc/running-evals.md`](../../doc/running-evals.md#running-the-evals-run_evalpy) has the details.
 
 The behavior case needs python-pptx and Pillow where the eval runs. Without them, the skill stops with the
 install command, and the case measures that rather than the slide. The graders state what is planted, so like
