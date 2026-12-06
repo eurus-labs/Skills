@@ -1,0 +1,3 @@
+{"type": "session.start", "data": {"model": "gpt-5"}}
+{"type": "tool.execution_start", "data": {"toolName": "skill", "arguments": {"skill": "write-tests"}}}
+{"type": "assistant.message", "data": {"content": "I used the write-tests skill to write the suite."}}

@@ -1,0 +1,2 @@
+{"type": "system", "subtype": "init", "session_id": "s7", "tools": ["Read"], "plugins": [{"name": "demo", "path": "/plugin"}], "skills": ["demo:alpha"]}
+{"type": "result", "subtype": "error_during_execution", "is_error": true, "result": "", "total_cost_usd": 0.01, "num_turns": 0}
