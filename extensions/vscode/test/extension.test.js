@@ -81,15 +81,16 @@ Module._load = function load(request, ...rest) {
   return request === 'vscode' ? fakeVscode : realLoad.call(this, request, ...rest);
 };
 
-// Fake claude and copilot: list commands answer with JSON; `plugin eval` prints a transcript line and exits.
+// Fake claude and copilot: list commands answer with JSON. A run starts tools/run_eval.py, which calls `claude -p`;
+// the fake refuses that call, so the run ends as an error without a model call.
 const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-bin-'));
 for (const exe of ['claude', 'copilot']) {
   fs.writeFileSync(path.join(bin, exe), [
     '#!/bin/sh',
+    'case "$1" in -p) echo "unexpected agent call: $2"; exit 1;; esac',
     'case "$2 $3" in',
     '  "list --json") cat "$(dirname "$0")/$(basename "$0").list.json" 2>/dev/null || echo "[]";;',
     '  "marketplace list") echo \'[{"name":"eurus-labs","source":"eurus-labs/Skills"}]\';;',
-    '  "eval plugins/planning") echo "transcript file: plugins/planning/evals/results/2099-01-01T00-00-00Z/fake.md";;',
     '  *) echo "unexpected: $*";;',
     'esac',
     'exit 0', ''
@@ -250,10 +251,10 @@ test('confirming a run starts the real engine, runs the case, and fills the tray
   await until(() => /finished|failed|stopped/.test(lastRegions('page').tray), 'the run to end', 30000);
   const tray = lastRegions('page').tray;
   assert.ok(tray.includes('analyze-requirements-compare-versions'));
-  assert.ok(tray.includes('$ claude plugin eval plugins/planning --case analyze-requirements-compare-versions'));
+  assert.ok(/\$ python3? tools\/run_eval\.py plugins\/planning --host claude .*--case analyze-requirements-compare-versions/.test(tray),
+    'the engine starts run_eval.py for every plugin');
   assert.ok(!/token=[A-Za-z0-9_-]{8,}/.test(tray), 'no token in the tray');
   assert.ok(!tray.includes('--trust-plugin'));
-  assert.ok(tray.includes('data-act="transcript"'), 'the transcript line the engine logged becomes a link');
   assert.ok(tray.includes('data-act="close-tray"'));
   assert.ok(!tray.includes('data-act="stop"'), 'no Stop once it ended');
   const everything = JSON.stringify(sent) + sidebarHtml + panel.htmlText;
@@ -347,10 +348,10 @@ test('deactivate stops the engine and the eval it started', { skip: needsPython 
   const pidFile = path.join(bin, 'claude.pid');
   fs.writeFileSync(path.join(bin, 'claude'), [
     '#!/bin/sh',
+    'case "$1" in -p) echo $$ > "' + pidFile + '"; exec sleep 120;; esac',
     'case "$2 $3" in',
     '  "list --json") echo "[]";;',
     '  "marketplace list") echo \'[{"name":"eurus-labs","source":"eurus-labs/Skills"}]\';;',
-    '  "eval plugins/planning") echo $$ > "' + pidFile + '"; exec sleep 120;;',
     'esac', 'exit 0', ''
   ].join('\n'), { mode: 0o755 });
   const claudePid = () => (fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8').trim()) : 0);
