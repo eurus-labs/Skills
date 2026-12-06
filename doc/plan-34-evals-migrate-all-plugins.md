@@ -47,6 +47,30 @@ The user decided, on 2026-12-06:
    - Case names and grader `id`s stay exactly as they are, so archived results, `catalog.json` and the board keep
      matching.
    - Rejected: changing a schema during the move, because the move must be provably lossless (Decision 4).
+   - *Changed by the user on 2026-12-06 after hand-off.* One schema does change, in step B of Decision 4 only, after
+     the move is proved: an `llm` or `human` rubric becomes a list of conditions instead of two texts:
+
+     ```json
+     "rubric": {
+       "context": "optional: the lines before the PASS line, joined by spaces",
+       "pass_all": ["condition", "..."],
+       "fail_any": ["condition", "..."]
+     }
+     ```
+
+     - `context` is a non-empty string and may be left out. `pass_all` is an array of non-empty strings with at least
+       one item. `fail_any` is an array of non-empty strings and may be empty. No other key is allowed, and no item
+       may start with `PASS if`, `FAIL if` or `- `.
+     - `tools/eval_schemas/graders.schema.json` and `tools/check_eval_definitions.py` enforce this, with tests.
+     - The judge prompt in `tools/run_eval.py` has three parts: `## Context` (if any), `## Correct when ALL of these
+       hold` as a bullet list, and `## Incorrect when ANY of these holds (or when any condition above fails)` as a
+       bullet list, or "(nothing beyond the conditions above)" when `fail_any` is empty. The verdict stays
+       `{explanation, verdict}`: one overall verdict, not one per condition.
+     - The Copilot `tool_used` review items that `run_eval.py` builds use the same shape.
+     - The Review screen and Skill Manager evidence show the context, the pass list and the fail list. A rubric in
+       the old `correct`/`incorrect` shape in a local result still shows as two texts.
+     - The board's catalog grader `rubric` string is the context, then `PASS if all of these hold:` with `- `
+       bullets, then `FAIL if any of these holds:` with bullets. `catalog.json` must still not change.
 
 2. **Owners.** Plan 32's rule, plus one rule the user added for quiet cases.
    - **A trigger case with a "must fire" grader** belongs to the skill that grader names. Example:
@@ -73,7 +97,10 @@ The user decided, on 2026-12-06:
 
 4. **The move is proved lossless before the old files go.** The plan-32 validator, which compared the JSON with the
    native files, was removed in plan 33. It still exists at the baseline's parent commit `4508792`.
-   - **The first commit adds all the JSON and keeps every native file.**
+   - *Changed by the user on 2026-12-06 after hand-off: the proof has two steps.* **Step A** is the commit below, with
+     the two-text rubric form `{correct, incorrect}`. **Step B** is a later commit that converts every `llm` and
+     `human` rubric of all nine plugins, including `testing`'s 3 `llm` graders, to the list form of Decision 1.
+   - **Step A: the first commit adds all the JSON and keeps every native file.**
    - At that commit the coder runs the plan-32 validator unchanged. It is taken with
      `git show 4508792:tools/check_eval_definitions.py` into a temporary, uncommitted file under `tools/`, and run from
      the repository root.
@@ -99,6 +126,19 @@ The user decided, on 2026-12-06:
    - It may report errors for `testing` only, whose native files plan 33 already deleted.
    - The coder records both outputs and the commit's sha in the final report.
    - **A later commit deletes the native files.**
+   - **Step B conversion rules** (a script outside the repository may apply them):
+     - `context` is the non-blank lines before the `PASS if` line, joined by spaces, and the key is left out when
+       there are none.
+     - `pass_all`: a single-line `PASS if X.` becomes `["X."]`. A `PASS if all of these hold...:` line followed by
+       `- ` bullets becomes one item per bullet with the `- ` removed. The lead-in is dropped, because `pass_all`
+       already means all of these; a lead-in with real meaning (for example "judging by the reply and the files it
+       says it wrote") goes into `context` instead.
+     - `fail_any`: `FAIL if Y.` becomes `["Y."]`; a sentence is never split on "or". A line that begins "FAIL if any
+       of these fails", or wording that only points back at the PASS list, has that clause dropped, and the
+       remainder, with a leading "or if" or "if" removed, becomes one item; if nothing remains, `fail_any` is `[]`.
+     - Every other word is kept exactly. The coder lists each item where words were dropped or moved, before and
+       after, in the final report, for the planner to review one by one.
+     - A rubric these rules cannot convert cleanly stops the coder, who reports it.
    - Rejected: committing a converter script, because it has no use after this plan; the coder may write one and keep
      it out of the repository.
 
@@ -172,14 +212,19 @@ In:
 - **`tools/run_eval.py`:** the moved helpers and the new "no eval cases" message.
 - **`tools/skill_manager.py`:** one runner.
 - **`tools/build_eval_board.py`:** JSON-only discovery.
-- **`tools/check_eval_definitions.py`:** native folders rejected in every plugin.
+- **`tools/check_eval_definitions.py`:** native folders rejected in every plugin, and the list-form rubric rules.
+- *Changed by the user on 2026-12-06 after hand-off:* the rubric schema (`tools/eval_schemas/graders.schema.json`),
+  the judge prompt, the Review screen and Skill Manager evidence, and `testing`'s 3 `llm` rubrics are now in scope
+  (Decision 1, step B).
 - Their tests.
 - The docs in Decision 7.
 
 Out:
 
 - Plan 35: choosing affected evals and running a shared case once.
-- Any change to a case's question, situation, graders or meaning. The move is one to one.
+- Any change to a case's question, situation, graders or meaning. The move is one to one; step B changes only the
+  shape of a rubric's text, not its words.
+- Judging each condition on its own: the verdict stays one per grader.
 - Choosing `top` risk cases.
 - The VS Code extension and its unused question path (Decision 6).
 - `evaluate-skill`'s output format.
@@ -206,11 +251,19 @@ Default: stdlib-only Python 3.13+.
 
 ## Acceptance criteria
 
-- [ ] **Lossless move.** *Changed by the user on 2026-12-06 after hand-off.* At the commit that adds the JSON, the
-  plan-32 validator from `4508792`, run unchanged, reports exactly the rubric errors of the nine multi-line `llm`
-  graders listed in Decision 4 and no other error for the eight plugins. An uncommitted check script shows, for every
-  `llm` grader, that the native body's non-blank lines equal those of `rubric.correct` followed by `rubric.incorrect`.
-  The coder's report includes both outputs. The planner reruns them on that commit during review.
+- [ ] **Lossless move (step A).** *Changed by the user on 2026-12-06 after hand-off.* At the commit that adds the
+  JSON, the plan-32 validator from `4508792`, run unchanged, reports exactly the rubric errors of the nine multi-line
+  `llm` graders listed in Decision 4 and no other error for the eight plugins. An uncommitted check script shows, for
+  every `llm` grader, that the native body's non-blank lines equal those of `rubric.correct` followed by
+  `rubric.incorrect`. The coder's report includes both outputs. The planner reruns them on that commit during review.
+- [ ] **Rubrics as lists (step B).** *Changed by the user on 2026-12-06 after hand-off.*
+  - Every `llm` and `human` rubric of the nine plugins is `{context?, pass_all, fail_any}`, and the coder's list of
+    dropped or moved words is reviewed item by item.
+  - The schema refuses an item that starts with `PASS if`, `FAIL if` or `- `, an empty `pass_all`, and an unknown
+    key; tests show each refusal.
+  - The judge prompt has the three parts of Decision 1, and the Review screen shows the context, the pass list and
+    the fail list.
+  - `python3 tools/build_catalog.py --check` still passes with `catalog.json` unchanged.
 - [ ] **All migrated.** `python3 tools/check_eval_definitions.py` exits 0, and reports all nine plugins migrated:
   87 cases and 200 graders in total.
 - [ ] **Owners.**
