@@ -976,6 +976,53 @@ class ReviewApi(Server):
         self.assertFalse(board.trusted(run))
         self.assertEqual(self.doc()["cases"][0]["arms"]["with"][0]["score"], 1.0)
 
+    def test_a_lock_held_by_another_process_makes_the_request_wait_then_refuse_and_stays(self):
+        lock = os.path.join(os.path.dirname(self.path), ebs.LOCK_NAME)
+        with open(lock, "w", encoding="utf-8"):
+            pass
+        before = self.raw()
+        with patch.object(ebs, "LOCK_WAIT", 0.3):
+            started = time.time()
+            status, data = self.request("POST", "/api/review", self.body())
+        self.assertEqual(status, 409)
+        self.assertIn("another Skill Manager is saving", data["error"])
+        self.assertGreaterEqual(time.time() - started, 0.25, "it retried before refusing")
+        self.assertEqual(self.raw(), before)
+        self.assertTrue(os.path.exists(lock), "a lock that is not ours is never removed")
+
+    def test_a_request_waits_for_a_lock_that_is_released(self):
+        folder = os.path.dirname(self.path)
+        holder = ebs.review_file_lock(folder)
+        holder.__enter__()
+        threading.Timer(0.4, holder.__exit__).start()
+        status, _ = self.request("POST", "/api/review", self.body())
+        self.assertEqual(status, 200)
+        self.assertFalse(os.path.exists(os.path.join(folder, ebs.LOCK_NAME)))
+
+    def test_a_stale_lock_is_taken_over_and_our_lock_is_always_removed(self):
+        folder = os.path.dirname(self.path)
+        lock = os.path.join(folder, ebs.LOCK_NAME)
+        with open(lock, "w", encoding="utf-8"):
+            pass
+        old = time.time() - 120
+        os.utime(lock, (old, old))
+        self.assertEqual(self.request("POST", "/api/review", self.body())[0], 200)
+        self.assertFalse(os.path.exists(lock))
+        self.assertEqual(self.request("POST", "/api/review", self.body(reviewer="Sam"))[0], 409, "refused after the lock")
+        self.assertFalse(os.path.exists(lock), "removed when the request fails inside the lock too")
+        with self.assertRaises(ZeroDivisionError):
+            with ebs.review_file_lock(folder):
+                1 / 0
+        self.assertFalse(os.path.exists(lock), "removed when the body raises")
+
+    def test_the_path_is_built_from_listed_names_only(self):
+        folder = ebs.results_folder(self.repo, "demo", STAMP_DIR)
+        self.assertEqual(folder, os.path.join(self.repo, "plugins", "demo", "evals", "results", STAMP_DIR))
+        for plugin, stamp in (("demo/../demo", STAMP_DIR), ("demo", STAMP_DIR + "/"), ("demo", "./" + STAMP_DIR),
+                              ("demo", STAMP_DIR.lower()), (None, STAMP_DIR), ("demo", None)):
+            with self.assertRaises(ValueError, msg=(plugin, stamp)):
+                ebs.results_folder(self.repo, plugin, stamp)
+
     def test_every_bad_request_is_refused_and_writes_nothing(self):
         before = self.raw()
         os.makedirs(os.path.join(self.repo, "plugins", "demo", "evals", "results", "empty-folder"))
@@ -1077,9 +1124,12 @@ class MigratedRun(Server):
         body = {"plugin": "testing", "cases": ["write-tests-no-tests-yet", "review-tests-why-not-caught"], "host": "claude",
                 "arms": "with", "model": "sonnet", "max_cost_usd": 3}
         commands, job = self.run_and_wait(body)
-        self.assertEqual(commands, [[sys.executable, os.path.join("tools", "run_eval.py"), "plugins/testing", "--host", "claude",
-                                     "--arms", "with", "--max-cost-usd", "3", "--case", "write-tests-no-tests-yet",
-                                     "--case", "review-tests-why-not-caught", "--model", "sonnet"]])
+        self.assertEqual(len(commands), 1)
+        self.assertEqual(commands[0][:-2], [sys.executable, os.path.join("tools", "run_eval.py"), "plugins/testing", "--host", "claude",
+                                            "--arms", "with", "--max-cost-usd", "3", "--case", "write-tests-no-tests-yet",
+                                            "--case", "review-tests-why-not-caught", "--model", "sonnet"])
+        self.assertEqual(commands[0][-2], "--stop-file")
+        self.assertFalse(os.path.exists(os.path.dirname(commands[0][-1])), "the stop file's folder is removed after the run")
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["maxCostUsd"], 3.0)
         self.assertIn("transcript file: plugins/testing/evals/results/x/a-with-1.jsonl", job["log"],
@@ -1102,6 +1152,54 @@ class MigratedRun(Server):
         self.assertIn("run_eval.py exited 1", "\n".join(job["log"]))
         with patch("shutil.which", side_effect=on_path("claude")):
             self.assertEqual(self.request("POST", "/api/run", {"plugin": "testing", "case": "ghost", "host": "claude"})[0], 400)
+
+    def test_stop_creates_the_stop_file_and_the_runner_saves_before_any_terminate(self):
+        started = threading.Event()
+        seen = []
+
+        class Cooperative:
+            """Like run_eval.py: it ends by itself once the stop file appears."""
+
+            def __init__(self, command, *a, **k):
+                self.stop_file = command[command.index("--stop-file") + 1]
+                self.terminated = False
+                outer = self
+
+                class Out:
+                    def __iter__(inner):
+                        started.set()
+                        deadline = time.time() + 10
+                        while not os.path.exists(outer.stop_file) and time.time() < deadline:
+                            time.sleep(0.02)
+                        seen.append(os.path.exists(outer.stop_file))
+                        return iter(["interrupted; saving what was graded\n"])
+                self.stdout = Out()
+
+            def wait(self):
+                return 0
+
+            def poll(self):
+                return None
+
+            def terminate(self):
+                self.terminated = True
+
+        procs = []
+        original = Cooperative.__init__
+
+        def tracking(self, *a, **k):
+            original(self, *a, **k)
+            procs.append(self)
+        Cooperative.__init__ = tracking
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Cooperative), \
+                patch.object(ebs, "STOP_GRACE", 5.0):
+            self.request("POST", "/api/run", {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"})
+            self.assertTrue(started.wait(10))
+            self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        self.assertEqual(job["status"], "stopped")
+        self.assertEqual(seen, [True], "the stop file was there for the runner")
+        self.assertFalse(procs[0].terminated, "no terminate while the runner is saving")
 
     def test_stop_terminates_the_process_and_the_job_is_stopped(self):
         started = threading.Event()
@@ -1130,7 +1228,8 @@ class MigratedRun(Server):
                 self.terminated = True
                 release.set()
 
-        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Blocking):
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Blocking), \
+                patch.object(ebs, "STOP_GRACE", 0.1):
             self.request("POST", "/api/run", {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"})
             self.assertTrue(started.wait(10))
             self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)

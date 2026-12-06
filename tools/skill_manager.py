@@ -65,6 +65,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -89,6 +90,7 @@ EFFORTS = ("", "none", "minimal", "low", "medium", "high", "xhigh", "max")
 CHOICES = re.compile(r"\[([a-z](?:/[a-z](?:=[^\]/]*)?)+)\]\s*$")
 HOSTS = {h["id"]: h["exe"] for h in board.HOSTS}  # host id -> executable; the page reads the same list
 STOP = object()
+STOP_GRACE = 10.0  # seconds a run_eval process gets to save a partial result after the stop file appears
 spawn = subprocess.Popen  # the one place a long-running command starts; the tests replace it
 
 
@@ -124,6 +126,7 @@ class Job:
         self.answers = queue.Queue()
         self.stopping = threading.Event()
         self.proc = None
+        self.stop_file = spec.get("stop_file")
         self.started = time.time()
         self.progress = None  # {"index": 1-based, "total": n, "item": the case or plugin being worked on}
         self.tally = {}  # replies given so far, by choice
@@ -174,6 +177,22 @@ class Job:
         with self.answer_lock:
             self.question = None  # nothing waits on it any more; a stopped job must not show answer buttons
         self.answers.put(STOP)
+        if self.stop_file:
+            # A cooperative stop: terminate() is TerminateProcess on Windows, which runs no handler, saves nothing and
+            # leaves the claude or copilot child billing. run_eval sees the file, kills the child tree and saves.
+            try:
+                with open(self.stop_file, "w", encoding="utf-8"):
+                    pass
+            except OSError:
+                self.terminate()
+                return
+            timer = threading.Timer(STOP_GRACE, self.terminate)
+            timer.daemon = True
+            timer.start()
+            return
+        self.terminate()
+
+    def terminate(self):
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
 
@@ -271,12 +290,19 @@ def run_eval_command(spec):
         command += ["--model", spec["model"]]
     if spec["effort"]:
         command += ["--reasoning-effort", spec["effort"]]
+    if spec.get("stop_file"):
+        command += ["--stop-file", spec["stop_file"]]
     return command
 
 
 def run_runner(job, spec):
-    """One tools/run_eval.py process for all the cases. Stop ends it with SIGTERM, which saves a partial result."""
-    code = stream(job, run_eval_command(spec))
+    """One tools/run_eval.py process for all the cases. Stop creates the stop file, which makes it kill the host and
+    save a partial result; terminate follows only if it has not ended after STOP_GRACE seconds."""
+    try:
+        code = stream(job, run_eval_command(spec))
+    finally:
+        if spec.get("stop_file"):
+            shutil.rmtree(os.path.dirname(spec["stop_file"]), ignore_errors=True)
     if job.stopping.is_set():
         job.status = "stopped"
     elif code != 0:
@@ -516,6 +542,9 @@ def results_signature(repo=None):
 # Review: the graders a person decides after a tools/run_eval.py run
 
 REVIEW_LOCK = threading.Lock()
+LOCK_NAME = ".review.lock"
+LOCK_WAIT = 5.0    # seconds to wait for another process's lock
+LOCK_STALE = 60.0  # a lock file older than this is left over from a process that died
 STAMP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 REVIEW_CAPS = {"explanation": 20000, "reviewer": 120}
 
@@ -532,16 +561,64 @@ def listed_plugins(repo=None):
 
 def results_folder(repo, plugin, stamp):
     """plugins/<plugin>/evals/results/<stamp>, for a listed plugin and a stamp that is a folder there holding a
-    result. Nothing else is ever opened for a review."""
-    if not isinstance(plugin, str) or plugin not in listed_plugins(repo):
-        raise ValueError("unknown plugin: %s" % (plugin if isinstance(plugin, str) and len(plugin) < 80 else "?"))
-    if not isinstance(stamp, str) or not STAMP.match(stamp) or ".." in stamp:
-        raise ValueError("the stamp is not a results folder name")
-    base = os.path.realpath(os.path.join(repo, "plugins", plugin, "evals", "results"))
-    folder = os.path.realpath(os.path.join(base, stamp))
-    if os.path.dirname(folder) != base or not os.path.isfile(os.path.join(folder, "aggregate-result.json")):
-        raise ValueError("no such results folder: %s" % stamp)
+    result. Every part of the path is an entry the server itself listed (the marketplace's plugins, the folders of
+    results/), never a string from the request, so nothing else can be opened for a review."""
+    if not isinstance(plugin, str) or not isinstance(stamp, str):
+        raise ValueError("name a plugin and a results folder")
+    known = next((name for name in listed_plugins(repo) if name == plugin), None)
+    if known is None:
+        raise ValueError("unknown plugin: %s" % (plugin if len(plugin) < 80 else "?"))
+    base = os.path.join(repo, "plugins", known, "evals", "results")
+    try:
+        folders = os.listdir(base)
+    except OSError:
+        folders = []
+    folder_name = next((name for name in folders if name == stamp and STAMP.match(name)), None)
+    if folder_name is None:
+        raise ValueError("no such results folder: %s" % (stamp if len(stamp) < 80 else "?"))
+    folder = os.path.join(base, folder_name)
+    if not os.path.isfile(os.path.join(folder, "aggregate-result.json")):
+        raise ValueError("no such results folder: %s" % folder_name)
     return folder
+
+
+class review_file_lock:
+    """A lock between Skill Manager processes (REVIEW_LOCK only covers threads of one): a file created with
+    O_CREAT|O_EXCL in the results folder. It waits about LOCK_WAIT seconds, then refuses with a clear message; a lock
+    older than LOCK_STALE seconds is taken over; whoever created it removes it, always."""
+
+    def __init__(self, folder):
+        self.path = os.path.join(folder, LOCK_NAME)
+        self.held = False
+
+    def __enter__(self):
+        deadline = time.time() + LOCK_WAIT
+        while True:
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                try:
+                    if time.time() - os.path.getmtime(self.path) > LOCK_STALE:
+                        os.remove(self.path)
+                        continue
+                except OSError:
+                    continue  # it vanished between the two calls: try to create it again
+                if time.time() >= deadline:
+                    raise RuntimeError("another Skill Manager is saving a review of this result; try again in a moment")
+                time.sleep(0.05)
+                continue
+            os.close(fd)
+            self.held = True
+            return self
+
+    def __exit__(self, *exc):
+        if self.held:
+            try:
+                os.remove(self.path)
+            except OSError:
+                pass
+            self.held = False
+        return False
 
 
 def read_json_file(path):
@@ -644,7 +721,7 @@ def submit_review(body, repo=None):
     if problems:
         raise ValueError("; ".join(problems))
     path = os.path.join(folder, "aggregate-result.json")
-    with REVIEW_LOCK:
+    with REVIEW_LOCK, review_file_lock(folder):
         try:
             doc = read_json_file(path)
         except (OSError, ValueError):
@@ -747,6 +824,7 @@ class Manager:
                 "model": model, "effort": effort, "max_cost_usd": cost}
         if definitions.is_migrated(os.path.join(REPO, "plugins", plugin)):
             spec["runner"] = "run_eval"
+            spec["stop_file"] = os.path.join(tempfile.mkdtemp(prefix="skill-manager-stop-"), "stop")
             return self._claim(spec, lambda job: run_runner(job, spec))
         if host == "copilot":
             return self._claim(spec, lambda job: run_copilot(job, spec))
