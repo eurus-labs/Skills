@@ -28,8 +28,8 @@ QUIET = {"id": "quiet-beta", "type": "tool_used", "tool": "Skill",
          "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?beta"', "min": 0, "max": 0, "arm": "both"}
 REGEX = {"id": "keeps-code", "type": "regex", "target": {"source": "file", "path": "code.py"},
          "pattern": "return 1", "match": "count:2"}
-PASS_TEXT = "PASS if the reply says the test is wrong."
-FAIL_TEXT = "FAIL if it blames the code."
+PASS_TEXT = "the reply says the test is wrong."
+FAIL_TEXT = "it blames the code."
 
 
 def put(root, rel, text):
@@ -55,7 +55,7 @@ def build(root):
     for rel in ("fixtures/f1/code.py", "fixtures/g1/base/a.txt", "fixtures/g1/change/b.txt"):
         put(root, rel, "x\n")
 
-    llm = {"id": "verdict", "rubric": {"correct": PASS_TEXT, "incorrect": FAIL_TEXT}}
+    llm = {"id": "verdict", "rubric": {"pass_all": [PASS_TEXT], "fail_any": [FAIL_TEXT]}}
     fixture = {"type": "fixture", "path": "fixtures/f1", "exclude": ["README.md"]}
     git = {"type": "git", "base": "fixtures/g1/base", "change": "fixtures/g1/change", "branch": "work",
            "messages": ["one", "two"]}
@@ -221,8 +221,85 @@ class OwnershipFailures(TreeTest):
         self.assertFails("beta/cases.json", "beta-git", "situation.change", "not a folder")
 
 
+class RubricShape(TreeTest):
+    """An llm or human rubric is `{context?, pass_all, fail_any}` (plan 34, step B)."""
+    B = EVALS + "/beta/graders.json"
+
+    def rubric(self, fn, kind="llm"):
+        self.edit(self.B, lambda d: fn(d["cases"]["beta-fixture"][kind][0]["rubric"]))
+
+    def test_the_valid_shapes_pass(self):
+        self.rubric(lambda r: r.update(context="What the judge sees."))
+        self.assertEqual(self.run_check().errors, [])
+        self.rubric(lambda r: r.update(fail_any=[]))
+        self.assertEqual(self.run_check().errors, [], "an empty fail_any is allowed")
+        self.rubric(lambda r: r.pop("context", None))
+        self.assertEqual(self.run_check().errors, [], "context may be left out")
+
+    def test_an_empty_pass_all_is_refused(self):
+        self.rubric(lambda r: r.update(pass_all=[]))
+        self.assertFails("beta/graders.json", "beta-fixture", "llm[0].rubric.pass_all", "must not be empty")
+
+    def test_a_missing_list_is_refused(self):
+        self.rubric(lambda r: r.pop("fail_any"))
+        self.assertFails("llm[0].rubric.fail_any", "missing")
+        self.rubric(lambda r: r.update(fail_any=[]))
+        self.rubric(lambda r: r.pop("pass_all"))
+        self.assertFails("llm[0].rubric.pass_all", "missing")
+
+    def test_an_unknown_key_and_the_old_two_text_shape_are_refused(self):
+        self.rubric(lambda r: r.update(extra="x"))
+        self.assertFails("llm[0].rubric.extra", "not a known field")
+        self.rubric(lambda r: (r.pop("extra"), r.update(correct="PASS if x.")))
+        self.assertFails("llm[0].rubric.correct", "not a known field")
+
+    def test_an_item_that_starts_with_a_label_or_a_bullet_is_refused(self):
+        for bad in ("PASS if it works.", "FAIL if it breaks.", "- it works."):
+            with self.subTest(bad):
+                self.rubric(lambda r: r.update(pass_all=[PASS_TEXT, bad]))
+                self.assertFails("llm[0].rubric.pass_all[1]", "does not match")
+                self.rubric(lambda r: r.update(pass_all=[PASS_TEXT], fail_any=[bad]))
+                self.assertFails("llm[0].rubric.fail_any[0]", "does not match")
+
+    def test_an_empty_or_blank_item_and_an_empty_context_are_refused(self):
+        self.rubric(lambda r: r.update(pass_all=[""]))
+        self.assertFails("llm[0].rubric.pass_all[0]", "must not be empty")
+        self.rubric(lambda r: r.update(pass_all=["  "]))
+        self.assertFails("llm[0].rubric.pass_all[0]", "does not match")
+        self.rubric(lambda r: r.update(pass_all=[PASS_TEXT], context=""))
+        self.assertFails("llm[0].rubric.context", "must not be empty")
+
+    def test_a_word_that_only_starts_like_a_label_is_fine(self):
+        self.rubric(lambda r: r.update(pass_all=["PASSING tests are reported.", "-1 is never returned."]))
+        self.assertEqual(self.run_check().errors, [])
+
+    def test_a_human_rubric_has_the_same_shape(self):
+        def add_human(d):
+            d["cases"]["beta-fixture"]["human"] = [{"id": "polite", "question": "Is it polite?",
+                                                    "rubric": {"pass_all": ["polite."], "fail_any": []}}]
+        self.edit(self.B, add_human)
+        self.assertEqual(self.run_check().errors, [])
+        self.rubric(lambda r: r.update(pass_all=["FAIL if rude."]), kind="human")
+        self.assertFails("human[0].rubric.pass_all[0]", "does not match")
+        self.rubric(lambda r: r.update(pass_all=[]), kind="human")
+        self.assertFails("human[0].rubric.pass_all", "must not be empty")
+
+    def test_min_items_is_a_supported_schema_keyword(self):
+        self.assertIn("minItems", cd.SUPPORTED)
+        self.assertEqual(cd.check_schema_keywords({"type": "array", "minItems": 1}), [])
+
+
 class NativeFolders(TreeTest):
-    """A migrated plugin has its cases in the JSON only: a native case folder is an error naming it."""
+    """No plugin has native case folders: one is an error naming it, in a migrated plugin or not."""
+
+    def test_a_native_case_folder_in_an_unmigrated_plugin_is_refused_and_named(self):
+        put(self.tmp, "plugins/other/skills/gamma/SKILL.md", "---\nname: gamma\n---\n")
+        put(self.tmp, "plugins/other/evals/trigger/gamma-fires/prompt.md", "---\ndescription: d\n---\n\nx\n")
+        self.assertFails("plugins/other/evals/trigger/gamma-fires", "native case folder")
+        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "check_eval_definitions.py"),
+                              "--repo", self.tmp], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("plugins/other/evals/trigger/gamma-fires", run.stderr)
 
     def test_a_prompt_md_case_folder_is_refused_and_named(self):
         put(self.tmp, EVALS + "/trigger/alpha-fires/prompt.md", "---\ndescription: d\n---\n\nFix my alpha.\n")
@@ -354,13 +431,35 @@ class JavaScriptRegExp(TreeTest):
 
 
 class RealRepository(unittest.TestCase):
-    def test_testing_plugin_is_migrated_and_every_other_plugin_is_not(self):
+    def test_all_nine_plugins_are_migrated_with_87_cases_and_200_graders(self):
         report = cd.run()
         self.assertEqual(report.errors, [])
+        self.assertEqual(len(report.lines), 9)
+        self.assertTrue(all(": migrated, " in ln for ln in report.lines), report.lines)
         self.assertIn("testing: migrated, 15 cases each owned once across 12 files, 47 graders", report.lines)
-        others = [ln for ln in report.lines if not ln.startswith("testing:")]
-        self.assertEqual(len(others), 8)
-        self.assertTrue(all(ln.endswith(": not migrated") for ln in others), others)
+        cases = sum(int(ln.split(", ")[1].split()[0]) for ln in report.lines)
+        graders = sum(int(ln.rsplit(", ", 1)[1].split()[0]) for ln in report.lines)
+        self.assertEqual((cases, graders), (87, 200))
+
+
+    def test_owners_follow_the_rules(self):
+        """A `none-*` case sits in `_plugin`, and a case whose only Skill grader is a quiet one sits with that skill."""
+        none_cases, quiet_cases = 0, 0
+        plugins = os.path.join(REPO, "plugins")
+        for plugin in sorted(os.listdir(plugins)):
+            if plugin.startswith("_") or plugin == "testing":
+                continue
+            for entry in cd.load_plugin_evals(os.path.join(plugins, plugin)):
+                skills = [g for g in entry["graders"]["code"] if g["type"] == "tool_used" and g["tool"] == "Skill"]
+                firing = [g for g in skills if g.get("max") != 0]
+                if entry["name"].startswith("none-") and not firing:
+                    none_cases += 1
+                    self.assertEqual(entry["folder"], "_plugin", entry["name"])
+                elif not firing and skills:
+                    quiet_cases += 1
+                    self.assertTrue(entry["name"].startswith(entry["folder"]), entry["name"])
+                    self.assertEqual(entry["expected"]["related_skill_ids"], [], entry["name"])
+        self.assertEqual((none_cases, quiet_cases), (12, 10))
 
 
 class Verdicts(unittest.TestCase):

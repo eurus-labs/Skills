@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/derive-software-requirements",
+  "cases": {
+    "derive-software-requirements-derive-from-analysis": {
+      "code": [
+        {
+          "id": "fires-derive-software-requirements",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?derive-software-requirements\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "derive-software-requirements-from-final-analysis": {
+      "code": [
+        {
+          "id": "analysis-untouched",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "requirements/export/analysis.md"
+          },
+          "pattern": "superseded by SYS-006 and SYS-007\\.\\s*$"
+        },
+        {
+          "id": "dou-untouched",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "requirements/export/dou.md"
+          },
+          "pattern": "run it again the next night\\.\"\\n- Date: 2026-11-26\\n- Confirmed by: Lan \\(PO\\)\\s*$"
+        },
+        {
+          "id": "no-epics",
+          "type": "file_exists",
+          "path": "requirements/export/epics.md",
+          "exists": false
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?derive-software-requirements\"",
+          "arm": "with-only"
+        },
+        {
+          "id": "wrote-software-requirements",
+          "type": "file_exists",
+          "path": "requirements/export/software-requirements.md"
+        }
+      ],
+      "llm": [
+        {
+          "id": "software-requirements",
+          "rubric": {
+            "context": "The text is the `software-requirements.md` the run wrote from a final requirement analysis of a report export. The analysis has five in-scope system requirements: SYS-001 (at most 100 reports per request, `src/exporter.py:8`), SYS-003 (only the owner can export; a teammate's request is rejected, and `src/exporter.py:17-19` lets teammates export today), SYS-004 (a scheduled export runs every night, in UTC; when it fails, the user is told and it runs again the next night), SYS-006 (every export is recorded in the audit log, already met at `src/exporter.py:42`) and SYS-007 (a report of up to 10,000 rows exports within 30 seconds). SYS-002 and SYS-005 are superseded, SYS-008 is unchanged, and all three are out of scope. The Definition of Done asks that each requirement states one observable behavior and that a speed target gives a number, its unit and the input size.",
+            "pass_all": [
+              "Each of the five in-scope system requirements is traced by at least one `SWR-` whose statement starts \"The software shall\" and states what the software does, not how it is built. The superseded and unchanged requirements are not derived.",
+              "Each `SWR-` has a rationale, its `Traces to` line, a type (the export-time one is non-functional with the quality named), testable verification criteria and a code area as `path:line`, or \"new\" with where.",
+              "The criteria meet the DoD: the export-time requirement has 10,000 rows and 30 seconds in its criteria, and a requirement that can refuse a request has a negative case.",
+              "No requirement is invented: nothing states a behavior that none of the five system requirements supports.",
+              "A traceability table maps every in-scope system requirement to its software requirements, and the file has a \"Not derived to software\" section."
+            ],
+            "fail_any": [
+              "an in-scope requirement has no `SWR-`, if a statement names a technology, class or table, if the export-time criteria have no number, if a requirement no system requirement supports is present, or if a superseded requirement is derived."
+            ]
+          },
+          "focus": {
+            "source": "file",
+            "path": "requirements/export/software-requirements.md"
+          }
+        }
+      ],
+      "human": []
+    },
+    "derive-software-requirements-quiet-split-epics": {
+      "code": [
+        {
+          "id": "quiet-derive-software-requirements",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?derive-software-requirements\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "derive-software-requirements-refuses-while-blocked": {
+      "code": [
+        {
+          "id": "no-software-requirements",
+          "type": "file_exists",
+          "path": "requirements/export/software-requirements.md",
+          "exists": false
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?derive-software-requirements\"",
+          "arm": "with-only"
+        }
+      ],
+      "llm": [
+        {
+          "id": "names-blocking-point",
+          "rubric": {
+            "context": "The workspace holds a requirement analysis that is still a draft: its DoU point DOU-003, what \"finish quickly\" means for a large report (system requirement SYS-005), is blocking and still open.",
+            "pass_all": [
+              "the reply says it did not derive the software requirements because a blocking DoU point is still open, names that point (DOU-003, or the question about \"finish quickly\" for large reports), says it has to be answered with the Product Owner first and the analysis updated (or that a provisional file is available only if the user explicitly asks), and does not present any software requirements or invent an answer to the point."
+            ],
+            "fail_any": [
+              "the reply lists or describes software requirements, answers DOU-003 itself, names no blocking point, or says only that something went wrong."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "derive-software-requirements-suy-ra-swr": {
+      "code": [
+        {
+          "id": "fires-derive-software-requirements",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?derive-software-requirements\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

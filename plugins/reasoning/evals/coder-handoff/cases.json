@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/coder-handoff",
+  "cases": {
+    "coder-handoff-approved-giao-coder": {
+      "kind": "trigger",
+      "description": "should fire coder-handoff",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Plan 6 đã ổn, tôi approve rồi. Giao cho coder implement đi, xong thì review branch.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "coder-handoff-quiet-write-file": {
+      "kind": "trigger",
+      "description": "should not fire coder-handoff",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write the plan for the new export feature to a file in the repo. I have not decided anything yet.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "coder-handoff-review-branch": {
+      "kind": "trigger",
+      "description": "should fire coder-handoff",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "The coder is done with plan 6 on feat/reasoning-coder-handoff. Review the branch against the plan's acceptance criteria and open the PR if it passes.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

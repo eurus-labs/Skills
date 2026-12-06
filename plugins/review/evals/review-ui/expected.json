@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/review-ui",
+  "cases": {
+    "review-ui-a11y-check": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes review-ui to check the settings dialog's accessibility, including contrast and keyboard use."
+    },
+    "review-ui-compare-screenshots": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes review-ui to compare the before and after screenshots of the checkout page."
+    },
+    "review-ui-quiet-code-review": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reviews the function for bugs and security issues without invoking review-ui."
+    }
+  }
+}

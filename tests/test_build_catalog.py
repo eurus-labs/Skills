@@ -20,8 +20,15 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import build_catalog as bc  # noqa: E402
 
-FIRES = "---\ntype: tool_used\ntool: Skill\ninput_match: '\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?%s\"'\n---\n"
-QUIET = FIRES[:-4] + "min: 0\nmax: 0\n---\n"
+MATCH = '"skill"\\s*:\\s*"(?:[\\w-]+:)?%s"'
+
+
+def fires(skill, gid="fires"):
+    return {"id": gid, "type": "tool_used", "tool": "Skill", "input_match": MATCH % skill}
+
+
+def quiet(skill, gid="quiet"):
+    return {"id": gid, "type": "tool_used", "tool": "Skill", "input_match": MATCH % skill, "min": 0, "max": 0}
 
 
 def put(path, text):
@@ -52,11 +59,17 @@ def make_repo(root):
         for skill in skills:
             put(os.path.join(base, "skills", skill, "SKILL.md"),
                 "---\nname: %s\ndescription: Does %s.\n---\n" % (skill, skill))
-    alpha = os.path.join(root, "plugins", "alpha", "evals")
-    for kind, name, skill, quiet in (("trigger", "one-fires", "one", False), ("trigger", "one-quiet", "one", True),
-                                     ("behavior", "two-works", "two", False)):
-        put(os.path.join(alpha, kind, name, "prompt.md"), "---\ndescription: %s case\n---\n\nDo it.\n" % name)
-        put(os.path.join(alpha, kind, name, "graders", "g.md"), (QUIET if quiet else FIRES) % skill)
+    for owner, cases in (("one", (("one-fires", "trigger", False), ("one-quiet", "trigger", True))),
+                         ("two", (("two-works", "behavior", False),))):
+        folder = os.path.join(root, "plugins", "alpha", "evals", owner)
+        docs = {"cases": {}, "graders": {}, "expected": {}}
+        for name, kind, is_quiet in cases:
+            docs["cases"][name] = {"kind": kind, "description": "%s case" % name, "tags": [kind], "max_turns": 6,
+                                   "allowed_tools": ["Read", "Skill"], "prompt": "Do it.", "situation": {"type": "none"}}
+            docs["graders"][name] = {"code": [quiet(owner) if is_quiet else fires(owner)], "llm": [], "human": []}
+            docs["expected"][name] = {"risk": "standard", "related_skill_ids": [], "expected": "Does it."}
+        for f, body in docs.items():
+            put_json(os.path.join(folder, f + ".json"), {"schema_version": 1, "skill_id": "alpha/" + owner, "cases": body})
     return root
 
 
@@ -111,8 +124,11 @@ class Shape(Fixture):
         self.assertEqual(kinds, {"one-fires": "fires", "one-quiet": "quiet", "two-works": "behavior"})
 
     def test_a_case_that_fires_one_skill_and_forbids_another_is_fires(self):
-        put(os.path.join(self.root, "plugins", "alpha", "evals", "trigger", "one-fires", "graders", "h.md"),
-            QUIET % "two")
+        path = os.path.join(self.root, "plugins", "alpha", "evals", "one", "graders.json")
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["cases"]["one-fires"]["code"].append(quiet("two", "quiet-two"))
+        put_json(path, doc)
         kinds = {c["name"]: c["kind"] for c in self.plugin("alpha")["cases"]}
         self.assertEqual(kinds["one-fires"], "fires")
 

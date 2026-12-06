@@ -36,7 +36,7 @@ SKILL_IN_MATCH = re.compile(r"\(\?:\[\\w-\]\+:\)\?([a-z0-9-]+)")
 
 
 def frontmatter(text):
-    """The YAML frontmatter of a case or grader file as {key: raw value}, one line per key."""
+    """The YAML frontmatter of a SKILL.md as {key: raw value}, one line per key."""
     if not text.startswith("---"):
         return {}, text
     end = text.find("\n---", 3)
@@ -104,25 +104,23 @@ def skills_of(plugin_dir, manifest):
     return found
 
 
-def grader(path):
-    fields, body = frontmatter(read(path))
-    g = {"name": os.path.basename(path)[:-3], "type": fields.get("type", "?"), "rubric": body}
-    if g["type"] == "tool_used":
-        g["tool"] = fields.get("tool", "")
-        g["match"] = unquote(fields.get("input_match", ""))
-        match = SKILL_IN_MATCH.search(g["match"])
-        g["skill"] = match.group(1) if match and g["tool"] == "Skill" else None
-        g["min"] = int(fields["min"]) if fields.get("min", "").isdigit() else 1
-        g["max"] = int(fields["max"]) if fields.get("max", "").isdigit() else None
-    return g
+def rubric_text(rubric):
+    """A rubric as one text: its context, then `PASS if all of these hold:` and `FAIL if any of these holds:` with a
+    `- ` bullet per condition. A rubric in the old two-text shape (`correct`, `incorrect`) is those two texts."""
+    if "pass_all" not in rubric:
+        return "%s\n%s" % (rubric.get("correct", ""), rubric.get("incorrect", ""))
+    parts = [rubric["context"]] if rubric.get("context") else []
+    parts.append("PASS if all of these hold:\n" + "\n".join("- " + item for item in rubric["pass_all"]))
+    if rubric.get("fail_any"):
+        parts.append("FAIL if any of these holds:\n" + "\n".join("- " + item for item in rubric["fail_any"]))
+    return "\n".join(parts)
 
 
 def json_grader(grader):
-    """A JSON grader in the dict shape `grader()` builds from a native file. A human grader has no native twin:
-    its rubric is its question."""
+    """A JSON grader in the dict shape the board shows. A human grader's rubric is its question."""
     kind = grader["kind"]
     g = {"name": grader["id"], "type": grader.get("type", kind),
-         "rubric": "%s\n%s" % (grader["rubric"]["correct"], grader["rubric"]["incorrect"]) if kind == "llm" else
+         "rubric": rubric_text(grader["rubric"]) if kind == "llm" else
          grader["question"] if kind == "human" else ""}
     if g["type"] == "tool_used":
         g["tool"] = grader["tool"]
@@ -135,7 +133,7 @@ def json_grader(grader):
 
 
 def json_cases(plugin_dir, names):
-    """The cases of a migrated plugin, in the order and shape the native files gave them: by kind, then name."""
+    """The cases of a plugin from its JSON, ordered by kind, then name."""
     cases = []
     for entry in sorted(definitions.load_plugin_evals(plugin_dir), key=lambda e: (e["cases"]["kind"], e["name"])):
         case = entry["cases"]
@@ -160,27 +158,7 @@ def catalog(repo=REPO):
         manifest = json.loads(read(os.path.join(plugin_dir, ".github", "plugin", "plugin.json")))
         skills = skills_of(plugin_dir, manifest)
         names = [s[0] for s in skills]
-        cases = []
-        if definitions.is_migrated(plugin_dir):
-            # A migrated plugin's cases are its JSON; it has no native case folders (check_eval_definitions).
-            cases = json_cases(plugin_dir, names)
-        for prompt in ([] if cases else sorted(glob.glob(os.path.join(plugin_dir, "evals", "*", "*", "prompt.md")))):
-            case_dir = os.path.dirname(prompt)
-            fields, body = frontmatter(read(prompt))
-            graders = [grader(p) for p in sorted(glob.glob(os.path.join(case_dir, "graders", "*.md")))]
-            fires = sorted({g["skill"] for g in graders if g.get("skill") and g["min"] >= 1})
-            quiet = sorted({g["skill"] for g in graders if g.get("skill") and g["max"] == 0})
-            cases.append({
-                "name": os.path.basename(case_dir),
-                "kind": os.path.basename(os.path.dirname(case_dir)),
-                "description": unquote(fields.get("description", "")),
-                "prompt": body,
-                "graders": graders,
-                "fires": fires,
-                # A case that names no skill at all is about the plugin's whole surface.
-                "quiet": quiet,
-                "skills": sorted(set(fires) | {s for s in quiet if s in names}) or names,
-            })
+        cases = json_cases(plugin_dir, names) if definitions.is_migrated(plugin_dir) else []
         plugins.append({"name": plugin, "version": manifest.get("version"),
                         "description": manifest.get("description", ""), "skills": skills, "cases": cases})
     return plugins
@@ -208,7 +186,8 @@ def run_problems(doc, arms):
     """(errors, pending) of one case's runs.
 
     `errors` is the distinct run errors, plus a grader that errored and a grader a person answered `unknown`.
-    `claude plugin eval` and copilot_eval.py results count the with arm only. A tools/run_eval.py result
+    Results written by the removed runners (`claude plugin eval`, no `host`; the Copilot script, `"host": "copilot"`)
+    count the with arm only. A tools/run_eval.py result
     (`"runner": "run_eval"`) counts both arms, because a without arm that loaded the plugin makes the delta lie.
     `pending` is the number of graders still waiting for a person, in both arms."""
     both = [r for arm in ("with", "without") for r in (arms.get(arm) or []) if isinstance(r, dict)]
@@ -258,7 +237,7 @@ def load_results(entries):
                 # An archived run has its aggregate-result.json and report.html only; transcripts are not kept.
                 "archived": bool(ARCHIVE_DIR.search(os.path.abspath(path))),
                 "time": stamp_time(stamp, path),
-                # claude plugin eval writes no host; tools/copilot_eval.py writes "copilot".
+                # claude plugin eval wrote no host; the removed Copilot script wrote "copilot".
                 "host": doc.get("host") or "claude",
                 "model": doc.get("model"),
                 "score": agg.get("score"),
@@ -445,6 +424,9 @@ th{color:var(--muted);font-weight:500} td.num{font-family:var(--mono);font-varia
 @media (max-width:1060px){.reviewgrid{grid-template-columns:minmax(0,1fr)}}
 .reviewgrid .casepanel p{max-width:none}
 .evid{font-family:var(--mono);font-size:.78rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+td.gwhat{white-space:pre-line}
+ul.rubric{margin:6px 0 10px;padding-left:20px;font-size:.88rem}
+ul.rubric li{margin:3px 0}
 details.ev>summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:3px 0}
 .reviewform{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
 .reviewform label.field{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted)}
@@ -708,6 +690,7 @@ const T = {
   reviewTitle:"Review", reviewLede:"Graders that need a person: the judge was unsure, the case is high risk, or the host's tool events are not verified. Read the evidence, then give your verdict and your name. The run's score stays untrusted until every grader of it is decided.",
   reviewEmpty:"Nothing waits for review.", reviewPick:"Pick a grader to see its evidence.", loading:"Loading…",
   armRun:"{arm} arm, run {n}", question:"Question", rubricCorrect:"Correct when", rubricIncorrect:"Incorrect when",
+  rubricContext:"Context", rubricPass:"Correct when ALL of these hold", rubricFail:"Incorrect when ANY of these holds",
   expectedLabel:"What a correct run does", judgeLabel:"The judge said", noJudge:"The judge gave no verdict.", noneLabel:"none",
   promptLabel:"Prompt sent to the agent", replyLabel:"The agent's final reply", callsLabel:"Tool calls", diffLabel:"Changed files (diff)", focusLabel:"File under judgement",
   hintsLabel:"Hints from the transcript (not a verdict)", transcriptLabel:"Transcript",
@@ -757,6 +740,7 @@ const T = {
   reviewTitle:"Duyệt", reviewLede:"Các grader cần một người quyết định: judge không chắc, case rủi ro cao, hoặc sự kiện công cụ của host chưa được xác minh. Đọc bằng chứng, rồi cho kết luận và tên của bạn. Điểm của lượt chạy chưa được tin cho đến khi mọi grader của nó có kết luận.",
   reviewEmpty:"Không có gì chờ duyệt.", reviewPick:"Chọn một grader để xem bằng chứng.", loading:"Đang tải…",
   armRun:"lượt {arm}, lần {n}", question:"Câu hỏi", rubricCorrect:"Đúng khi", rubricIncorrect:"Sai khi",
+  rubricContext:"Ngữ cảnh", rubricPass:"Đúng khi TẤT CẢ điều sau đúng", rubricFail:"Sai khi BẤT KỲ điều sau đúng",
   expectedLabel:"Một lượt chạy đúng sẽ làm gì", judgeLabel:"Judge đã nói", noJudge:"Judge không đưa ra kết luận.", noneLabel:"không có",
   promptLabel:"Câu hỏi gửi agent", replyLabel:"Câu trả lời cuối của agent", callsLabel:"Lệnh gọi công cụ", diffLabel:"File đã đổi (diff)", focusLabel:"File đang được chấm",
   hintsLabel:"Gợi ý từ transcript (không phải kết luận)", transcriptLabel:"Transcript",
@@ -969,7 +953,7 @@ function graderLine(g){
     if (g.tool === "Skill" && g.max !== 0) what += ` — ${t("indicator")}`;
   }
   const tag = GTAG[g.type] || g.type;
-  return `<tr><td class="mono">${esc(g.name)}</td><td><span class="gtag ${esc(tag)}">${esc(tag)}</span></td><td>${esc(what)}</td></tr>`;
+  return `<tr><td class="mono">${esc(g.name)}</td><td><span class="gtag ${esc(tag)}">${esc(tag)}</span></td><td class="gwhat">${esc(what)}</td></tr>`;
 }
 function historyTable(key){
   const h = DATA.results[key] || [];
@@ -1240,6 +1224,13 @@ function reviewTab(){
   const n = Array.isArray(REVIEWS) ? REVIEWS.length : 0;
   $("tab-review").textContent = t("tabReview") + (n ? ` (${n})` : "");
 }
+function rubricBlocks(rubric, block){
+  if (!rubric) return "";
+  const list = items => `<ul class="rubric">${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`;
+  if (!Array.isArray(rubric.pass_all)) return block(t("rubricCorrect"), `<p>${esc(rubric.correct)}</p>`) + block(t("rubricIncorrect"), `<p>${esc(rubric.incorrect)}</p>`);
+  return (rubric.context ? block(t("rubricContext"), `<p>${esc(rubric.context)}</p>`) : "") + block(t("rubricPass"), list(rubric.pass_all)) +
+    (rubric.fail_any && rubric.fail_any.length ? block(t("rubricFail"), list(rubric.fail_any)) : "");
+}
 function reviewPanel(r){
   const f = state.reviewForm;
   const block = (label, body) => `<div><span class="eyebrow">${label}</span>${body}</div>`;
@@ -1250,7 +1241,7 @@ function reviewPanel(r){
   const link = r.transcript ? `<a class="chip" target="_blank" rel="noopener" href="/transcript?token=${encodeURIComponent(SERVER.token)}&file=${encodeURIComponent(r.transcript)}">${esc(r.transcript.split("/").pop())}</a>` : "";
   return `<div class="hd"><div><span class="eyebrow">${esc(r.plugin)} · ${esc(hostName(r.host))} · ${esc(fill(t("armRun"), {arm: r.arm, n: r.run}))}</span><h3 class="mono">${esc(r.case)} · ${esc(r.grader)}</h3></div></div>
     ${r.question ? block(t("question"), `<p><b>${esc(r.question)}</b></p>`) : ""}
-    ${r.rubric ? block(t("rubricCorrect"), `<p>${esc(r.rubric.correct)}</p>`) + block(t("rubricIncorrect"), `<p>${esc(r.rubric.incorrect)}</p>`) : ""}
+    ${rubricBlocks(r.rubric, block)}
     ${block(t("expectedLabel"), `<p>${esc(r.expected)}</p>`)}
     ${block(t("judgeLabel"), judge)}
     ${r.hints && r.hints.length ? block(t("hintsLabel"), `<div class="evid">${esc(r.hints.join("\n"))}</div>`) : ""}

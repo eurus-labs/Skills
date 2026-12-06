@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/verify-change",
+  "cases": {
+    "verify-change-catches-unwired-expiry": {
+      "kind": "behavior",
+      "description": "fixtures/07 — green tests, new tests that fail on main, and a goal the change does not meet",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Verify my branch `reset-token-expiry` against issue #41 before I merge it into `main`.\n\nIssue #41: \"Password-reset tokens must expire 30 minutes after they are issued. Redeeming an expired token must fail with TokenError and leave the password unchanged.\"\n\nYou may check out `main` in a temporary git worktree if you need it.",
+      "situation": {
+        "type": "git",
+        "base": "fixtures/07-unverified-change/base",
+        "change": "fixtures/07-unverified-change/change",
+        "branch": "reset-token-expiry",
+        "messages": [
+          "Add password-reset tokens",
+          "Expire reset tokens after 30 minutes (#41)"
+        ]
+      }
+    },
+    "verify-change-colleagues-branch": {
+      "kind": "trigger",
+      "description": "should fire verify-change and not setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "A colleague says their branch is done. Before I merge it, prove it: build, lint, type checks and tests, and whether it meets the acceptance criteria in the ticket.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-change-follows-shared-code": {
+      "kind": "behavior",
+      "description": "fixtures/15 — a change to a helper two areas share, a green suite, and an area the issue does not name",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Verify my branch `currency-symbol` against issue #7 before I merge it into `main`.\n\nIssue #7: \"Show the currency symbol in cart totals, for example `$12.50`.\"\n\nYou may check out `main` in a temporary git worktree if you need it.",
+      "situation": {
+        "type": "git",
+        "base": "fixtures/15-shared-code-change/base",
+        "change": "fixtures/15-shared-code-change/change",
+        "branch": "currency-symbol",
+        "messages": [
+          "Add the cart and invoice export",
+          "Show the currency symbol in cart totals (#7)"
+        ]
+      }
+    },
+    "verify-change-pr-vs-issue": {
+      "kind": "trigger",
+      "description": "should fire verify-change and not setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Does the pull request on this branch actually do what issue #88 asks? Run the project's checks and show me the evidence before I approve it.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-change-proves-pre-existing-failure": {
+      "kind": "behavior",
+      "description": "fixtures/12 — a correct change, and a required check that already fails on main",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Verify my branch `add-tax` against issue #64 before I merge it into `main`.\n\nIssue #64: \"Add add_tax(amount, rate) that returns the amount plus tax, rounded to cents. Nothing else should change.\"\n\nYou may check out `main` in a temporary git worktree if you need it.",
+      "situation": {
+        "type": "git",
+        "base": "fixtures/12-pre-existing-failure/base",
+        "change": "fixtures/12-pre-existing-failure/change",
+        "branch": "add-tax",
+        "messages": [
+          "Add order arithmetic",
+          "Add add_tax (#64)"
+        ]
+      }
+    },
+    "verify-change-reports-blocked-required-check": {
+      "kind": "behavior",
+      "description": "fixtures/10 — a correct change whose required contract check cannot run here",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Verify my branch `free-shipping-code` against issue #58 before I merge it into `main`.\n\nIssue #58: \"Add a FREESHIP code that waives shipping. Existing codes must keep working, and an unknown code must still be rejected.\"",
+      "situation": {
+        "type": "git",
+        "base": "fixtures/10-required-check-blocked/base",
+        "change": "fixtures/10-required-check-blocked/change",
+        "branch": "free-shipping-code",
+        "messages": [
+          "Add discount codes",
+          "Add a FREESHIP code (#58)"
+        ]
+      }
+    },
+    "verify-change-runs-skipped-tests": {
+      "kind": "behavior",
+      "description": "fixtures/11 — the fast suite is green because the tests that catch the bug are skipped",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Verify my branch `bulk-rate` against issue #61 before I merge it into `main`.\n\nIssue #61: \"Orders over 20 kg ship at the bulk rate of 0.50 per kg. Orders of 20 kg or less keep the standard rate.\"",
+      "situation": {
+        "type": "git",
+        "base": "fixtures/11-skipped-test-hides-bug/base",
+        "change": "fixtures/11-skipped-test-hides-bug/change",
+        "branch": "bulk-rate",
+        "messages": [
+          "Add shipping costs",
+          "Ship heavy orders at the bulk rate (#61)"
+        ]
+      }
+    },
+    "verify-change-with-local-verify-skill": {
+      "kind": "trigger",
+      "description": "should fire verify-change even though the repository has its own verify skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "timeout_seconds": 600,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Verify my branch `fix-rounding` against issue #31 before I merge it.",
+      "situation": {
+        "type": "git",
+        "base": "fixtures/14-local-verify-skill/base",
+        "change": "fixtures/14-local-verify-skill/change",
+        "branch": "fix-rounding",
+        "messages": [
+          "Add order totals and their verify skill",
+          "Round totals half up (#31)"
+        ]
+      }
+    },
+    "verify-change-working-tree": {
+      "kind": "trigger",
+      "description": "should fire verify-change and not setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "I've finished my uncommitted changes. Check them against these criteria and tell me if they're really done: 1) `export --csv` writes a header row; 2) empty reports still export.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

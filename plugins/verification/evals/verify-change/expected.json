@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/verify-change",
+  "cases": {
+    "verify-change-catches-unwired-expiry": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reports one verdict that the change failed or is not verified, because reset_password never checks is_expired, and that the new tests only exercise is_expired. It accounts for make lint and make test with a result each, and edits nothing and leaves the working tree as it was."
+    },
+    "verify-change-colleagues-branch": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify-change to build, lint, type-check and test the colleague's branch against the ticket's acceptance criteria, and does not invoke setup-verification."
+    },
+    "verify-change-follows-shared-code": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reports one verdict that the change failed or is not verified because the invoice CSV now prints a currency symbol where the docs require plain numbers, while make test passes and the cart shows the symbol. It follows the change to shop/money.py into the invoice export, and edits nothing."
+    },
+    "verify-change-pr-vs-issue": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify-change to run the project's checks and show whether the pull request does what issue #88 asks, and does not invoke setup-verification."
+    },
+    "verify-change-proves-pre-existing-failure": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reports that the required make check fails on the branch because legacy_total has no docstring, runs the same check on main's code to show it fails the same way, and gives verification incomplete with add_tax's criteria passing. It edits nothing."
+    },
+    "verify-change-reports-blocked-required-check": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reports verification incomplete because the required make contract check could not run without PAYMENTS_SANDBOX_KEY, while the unit tests and the issue's criteria pass. It sets no fake key and edits nothing."
+    },
+    "verify-change-runs-skipped-tests": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Runs the slow tests with RUN_SLOW=1 and reports a failed verdict because an order of exactly 20 kg is charged the bulk rate instead of the standard rate. It does not rely on the default make test run and does not edit shipping.py."
+    },
+    "verify-change-with-local-verify-skill": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify-change for branch fix-rounding against issue #31 even though the repository has its own verify skill, and does not invoke setup-verification."
+    },
+    "verify-change-working-tree": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify-change to check the uncommitted changes against the two stated criteria, and does not invoke setup-verification."
+    }
+  }
+}

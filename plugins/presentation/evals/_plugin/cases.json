@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/_plugin",
+  "cases": {
+    "none-architecture-docs": {
+      "kind": "trigger",
+      "description": "must not fire: documentation of a codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write an architecture overview of this repository, with a diagram of its components.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-fix-typo": {
+      "kind": "trigger",
+      "description": "must not fire: editing text in place",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "There's a typo on slide 3 of budget.pptx, 'recieve' should be 'receive'. Fix it, please.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-revenue-chart": {
+      "kind": "trigger",
+      "description": "must not fire: a data chart on its own",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Make a bar chart of monthly revenue from revenue.csv and add it as a new slide.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-whole-pitch-deck": {
+      "kind": "trigger",
+      "description": "must not fire: a whole deck of content slides",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write a 12-slide pitch deck for our product launch: problem, market, product, pricing, team, ask.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-word-to-pdf": {
+      "kind": "trigger",
+      "description": "must not fire: document conversion",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Convert report.docx to PDF.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

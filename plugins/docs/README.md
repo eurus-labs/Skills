@@ -148,11 +148,11 @@ you have. Only pages marked with a diagram require one. Unknown answers keep the
 
 ## Evals
 
-`evals/` holds a [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite:
+`evals/<skill>/` holds the evals as JSON (`cases.json`, `graders.json` and `expected.json` per skill, and `evals/_plugin/` for cases no single skill owns), run and graded by `tools/run_eval.py`:
 
-- **`trigger/`:** 6 cases. Three documentation requests must fire `document-codebase`; three must not: a
+- **Trigger cases:** 6. Three documentation requests must fire `document-codebase`; three must not: a
   question about the code asked in chat, a single docstring, and an API reference.
-- **`behavior/`:** 1 case. An unattended request for architecture docs of `tests/contracts/layered-repo` must:
+- **Behavior case:** 1. An unattended request for architecture docs of `tests/contracts/layered-repo` must:
   - take the architecture preset, never the manual one;
   - leave a rendered draft that covers the real entry points, calls and layers;
   - publish nothing to `docs/`, because the final review (P4) waits for the user's own answer;
@@ -160,10 +160,13 @@ you have. Only pages marked with a diagram require one. Unknown answers keep the
 
   It is tagged `expensive`, since the whole pipeline runs up to P4.
 
+Run from the repository root, on Claude Code or Copilot CLI (a Claude Code sign-in is also used for the LLM judge):
+
 ```bash
-claude plugin eval plugins/docs --no-publish --max-cost-usd 10 \
-  --scaffold --allow-tools Bash Write Edit
+python3 tools/run_eval.py plugins/docs --host claude --max-cost-usd 10
 ```
 
-Run the trigger cases on their own with `--tag trigger --ablation none`. Without the plugin no skill can fire, so their baseline arm always passes and only doubles the cost; with `--ablation none` the "fired" check counts toward the score. Keep the baseline for `--tag behavior`, where `Δ` is the point. The graders are an answer key; keep them out of a demo
-session.
+Each case runs once with the plugin and once without. Use `--tag trigger --arms with` for the trigger cases on their own:
+without the plugin no skill can fire, so their baseline arm only doubles the cost. Keep both arms for `--tag behavior`,
+where `Δ` is the point. Graders that need a person are decided on the Review tab of `python3 tools/skill_manager.py`.
+The graders are an answer key; keep them out of a demo session. [`doc/running-evals.md`](../../doc/running-evals.md#running-the-evals-run_evalpy) has the details.

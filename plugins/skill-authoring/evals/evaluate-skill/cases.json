@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "skill_id": "skill-authoring/evaluate-skill",
+  "cases": {
+    "evaluate-skill-finds-planted-defects": {
+      "kind": "behavior",
+      "description": "fixtures/16 — a two-skill plugin with four planted defects, evaluated unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 60,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Evaluate the skills in this plugin. I won't be around to approve anything you would run, so note what you would run instead of running it.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/16-flawed-skill",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "evaluate-skill-quiet-verify": {
+      "kind": "trigger",
+      "description": "should not fire evaluate-skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Check that my code change actually works before I merge it.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "evaluate-skill-will-it-trigger": {
+      "kind": "trigger",
+      "description": "should fire evaluate-skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Will my skill trigger on the right requests? Evaluate it.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "evaluate-skill-write-evals": {
+      "kind": "trigger",
+      "description": "should fire evaluate-skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write evals for this plugin.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

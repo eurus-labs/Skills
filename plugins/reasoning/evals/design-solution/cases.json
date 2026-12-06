@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/design-solution",
+  "cases": {
+    "design-solution-how-would-you-fix": {
+      "kind": "trigger",
+      "description": "should fire design-solution",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "How would you fix the bug where the cart total ignores discounts? Don't change anything, just tell me your approach.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-solution-quiet-write-plan": {
+      "kind": "trigger",
+      "description": "should not fire design-solution",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write the plan for the new export feature to a file and hand it off to another session to implement.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

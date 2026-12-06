@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/write-plan",
+  "cases": {
+    "write-plan-hand-off": {
+      "code": [
+        {
+          "id": "fires-write-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-plan\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "write-plan-quiet-chat-advice": {
+      "code": [
+        {
+          "id": "quiet-write-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-plan\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "write-plan-save-to-file": {
+      "code": [
+        {
+          "id": "fires-write-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-plan\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

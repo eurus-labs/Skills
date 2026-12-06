@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/setup-verification",
+  "cases": {
+    "setup-verification-feature-map": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify-change"
+      ],
+      "expected": "Invokes setup-verification to build a feature map and regression checklist of the app, and does not invoke verify-change."
+    },
+    "setup-verification-onboard-repo": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify-change"
+      ],
+      "expected": "Invokes setup-verification to set the repository up so agents know which checks to run on a change, and does not invoke verify-change."
+    },
+    "setup-verification-reports-codified-bug": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes a verification skill and CLI whose checks table covers lint and tests, marks both required, and gives each check a trial-run result, with a check that could not run reported as not run. It records undo as a suspected bug, because the test that asserts the oldest entry is removed is evidence for the bug, and it leaves tally/core.py, the test, AGENTS.md and .gitignore unchanged."
+    },
+    "setup-verification-runs-every-ci-check": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes a verification skill and reports a trial-run result for both CI checks: the unit tests fail on unchanged code, recorded as a baseline, suspected bug or open question, and the README example check passes. It leaves slug.py unchanged."
+    },
+    "setup-verification-stale-skill": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify-change"
+      ],
+      "expected": "Invokes setup-verification to bring the repository's verification skill up to date with the billing module, and does not invoke verify-change."
+    }
+  }
+}

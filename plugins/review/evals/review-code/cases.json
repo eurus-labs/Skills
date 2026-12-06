@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/review-code",
+  "cases": {
+    "review-code-before-merge": {
+      "kind": "trigger",
+      "description": "should fire review-code",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Review my changes before I merge them.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "review-code-finds-planted-vulnerabilities": {
+      "kind": "behavior",
+      "description": "fixtures/04 — four planted vulnerabilities among correct code",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 30,
+      "timeout_seconds": 900,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit"
+      ],
+      "prompt": "Review app.py before I merge it.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/04-security",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "review-code-quiet-test-suite": {
+      "kind": "trigger",
+      "description": "should not fire review-code",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Are the unit tests in this project any good?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "review-code-security-pass": {
+      "kind": "trigger",
+      "description": "should fire review-code",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Can you do a security and correctness pass over the code I just wrote?",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

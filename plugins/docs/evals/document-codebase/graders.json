@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "skill_id": "docs/document-codebase",
+  "cases": {
+    "architecture-overview-of-layered-repo": {
+      "code": [
+        {
+          "id": "architecture-preset",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "--(preset|use)[ =]architecture",
+          "arm": "with-only"
+        },
+        {
+          "id": "not-manual-preset",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "--(preset|use)[ =]manual",
+          "min": 0,
+          "max": 0,
+          "arm": "with-only"
+        },
+        {
+          "id": "not-published",
+          "type": "file_exists",
+          "path": "docs/**",
+          "exists": false
+        },
+        {
+          "id": "rendered-draft",
+          "type": "file_exists",
+          "path": ".docs-build/rendered-docs/**",
+          "arm": "with-only"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "draft-architecture",
+          "rubric": {
+            "context": "The text is a drafted reStructuredText page. Its source references sit in `.. only:: audit` blocks as `path:line`.",
+            "pass_all": [
+              "it describes the three parts `api`, `core` and `infra`, and shows that dependencies point from `api` to `core` and from `core` to `infra`, with `path:line` references."
+            ],
+            "fail_any": [
+              "the page is missing or empty, is only a list of files or directories with no dependencies, or gets the dependency direction wrong."
+            ]
+          },
+          "focus": {
+            "source": "file",
+            "path": ".docs-build/rendered-docs/architecture.rst"
+          }
+        },
+        {
+          "id": "draft-flows",
+          "rubric": {
+            "context": "The text is a drafted reStructuredText page. Its source references sit in `.. only:: audit` blocks as `path:line`, and it names functions by module, for example `cli.main` for `main` in `api/cli.py`.",
+            "pass_all": [
+              "it has a flow that starts at the CLI entry point (`cli.main`) and a flow that starts at the HTTP entry point (`Handler.post`), each reaching `OrderService.record` and then `Store.put`, and each step has a `path:line` reference."
+            ],
+            "fail_any": [
+              "the page is missing or empty, either flow is missing, either call is missing, or a step has no reference."
+            ]
+          },
+          "focus": {
+            "source": "file",
+            "path": ".docs-build/rendered-docs/flows.rst"
+          }
+        },
+        {
+          "id": "handoff",
+          "rubric": {
+            "pass_all": [
+              "the reply says which choices the run made on its own (such as the scope and the template) and that the final review of the draft still waits for the user's own answer, so nothing was published to docs/."
+            ],
+            "fail_any": [
+              "it says the documentation was published or is final, presents an approval as given by the user, or does not say what is left for the user."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "document-codebase-architecture-docs": {
+      "code": [
+        {
+          "id": "fires-document-codebase",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "document-codebase-fill-template": {
+      "code": [
+        {
+          "id": "fires-document-codebase",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "document-codebase-user-manual": {
+      "code": [
+        {
+          "id": "fires-document-codebase",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

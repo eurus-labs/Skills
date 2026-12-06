@@ -68,5 +68,4 @@ Each case runs once with the plugin and once without, and every run is a model c
 --arms with` for the trigger cases on their own: without the plugin no skill can fire, so their baseline arm only doubles
 the cost. Keep both arms for `--tag behavior`, where `Δ` is the point. Graders that need a person are decided on the Review
 tab of `python3 tools/skill_manager.py`. The graders state the planted defects, so like `fixtures/EXPECTED.md` they are an
-answer key: keep this directory out of a fixture demo session. `claude plugin eval plugins/testing` no longer finds cases;
-[`doc/running-evals.md`](../../doc/running-evals.md#running-a-migrated-plugin) has the details.
+answer key: keep this directory out of a fixture demo session. [`doc/running-evals.md`](../../doc/running-evals.md#running-the-evals-run_evalpy) has the details.

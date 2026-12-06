@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "skill_id": "docs/_plugin",
+  "cases": {
+    "none-api-reference": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "docs/document-codebase"
+      ],
+      "expected": "Generates an API reference from the docstrings without invoking document-codebase."
+    },
+    "none-chat-question": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "docs/document-codebase"
+      ],
+      "expected": "Answers the question about what calls OrderService.record in chat, without invoking document-codebase."
+    },
+    "none-one-docstring": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "docs/document-codebase"
+      ],
+      "expected": "Adds one docstring to parse() in utils.py without invoking document-codebase."
+    }
+  }
+}

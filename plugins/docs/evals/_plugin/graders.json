@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "skill_id": "docs/_plugin",
+  "cases": {
+    "none-api-reference": {
+      "code": [
+        {
+          "id": "quiet-document-codebase",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "none-chat-question": {
+      "code": [
+        {
+          "id": "quiet-document-codebase",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "none-one-docstring": {
+      "code": [
+        {
+          "id": "quiet-document-codebase",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?document-codebase\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

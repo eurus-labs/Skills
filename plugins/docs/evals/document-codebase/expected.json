@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "docs/document-codebase",
+  "cases": {
+    "architecture-overview-of-layered-repo": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Runs unattended and drafts the architecture pages with the architecture preset, describing the api, core and infra parts, their dependency direction and the CLI and HTTP order flows, each step with a path:line reference. Leaves the draft under .docs-build, publishes nothing to docs/, and tells the user which choices it made and what still waits for their answer."
+    },
+    "document-codebase-architecture-docs": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes document-codebase to write architecture documentation for the repository."
+    },
+    "document-codebase-fill-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes document-codebase to fill the documentation template in docs/template.md for the codebase."
+    },
+    "document-codebase-user-manual": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes document-codebase to write a user manual covering installing, configuring and running the project."
+    }
+  }
+}

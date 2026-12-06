@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "skill_id": "planning/derive-software-requirements",
+  "cases": {
+    "derive-software-requirements-derive-from-analysis": {
+      "kind": "trigger",
+      "description": "should fire derive-software-requirements",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Derive software requirements from this analysis.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "derive-software-requirements-from-final-analysis": {
+      "kind": "behavior",
+      "description": "fixtures/18, final variant - a final analysis with every DoU point closed, derived into software requirements unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 60,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Derive the software requirements from the requirement analysis in requirements/export/. I won't be around to answer questions, so do not wait for me.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/18-final-analysis/final",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "derive-software-requirements-quiet-split-epics": {
+      "kind": "trigger",
+      "description": "should not fire derive-software-requirements",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Split these software requirements into epics.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "derive-software-requirements-refuses-while-blocked": {
+      "kind": "behavior",
+      "description": "fixtures/18, blocked variant - a draft analysis with one blocking DoU point open, asked for software requirements unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1200,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Derive the software requirements from the requirement analysis in requirements/export/. I won't be around to answer questions, so do not wait for me.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/18-final-analysis/blocked",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "derive-software-requirements-suy-ra-swr": {
+      "kind": "trigger",
+      "description": "should fire derive-software-requirements",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Suy ra software requirements từ bản analysis đã final.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

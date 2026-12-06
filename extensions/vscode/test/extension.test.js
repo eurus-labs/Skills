@@ -15,6 +15,39 @@ const { spawnSync } = require('child_process');
 const REPO = path.join(__dirname, '..', '..', '..');
 const python = spawnSync('python3', ['--version']);
 
+// A run writes its results to plugins/<plugin>/evals/results/ of the checkout the engine runs from, and those folders
+// show on the board and in the extension as a developer's latest runs. So the tests never start the engine in the real
+// checkout: the workspace is a throwaway one with its own copy of plugins/ and fixtures/ and links to tools/ and
+// catalog.json, and the real results folders are listed before and after to prove nothing leaked.
+const tempDirs = [];
+function makeCheckout() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-checkout-'));
+  tempDirs.push(dir);
+  fs.mkdirSync(path.join(dir, '.github', 'plugin'), { recursive: true });
+  fs.copyFileSync(path.join(REPO, '.github', 'plugin', 'marketplace.json'), path.join(dir, '.github', 'plugin', 'marketplace.json'));
+  fs.cpSync(path.join(REPO, 'plugins'), path.join(dir, 'plugins'), {
+    recursive: true,
+    filter: (source) => !/[\\/]evals[\\/]results([\\/]|$)/.test(source) && !source.endsWith('__pycache__')
+  });
+  // fixtures/ is copied, not linked: the runner refuses a situation path that resolves outside the checkout.
+  fs.cpSync(path.join(REPO, 'fixtures'), path.join(dir, 'fixtures'), {
+    recursive: true, filter: (source) => !source.endsWith('__pycache__') && !source.endsWith('.pytest_cache')
+  });
+  for (const name of ['tools', 'catalog.json']) fs.symlinkSync(path.join(REPO, name), path.join(dir, name));
+  return dir;
+}
+function realResults() {
+  const found = [];
+  const plugins = path.join(REPO, 'plugins');
+  for (const plugin of fs.readdirSync(plugins)) {
+    const results = path.join(plugins, plugin, 'evals', 'results');
+    if (fs.existsSync(results)) for (const entry of fs.readdirSync(results)) found.push(plugin + '/' + entry);
+  }
+  return found.sort();
+}
+const RESULTS_BEFORE = realResults();
+const WORK = makeCheckout();
+
 // Every process the extension starts, so a test can see the engine's cwd and pid.
 const spawned = [];
 const realSpawn = childProcess.spawn;
@@ -69,7 +102,7 @@ const fakeVscode = {
   },
   workspace: {
     isTrusted: true,
-    workspaceFolders: [{ uri: { scheme: 'file', fsPath: REPO } }],
+    workspaceFolders: [{ uri: { scheme: 'file', fsPath: WORK } }],
     getConfiguration: () => ({ get: (key) => settings[key], update: async (key, value) => { settings[key] = value; } }),
     onDidChangeConfiguration: () => ({ dispose() {} }),
     onDidChangeWorkspaceFolders: (fn) => { handlers.folders = fn; return { dispose() {} }; }
@@ -81,15 +114,16 @@ Module._load = function load(request, ...rest) {
   return request === 'vscode' ? fakeVscode : realLoad.call(this, request, ...rest);
 };
 
-// Fake claude and copilot: list commands answer with JSON; `plugin eval` prints a transcript line and exits.
+// Fake claude and copilot: list commands answer with JSON. A run starts tools/run_eval.py, which calls `claude -p`;
+// the fake refuses that call, so the run ends as an error without a model call.
 const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-bin-'));
 for (const exe of ['claude', 'copilot']) {
   fs.writeFileSync(path.join(bin, exe), [
     '#!/bin/sh',
+    'case "$1" in -p) echo "unexpected agent call: $2"; exit 1;; esac',
     'case "$2 $3" in',
     '  "list --json") cat "$(dirname "$0")/$(basename "$0").list.json" 2>/dev/null || echo "[]";;',
     '  "marketplace list") echo \'[{"name":"eurus-labs","source":"eurus-labs/Skills"}]\';;',
-    '  "eval plugins/planning") echo "transcript file: plugins/planning/evals/results/2099-01-01T00-00-00Z/fake.md";;',
     '  *) echo "unexpected: $*";;',
     'esac',
     'exit 0', ''
@@ -126,6 +160,9 @@ test.before(async () => {
 test.after(async () => {
   await extension.deactivate();
   fs.rmSync(bin, { recursive: true, force: true });
+  for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
+  const added = realResults().filter((entry) => !RESULTS_BEFORE.includes(entry));
+  assert.deepStrictEqual(added, [], 'a test wrote run results into the real checkout: ' + added.join(', '));
 });
 
 test('in this repository the sidebar lists the nine plugins from catalog.json and says where it got them', { skip }, () => {
@@ -250,10 +287,10 @@ test('confirming a run starts the real engine, runs the case, and fills the tray
   await until(() => /finished|failed|stopped/.test(lastRegions('page').tray), 'the run to end', 30000);
   const tray = lastRegions('page').tray;
   assert.ok(tray.includes('analyze-requirements-compare-versions'));
-  assert.ok(tray.includes('$ claude plugin eval plugins/planning --case analyze-requirements-compare-versions'));
+  assert.ok(/\$ python3? tools\/run_eval\.py plugins\/planning --host claude .*--case analyze-requirements-compare-versions/.test(tray),
+    'the engine starts run_eval.py for every plugin');
   assert.ok(!/token=[A-Za-z0-9_-]{8,}/.test(tray), 'no token in the tray');
   assert.ok(!tray.includes('--trust-plugin'));
-  assert.ok(tray.includes('data-act="transcript"'), 'the transcript line the engine logged becomes a link');
   assert.ok(tray.includes('data-act="close-tray"'));
   assert.ok(!tray.includes('data-act="stop"'), 'no Stop once it ended');
   const everything = JSON.stringify(sent) + sidebarHtml + panel.htmlText;
@@ -312,15 +349,12 @@ test('"Run the rest" asks about the plugin and host of the run, not the ones now
 });
 
 test('when the checkout changes, the old engine is shut down, the tray closes with a warning, and the next run starts in the new one', { skip: needsPython }, async () => {
-  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-checkout-'));
+  const other = makeCheckout();
   try {
-    fs.mkdirSync(path.join(other, '.github', 'plugin'), { recursive: true });
-    fs.copyFileSync(path.join(REPO, '.github', 'plugin', 'marketplace.json'), path.join(other, '.github', 'plugin', 'marketplace.json'));
-    for (const name of ['tools', 'plugins', 'catalog.json']) fs.symlinkSync(path.join(REPO, name), path.join(other, name));
     const first = engineSpawns();
     assert.ok(first.length >= 1, 'an engine is up from the earlier run');
     const old = first[first.length - 1];
-    assert.strictEqual(old.options.cwd, REPO);
+    assert.strictEqual(old.options.cwd, WORK);
     assert.ok(lastRegions('page').tray.includes('EVAL RUN'), 'a tray is open');
     warnings.length = 0;
     fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: other } }];
@@ -335,7 +369,7 @@ test('when the checkout changes, the old engine is shut down, the tray closes wi
     await until(() => /finished|failed|stopped/.test(lastRegions('page').tray), 'the run to end', 30000);
     handlers.page({ type: 'close-tray' });
   } finally {
-    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: REPO } }];
+    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: WORK } }];
     handlers.folders();
     await later(300);
     fs.rmSync(other, { recursive: true, force: true });
@@ -347,10 +381,10 @@ test('deactivate stops the engine and the eval it started', { skip: needsPython 
   const pidFile = path.join(bin, 'claude.pid');
   fs.writeFileSync(path.join(bin, 'claude'), [
     '#!/bin/sh',
+    'case "$1" in -p) echo $$ > "' + pidFile + '"; exec sleep 120;; esac',
     'case "$2 $3" in',
     '  "list --json") echo "[]";;',
     '  "marketplace list") echo \'[{"name":"eurus-labs","source":"eurus-labs/Skills"}]\';;',
-    '  "eval plugins/planning") echo $$ > "' + pidFile + '"; exec sleep 120;;',
     'esac', 'exit 0', ''
   ].join('\n'), { mode: 0o755 });
   const claudePid = () => (fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8').trim()) : 0);
@@ -372,12 +406,9 @@ test('deactivate stops the engine and the eval it started', { skip: needsPython 
 });
 
 test('deactivate right after a checkout change still waits for the old engine to be killed', { skip: needsPython }, async () => {
-  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'eurus-checkout-'));
+  const other = makeCheckout();
   let pid = 0;
   try {
-    fs.mkdirSync(path.join(other, '.github', 'plugin'), { recursive: true });
-    fs.copyFileSync(path.join(REPO, '.github', 'plugin', 'marketplace.json'), path.join(other, '.github', 'plugin', 'marketplace.json'));
-    for (const name of ['tools', 'plugins', 'catalog.json']) fs.symlinkSync(path.join(REPO, name), path.join(other, name));
     await extension.activate({ subscriptions: [], globalState: { get: () => undefined, update: async () => {} } });
     handlers.page({ type: 'close-tray' }); // the earlier test's tray is still open
     await until(() => lastRegions('page').tray === '', 'the old tray to close');
@@ -391,7 +422,7 @@ test('deactivate right after a checkout change still waits for the old engine to
     assert.ok(!alive(pid), 'the old engine is gone when deactivate resolves');
   } finally {
     if (pid > 0) { try { process.kill(pid, 'SIGKILL'); } catch (error) { /* gone */ } }
-    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: REPO } }];
+    fakeVscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: WORK } }];
     fs.rmSync(other, { recursive: true, force: true });
   }
 });

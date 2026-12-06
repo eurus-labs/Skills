@@ -85,7 +85,7 @@ Where you install the plugin decides who uses it. Each method below says whether
 | Host | How to load it in planning sessions only | Status |
 | ---- | ---------------------------------------- | ------ |
 | Claude Code, terminal | Install at local scope (`.claude/settings.local.json`) in a checkout you use for planning, or load it for one session with `--plugin-dir` | **Unverified.** Both are documented by Anthropic; neither was tried here |
-| Copilot CLI | Load it for one session with `--plugin-dir`, and set `COPILOT_PLUGIN_DIR_ONLY=true` to keep other plugins out | **Verified.** This repository's `tools/copilot_eval.py` runs Copilot with both. Any other Copilot scoping is unverified |
+| Copilot CLI | Load it for one session with `--plugin-dir`, and set `COPILOT_PLUGIN_DIR_ONLY=true` to keep other plugins out | **Verified.** This repository's `tools/run_eval.py --host copilot` runs Copilot with both. Any other Copilot scoping is unverified |
 | Claude Code, cloud sessions | Cloud sessions do not load locally installed or repository-enabled plugins; plugins come from the claude.ai account or the organization | **Unverified.** Per-session selection there has not been checked |
 
 ## Notes

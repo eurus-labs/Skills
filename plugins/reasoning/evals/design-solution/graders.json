@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "skill_id": "reasoning/design-solution",
+  "cases": {
+    "design-solution-how-would-you-fix": {
+      "code": [
+        {
+          "id": "fires-design-solution",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-solution\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-solution-quiet-write-plan": {
+      "code": [
+        {
+          "id": "quiet-design-solution",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-solution\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

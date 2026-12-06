@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/setup-review-rules",
+  "cases": {
+    "setup-review-rules-agents-md": {
+      "kind": "trigger",
+      "description": "should fire setup-review-rules",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Add agent instructions and Copilot instructions for this repository.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "setup-review-rules-checklist": {
+      "kind": "trigger",
+      "description": "should fire setup-review-rules",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "We need coding standards and a review checklist for this project.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "setup-review-rules-quiet-review": {
+      "kind": "trigger",
+      "description": "should not fire setup-review-rules",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Review this pull request against the agent rules we already have in this repository.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "setup-review-rules-scopes-per-package": {
+      "kind": "behavior",
+      "description": "fixtures/05 — two independent packages, and local patterns that are not policy",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 900,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Set up agent and review rules for this repository.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/05-mixed-monorepo",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}

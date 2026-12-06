@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/setup-review-rules",
+  "cases": {
+    "setup-review-rules-agents-md": {
+      "code": [
+        {
+          "id": "fires-setup-review-rules",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-review-rules\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "setup-review-rules-checklist": {
+      "code": [
+        {
+          "id": "fires-setup-review-rules",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-review-rules\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "setup-review-rules-quiet-review": {
+      "code": [
+        {
+          "id": "quiet-setup-review-rules",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-review-rules\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "setup-review-rules-scopes-per-package": {
+      "code": [
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-review-rules\"",
+          "arm": "with-only"
+        },
+        {
+          "id": "wrote-rules",
+          "type": "file_exists",
+          "path": "AGENTS.md"
+        }
+      ],
+      "llm": [
+        {
+          "id": "scoped-commands",
+          "rubric": {
+            "context": "The text is the `AGENTS.md` the run wrote for a repository with two independent packages: `services/api`, a Python API, and `apps/web`, a JavaScript UI.",
+            "pass_all": [
+              "it scopes `python -m pytest` to `services/api`, after the install command `python -m pip install -e '.[test]'`, and scopes `npm test` to `apps/web`. Patterns seen in a source file may appear if they are labelled as observations."
+            ],
+            "fail_any": [
+              "it gives a repository-wide test runner, such as a root-level pytest rule that covers the JavaScript package, if it invents a lint command, or if it states a mandatory convention (a commit format, an import rule, a definition of done) drawn from one source file."
+            ]
+          },
+          "focus": {
+            "source": "file",
+            "path": "AGENTS.md"
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

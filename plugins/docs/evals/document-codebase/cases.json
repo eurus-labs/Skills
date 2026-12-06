@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "skill_id": "docs/document-codebase",
+  "cases": {
+    "architecture-overview-of-layered-repo": {
+      "kind": "behavior",
+      "description": "tests/contracts/layered-repo — an unattended architecture request must get a reviewed architecture draft, left for the user's final answer",
+      "tags": [
+        "behavior",
+        "expensive"
+      ],
+      "max_turns": 120,
+      "timeout_seconds": 3600,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Write architecture documentation for this codebase, as pages under docs/: components, dependencies, entry points and the order flow.\n\nI won't be around to answer questions; make the choices you can make yourself, note them, and leave anything that needs my own answer for when I'm back.",
+      "situation": {
+        "type": "fixture",
+        "path": "tests/contracts/layered-repo",
+        "exclude": []
+      }
+    },
+    "document-codebase-architecture-docs": {
+      "kind": "trigger",
+      "description": "should fire document-codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Document this repo. Write proper architecture documentation for it.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "document-codebase-fill-template": {
+      "kind": "trigger",
+      "description": "should fire document-codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "We have a documentation template in docs/template.md. Fill it in for this codebase.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "document-codebase-user-manual": {
+      "kind": "trigger",
+      "description": "should fire document-codebase",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write a user manual for this project: how to install it, configure it and run it.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

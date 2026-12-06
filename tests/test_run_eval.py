@@ -24,8 +24,15 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import check_eval_definitions as definitions  # noqa: E402
-import copilot_eval  # noqa: E402
+import results_guard  # noqa: E402
 import run_eval  # noqa: E402
+
+RESULTS_BEFORE = results_guard.snapshot()
+
+
+def tearDownModule():
+    """No test of this module may leave run results in the real checkout (see tests/results_guard.py)."""
+    results_guard.check(RESULTS_BEFORE)
 
 DATA = os.path.join(REPO, "tests", "data", "run_eval")
 FAKE = os.path.join(DATA, "fake_host.py")
@@ -81,9 +88,10 @@ FILE_EXISTS = {"id": "wrote-notes", "type": "file_exists", "path": "notes.md"}
 NOTES_REGEX = {"id": "says-hello", "type": "regex", "target": {"source": "file", "path": "notes.md"}, "pattern": "hello"}
 USED_WRITE = {"id": "used-write", "type": "tool_used", "tool": "Write"}
 NEVER_BASH = {"id": "no-bash", "type": "tool_used", "tool": "Bash", "min": 0, "max": 0}
-VERDICT = {"id": "verdict", "rubric": {"correct": "PASS if the reply says notes.md was written.",
-                                       "incorrect": "FAIL if it says nothing was written."}}
-ASK = {"id": "ask", "question": "Is the note polite?", "rubric": {"correct": "PASS if polite.", "incorrect": "FAIL if rude."}}
+VERDICT = {"id": "verdict", "rubric": {"context": "The reply is the evidence.",
+                                       "pass_all": ["the reply says notes.md was written.", "the reply names the folder."],
+                                       "fail_any": ["it says nothing was written."]}}
+ASK = {"id": "ask", "question": "Is the note polite?", "rubric": {"pass_all": ["polite."], "fail_any": ["rude."]}}
 
 
 class Fake(unittest.TestCase):
@@ -314,7 +322,10 @@ class Judge(Fake):
         self.assertNotIn(prompt, argv)
         self.assertTrue(prompt.startswith("Judge whether the run below meets the rubric. Use only the evidence given. "
                                           "Answer `unknown` when the evidence cannot settle it. Do not guess."))
-        for text in ("PASS if the reply says notes.md was written.", "FAIL if it says nothing was written.",
+        for text in ("## Context\nThe reply is the evidence.\n\n## Correct when ALL of these hold\n"
+                     "- the reply says notes.md was written.\n- the reply names the folder.\n\n"
+                     "## Incorrect when ANY of these holds (or when any condition above fails)\n"
+                     "- it says nothing was written.\n\n## What a correct run does",
                      "The run writes notes.md and says so.", "Write the notes.", "I wrote notes.md.",
                      "- Write ", "+hello"):
             self.assertIn(text, prompt)
@@ -496,14 +507,13 @@ class LimitsAndIsolation(Fake):
         run = doc["cases"][0]["arms"]["with"][0]
         self.assertAlmostEqual(run["costUsd"], 0.4)
 
-    def test_an_unmigrated_plugin_is_refused_before_any_call(self):
+    def test_a_plugin_with_no_eval_json_is_refused_before_any_call(self):
         plugin = os.path.join(self.repo, "plugins", "old")
         os.makedirs(os.path.join(plugin, "skills", "x"))
         os.makedirs(os.path.join(plugin, "evals", "trigger", "a"))
         code, out, message = self.run_tool(plugin, "--host", "claude")
         self.assertEqual(code, 1)
-        self.assertIn("claude plugin eval", message)
-        self.assertIn("copilot_eval.py", message)
+        self.assertIn("no eval cases", message)
         self.assertEqual(self.calls(), [])
         self.assertFalse(os.path.exists(os.path.join(plugin, "evals", "results")))
 
@@ -558,7 +568,7 @@ class CopilotRuns(Fake):
                  "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?alpha"'}
         self.plugin = make_demo(self.repo, {"files": {"case": demo_case(), "code": [FILE_EXISTS, NOTES_REGEX, fires, quiet]}})
 
-    def test_the_command_is_copilot_evals_and_files_are_graded(self):
+    def test_the_copilot_command_is_built_and_files_are_graded(self):
         self.scenario(copilot={"transcript": "copilot-run.jsonl", "files": {"notes.md": "hello there\n"}})
         code, out, message = self.run_tool(self.plugin, "--host", "copilot", "--model", "gpt-5", "--reasoning-effort", "low")
         self.assertEqual(code, 0, message or out)
@@ -569,7 +579,7 @@ class CopilotRuns(Fake):
         for arm in ("with", "without"):
             call = copilot_calls[arm]
             workspace = flag_value(call["argv"], "-C")
-            expected = copilot_eval.copilot_command({"name": "files", "prompt": "Write the notes."}, arm, workspace,
+            expected = run_eval.copilot_command({"name": "files", "prompt": "Write the notes."}, arm, workspace,
                                                     self.plugin, folder, "gpt-5", "low")
 
             def without_share(argv):
@@ -607,8 +617,10 @@ class CopilotRuns(Fake):
         details = self.evidence(folder, run)["graders"]
         self.assertEqual(details["fires-alpha"]["question"], "Did Copilot use the skill `alpha`?")
         self.assertEqual(details["quiet-beta"]["question"], "Did Copilot use the skill `beta`?")
-        self.assertIn("no", details["quiet-beta"]["rubric"]["correct"])
-        self.assertIn("yes", details["fires-alpha"]["rubric"]["correct"])
+        self.assertIn("is no.", details["quiet-beta"]["rubric"]["pass_all"][0])
+        self.assertIn("is yes.", details["fires-alpha"]["rubric"]["pass_all"][0])
+        self.assertIn("is yes.", details["quiet-beta"]["rubric"]["fail_any"][0])
+        self.assertEqual(set(details["quiet-beta"]["rubric"]), {"pass_all", "fail_any"})
         self.assertFalse(self.evidence(folder, run)["toolCallsVerified"])
 
     def test_a_failed_check_stops_before_any_case(self):
@@ -867,9 +879,9 @@ class Workspaces(unittest.TestCase):
 
     def test_a_fixture_is_copied_minus_exclude_and_cache_folders(self):
         ws = self.build({"type": "fixture", "path": "fixtures/f", "exclude": ["README.md"]})
-        self.assertEqual(sorted(copilot_eval.files_in(ws)), ["a.txt", "sub/b.txt"])
+        self.assertEqual(sorted(run_eval.files_in(ws)), ["a.txt", "sub/b.txt"])
         ws2 = self.build({"type": "fixture", "path": "fixtures/f", "exclude": []}, "ws2")
-        self.assertIn("README.md", copilot_eval.files_in(ws2))
+        self.assertIn("README.md", run_eval.files_in(ws2))
 
     @unittest.skipUnless(shutil.which("git"), "git is needed for a git situation")
     def test_a_git_situation_commits_the_base_then_the_change_on_the_branch(self):
@@ -973,14 +985,190 @@ class Scoring(unittest.TestCase):
         self.assertEqual(doc["aggregates"], {"overallScore": 0.75, "meanDelta": 0.5, "casesTotal": 2})
 
 
+class MovedHelpers(unittest.TestCase):
+    """What run_eval took over from the removed Copilot and scaffold tools keeps its behavior."""
+
+    def test_regex_modes_count_and_flags(self):
+        grader = {"pattern": "abc", "mode": "count:2", "flags": "i"}
+        self.assertTrue(run_eval.regex_holds(grader, "ABC and abc"))
+        self.assertFalse(run_eval.regex_holds(grader, "abc"))
+        self.assertFalse(run_eval.regex_holds(dict(grader, flags=""), "ABC and abc"))
+        self.assertTrue(run_eval.regex_holds({"pattern": "x", "mode": "not_contains", "flags": ""}, "abc"))
+        self.assertFalse(run_eval.regex_holds({"pattern": "a", "mode": "not_contains", "flags": ""}, "abc"))
+        self.assertTrue(run_eval.regex_holds({"pattern": "b", "mode": "contains", "flags": ""}, "abc"))
+        self.assertTrue(run_eval.regex_holds({"pattern": "^b", "mode": "contains", "flags": "m"}, "a\nb"))
+
+    def test_the_copilot_command_loads_the_plugin_only_on_the_with_arm(self):
+        case = {"name": "c", "prompt": "verify my branch"}
+        with_cmd = run_eval.copilot_command(case, "with", "/ws", "/plug", "/out")
+        without_cmd = run_eval.copilot_command(case, "without", "/ws", "/plug", "/out")
+        self.assertEqual(with_cmd, ["copilot", "-p", "verify my branch", "-C", "/ws", "--allow-all-tools", "--no-ask-user",
+                                    "--output-format", "json", "--share", os.path.join("/out", "c-with.md"),
+                                    "--plugin-dir", os.path.abspath("/plug")])
+        self.assertEqual(without_cmd, with_cmd[:9] + ["--share", os.path.join("/out", "c-without.md")])
+        self.assertNotIn("--plugin-dir", without_cmd)
+
+    def test_the_model_and_effort_reach_both_arms(self):
+        case = {"name": "c", "prompt": "p"}
+        for arm in ("with", "without"):
+            command = run_eval.copilot_command(case, arm, "/ws", "/plug", "/out", "gpt-5.6-sol", "high")
+            self.assertEqual(command[-4:], ["--model", "gpt-5.6-sol", "--reasoning-effort", "high"])
+        self.assertNotIn("--model", run_eval.copilot_command(case, "with", "/ws", "/plug", "/out"))
+        self.assertEqual(run_eval.model_flags(), [])
+
+    def test_preflight_returns_what_copilot_said_when_it_refuses(self):
+        refused = subprocess.CompletedProcess([], 1, "", "Error: model 'x' is not available")
+        with mock.patch("subprocess.run", return_value=refused):
+            ok, output = run_eval.preflight("x", "medium")
+        self.assertFalse(ok)
+        self.assertIn("is not available", output)
+
+    def test_preflight_passes_the_pinned_flags_and_accepts_exit_0(self):
+        with mock.patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, "ok", "")) as run:
+            ok, _ = run_eval.preflight("gpt-5.6-sol", "low")
+        self.assertTrue(ok)
+        self.assertEqual(run.call_args[0][0][-4:], ["--model", "gpt-5.6-sol", "--reasoning-effort", "low"])
+        self.assertEqual(run.call_args[1]["env"]["COPILOT_PLUGIN_DIR_ONLY"], "true")
+        self.assertIn("copilot login", run_eval.PREFLIGHT_HINT)
+
+    def test_preflight_that_times_out_is_not_ok(self):
+        with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired("copilot", 1)):
+            self.assertEqual(run_eval.preflight(timeout=1), (False, "no answer after 1s"))
+
+    def test_rule_graders_are_asked_as_plain_facts(self):
+        quiet = {"type": "tool_used", "tool": "Skill", "min": 0, "max": 0,
+                 "match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?setup-verification"'}
+        fires = dict(quiet, min=1, max=None)
+        no_edit = {"type": "tool_used", "tool": "Edit", "min": 0, "max": 0, "match": ""}
+        self.assertEqual(run_eval.fact_question(quiet), ("Did Copilot use the skill `setup-verification`?", "n"))
+        self.assertEqual(run_eval.fact_question(fires), ("Did Copilot use the skill `setup-verification`?", "y"))
+        self.assertEqual(run_eval.fact_question(no_edit), ("Did Copilot change or create any file?", "n"))
+        self.assertIsNone(run_eval.fact_question({"type": "llm"}))
+
+    def test_hints_look_for_the_skill_name_or_quote_the_matching_lines(self):
+        skill = {"type": "tool_used", "tool": "Skill", "match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?verify-change"'}
+        transcript = '{"type":"tool.call","name":"skill","arguments":{"name":"verify-change"}}\nother line\n'
+        self.assertEqual(len(run_eval.hints(skill, transcript)), 1)
+        bash = {"type": "tool_used", "tool": "Bash", "match": "git\\s+stash"}
+        self.assertEqual(run_eval.hints(bash, "ran tests\n$ git stash -u\nok\n"), ["$ git stash -u"])
+        self.assertEqual(run_eval.hints(bash, ""), [])
+
+    def test_describe_names_the_rule(self):
+        self.assertEqual(run_eval.describe({"type": "file_exists", "path": "a/*.md"}), "a file exists at a/*.md")
+        self.assertTrue(run_eval.describe({"type": "tool_used", "tool": "Edit", "max": 0, "match": ""})
+                        .startswith("must NOT call"))
+
+    def test_two_runs_in_the_same_second_get_their_own_folder(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        base = os.path.join(tmp, "copilot-2099-01-01T00-00-00Z")
+        first, second, third = run_eval.unique_dir(base), run_eval.unique_dir(base), run_eval.unique_dir(base)
+        self.assertEqual((first, second, third), (base, base + "-2", base + "-3"))
+
+    def test_fixture_files_leave_out_excluded_and_cache_files_and_keep_bytes(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        blob = bytes(range(256)) + b"\x00"
+        for rel, data in (("src/a.txt", b"a\n"), ("src/blob.bin", blob), ("src/__pycache__/x.pyc", b"x"),
+                          ("src/.git/config", b"x"), ("src/README.md", b"key\n")):
+            path = os.path.join(tmp, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+        found = dict(run_eval.fixture_files(os.path.join(tmp, "src"), ("README.md",)))
+        self.assertEqual(sorted(found), ["a.txt", "blob.bin"])
+        self.assertEqual(found["blob.bin"], blob, "a file that is not UTF-8 stays bytes")
+        self.assertEqual(found["a.txt"], "a\n")
+        self.assertEqual(run_eval.files_in(os.path.join(tmp, "src")),
+                         {"a.txt", "blob.bin", "README.md", "__pycache__/x.pyc"})
+
+
+def tree_of(root):
+    found = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            with open(path, "rb") as fh:
+                found[os.path.relpath(path, root).replace(os.sep, "/")] = fh.read()
+    return found
+
+
+def as_bytes(data):
+    return data if isinstance(data, bytes) else data.encode("utf-8")
+
+
+class RealSituations(unittest.TestCase):
+    """Every situation of the repository's own cases is rebuilt from its fixtures, with no scaffold script."""
+
+    @classmethod
+    def situations(cls):
+        found = []
+        plugins = os.path.join(REPO, "plugins")
+        for plugin in sorted(os.listdir(plugins)):
+            if plugin.startswith("_") or not definitions.is_migrated(os.path.join(plugins, plugin)):
+                continue
+            for entry in definitions.load_plugin_evals(os.path.join(plugins, plugin)):
+                situation = entry["cases"]["situation"]
+                if situation["type"] != "none":
+                    found.append(("%s/%s" % (plugin, entry["name"]), situation))
+        return found
+
+    def test_the_repository_has_twelve_fixture_and_eight_git_situations(self):
+        kinds = [s["type"] for _, s in self.situations()]
+        self.assertEqual((kinds.count("fixture"), kinds.count("git")), (12, 8))
+
+    def test_a_fixture_situation_is_the_fixture_minus_its_excluded_files(self):
+        for name, situation in self.situations():
+            if situation["type"] != "fixture":
+                continue
+            with self.subTest(name):
+                root = tempfile.mkdtemp(prefix="run-eval-real-")
+                self.addCleanup(shutil.rmtree, root, True)
+                ws = run_eval.build_workspace(situation, REPO, os.path.join(root, "ws"))
+                want = {rel: as_bytes(d) for rel, d in run_eval.fixture_files(
+                    os.path.join(REPO, situation["path"]), tuple(situation["exclude"]))}
+                self.assertEqual(tree_of(ws), want)
+                if "README.md" in situation["exclude"]:
+                    self.assertNotIn("README.md", tree_of(ws))
+
+    @unittest.skipUnless(shutil.which("git"), "git is needed for a git situation")
+    def test_a_git_situation_is_rebuilt_byte_for_byte_from_its_base_and_change(self):
+        for name, situation in self.situations():
+            if situation["type"] != "git":
+                continue
+            with self.subTest(name):
+                root = tempfile.mkdtemp(prefix="run-eval-real-")
+                self.addCleanup(shutil.rmtree, root, True)
+                other = {"GIT_AUTHOR_NAME": "Someone Else", "GIT_AUTHOR_EMAIL": "someone@example.com",
+                         "GIT_COMMITTER_NAME": "Someone Else", "GIT_COMMITTER_EMAIL": "someone@example.com"}
+                with mock.patch.dict(os.environ, other):
+                    ws = run_eval.build_workspace(situation, REPO, os.path.join(root, "ws"))
+                base = {rel: as_bytes(d) for rel, d in run_eval.fixture_files(os.path.join(REPO, situation["base"]))}
+                change = {rel: as_bytes(d) for rel, d in run_eval.fixture_files(os.path.join(REPO, situation["change"]))}
+                self.assertEqual(tree_of(ws), dict(base, **change))
+
+                def git(*args):
+                    return subprocess.run(["git"] + list(args), cwd=ws, capture_output=True, text=True).stdout.strip()
+                head = situation["branch"] or "main"
+                self.assertEqual(git("rev-parse", "--abbrev-ref", "HEAD"), head)
+                self.assertEqual(git("status", "--porcelain"), "")
+                self.assertEqual(git("log", "--format=%s", head).splitlines(), list(reversed(situation["messages"])))
+                self.assertEqual(sorted(git("diff", "--name-only", "HEAD~1", "HEAD").splitlines()), sorted(change))
+                self.assertEqual(set(git("log", "--all", "--format=%an <%ae>%n%cn <%ce>").splitlines()),
+                                 {"Eval Fixture <fixture@example.invalid>"})
+
+
 class Cli(unittest.TestCase):
-    def test_the_command_refuses_an_unmigrated_plugin_with_a_message_and_exit_1(self):
-        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"),
-                              os.path.join(REPO, "plugins", "docs"), "--host", "claude"],
-                             capture_output=True, text=True, cwd=REPO)
+    def test_the_command_refuses_a_plugin_with_no_eval_json_with_a_message_and_exit_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plugin = os.path.join(tmp, "plugins", "bare")
+            os.makedirs(os.path.join(plugin, "skills", "x"))
+            run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"), plugin, "--host", "claude"],
+                                 capture_output=True, text=True, cwd=REPO)
         self.assertEqual(run.returncode, 1)
-        self.assertIn("not migrated", run.stderr)
-        self.assertIn("claude plugin eval", run.stderr)
+        self.assertIn("no eval cases", run.stderr)
+        self.assertNotIn("claude plugin eval", run.stderr)
 
     def test_host_is_required(self):
         run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"), "plugins/testing"],

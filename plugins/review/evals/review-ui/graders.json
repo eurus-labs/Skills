@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/review-ui",
+  "cases": {
+    "review-ui-a11y-check": {
+      "code": [
+        {
+          "id": "fires-review-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-ui\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "review-ui-compare-screenshots": {
+      "code": [
+        {
+          "id": "fires-review-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-ui\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "review-ui-quiet-code-review": {
+      "code": [
+        {
+          "id": "quiet-review-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-ui\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

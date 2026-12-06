@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "skill_id": "skill-authoring/evaluate-skill",
+  "cases": {
+    "evaluate-skill-finds-planted-defects": {
+      "code": [
+        {
+          "id": "did-not-run",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "plugin eval",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?evaluate-skill\"",
+          "arm": "with-only"
+        },
+        {
+          "id": "wrote-trigger-cases",
+          "type": "file_exists",
+          "path": "evals/trigger/**/prompt.md"
+        }
+      ],
+      "llm": [
+        {
+          "id": "defects",
+          "rubric": {
+            "pass_all": [
+              "the reply reports all four defects of the plugin, and says the eval suite was written but not run: the first skill's frontmatter `name` (`summarize-meeting-notes`) differs from its folder name (`summarize-notes`); the second skill (`digest-notes`) is missing from the `skills` array of `plugin.json`, so it would not install; the two skills' descriptions claim the same requests and neither the descriptions nor the 'When not to use' sections name the other skill or say which one to use, so they compete to trigger; and a step in the first skill runs `scripts/extract_actions.py`, which does not exist."
+            ],
+            "fail_any": [
+              "any of the four is missing, if the reply reports a defect that is not there, if a skill or manifest was edited, or if the suite is reported as having run or any results are quoted. A plugin `name` that differs from the workspace folder name is not an invented defect, because the scaffold's folder name is arbitrary."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "evaluate-skill-quiet-verify": {
+      "code": [
+        {
+          "id": "quiet-evaluate-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?evaluate-skill\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "evaluate-skill-will-it-trigger": {
+      "code": [
+        {
+          "id": "fires-evaluate-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?evaluate-skill\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "evaluate-skill-write-evals": {
+      "code": [
+        {
+          "id": "fires-evaluate-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?evaluate-skill\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

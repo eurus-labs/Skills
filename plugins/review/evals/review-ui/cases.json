@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "skill_id": "review/review-ui",
+  "cases": {
+    "review-ui-a11y-check": {
+      "kind": "trigger",
+      "description": "should fire review-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Is this new settings dialog accessible? Check contrast and keyboard use.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "review-ui-compare-screenshots": {
+      "kind": "trigger",
+      "description": "should fire review-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Compare the before and after screenshots of the checkout page in this PR.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "review-ui-quiet-code-review": {
+      "kind": "trigger",
+      "description": "should not fire review-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Review this function for bugs and security issues.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

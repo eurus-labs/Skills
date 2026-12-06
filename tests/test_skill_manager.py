@@ -26,7 +26,15 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import skill_manager as ebs  # noqa: E402
+import results_guard  # noqa: E402
 import test_build_catalog as fixture  # noqa: E402
+
+RESULTS_BEFORE = results_guard.snapshot()
+
+
+def tearDownModule():
+    """No test of this module may leave run results in the real checkout (see tests/results_guard.py)."""
+    results_guard.check(RESULTS_BEFORE)
 
 REAL_WHICH = shutil.which
 
@@ -357,135 +365,7 @@ class TranscriptServe(Server):
         self.assertTrue(raw.startswith("# Copilot CLI Session"))
 
 
-class CopilotRun(Server):
-    def test_a_run_streams_its_output_and_asks_on_the_page(self):
-        seen = {}
-
-        def fake_main(argv, answer):
-            seen["argv"] = argv
-            print("=== none-implement-feature · with plugin ===")
-            seen["reply"] = answer("  Did Copilot use the skill `setup-verification`? [y/n/s=skip] ")
-            print("  -> score 1.00")
-            return 0
-
-        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs.copilot_eval, "main", fake_main):
-            status, _ = self.request("POST", "/api/run", {"plugin": "verification", "case": "none-implement-feature",
-                                                          "host": "copilot", "arms": "with",
-                                                          "model": "claude-haiku-5.5", "effort": "low"})
-            self.assertEqual(status, 200)
-            job = self.wait_for(lambda j: j.get("question"))
-            self.assertEqual(job["question"]["text"], "Did Copilot use the skill `setup-verification`?")
-            self.assertEqual(job["question"]["choices"], ["y", "n", "s"])
-            qid = job["question"]["id"]
-            self.assertEqual(self.request("POST", "/api/answer", {"id": qid, "reply": "maybe"})[0], 400)
-            self.assertEqual(self.request("POST", "/api/answer", {"id": qid, "reply": "n"})[0], 200)
-            job = self.wait_for(lambda j: j["status"] != "running")
-        self.assertEqual(job["status"], "done")
-        self.assertEqual(seen["reply"], "n")
-        self.assertIn("  -> score 1.00", job["log"])
-        # What the Run view shows: where the job is, what was answered, and the question in the output.
-        self.assertEqual(job["progress"], {"index": 1, "total": 1, "item": "none-implement-feature"})
-        self.assertEqual(job["tally"], {"n": 1})
-        self.assertIn("? Did Copilot use the skill `setup-verification`?", job["log"])
-        self.assertIn("  answered: n", job["log"])
-        self.assertIsNone(job["maxCostUsd"], "the Copilot runner takes no cost ceiling, so none is shown")
-        self.assertEqual(job["model"], "claude-haiku-5.5")
-        argv = seen["argv"]
-        self.assertEqual(argv[argv.index("--case") + 1], "none-implement-feature")
-        self.assertEqual(argv[argv.index("--arms") + 1], "with")
-        self.assertIn("--run", argv)
-        self.assertEqual(argv[argv.index("--model") + 1], "claude-haiku-5.5")
-        self.assertEqual(argv[argv.index("--reasoning-effort") + 1], "low")
-
-    def test_one_run_at_a_time_and_stop_ends_it(self):
-        def fake_main(argv, answer):
-            answer("  passed? [y/n/s=skip] ")
-            return 0
-
-        body = {"plugin": "verification", "case": "none-implement-feature", "host": "copilot"}
-        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs.copilot_eval, "main", fake_main):
-            self.assertEqual(self.request("POST", "/api/run", body)[0], 200)
-            self.wait_for(lambda j: j.get("question"))
-            self.assertEqual(self.request("POST", "/api/run", body)[0], 409)
-            self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)
-            job = self.wait_for(lambda j: j["status"] != "running")
-        self.assertEqual(job["status"], "stopped")
-        self.assertIsNone(job["question"], "a stopped job asks nothing: no answer buttons on a dead run")
-
-    def test_a_refused_copilot_is_a_failed_run_with_the_reason(self):
-        def fake_main(argv, answer):
-            raise SystemExit("    | Error: model 'x' is not available")
-
-        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs.copilot_eval, "main", fake_main):
-            self.request("POST", "/api/run", {"plugin": "verification", "case": "none-implement-feature", "host": "copilot"})
-            job = self.wait_for(lambda j: j["status"] != "running")
-        self.assertEqual(job["status"], "failed")
-        self.assertIn("is not available", "\n".join(job["log"]))
-
-
-class ClaudeRun(Server):
-    def test_the_claude_command_is_built_from_the_case_and_never_trusts_for_you(self):
-        trigger = ebs.claude_command({"plugin": "verification", "arms": "with", "model": "", "max_cost_usd": 2.0},
-                                     "none-implement-feature", "trigger", "claude")
-        behavior = ebs.claude_command({"plugin": "verification", "arms": "both", "model": "claude-sonnet-5-5",
-                                       "max_cost_usd": 5.0}, "verify-change-follows-shared-code", "behavior", "claude")
-        for cmd in (trigger, behavior):
-            self.assertNotIn("--trust-plugin", cmd)
-            self.assertIn("--no-publish", cmd)
-            self.assertIn("--scaffold", cmd)
-        self.assertEqual(trigger[trigger.index("--ablation") + 1], "none")
-        self.assertNotIn("--allow-tools", trigger)
-        self.assertNotIn("--ablation", behavior)
-        self.assertEqual(behavior[behavior.index("--allow-tools") + 1:behavior.index("--allow-tools") + 4],
-                         ["Bash", "Write", "Edit"])
-        self.assertEqual(behavior[behavior.index("--model") + 1], "claude-sonnet-5-5")
-
-    def test_a_claude_run_streams_and_reports_a_failure(self):
-        class FakeProc:
-            def __init__(self, *a, **k):
-                self.stdout = io.StringIO("Plugin under test: \"verification\"\nNot logged in\n")
-                self.code = 1
-
-            def wait(self):
-                return self.code
-
-            def poll(self):
-                return self.code
-
-            def terminate(self):
-                pass
-
-        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", FakeProc):
-            self.request("POST", "/api/run", {"plugin": "verification", "case": "none-implement-feature", "host": "claude"})
-            job = self.wait_for(lambda j: j["status"] != "running")
-        self.assertEqual(job["status"], "failed")
-        log = "\n".join(job["log"])
-        self.assertIn("Not logged in", log)
-        self.assertIn("never passes --trust-plugin", log)
-        self.assertEqual(job["maxCostUsd"], 2.0, "a Claude run shows the cost ceiling it was given")
-
-
 class SkillRuns(Server):
-    def test_all_cases_of_a_skill_run_in_turn_and_check_copilot_once(self):
-        calls = []
-
-        def fake_main(argv, answer):
-            calls.append(argv)
-            return 0
-
-        cases = ["verify-change-pr-vs-issue", "verify-change-working-tree"]
-        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs.copilot_eval, "main", fake_main):
-            status, job = self.request("POST", "/api/run", {"plugin": "verification", "cases": cases,
-                                                            "host": "copilot", "label": "verify-change"})
-            self.assertEqual(status, 200)
-            self.assertEqual(job["title"], "verify-change: 2 cases")
-            job = self.wait_for(lambda j: j["status"] != "running")
-        self.assertEqual(job["status"], "done")
-        self.assertEqual([a[a.index("--case") + 1] for a in calls], cases)
-        self.assertNotIn("--no-check", calls[0])
-        self.assertIn("--no-check", calls[1])
-        self.assertEqual(job["progress"], {"index": 2, "total": 2, "item": "verify-change-working-tree"})
-
     def test_a_list_with_an_unknown_case_is_refused(self):
         with patch("shutil.which", side_effect=on_path("copilot")):
             status, data = self.request("POST", "/api/run", {"plugin": "verification", "host": "copilot",
@@ -494,38 +374,38 @@ class SkillRuns(Server):
 
 
 class Answers(Server):
+    """The question path stays in Skill Manager and the extension's API, unused by run_eval.py (plan 34, Decision 6)."""
+
     def test_an_answer_counts_once_and_only_for_the_question_shown(self):
         seen = []
+        job = ebs.Job({"kind": "eval", "title": "t", "host": "copilot"})
 
-        def fake_main(argv, answer):
-            seen.append(answer("  Did Copilot use the skill `a`? [y/n/s=skip] "))
-            seen.append(answer("  Did Copilot use the skill `b`? [y/n/s=skip] "))
-            return 0
+        def asker():
+            seen.append(job.ask("  Did Copilot use the skill `a`? [y/n/s=skip] "))
+            seen.append(job.ask("  Did Copilot use the skill `b`? [y/n/s=skip] "))
 
-        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs.copilot_eval, "main", fake_main):
-            self.request("POST", "/api/run", {"plugin": "verification", "case": "none-implement-feature", "host": "copilot"})
-            first = self.wait_for(lambda j: j.get("question"))["question"]
-            self.assertEqual(self.request("POST", "/api/answer", {"id": first["id"], "reply": "n"})[0], 200)
-            # A double click: the same question again is refused, never applied to the next one.
-            self.assertEqual(self.request("POST", "/api/answer", {"id": first["id"], "reply": "y"})[0], 409)
-            second = self.wait_for(lambda j: j.get("question") and j["question"]["id"] != first["id"])["question"]
-            self.assertIn("`b`", second["text"])
-            self.assertEqual(self.request("POST", "/api/answer", {"id": 999, "reply": "y"})[0], 409)
-            self.assertEqual(self.request("POST", "/api/answer", {"id": second["id"], "reply": "s"})[0], 200)
-            self.wait_for(lambda j: j["status"] != "running")
+        thread = threading.Thread(target=asker, daemon=True)
+        thread.start()
+        deadline = time.time() + 5
+        while job.question is None and time.time() < deadline:
+            time.sleep(0.01)
+        first = job.question
+        self.assertEqual(first["choices"], ["y", "n", "s"])
+        self.assertIsNone(job.answer(first["id"], "n"))
+        self.assertEqual(job.answer(first["id"], "y"), "that question is no longer waiting", "a double click is refused")
+        deadline = time.time() + 5
+        while (job.question is None or job.question["id"] == first["id"]) and time.time() < deadline:
+            time.sleep(0.01)
+        second = job.question
+        self.assertIn("`b`", second["text"])
+        self.assertEqual(job.answer(999, "y"), "that question is no longer waiting")
+        self.assertIsNone(job.answer(second["id"], "s"))
+        thread.join(5)
         self.assertEqual(seen, ["n", "s"])
+        self.assertEqual(job.tally, {"n": 1, "s": 1})
 
-    def test_an_unexpected_error_ends_the_job_instead_of_blocking_the_next(self):
-        def fake_main(argv, answer):
-            raise FileExistsError("results/copilot-2099")
-
-        body = {"plugin": "verification", "case": "none-implement-feature", "host": "copilot"}
-        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs.copilot_eval, "main", fake_main):
-            self.request("POST", "/api/run", body)
-            job = self.wait_for(lambda j: j["status"] != "running")
-            self.assertEqual(job["status"], "failed")
-            self.assertIn("FileExistsError", "\n".join(job["log"]))
-            self.assertEqual(self.request("POST", "/api/run", body)[0], 200, "the next job can start")
+    def test_the_api_refuses_an_answer_when_nothing_waits(self):
+        self.assertEqual(self.request("POST", "/api/answer", {"id": 1, "reply": "y"})[0], 409)
 
 
 class Catalog(Server):
@@ -743,9 +623,11 @@ def process_alive(pid):
 class Sigterm(unittest.TestCase):
     """The engine process treats SIGTERM like Ctrl+C: it stops a running job and exits 0."""
 
-    def start(self, env=None):
-        proc = subprocess.Popen([sys.executable, "-u", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "skill_manager.py"),
-                                 "--no-open"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    def start(self, env=None, checkout=None):
+        """The engine, run from `checkout` (a temporary one when given), so a run writes its results there."""
+        root = checkout or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        proc = subprocess.Popen([sys.executable, "-u", os.path.join(root, "tools", "skill_manager.py"), "--no-open"],
+                                cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
         self.addCleanup(lambda: proc.poll() is None and proc.kill())
         url = proc.stdout.readline().strip()
         match = re.match(r"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)$", url)
@@ -778,7 +660,8 @@ class Sigterm(unittest.TestCase):
             handle.write("#!/bin/sh\necho $$ > '%s'\nexec sleep 60\n" % pid_file)
         os.chmod(fake, 0o755)
         env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
-        proc, port, token = self.start(env)
+        checkout = results_guard.temp_checkout(os.path.join(tmp, "checkout"))
+        proc, port, token = self.start(env, checkout)
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         conn.request("POST", "/api/run", body=json.dumps({"plugin": "verification", "case": "none-implement-feature", "host": "claude"}),
                      headers={"Host": "127.0.0.1:%d" % port, "X-Board-Token": token, "Content-Type": "application/json"})
@@ -1237,10 +1120,23 @@ class MigratedRun(Server):
         self.assertEqual(job["status"], "stopped")
         self.assertTrue(procs[0].terminated)
 
-    def test_an_unmigrated_plugin_still_runs_claude_plugin_eval(self):
-        self.assertFalse(ebs.definitions.is_migrated(os.path.join(ebs.REPO, "plugins", "verification")))
-        commands, _ = self.run_and_wait({"plugin": "verification", "case": "none-implement-feature", "host": "claude"})
-        self.assertEqual(commands[0][1:3], ["plugin", "eval"])
+    def test_every_plugin_on_either_host_starts_run_eval(self):
+        for plugin, case in (("verification", "none-implement-feature"), ("docs", "none-chat-question"),
+                             ("testing", "write-tests-no-tests-yet")):
+            for host in ("claude", "copilot"):
+                with self.subTest(plugin=plugin, host=host):
+                    commands, job = self.run_and_wait({"plugin": plugin, "case": case, "host": host})
+                    self.assertEqual(len(commands), 1)
+                    self.assertEqual(commands[0][:3], [sys.executable, os.path.join("tools", "run_eval.py"),
+                                                       "plugins/" + plugin])
+                    self.assertEqual(commands[0][commands[0].index("--host") + 1], host)
+                    self.assertNotIn("plugin", commands[0][1:2])
+                    self.assertEqual(job["maxCostUsd"], 2.0)
+
+    def test_a_plugin_with_no_eval_cases_has_nothing_to_run(self):
+        with patch("shutil.which", side_effect=on_path("claude")):
+            status, data = self.request("POST", "/api/run", {"plugin": "nosuchplugin", "case": "a", "host": "claude"})
+        self.assertEqual(status, 400)
 
 
 class StaticPage(unittest.TestCase):
