@@ -117,9 +117,14 @@ The user decided, on 2026-12-06:
 
    **Limits:**
    - `timeout_seconds` (default 600) stops the process. The run is recorded as an error.
-   - `max_turns` is enforced by the runner, because `claude --help` lists no turn flag. It counts assistant
-     messages in the stream and stops the process at `max_turns`. The run is graded as it stands, with
-     `"stopped": "max_turns"`, and that is not an error.
+   - `max_turns` (**changed by the user on 2026-12-06 after review**): the runner passes `--max-turns <max_turns>` on
+     every Claude agent call. Claude ends such a run with a `result` event of subtype `error_max_turns`, `is_error`
+     true, `num_turns` one above the limit, and `total_cost_usd` present. That result is not fatal: the run is graded as
+     it stands, with `"stopped": "max_turns"`, and its reported cost is added. The runner's own count of assistant
+     messages stays only as a safety net, killing the process when the agent starts message `max_turns + 2`.
+   - **A Claude call, agent or judge, that ends without a reported cost** (a timeout, a kill, a safety-net stop)
+     counts as having spent the whole `--max-budget-usd` allowance it was given (changed by the user on 2026-12-06
+     after review).
 
    **Isolation check:**
    - Claude's first `system`/`init` event lists what loaded. The runner records the loaded plugins and skills

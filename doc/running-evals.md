@@ -288,16 +288,19 @@ committed on `branch` (or on `main` when `branch` is null), as the fixture ident
 
 - Claude Code: `claude -p <prompt> --output-format stream-json --verbose --no-session-persistence --setting-sources
   project,local --strict-mcp-config --tools <allowed_tools> --allowed-tools <allowed_tools> --permission-mode dontAsk`,
-  plus `--plugin-dir` for the with arm, `--model`, and `--max-budget-usd` set to what is left of the ceiling.
+  plus `--max-turns <max_turns>`, `--plugin-dir` for the with arm, `--model`, and `--max-budget-usd` set to what is left
+  of the ceiling.
   `--setting-sources project,local` leaves out user settings, which is where installed plugins are enabled.
 - Copilot CLI: the command `tools/copilot_eval.py` builds (`--allow-all-tools`, `--no-ask-user`,
   `--output-format json`, `--share`, `COPILOT_PLUGIN_DIR_ONLY=true`), after the same one-prompt check.
 
 **Limits.** `timeout_seconds` (default 600) stops the process and the run is an error, which is not graded, because a
-dead agent's silence would pass every "must not fire" grader. `claude --help` lists no turn flag, so the runner counts
-the stream's assistant messages itself: when the agent starts message `max_turns + 1` the process is stopped and the run
-is graded as it stands, with `"stopped": "max_turns"` (not an error; calls from the cut-off message do not count). Copilot
-runs have no turn count yet.
+dead agent's silence would pass every "must not fire" grader. Claude gets `--max-turns <max_turns>`; it ends such a run with
+a `result` of subtype `error_max_turns`, which is not a failure: the run is graded as it stands with
+`"stopped": "max_turns"` and its reported cost is added. The runner's own count of assistant messages is only a safety
+net, killing the process when the agent starts message `max_turns + 2`. Copilot runs have no turn count yet. A situation
+path (`fixture` `path`, `git` `base` and `change`) must resolve inside this repository: the validator and the runner
+refuse a `..`, an absolute path or a link that leaves it, so no host file is copied into an agent's workspace.
 
 **Isolation.** Claude's first `system`/`init` event lists what loaded. The runner records the plugins and skills there and
 records an error when the without arm loaded any skill of the plugin under test, or when the with arm loaded none. If the
@@ -317,14 +320,21 @@ Every code verdict is checked against the code verdict schema, and a grader that
 never as `incorrect`. The judge's prompt is a fixed template: the rubric verbatim, the case's `expected` sentence, and the
 evidence (the prompt, the final reply, the tool calls cut to 300 characters each, a unified diff of the files the run changed
 cut to 40,000 characters, and the `focus` file when the grader has one). It must answer `unknown` when the evidence cannot
-settle the rubric. A non-zero exit, a 180-second timeout, text that is not JSON or a reply that fails the schema is a
+settle the rubric. The prompt is sent on the judge's stdin, not as an argument, because a diff of 40,000 characters
+would not fit on a Windows command line. A non-zero exit, a 180-second timeout, text that is not JSON or a reply that fails the schema is a
 grading error with the raw reply cut to 2,000 characters. Both arms are judged. After the LLM verdicts, `needs_human` queues
 the graders a person must decide, as `pending`; a `human` grader it does not pick is `not_needed` and is not scored.
 
 **Cost ceiling.** `--max-cost-usd` covers the agent runs and the judge calls together, from each Claude call's
-`total_cost_usd`, and is passed down as `--max-budget-usd`. No new call starts once the total reaches it; the result is then
+`total_cost_usd`, and is passed down as `--max-budget-usd`. A call that ends without a reported cost (a timeout, a
+kill, a safety-net stop) counts as having spent the whole allowance it was given. No new call starts once the total reaches it; the result is then
 saved as partial with `partialReason: "cost_ceiling"`. Copilot agent runs report no cost and are billed to your Copilot plan,
 so only their judge calls count, and the result's `costNote` says so.
+
+**Stopping.** The Skill Manager's Stop creates the file named by `--stop-file`. The runner watches it while a host runs
+and between runs, kills the host's whole process tree (`taskkill /T /F` on Windows), saves the result as partial
+(`interrupted`) and exits; a plain terminate, which cannot be caught on Windows, follows only after 10 seconds.
+SIGTERM and Ctrl+C do the same on other systems.
 
 **The result** is `plugins/<plugin>/evals/results/<host>-<time>/aggregate-result.json`, in the schema the board already
 reads plus `"runner": "run_eval"`, the `judgeModel`, `costUsd`, and per run its `transcript`, an `evidence` file, every grader's
@@ -344,7 +354,8 @@ first. A row opens the rubric (or the human grader's question, or the plain-fact
 the case's `expected` sentence, the judge's verdict and explanation, the prompt, the reply, the tool calls, the diff, and a link
 to the transcript. Choose Correct, Incorrect or Unknown, write an explanation and your name (both required; the browser
 remembers the name), and save. The server stores the verdict in the run, recomputes the scores and writes the file atomically;
-a grader can be answered once. Grade before you open `fixtures/EXPECTED.md`: the screen never shows it.
+a grader can be answered once, and two Skill Manager processes cannot lose each other's verdict (a lock file in the
+results folder, waited for about 5 seconds, taken over after 60). Grade before you open `fixtures/EXPECTED.md`: the screen never shows it.
 
 ### Not yet verified (`run_eval.py`)
 
@@ -353,7 +364,7 @@ a grader can be answered once. Grade before you open `fixtures/EXPECTED.md`: the
   checked and a tool-name map is written.
 - Whether Claude's `system`/`init` event lists plugins and skills under the keys the isolation check reads, and whether
   `--json-schema` accepts the judge's schema as given. A real run settles both; see the "one real run" check of plan 33.
-- `max_turns` on Copilot, which has no turn count yet.
+- The `error_max_turns` result is tested with a fake (the shape was checked by hand with claude 2.1.337, not by this runner), and `max_turns` on Copilot, which has no turn count yet.
 
 ## The skill manager
 
