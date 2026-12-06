@@ -1,6 +1,6 @@
 # Plan 34 — move the other eight plugins' evals to JSON and remove the old eval tools
 
-Status: draft
+Status: approved
 Date: 2026-12-06
 Branch: `feat/evals-migrate-all-plugins`
 Baseline: `origin/main` at `3fdfeac192159fb99335fa4e7dde39de4c7c7e11` (plan 33 merged)
