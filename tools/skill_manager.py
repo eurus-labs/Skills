@@ -553,7 +553,7 @@ def _text(value):
     return run_eval.cap(value if isinstance(value, str) else "", run_eval.SCREEN_CAP, "text")
 
 
-def review_entry(repo, plugin, stamp, folder, doc, case, arm, run, grader, evidence, time_of_run):
+def review_entry(plugin, stamp, doc, case, arm, run, grader, evidence, time_of_run):
     details = (evidence.get("graders") or {}).get(grader["id"]) or {}
     texts = {"prompt": evidence.get("prompt"), "reply": evidence.get("reply"), "diff": evidence.get("diff")}
     cut = [k for k, v in texts.items() if isinstance(v, str) and len(v) > run_eval.SCREEN_CAP]
@@ -612,7 +612,7 @@ def list_reviews(repo=None):
                         except (OSError, ValueError):
                             evidence = {}
                         for grader in waiting:
-                            found.append(review_entry(repo, plugin, stamp, folder, doc, case, arm, run, grader,
+                            found.append(review_entry(plugin, stamp, doc, case, arm, run, grader,
                                                       evidence if isinstance(evidence, dict) else {}, when))
     found.sort(key=lambda r: (-(r["time"] or 0), r["plugin"], str(r["case"]), r["arm"], r["run"] or 0, r["grader"]))
     return found

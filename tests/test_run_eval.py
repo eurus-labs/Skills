@@ -29,7 +29,7 @@ DATA = os.path.join(REPO, "tests", "data", "run_eval")
 FAKE = os.path.join(DATA, "fake_host.py")
 FIRES = "claude-fires.jsonl"
 SILENT = "claude-silent.jsonl"
-STALE_BUDGET = "--max-budget-usd"
+BUDGET_FLAG = "--max-budget-usd"
 
 
 def copy_testing(root):
@@ -203,7 +203,7 @@ class ClaudeRuns(Fake):
             for i, item in enumerate(argv):
                 if skip:
                     skip = False
-                elif item in ("--plugin-dir", STALE_BUDGET):
+                elif item in ("--plugin-dir", BUDGET_FLAG):
                     skip = True
                 else:
                     out.append(item)
@@ -218,8 +218,8 @@ class ClaudeRuns(Fake):
             self.assertEqual(flag_value(argv, flag), value, flag)
         for flag in ("--verbose", "--no-session-persistence", "--strict-mcp-config"):
             self.assertIn(flag, argv)
-        self.assertEqual(flag_value(agent["with"], STALE_BUDGET), "2.0000")
-        self.assertEqual(flag_value(agent["without"], STALE_BUDGET), "1.9700", "what is left after the first call")
+        self.assertEqual(flag_value(agent["with"], BUDGET_FLAG), "2.0000")
+        self.assertEqual(flag_value(agent["without"], BUDGET_FLAG), "1.9700", "what is left after the first call")
 
     def test_the_workspace_is_a_new_folder_outside_the_repository(self):
         self.scenario(agent={"with": {"transcript": FIRES}, "without": {"transcript": SILENT}})
@@ -456,7 +456,7 @@ class LimitsAndIsolation(Fake):
         self.assertAlmostEqual(doc["costUsd"], 0.8)
         agent = self.calls("agent")
         self.assertEqual(len(agent), 2, "no third call starts")
-        self.assertEqual([flag_value(c["argv"], STALE_BUDGET) for c in agent], ["0.5000", "0.1000"],
+        self.assertEqual([flag_value(c["argv"], BUDGET_FLAG) for c in agent], ["0.5000", "0.1000"],
                          "each call gets what is left of the ceiling")
         self.assertEqual([c["name"] for c in doc["cases"]], ["first"], "the second case never started")
 

@@ -8,7 +8,6 @@ classes run the validator on this repository, test the verdict schemas and test 
     python3 tests/test_check_eval_definitions.py
 """
 
-import copy
 import json
 import os
 import shutil
