@@ -9,10 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `tools/run_eval.py`: one runner for a plugin whose evals are JSON, on Claude Code or Copilot CLI. It builds each
+  workspace from the case's `situation`, runs every case with and without the plugin, saves the transcript, and grades
+  the same way on both hosts: code graders by script, `llm` graders by a Haiku judge through your own Claude Code sign-in,
+  and the graders `needs_human` picks queued for a person. One cost ceiling covers the agent and the judge. No plugin
+  version changes.
+- A Review tab in the browser Skill Manager (`GET /api/reviews`, `POST /api/review`): the evidence for each pending
+  grader, a form for the person's verdict, explanation and name, and a recomputed score. A run with a pending review
+  is untrusted and shows "awaiting review" on the board, and `tools/archive_eval_results.py` refuses to archive it.
 - Eval cases, graders and expected results as JSON, one folder per skill (`plugins/testing/evals/<skill>/`, and `_plugin/`
   for cases no skill owns), with schemas in `tools/eval_schemas/`, the validator `tools/check_eval_definitions.py` (which
-  also proves the JSON equals the native `prompt.md` and `graders/*.md`, and holds the `needs_human` rule), and a CI step.
-  Only `testing` is migrated; nothing runs from the JSON yet. No plugin version changes.
+  holds `load_plugin_evals` and the `needs_human` rule), and a CI step. Only `testing` is migrated. No plugin version
+  changes.
 - A VS Code extension in `extensions/vscode/`: a store for every plugin (install, update, enable and uninstall for
   Copilot CLI and Claude Code, each through a terminal you confirm first), a page per plugin with its eval score,
   and, when this repository is open, the eval cases of each skill with Run, grading questions, Stop and
@@ -44,6 +52,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3.13). Python 3.9 is past end of life. `presentation` 0.1.2 states the new requirement.
 - The browser skill manager adopts the Eurus Skills extension's plugin sidebar, overview and Stone,
   Charcoal and Black themes. Choose a plugin to see its skills and eval results.
+
+### Removed
+
+- `testing`'s native eval files: `evals/trigger/` and `evals/behavior/` (15 case folders with their `prompt.md`,
+  `case.yaml`, `scaffold.sh` and `graders/*.md`). The JSON is the only source, and `tools/check_eval_definitions.py` now
+  fails on a native case folder in a migrated plugin. Use `tools/run_eval.py` for `testing`; `claude plugin eval
+  plugins/testing` no longer finds cases.
 
 ### Fixed
 

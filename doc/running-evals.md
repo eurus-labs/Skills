@@ -12,6 +12,7 @@ runner for your host below.
 | ---- | ------ | ---------- | ---------- |
 | Claude Code | `claude plugin eval` | the graders in each case, automatically | repeatable scores, before-and-after a change |
 | GitHub Copilot CLI | `python3 tools/copilot_eval.py` | the script for file checks, you for the rest | what users of this marketplace actually get |
+| Either | `python3 tools/run_eval.py` | the script, a Haiku judge, and you on the Review screen | a plugin whose evals are JSON (`testing`); see [Running a migrated plugin](#running-a-migrated-plugin) |
 
 The two hosts read a skill's `description` differently, so a skill can fire on one and stay silent on the other.
 Their scores are kept apart everywhere, never averaged. A score also depends on the model that produced it, so
@@ -21,9 +22,9 @@ pin the model whenever you compare runs; see [Claude Code](#choosing-the-model-c
 
 - Run from the repository root, on `main` or the branch you are testing.
 - Commands use `python3`; on Windows type `python`.
-- **Never open `fixtures/EXPECTED.md` or a case's `graders/` folder in the session being evaluated.** They are
-  the answer key. The cases build their workspace from `scaffold.sh` in an empty directory so the agent under
-  test cannot see them.
+- **Never open `fixtures/EXPECTED.md`, a case's `graders/` folder or a migrated plugin's `graders.json` and
+  `expected.json` in the session being evaluated.** They are the answer key. The cases build their workspace in a new
+  directory (from `scaffold.sh`, or from the JSON for a migrated plugin) so the agent under test cannot see them.
 - Run **both arms**, with the plugin and without. A high score with the plugin proves nothing until you know
   what the same agent scores without it; the difference is the skill's value.
 - Read the notes column before the score. A run that could not start can still "pass" a case whose grader asks
@@ -252,13 +253,115 @@ The result is written to `plugins/<plugin>/evals/results/copilot-<time>/aggregat
 - Whether Copilot reports which skill it used. If it does not, judge from the reply: a table of checks, one
   verdict and a JSON block mean `verify-change` ran.
 
+## Running a migrated plugin
+
+A plugin whose evals are JSON (`evals/<skill>/{cases,graders,expected}.json`; today `testing`) runs through one
+runner on either host, and is graded the same way on both. `claude plugin eval` and `tools/copilot_eval.py` stay for
+the other eight plugins; `claude plugin eval plugins/testing` no longer finds any case.
+
+```bash
+python3 tools/run_eval.py plugins/testing --host claude --case 'write-tests-*' --max-cost-usd 3
+python3 tools/run_eval.py plugins/testing --host copilot --model gpt-5 --arms with
+```
+
+| Option | Meaning |
+| ------ | ------- |
+| `--host claude` or `copilot` | required; Claude Code is started as `claude -p`, Copilot CLI as `copilot -p` |
+| `--case <glob>` (repeatable), `--tag <tag>` | which cases; `--tag` also matches the case's `kind` |
+| `--arms with` or `with,without` | default both: every case runs with the plugin and without it |
+| `--runs <n>` | runs per case and arm; overrides each case's `runs` (default 1) |
+| `--model`, `--reasoning-effort` | the agent's model, the same for both arms; the effort is Copilot only |
+| `--judge-model` | the LLM judge, default `haiku` |
+| `--max-cost-usd` | one ceiling for the whole run, default 2, at most 50 |
+| `--keep` | keep the scratch workspaces |
+
+It refuses a plugin that is not migrated, and it runs `check_eval_definitions` on the plugin first and refuses to start
+on any error. It asks nothing while it runs: every question goes to the Review screen afterwards.
+
+**The workspace** is built in Python from the case's `situation`, in a new temporary folder outside this repository
+(so no project `CLAUDE.md`, settings or `.git` of this checkout is seen): an empty folder for `none`; the fixture's
+files minus `exclude` for `fixture`; for `git`, the `base` committed on `main`, then the `change` laid over it and
+committed on `branch` (or on `main` when `branch` is null), as the fixture identity with signing off. It needs no bash.
+`file_exists` counts only files created during the run.
+
+**Starting the host.** Both arms get the same flags, except `--plugin-dir`.
+
+- Claude Code: `claude -p <prompt> --output-format stream-json --verbose --no-session-persistence --setting-sources
+  project,local --strict-mcp-config --tools <allowed_tools> --allowed-tools <allowed_tools> --permission-mode dontAsk`,
+  plus `--plugin-dir` for the with arm, `--model`, and `--max-budget-usd` set to what is left of the ceiling.
+  `--setting-sources project,local` leaves out user settings, which is where installed plugins are enabled.
+- Copilot CLI: the command `tools/copilot_eval.py` builds (`--allow-all-tools`, `--no-ask-user`,
+  `--output-format json`, `--share`, `COPILOT_PLUGIN_DIR_ONLY=true`), after the same one-prompt check.
+
+**Limits.** `timeout_seconds` (default 600) stops the process and the run is an error, which is not graded, because a
+dead agent's silence would pass every "must not fire" grader. `claude --help` lists no turn flag, so the runner counts
+the stream's assistant messages itself: when the agent starts message `max_turns + 1` the process is stopped and the run
+is graded as it stands, with `"stopped": "max_turns"` (not an error; calls from the cut-off message do not count). Copilot
+runs have no turn count yet.
+
+**Isolation.** Claude's first `system`/`init` event lists what loaded. The runner records the plugins and skills there and
+records an error when the without arm loaded any skill of the plugin under test, or when the with arm loaded none. If the
+event lists neither, the run records `"isolation": "unverified"`, which is not an error. Both arms still read your own
+`~/.claude/CLAUDE.md`, so the delta stays fair.
+
+**Grading.**
+
+| Grader | Who decides |
+| ------ | ----------- |
+| `tool_used` | script, from the stream-json tool calls: the call's name equals `tool` and `input_match` matches `json.dumps(input)`, counted against `min` (default 1) and `max`. On Copilot it is queued for a person: the tool events are not verified |
+| `regex` over a file, `file_exists` | script, in the workspace (a missing file passes only `not_contains`) |
+| `llm` | a Haiku judge started as `claude -p … --safe-mode --tools ""` through your Claude Code sign-in, no API key |
+| `human` | a person, on the Review screen, when `needs_human` picks it |
+
+Every code verdict is checked against the code verdict schema, and a grader that raises an error is recorded with the error,
+never as `incorrect`. The judge's prompt is a fixed template: the rubric verbatim, the case's `expected` sentence, and the
+evidence (the prompt, the final reply, the tool calls cut to 300 characters each, a unified diff of the files the run changed
+cut to 40,000 characters, and the `focus` file when the grader has one). It must answer `unknown` when the evidence cannot
+settle the rubric. A non-zero exit, a 180-second timeout, text that is not JSON or a reply that fails the schema is a
+grading error with the raw reply cut to 2,000 characters. Both arms are judged. After the LLM verdicts, `needs_human` queues
+the graders a person must decide, as `pending`; a `human` grader it does not pick is `not_needed` and is not scored.
+
+**Cost ceiling.** `--max-cost-usd` covers the agent runs and the judge calls together, from each Claude call's
+`total_cost_usd`, and is passed down as `--max-budget-usd`. No new call starts once the total reaches it; the result is then
+saved as partial with `partialReason: "cost_ceiling"`. Copilot agent runs report no cost and are billed to your Copilot plan,
+so only their judge calls count, and the result's `costNote` says so.
+
+**The result** is `plugins/<plugin>/evals/results/<host>-<time>/aggregate-result.json`, in the schema the board already
+reads plus `"runner": "run_eval"`, the `judgeModel`, `costUsd`, and per run its `transcript`, an `evidence` file, every grader's
+`verdict`, `error` and `review`, and `pendingReview`. The evidence file (`<case>-<arm>-<n>.evidence.json`) holds what the
+Review screen shows: the prompt, the reply, the tool calls, the diff, and the judge's prompt and reply. The runner prints
+`transcript file: <path>` lines, so the page and the extension list the transcripts.
+
+**Scoring.** A run's score is the weighted share of `correct` among its settled graders. Settled means a code verdict, an LLM
+verdict that is not queued and not `unknown`, or a person's `correct` or `incorrect`; a person's verdict replaces the judge's
+for scoring. A `tool_used: Skill` grader counts like any other, so a trigger case has a score. A case's `score` is the mean of
+its with-arm runs and its `delta` is that minus the without arm's mean. A run is untrusted while it has an error, a grader
+error, a pending review, or a grader still `unknown`, which includes a person answering `unknown`; the board shows "awaiting
+review" for a run with a pending review, and `tools/archive_eval_results.py` refuses to archive one.
+
+**The Review screen** is the third tab of [Skill Manager](#the-skill-manager). It lists one row per pending grader, newest run
+first. A row opens the rubric (or the human grader's question, or the plain-fact question for a Copilot `tool_used` grader),
+the case's `expected` sentence, the judge's verdict and explanation, the prompt, the reply, the tool calls, the diff, and a link
+to the transcript. Choose Correct, Incorrect or Unknown, write an explanation and your name (both required; the browser
+remembers the name), and save. The server stores the verdict in the run, recomputes the scores and writes the file atomically;
+a grader can be answered once. Grade before you open `fixtures/EXPECTED.md`: the screen never shows it.
+
+### Not yet verified (`run_eval.py`)
+
+- The Copilot CLI's `--output-format json` shape. The reader returns the reply and an unchecked list of tool events, which
+  the Review screen shows only as hints; no Copilot `tool_used` grader is graded by script until a real transcript is
+  checked and a tool-name map is written.
+- Whether Claude's `system`/`init` event lists plugins and skills under the keys the isolation check reads, and whether
+  `--json-schema` accepts the judge's schema as given. A real run settles both; see the "one real run" check of plan 33.
+- `max_turns` on Copilot, which has no turn count yet.
+
 ## The skill manager
 
 ```bash
 python3 tools/skill_manager.py        # opens the manager in your browser
 ```
 
-One local page with two tabs, for people who develop the skills:
+One local page with three tabs, for people who develop the skills:
 
 - The plugin sidebar opens **Evals** for one plugin at a time. Its overview shows the plugin version, its
   install status per host and its eval counts. Choose **All plugins** to see the whole marketplace.
@@ -279,14 +382,18 @@ One local page with two tabs, for people who develop the skills:
   *older*, grey *disabled*, dashed *not installed*), and the actions in fixed slots, Install or Update first and
   Uninstall second, with **Install all** and **Update all** above them. A host that is not on PATH shows how to
   fix that instead. Every action shows its exact command and runs only after you confirm.
+- **Review**: the graders a person has to decide after a `tools/run_eval.py` run, with their evidence and a form for
+  your verdict, explanation and name; see [Running a migrated plugin](#running-a-migrated-plugin). The tab shows how
+  many wait.
 
 Starting a run opens the **Run** view: the case it is on ("case 2 of 13"), the host and model, the cost ceiling
 for Claude, **Stop**, and a progress bar. On the left, the waiting grading question with **✓ Yes**, **✕ No** and
 **→ Skip**, the run's transcripts and a tally of your answers; on the right, the live output, coloured by kind
 (commands, sections, graders, passes, failures, questions, scores). **← Back** returns to the list while the run
 goes on; a chip in the header leads back to it. Installs stay on the Skills tab with a *Running…* notice and a
-link to their output. A run starts the same runner you would start from a terminal
-(`tools/copilot_eval.py --run` or `claude plugin eval`). A Markdown transcript opens as a readable page: roles,
+link to their output. A run starts the same runner you would start from a terminal: `tools/run_eval.py` for a plugin
+whose evals are JSON (one process for all the chosen cases, on either host, with no questions during the run), otherwise
+`tools/copilot_eval.py --run` or `claude plugin eval`. A Markdown transcript opens as a readable page: roles,
 each tool call with its arguments and output folded, and timings; add `&raw=1` to the link for the file itself.
 The page escapes everything the agent wrote and may run no script. When a job ends the scores reload.
 An open page also picks up a new or rewritten `aggregate-result.json` within about 5 seconds, whatever wrote it (a
@@ -325,7 +432,9 @@ endpoint returns the schema of `catalog.json` with the runs in `results/` as wel
 ## Cases, graders and expected results
 
 A migrated plugin keeps each skill's eval in one folder of three JSON files, `plugins/<plugin>/evals/<skill>/`.
-Only `testing` is migrated so far. Nothing runs from these files yet (that is plan 33); a validator checks them.
+Only `testing` is migrated so far. [`tools/run_eval.py`](#running-a-migrated-plugin) runs and grades them, and a validator
+checks them. Edit a migrated plugin's evals in the JSON only: it has no `prompt.md`, `case.yaml`, `scaffold.sh` or
+`graders/*.md`.
 
 | File | Holds | Schema |
 | ---- | ----- | ------ |
@@ -357,11 +466,10 @@ error, never as `incorrect`.
 `top` risk case, every `llm` and `human` grader; otherwise each `llm` grader whose verdict is `unknown`, plus every
 `human` grader when any LLM verdict is `unknown`.
 
-**Native files stay for now.** `claude plugin eval` and `tools/copilot_eval.py` still read `prompt.md`, `case.yaml`,
-`scaffold.sh` and `graders/*.md`, so `testing` keeps them until plan 33 builds run folders and grades from the JSON.
-Until then the validator proves the two say the same thing: the prompt fields and text, the situation (against
-`SCAFFOLDS` and `GIT_SCAFFOLDS` in `tools/build_eval_scaffolds.py`), and every grader, with each `llm` rubric equal to
-its `PASS if` and `FAIL if` lines. Run it with:
+**No native files.** `testing`'s `prompt.md`, `case.yaml`, `scaffold.sh` and `graders/*.md` are deleted, and the validator
+fails on any native case folder (`evals/trigger/*/` or `evals/behavior/*/`) in a migrated plugin. The next plugin to migrate
+converts its cases and deletes its native files in the same change. Every tool that lists cases reads the JSON through
+`load_plugin_evals` in `tools/check_eval_definitions.py`. Run the validator with:
 
 ```bash
 python3 tools/check_eval_definitions.py
@@ -401,6 +509,7 @@ English and Vietnamese. Add result files from elsewhere with `--results [plugin=
 | A `testing` behavior case fails with the plugin because `pip install pytest` was blocked | The sandbox has no network, so a run cannot install the test runner, and the skill will not write tests it cannot run. Install the fixture's runner (`python3 -m pip install pytest`) for the Python the runs use, then rerun. |
 | The eval board or skill manager shows no results for runs made on another machine, such as a cloud session | `plugins/*/evals/results/` is git-ignored, so results stay on the machine that ran them. Archive them: `python3 tools/archive_eval_results.py <folder holding plugins/*/evals/results/*>` copies the two files, with local paths scrubbed, to `plugins/<plugin>/evals/archive/`, which both the board and an open skill manager read (see [Recording a run](#recording-a-run)). Or copy the `plugins/<plugin>/evals/results/<timestamp>/` folders, at least `aggregate-result.json`, into the same paths in your checkout. The static board needs a rebuild, and can take the files without copying: `python3 tools/build_eval_board.py --results <plugin>=<file>`. Record runs worth keeping in `doc/eval-results.md`. |
 | Board shows `untrusted` | The run was partial, errored, or had a skipped grader. Rerun, or grade the skipped graders. |
+| Board shows `awaiting review` | A `run_eval.py` run has graders no person has decided. Open the Review tab of the skill manager. The score stays untrusted until every one is decided, and the run cannot be archived before. |
 
 ## After you change a skill or a fixture
 

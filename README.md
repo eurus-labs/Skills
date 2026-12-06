@@ -28,6 +28,9 @@ On Windows, use `python` in place of `python3`.
   Install and sign in to the host you want to use.
 - **Evals** — choose a plugin in the sidebar to view its skills, cases and results. Open a case to run it on
   either host. See the [Skill Manager guide](doc/running-evals.md#the-skill-manager).
+- **Review** — the grader questions a person must decide after a run of `testing`, whose evals are JSON and run with
+  `python3 tools/run_eval.py plugins/testing --host claude` (or `copilot`). See
+  [Running a migrated plugin](doc/running-evals.md#running-a-migrated-plugin).
 
 ### Install from the CLI
 
