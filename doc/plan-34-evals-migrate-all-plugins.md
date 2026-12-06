@@ -77,13 +77,27 @@ The user decided, on 2026-12-06:
    - At that commit the coder runs the plan-32 validator unchanged. It is taken with
      `git show 4508792:tools/check_eval_definitions.py` into a temporary, uncommitted file under `tools/`, and run from
      the repository root.
-   - It must report no error for any of the eight plugins. It checks:
+   - It checks:
      - prompts and their front matter, word for word;
      - situations, against `SCAFFOLDS` and `GIT_SCAFFOLDS`;
      - every grader field;
      - each `llm` rubric's `PASS if` and `FAIL if` text, word for word.
+   - *Changed by the user on 2026-12-06 after hand-off.* Nine native `llm` graders have a body of more than the one
+     `PASS if` line and one `FAIL if` line (a context paragraph before `PASS if`, or a bullet list after it), which
+     the plan-32 validator's rubric parser rejects whatever the JSON holds. The user chose to keep all their text:
+     - for every `llm` grader, `rubric.correct` is the body from its first non-blank line up to, but not including,
+       the line that starts with `FAIL if`, with internal newlines and bullet lines kept and only trailing blank
+       lines stripped; `rubric.incorrect` is the body from the `FAIL if` line to the end, trailing whitespace
+       stripped;
+     - at the JSON commit the validator, run unchanged, must report **exactly** the rubric errors of these nine
+       graders and no other error for the eight plugins: `docs` `draft-architecture` and `draft-flows`; `planning`
+       `analysis-findings`, `dou-points`, `software-requirements`, `names-blocking-point` and `epics`;
+       `presentation` `outcome`; `review` `scoped-commands`;
+     - at the same commit, an uncommitted check script must show, for every `llm` grader of the eight plugins, that
+       the native body's non-blank lines equal the non-blank lines of `rubric.correct` followed by those of
+       `rubric.incorrect`, word for word.
    - It may report errors for `testing` only, whose native files plan 33 already deleted.
-   - The coder records its output in the final report.
+   - The coder records both outputs and the commit's sha in the final report.
    - **A later commit deletes the native files.**
    - Rejected: committing a converter script, because it has no use after this plan; the coder may write one and keep
      it out of the repository.
@@ -192,9 +206,11 @@ Default: stdlib-only Python 3.13+.
 
 ## Acceptance criteria
 
-- [ ] **Lossless move.** At the commit that adds the JSON, the plan-32 validator from `4508792`, run unchanged,
-  reports no error for any of the eight plugins. The coder's report includes its output. The planner reruns it on that
-  commit during review.
+- [ ] **Lossless move.** *Changed by the user on 2026-12-06 after hand-off.* At the commit that adds the JSON, the
+  plan-32 validator from `4508792`, run unchanged, reports exactly the rubric errors of the nine multi-line `llm`
+  graders listed in Decision 4 and no other error for the eight plugins. An uncommitted check script shows, for every
+  `llm` grader, that the native body's non-blank lines equal those of `rubric.correct` followed by `rubric.incorrect`.
+  The coder's report includes both outputs. The planner reruns them on that commit during review.
 - [ ] **All migrated.** `python3 tools/check_eval_definitions.py` exits 0, and reports all nine plugins migrated:
   87 cases and 200 graders in total.
 - [ ] **Owners.**
