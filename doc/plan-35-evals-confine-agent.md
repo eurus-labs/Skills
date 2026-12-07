@@ -1,6 +1,6 @@
 # Plan 35 — keep the eval agent inside its workspace
 
-Status: draft
+Status: approved
 Date: 2026-12-06
 Branch: `feat/evals-confine-agent`
 Baseline: `origin/main` at `1253286d09afb2d874e0ea749ccc10eb81133ad0` (plan 34 merged)
