@@ -399,6 +399,9 @@ an author from a subject, so any rule placed there contaminates the measurement 
   Review tab of Skill Manager. Grade before you open `fixtures/EXPECTED.md`. Results are marked with their host, and the
   eval board shows each host's score apart. Results that `claude plugin eval` or the removed Copilot script wrote
   earlier still show.
+- **The runner confines the agent** to its workspace and a throwaway copy of the plugin, and runs Bash in the host's OS
+  sandbox with no network (see [What the agent can reach](doc/running-evals.md#what-the-agent-can-reach)). A case that
+  needs the network or a path outside its workspace fails under it: redesign the case, do not open the sandbox up.
 - **Step by step, with troubleshooting:** [`doc/running-evals.md`](doc/running-evals.md) covers the runner, how a run is
   graded, and what each error means.
 - `fixtures/04-security/app.py` is genuinely exploitable. Never copy from it, never run it against real data,

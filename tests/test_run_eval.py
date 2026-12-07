@@ -205,7 +205,9 @@ class ClaudeRuns(Fake):
         self.run_tool(self.plugin, "--host", "claude", "--case", "write-tests-no-tests-yet", "--model", "sonnet")
         agent = {c["arm"]: c["argv"] for c in self.calls("agent")}
         self.assertEqual(sorted(agent), ["with", "without"])
-        self.assertEqual(flag_value(agent["with"], "--plugin-dir"), self.plugin)
+        copy = flag_value(agent["with"], "--plugin-dir")
+        self.assertNotEqual(copy, self.plugin, "the with arm loads a throwaway copy, never the checkout")
+        self.assertEqual(os.path.basename(copy), "testing")
         self.assertNotIn("--plugin-dir", agent["without"])
 
         def comparable(argv):
@@ -213,7 +215,7 @@ class ClaudeRuns(Fake):
             for i, item in enumerate(argv):
                 if skip:
                     skip = False
-                elif item in ("--plugin-dir", BUDGET_FLAG):
+                elif item in ("--plugin-dir", BUDGET_FLAG, "--settings"):
                     skip = True
                 else:
                     out.append(item)
@@ -222,6 +224,7 @@ class ClaudeRuns(Fake):
         argv = agent["with"]
         self.assertEqual(argv[0], "-p")
         self.assertEqual(argv[1], "This module has no tests at all. Can you write a test suite for it?")
+        self.assertIn("--settings", argv)
         for flag, value in (("--output-format", "stream-json"), ("--setting-sources", "project,local"),
                             ("--tools", "Read,Glob,Grep,Skill"), ("--allowed-tools", "Read,Glob,Grep,Skill"),
                             ("--permission-mode", "dontAsk"), ("--max-turns", "6"), ("--model", "sonnet")):
@@ -278,6 +281,189 @@ class ClaudeRuns(Fake):
 
 
 @unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class Confinement(Fake):
+    """Plan 35: the plugin copy, the Claude settings, the Copilot flags, the host check and the recorded value."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        bashy = demo_case(allowed_tools=["Read", "Write", "Bash", "Skill"])
+        self.plugin = make_demo(self.repo, {"bashy": {"case": bashy, "code": [FILE_EXISTS]},
+                                            "plain": {"case": demo_case(), "code": [FILE_EXISTS]}})
+        self.scenario(agent={"with": {"transcript": FIRES}, "without": {"transcript": SILENT}},
+                      copilot={"transcript": "copilot-run.jsonl"})
+        self.ready = mock.patch.object(run_eval, "sandbox_problem", return_value=None)
+        self.ready.start()
+        self.addCleanup(self.ready.stop)
+
+    def agent_calls(self, *argv, host="claude"):
+        code, out, message = self.run_tool(self.plugin, "--host", host, *argv)
+        self.assertEqual(code, 0, message or out)
+        kind = "agent" if host == "claude" else "copilot"
+        return {("with" if "--plugin-dir" in c["argv"] else "without"): c for c in self.calls(kind)}
+
+    @staticmethod
+    def settings_of(call):
+        return json.loads(flag_value(call["argv"], "--settings"))
+
+    def test_claude_gets_the_confinement_settings_on_both_arms(self):
+        packages = os.path.join(self.tmp, "site-packages")
+        os.makedirs(packages)
+        with mock.patch.object(run_eval.site, "getusersitepackages", return_value=packages):
+            calls = self.agent_calls("--case", "bashy")
+        self.assertEqual(sorted(calls), ["with", "without"])
+        shapes = []
+        for arm, call in calls.items():
+            settings = self.settings_of(call)
+            workspace = os.path.realpath(call["cwd"])
+            copy = settings["permissions"]["additionalDirectories"][0]
+            self.assertTrue(os.path.isabs(copy) and not copy.startswith(self.plugin), copy)
+            self.assertEqual(settings, {
+                "permissions": {"blockReadsOutsideWorkingDirectories": True, "additionalDirectories": [copy]},
+                "sandbox": {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
+                            "autoAllowBashIfSandboxed": True,
+                            "filesystem": {"denyRead": ["~/"], "allowRead": [workspace, copy, os.path.realpath(packages)]},
+                            "network": {"allowedDomains": []}}}, arm)
+            self.assertTrue(os.path.isabs(workspace))
+            self.assertEqual(os.path.dirname(os.path.dirname(copy)), os.path.dirname(workspace),
+                             "the copy sits beside the workspace")
+            self.assertEqual(flag_value(call["argv"], "--setting-sources"), "project,local")
+            self.assertNotIn("--add-dir", call["argv"], "--add-dir would let Edit and Write reach the copy")
+            shapes.append(json.dumps(settings).replace(workspace, "<ws>").replace(copy, "<copy>"))
+        self.assertEqual(shapes[0], shapes[1], "both arms get the same settings")
+        self.assertEqual(flag_value(calls["with"]["argv"], "--plugin-dir"),
+                         self.settings_of(calls["with"])["permissions"]["additionalDirectories"][0])
+
+    def test_the_user_site_packages_are_left_out_when_the_folder_does_not_exist(self):
+        with mock.patch.object(run_eval.site, "getusersitepackages", return_value=os.path.join(self.tmp, "nope")):
+            call = self.agent_calls("--case", "bashy", "--arms", "with")["with"]
+        self.assertEqual(len(self.settings_of(call)["sandbox"]["filesystem"]["allowRead"]), 2)
+
+    def test_no_sandbox_keeps_the_permissions_block_and_drops_the_sandbox_block(self):
+        calls = self.agent_calls("--case", "bashy", "--no-sandbox")
+        for call in calls.values():
+            settings = self.settings_of(call)
+            self.assertEqual(list(settings), ["permissions"])
+            self.assertTrue(settings["permissions"]["blockReadsOutsideWorkingDirectories"])
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["cases"][0]["arms"]["with"][0]["sandbox"], "off")
+
+    def test_a_case_without_bash_has_no_sandbox_block_and_records_not_needed(self):
+        call = self.agent_calls("--case", "plain", "--arms", "with")["with"]
+        self.assertEqual(list(self.settings_of(call)), ["permissions"])
+        doc, folder = self.result(self.plugin)
+        run = doc["cases"][0]["arms"]["with"][0]
+        self.assertEqual(run["sandbox"], "not_needed")
+        self.assertEqual(self.evidence(folder, run)["sandbox"], "not_needed")
+
+    def test_sandbox_on_is_recorded_for_a_bash_case(self):
+        self.agent_calls("--case", "bashy", "--arms", "with")
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["cases"][0]["arms"]["with"][0]["sandbox"], "on")
+
+    def test_the_plugin_copy_exists_before_the_agent_starts_has_no_evals_and_is_what_plugin_dir_names(self):
+        self.scenario(agent={"with": {"transcript": FIRES, "plugin_files": {"planted.txt": "x"}},
+                             "without": {"transcript": SILENT}})
+        call = self.agent_calls("--case", "bashy", "--arms", "with")["with"]
+        copy = flag_value(call["argv"], "--plugin-dir")
+        self.assertEqual(call["plugin_listing"], ["skills"], "present at start, evals/ left out")
+        self.assertTrue(os.path.isdir(os.path.join(self.plugin, "evals")), "the checkout keeps its evals")
+        self.assertFalse(os.path.exists(os.path.join(self.plugin, "planted.txt")),
+                         "a write into the copy never reaches the checkout")
+        self.assertFalse(os.path.exists(copy), "the scratch folder, copy included, is removed after the run")
+
+    def test_the_copy_keeps_the_plugin_name_so_the_isolation_check_still_works(self):
+        self.agent_calls("--case", "bashy")
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["cases"][0]["arms"]["with"][0]["isolation"], "checked")
+
+    def test_copilot_gets_sandbox_disallow_temp_dir_and_add_dir(self):
+        calls = self.agent_calls("--case", "bashy", host="copilot")
+        with_argv, without_argv = calls["with"]["argv"], calls["without"]["argv"]
+        for argv in (with_argv, without_argv):
+            self.assertIn("--sandbox", argv)
+            self.assertIn("--disallow-temp-dir", argv)
+            self.assertNotIn("--allow-all-paths", argv)
+        copy = flag_value(with_argv, "--plugin-dir")
+        self.assertEqual(flag_value(with_argv, "--add-dir"), copy)
+        self.assertNotEqual(copy, self.plugin)
+        self.assertNotIn("--add-dir", without_argv)
+        self.assertEqual(calls["with"]["plugin_listing"], ["skills"])
+
+    def test_copilot_no_sandbox_drops_only_the_sandbox_flag_and_a_case_without_bash_never_has_it(self):
+        calls = self.agent_calls("--case", "bashy", "--no-sandbox", host="copilot")
+        self.assertNotIn("--sandbox", calls["with"]["argv"])
+        self.assertIn("--disallow-temp-dir", calls["with"]["argv"])
+        shutil.rmtree(os.path.join(self.plugin, "evals", "results"))
+        os.remove(self.log)
+        calls = self.agent_calls("--case", "plain", host="copilot")
+        self.assertNotIn("--sandbox", calls["with"]["argv"])
+
+    def which_without(self, *names):
+        real = shutil.which
+        return mock.patch.object(run_eval.shutil, "which",
+                                 side_effect=lambda n, *a, **k: None if n in names else real(n, *a, **k))
+
+    HOSTS = [("claude", "windows", ()), ("claude", "linux", ("bwrap",)), ("claude", "linux", ("socat",)),
+             ("copilot", "linux", ("bwrap",))]
+
+    def real_check(self):
+        self.ready.stop()
+        self.addCleanup(self.ready.start)
+
+    def test_each_unsupported_host_refuses_a_bash_case_before_any_call_and_names_it(self):
+        self.real_check()
+        for host, family, missing in self.HOSTS:
+            with mock.patch.object(run_eval, "os_family", return_value=family), self.which_without(*missing):
+                code, out, message = self.run_tool(self.plugin, "--host", host, "--case", "bashy")
+            label = (host, family, missing)
+            self.assertEqual(code, 1, label)
+            self.assertIn("bashy", message, label)
+            self.assertIn("--no-sandbox", message, label)
+            self.assertEqual(self.calls(), [], label)
+            self.assertFalse(os.path.exists(os.path.join(self.plugin, "evals", "results")), label)
+
+    def test_a_case_without_bash_runs_on_an_unsupported_host_and_no_sandbox_runs_the_bash_case(self):
+        self.real_check()
+        for host, family, missing in self.HOSTS:
+            label = (host, family, missing)
+            with mock.patch.object(run_eval, "os_family", return_value=family), self.which_without(*missing):
+                code, out, message = self.run_tool(self.plugin, "--host", host, "--case", "plain", "--arms", "with")
+                self.assertEqual(code, 0, (label, message or out))
+                code, out, message = self.run_tool(self.plugin, "--host", host, "--case", "bashy", "--arms", "with",
+                                                   "--no-sandbox")
+                self.assertEqual(code, 0, (label, message or out))
+            results = os.path.join(self.plugin, "evals", "results")
+            runs = []
+            for folder in sorted(os.listdir(results)):
+                with open(os.path.join(results, folder, "aggregate-result.json"), encoding="utf-8") as fh:
+                    runs.append(json.load(fh)["cases"][0]["arms"]["with"][0]["sandbox"])
+            self.assertEqual(sorted(runs), ["not_needed", "off"], label)
+            shutil.rmtree(results)
+
+    def test_the_host_check_lets_a_supported_host_through(self):
+        self.real_check()
+        with mock.patch.object(run_eval, "os_family", return_value="mac"):
+            self.assertIsNone(run_eval.sandbox_problem("claude"))
+            self.assertIsNone(run_eval.sandbox_problem("copilot"))
+        with mock.patch.object(run_eval, "os_family", return_value="windows"):
+            self.assertIn("native Windows", run_eval.sandbox_problem("claude"))
+            self.assertIsNone(run_eval.sandbox_problem("copilot"), "Copilot's own check is left to Copilot")
+        with mock.patch.object(run_eval, "os_family", return_value="linux"), mock.patch.object(
+                run_eval.shutil, "which", return_value="/usr/bin/x"):
+            self.assertIsNone(run_eval.sandbox_problem("claude"))
+            self.assertIsNone(run_eval.sandbox_problem("copilot"))
+
+    def test_os_family_follows_os_name_and_platform(self):
+        with mock.patch.object(run_eval.os, "name", "nt"):
+            self.assertEqual(run_eval.os_family(), "windows")
+        with mock.patch.object(run_eval.sys, "platform", "darwin"):
+            self.assertEqual(run_eval.os_family(), "mac")
+        with mock.patch.object(run_eval.sys, "platform", "linux"):
+            self.assertEqual(run_eval.os_family(), "linux")
+
+
 class Judge(Fake):
     def setUp(self):
         super().setUp()
@@ -579,8 +765,10 @@ class CopilotRuns(Fake):
         for arm in ("with", "without"):
             call = copilot_calls[arm]
             workspace = flag_value(call["argv"], "-C")
+            copy = flag_value(call["argv"], "--plugin-dir") if arm == "with" else self.plugin
+            self.assertNotEqual(copy, self.plugin if arm == "with" else None)
             expected = run_eval.copilot_command({"name": "files", "prompt": "Write the notes."}, arm, workspace,
-                                                    self.plugin, folder, "gpt-5", "low")
+                                                    copy, folder, "gpt-5", "low")
 
             def without_share(argv):
                 i = argv.index("--share")
@@ -1004,9 +1192,12 @@ class MovedHelpers(unittest.TestCase):
         without_cmd = run_eval.copilot_command(case, "without", "/ws", "/plug", "/out")
         self.assertEqual(with_cmd, ["copilot", "-p", "verify my branch", "-C", "/ws", "--allow-all-tools", "--no-ask-user",
                                     "--output-format", "json", "--share", os.path.join("/out", "c-with.md"),
-                                    "--plugin-dir", os.path.abspath("/plug")])
-        self.assertEqual(without_cmd, with_cmd[:9] + ["--share", os.path.join("/out", "c-without.md")])
+                                    "--disallow-temp-dir", "--plugin-dir", os.path.abspath("/plug"),
+                                    "--add-dir", os.path.abspath("/plug")])
+        self.assertEqual(without_cmd, with_cmd[:9] + ["--share", os.path.join("/out", "c-without.md"),
+                                                      "--disallow-temp-dir"])
         self.assertNotIn("--plugin-dir", without_cmd)
+        self.assertNotIn("--allow-all-paths", with_cmd)
 
     def test_the_model_and_effort_reach_both_arms(self):
         case = {"name": "c", "prompt": "p"}

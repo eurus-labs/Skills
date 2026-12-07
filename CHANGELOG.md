@@ -43,6 +43,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `tools/run_eval.py` now confines the agent: the file tools reach only the run's workspace and a throwaway copy of the
+  plugin (without its `evals/`), and a case that allows Bash runs in the host's OS sandbox with no network. A Bash case is
+  refused where the sandbox cannot start, unless `--no-sandbox` is given; each run records `sandbox` as `on`, `off` or
+  `not_needed`. No plugin version changes.
 - Every Python test program moved from `tools/` to `tests/` (`tests/test_*.py`, with the helpers `component_scripts.py`
   and `scope_fixture.py`); CI runs that folder, and `tools/validate.py` fails when a `tools/test_*.py` appears.
 - Every shared file a skill bundles is now listed in one map, `shared/materialization.json`, replacing the four

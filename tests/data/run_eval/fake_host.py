@@ -9,7 +9,8 @@ from the JSON file named by $FAKE_SCENARIO:
      "agent_by_prompt": {"<text in the prompt>": {"with": STEP, "without": STEP}},
      "judge": {"mode": "valid", "verdict": "correct", "cost": 0.01},
      "copilot": STEP}
-    STEP = {"transcript": "<file in this folder>", "files": {"<path>": "<text>"}, "sleep": 0, "exit": 0}
+    STEP = {"transcript": "<file in this folder>", "files": {"<path>": "<text>"}, "sleep": 0, "exit": 0,
+            "plugin_files": {"<path>": "<text>"}}   # plugin_files go into the --plugin-dir folder
 
 The canned Claude transcripts follow the stream-json shape of plan 33, Decision 4. The canned Copilot ones are
 UNVERIFIED: nobody has checked them against a real `copilot --output-format json` run.
@@ -29,7 +30,19 @@ def log(scenario, entry):
             fh.write(json.dumps(entry) + "\n")
 
 
-def play(step):
+def plugin_listing(argv):
+    """What the --plugin-dir folder holds when the agent starts (None without the flag)."""
+    if "--plugin-dir" not in argv:
+        return None
+    folder = argv[argv.index("--plugin-dir") + 1]
+    return sorted(os.listdir(folder)) if os.path.isdir(folder) else "missing"
+
+
+def play(step, argv=()):
+    for rel, text in (step.get("plugin_files") or {}).items():  # written into the --plugin-dir copy
+        path = os.path.join(argv[list(argv).index("--plugin-dir") + 1], *rel.split("/"))
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
     for rel, text in (step.get("files") or {}).items():
         path = os.path.join(os.getcwd(), *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -77,13 +90,13 @@ def claude(argv, scenario):
     arm = "with" if "--plugin-dir" in argv else "without"
     prompt = argv[argv.index("-p") + 1] if "-p" in argv else ""
     log(scenario, {"kind": "agent", "arm": arm, "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir(".")),
-                   "pid": os.getpid()})
+                   "plugin_listing": plugin_listing(argv), "pid": os.getpid()})
     steps = scenario.get("agent") or {}
     for text, by_arm in (scenario.get("agent_by_prompt") or {}).items():
         if text in prompt:
             steps = by_arm
             break
-    play(steps.get(arm) or {})
+    play(steps.get(arm) or {}, argv)
 
 
 def copilot(argv, scenario):
@@ -92,14 +105,14 @@ def copilot(argv, scenario):
         print("ok")
         sys.exit(0)
     log(scenario, {"kind": "copilot", "argv": argv, "env": os.environ.get("COPILOT_PLUGIN_DIR_ONLY"),
-                   "cwd": os.getcwd(), "pid": os.getpid()})
+                   "cwd": os.getcwd(), "plugin_listing": plugin_listing(argv), "pid": os.getpid()})
     step = scenario.get("copilot") or {}
     if "--share" in argv:
         with open(argv[argv.index("--share") + 1], "w", encoding="utf-8") as fh:
             fh.write(step.get("share", "# Copilot\n\nDone.\n"))
     work = argv[argv.index("-C") + 1] if "-C" in argv else os.getcwd()
     os.chdir(work)
-    play(step)
+    play(step, argv)
 
 
 if __name__ == "__main__":
