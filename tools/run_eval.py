@@ -26,7 +26,10 @@ the tools the case allows (Claude) or any command (Copilot, `--allow-all-tools`)
 repository, confined to it (plan 35): the file tools reach only that folder and, on the with arm only, a throwaway
 copy of the plugin (the without arm gets none, so the baseline cannot find the skill). A case that allows Bash runs it in
 the host's OS sandbox, with no network, and with your home folder, the system temp folder and the mounted drives
-unreadable; the agent gets its own temp folder (`TMPDIR`, `CLAUDE_CODE_TMPDIR`). A Copilot case without Bash gets
+unreadable; the agent gets its own temp folder (`TMPDIR`, `CLAUDE_CODE_TMPDIR`; Copilot gets it with `--add-dir`). On Claude
+the sandboxed Bash cannot write to the plugin copy (`denyWrite`). For a sandboxed Copilot run the runner writes
+`.github/copilot/settings.json` in the workspace to turn the sandbox's network off; whether Copilot honours that file is
+UNVERIFIED. A plugin with a symlink that leaves its folder is refused before any call. A Copilot case without Bash gets
 `--deny-tool shell`. Where the sandbox cannot start the case is refused, unless you pass `--no-sandbox`, which runs
 Bash as you, unsandboxed, and records `sandbox: off`. `--max-cost-usd` covers the Claude agent runs and every judge call together. Copilot agent runs report no
 cost and are not counted. It writes only under the plugin's evals/results/ and a temporary folder. Standard library
@@ -169,12 +172,13 @@ def model_flags(model=None, effort=None):
 
 
 def copilot_command(case, arm, workspace, plugin_dir, out_dir, model=None, effort=None, sandbox=False,
-                    shell_allowed=True):
+                    shell_allowed=True, temp_dir=None):
     """`plugin_dir` is the run's throwaway copy of the plugin (with arm only; the without arm has none). The file
     tools reach the workspace only (`--disallow-temp-dir`), plus the copy on the with arm (`--add-dir`);
     `--allow-all-paths` is never passed. `sandbox` adds Copilot's OS sandbox for shell commands. A case that does not
     allow Bash gets `--deny-tool shell`, because `--allow-all-tools` would otherwise let it run shell commands
-    unsandboxed. These flags are checked in `copilot --help` only, never on a real run."""
+    unsandboxed. `temp_dir` is the run's own temp folder, allowed with `--add-dir` on both arms because
+    `--disallow-temp-dir` removes the system temp folder it sits in. These flags are checked in `copilot --help` only, never on a real run."""
     command = ["copilot", "-p", case["prompt"], "-C", workspace, "--allow-all-tools", "--no-ask-user",
                "--output-format", "json", "--share", os.path.join(out_dir, "%s-%s.md" % (case["name"], arm))]
     if sandbox:
@@ -182,6 +186,8 @@ def copilot_command(case, arm, workspace, plugin_dir, out_dir, model=None, effor
     if not shell_allowed:
         command += ["--deny-tool", "shell"]
     command.append("--disallow-temp-dir")
+    if temp_dir:
+        command += ["--add-dir", os.path.abspath(temp_dir)]
     if arm == "with":
         command += ["--plugin-dir", os.path.abspath(plugin_dir), "--add-dir", os.path.abspath(plugin_dir)]
     return command + model_flags(model, effort)
@@ -618,6 +624,74 @@ def copy_plugin(plugin_dir, scratch, base):
     return target
 
 
+def _inside(path, folder):
+    """True when the real path `path` is `folder` or lies under it (a path check, not a string prefix)."""
+    try:
+        return os.path.commonpath([path, folder]) == folder
+    except ValueError:  # another drive on Windows
+        return False
+
+
+def escaping_links(plugin_dir, repo):
+    """The symlinks `copy_plugin` would copy (everything but `evals/`) whose real target is missing, outside the
+    plugin folder or inside its `evals/`, as paths relative to `repo`. `shutil.copytree` follows links, so such a link
+    would copy a host file, or the answer keys, into the agent-readable plugin copy."""
+    root = os.path.realpath(plugin_dir)
+    answers = os.path.join(root, "evals")
+    found = []
+    for folder, dirs, names in os.walk(plugin_dir):
+        if os.path.abspath(folder) == os.path.abspath(plugin_dir):
+            dirs[:] = [d for d in dirs if d != "evals"]
+            names = [n for n in names if n != "evals"]
+        for name in dirs + names:
+            link = os.path.join(folder, name)
+            if not os.path.islink(link):
+                continue
+            target = os.path.realpath(link)
+            if not os.path.exists(target) or not _inside(target, root) or _inside(target, answers):
+                found.append(os.path.relpath(link, repo).replace(os.sep, "/"))
+    return sorted(found)
+
+
+def check_links(plugin_dir, repo):
+    """Refused before any call when the plugin holds a symlink that leaves its folder (or dangles)."""
+    links = escaping_links(plugin_dir, repo)
+    if links:
+        raise Refused("%s holds %d symlink(s) that leave the plugin folder, point into its evals/ or dangle: %s.\n"
+                      "Nothing was run. The runner copies the plugin for the agent and a link would copy the file it "
+                      "points to. Plugins install standalone, so a link leaving the plugin folder is also a packaging "
+                      "bug: replace it with a real file." % (os.path.relpath(plugin_dir, repo).replace(os.sep, "/"),
+                                                              len(links), ", ".join(links)))
+
+
+COPILOT_SETTINGS = {"sandbox": {"enabled": True, "userPolicy": {"network": {"allowOutbound": False,
+                                                                              "allowLocalNetwork": False}}}}
+COPILOT_SETTINGS_REL = ".github/copilot/settings.json"
+
+
+def copilot_settings_in(situation, repo):
+    """True when a fixture or git folder of `situation` already holds the Copilot repository settings file."""
+    keys = {"fixture": ("path",), "git": ("base", "change")}.get(situation["type"], ())
+    return any(os.path.exists(os.path.join(inside_repo(repo, situation[k]), *COPILOT_SETTINGS_REL.split("/")))
+               for k in keys)
+
+
+def write_copilot_settings(workspace):
+    """Turn Copilot's sandbox network off for this run: repository settings in the workspace (`copilot help config`).
+    Written before the `before` snapshot, so grading never sees it as the agent's change, and hidden from `git status`
+    in a git workspace. Whether Copilot honours it is UNVERIFIED. A workspace that has the file is refused."""
+    path = os.path.join(workspace, *COPILOT_SETTINGS_REL.split("/"))
+    if os.path.exists(path):
+        raise SetupError("the workspace already has %s; the runner will not overwrite it" % COPILOT_SETTINGS_REL)
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(COPILOT_SETTINGS, fh)
+    exclude = os.path.join(workspace, ".git", "info", "exclude")
+    if os.path.isdir(os.path.dirname(exclude)):
+        with open(exclude, "a", encoding="utf-8") as fh:
+            fh.write(".github/copilot/\n")
+
+
 def user_site_packages():
     """The Python user site-packages when it exists: skills such as workflow-slides-blocks import python-pptx there."""
     try:
@@ -641,7 +715,7 @@ def claude_settings(workspace, plugin_copy, sandbox, temp=None):
     """The `--settings` object, with absolute paths. The `permissions` block confines Read, Glob and Grep to the
     workspace and the plugin copy; the `sandbox` block (left out when `sandbox` is false) confines Bash. The without
     arm passes `plugin_copy=None`: it has no copy, so the baseline cannot find the skill. `temp` is the run's own
-    temp folder, readable by Bash."""
+    temp folder, readable by Bash. On the with arm the copy is also in `denyWrite`."""
     workspace = os.path.realpath(workspace)
     permissions = {"blockReadsOutsideWorkingDirectories": True}
     copies = []
@@ -656,6 +730,8 @@ def claude_settings(workspace, plugin_copy, sandbox, temp=None):
                                "autoAllowBashIfSandboxed": True,
                                "filesystem": {"denyRead": shared_read_denials(), "allowRead": readable},
                                "network": {"allowedDomains": []}}
+        if copies:  # additionalDirectories is also writable for the sandbox; the skill under test must not be
+            settings["sandbox"]["filesystem"]["denyWrite"] = copies
     return settings
 
 
@@ -871,7 +947,7 @@ def run_copilot_polled(command, log_path, timeout, env=None):
 def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, effort, timeout, sandbox=False,
                       temp=None):
     command = copilot_command({"name": case["name"], "prompt": case["prompt"]}, arm, workspace, plugin_dir,
-                              out_dir, model, effort, sandbox, needs_bash(case))
+                              out_dir, model, effort, sandbox, needs_bash(case), temp)
     share = os.path.join(out_dir, base + ".md")
     command[command.index("--share") + 1] = share
     log = os.path.join(out_dir, base + ".jsonl")
@@ -1312,6 +1388,13 @@ def run(args):
         raise Refused("%s, and %d selected case(s) allow Bash: %s.\nNothing was run. Use WSL2, macOS or Linux with "
                       "bwrap and socat, or pass --no-sandbox to run them unsandboxed, as you, with your home folder "
                       "readable." % (problem, len(blocked), ", ".join(blocked)))
+    check_links(plugin_dir, repo)
+    if args.host == "copilot" and not args.no_sandbox:
+        clash = [e["name"] for e in chosen if needs_bash(e["cases"]) and copilot_settings_in(e["cases"]["situation"], repo)]
+        if clash:
+            raise Refused("%d selected case(s) have a fixture with %s, which the runner must write itself to turn "
+                          "Copilot's sandbox network off: %s.\nNothing was run." % (len(clash), COPILOT_SETTINGS_REL,
+                                                                                     ", ".join(clash)))
     claude = shutil.which("claude")
     needs_judge = any(e["graders"].get("llm") for e in chosen)
     if args.host == "claude" and not claude:
@@ -1407,11 +1490,13 @@ def run_all(args, plugin, plugin_dir, repo, chosen, arms, out_dir, scratch, ctx,
 def run_one(args, plugin, plugin_dir, repo, entry, case, arm, number, out_dir, scratch, ctx):
     base = "%s-%s-%d" % (entry["name"], arm, number)
     workspace = build_workspace(case["situation"], repo, os.path.join(scratch, base))
+    mode = sandbox_mode(case, args.no_sandbox)
+    if args.host == "copilot" and mode == "on":
+        write_copilot_settings(workspace)
     before = snapshot(workspace)
     timeout = case.get("timeout_seconds", DEFAULT_TIMEOUT)
     copy = copy_plugin(plugin_dir, scratch, base) if arm == "with" else None
     temp = agent_temp(scratch, base)
-    mode = sandbox_mode(case, args.no_sandbox)
     if args.host == "claude":
         record = run_claude_agent(ctx["claude"], case, arm, workspace, copy, plugin, out_dir, base, args.model,
                                   ctx["budget"], timeout, mode == "on", temp, plugin_skill_names(plugin_dir))

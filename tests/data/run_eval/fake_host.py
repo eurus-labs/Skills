@@ -38,6 +38,15 @@ def temp_env():
     return {name: os.environ.get(name) for name in TEMP_VARS}
 
 
+def read_text(folder, rel):
+    """The text of `rel` under `folder` as the agent finds it when it starts, or None when there is no such file."""
+    path = os.path.join(folder, *rel.split("/"))
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
 def plugin_listing(argv):
     """What the --plugin-dir folder holds when the agent starts (None without the flag)."""
     if "--plugin-dir" not in argv:
@@ -114,14 +123,15 @@ def copilot(argv, scenario):
         log(scenario, {"kind": "preflight", "argv": argv})
         print("ok")
         sys.exit(0)
+    work = argv[argv.index("-C") + 1] if "-C" in argv else os.getcwd()
     log(scenario, {"kind": "copilot", "argv": argv, "env": os.environ.get("COPILOT_PLUGIN_DIR_ONLY"),
                    "cwd": os.getcwd(), "plugin_listing": plugin_listing(argv), "pid": os.getpid(),
-                   "temp_env": temp_env()})
+                   "temp_env": temp_env(), "repo_settings": read_text(work, ".github/copilot/settings.json"),
+                   "git_exclude": read_text(work, ".git/info/exclude")})
     step = scenario.get("copilot") or {}
     if "--share" in argv:
         with open(argv[argv.index("--share") + 1], "w", encoding="utf-8") as fh:
             fh.write(step.get("share", "# Copilot\n\nDone.\n"))
-    work = argv[argv.index("-C") + 1] if "-C" in argv else os.getcwd()
     os.chdir(work)
     play(step, argv)
 

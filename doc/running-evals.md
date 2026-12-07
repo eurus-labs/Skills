@@ -148,7 +148,7 @@ committed on `branch` (or on `main` when `branch` is null), as the fixture ident
   of the ceiling. The agent process gets its own temp folder (`TMPDIR`, `TMP`, `TEMP` and `CLAUDE_CODE_TMPDIR`).
   `--setting-sources project,local` leaves out user settings, which is where installed plugins are enabled.
 - Copilot CLI: `copilot -p <prompt> -C <workspace> --allow-all-tools --no-ask-user --output-format json --share <file>`
-  with `COPILOT_PLUGIN_DIR_ONLY=true` and its own temp folder (`TMPDIR`, `TMP`, `TEMP`), `--disallow-temp-dir`, `--sandbox`
+  with `COPILOT_PLUGIN_DIR_ONLY=true` and its own temp folder (`TMPDIR`, `TMP`, `TEMP`), `--disallow-temp-dir`, `--add-dir <run temp folder>`, `--sandbox`
   (a case that allows Bash) or `--deny-tool shell` (a case that does not), `--plugin-dir <plugin
   copy>` and `--add-dir <plugin copy>` for the with arm, and the pinned model flags, after a one-prompt
   check with the same flags, so a model your plan does not offer, a reasoning effort the model lacks, or a missing
@@ -237,8 +237,9 @@ your own machine and what it reads lands in the saved transcript.
   - Claude Code: `--settings` carries `permissions.blockReadsOutsideWorkingDirectories: true` and, on the with arm, the
     copy as an additional directory (read only). Edit and Write outside the workspace are refused by
     `--permission-mode dontAsk`.
-  - Copilot CLI: `--disallow-temp-dir` drops the system temp folder, `--add-dir <copy>` adds the copy (with arm), and
-    `--allow-all-paths` is never passed.
+  - Copilot CLI: `--disallow-temp-dir` drops the system temp folder, `--add-dir <run temp folder>` gives the agent its
+    own temp folder back (both arms), `--add-dir <copy>` adds the copy (with arm), and `--allow-all-paths` is never
+    passed.
 - **Bash runs in the operating system's sandbox** (a case whose `allowed_tools` include `Bash`). It reads only the
   workspace, the copy (with arm), the run's own temp folder, system locations and your Python user site-packages
   (`site.getusersitepackages()`, when it exists, because skills such as `workflow-slides-blocks` import `python-pptx`
@@ -255,6 +256,24 @@ your own machine and what it reads lands in the saved transcript.
   Claude honors it, and that the sandbox starts with the system temp folder denied. For Copilot the flag is `--sandbox`,
   and what Copilot's sandbox can read outside the workspace is unverified: it has no settings object, and the runner
   invents no flag for it.
+- **The plugin copy is read-only for Bash on Claude.** The copy is an additional directory, which Claude's sandbox
+  also counts as writable, so the with arm's `sandbox.filesystem` carries `denyWrite: [<copy>]`. The without arm has
+  no copy and no entry.
+- **A plugin with a symlink that leaves its folder is refused before any call.** The copy follows links, so a link to
+  `~/.ssh/id_rsa` would put that file into the agent-readable copy. The runner resolves every link under the plugin
+  (except `evals/`, which is never copied) and refuses the run, naming each link, when its real target is missing,
+  outside the plugin folder or inside its `evals/`. Links that stay inside the plugin are fine. Plugins install
+  standalone, so such a link is also a packaging bug.
+- **Network is off by default on both hosts.** Claude: `network.allowedDomains: []`. Copilot has no flag for it, so
+  for every Copilot run with `--sandbox` the runner writes `<workspace>/.github/copilot/settings.json`
+  (`{"sandbox": {"enabled": true, "userPolicy": {"network": {"allowOutbound": false, "allowLocalNetwork": false}}}}`)
+  before the workspace snapshot, so the grading diff never counts it, and adds `.github/copilot/` to
+  `.git/info/exclude` in a git workspace. A fixture that already has that file is refused, never overwritten. Nothing
+  is written for Claude, for `--no-sandbox` or for a case without Bash. **Unverified:** that Copilot honours repository
+  settings for the sandbox policy. If it ignores the file on a host with `slirp4netns`, sandboxed commands would have
+  network; on a host without it they fail closed. Check it on a real Copilot run before relying on it.
+- **No `slirp4netns` check.** `copilot help sandbox` says `slirp4netns` is needed only when the sandbox policy allows
+  network, and the runner's policy denies it, so a Linux host with `bwrap` but without `slirp4netns` is not refused.
 - **A Copilot case without Bash runs with `--deny-tool shell`.** Under `--allow-all-tools` it could otherwise still run
   shell commands, unsandboxed. The form comes from `copilot --help` (`--deny-tool [<tools>...]`, "Deny rules win over
   every allow") and is checked against `--help` only, not a real run.
