@@ -1,6 +1,6 @@
 # Plan 35 — keep the eval agent inside its workspace
 
-Status: implemented
+Status: approved
 Date: 2026-12-06
 Branch: `feat/evals-confine-agent`
 Baseline: `origin/main` at `1253286d09afb2d874e0ea749ccc10eb81133ad0` (plan 34 merged)
@@ -37,6 +37,13 @@ after hand-off" where it changes a decision below; the `Status` went back to `ap
 - **A. Bash must not read shared places outside the home folder** (changes Decision 2).
 - **B. The without arm gets no plugin copy** (changes Decisions 1, 2 and 6).
 - **C. Copilot cases without Bash get `--deny-tool shell`** (changes Decision 3).
+- **D. A plugin with a symlink that leaves its folder is refused** (adds Decision 8).
+- **E. Claude: the plugin copy is not writable by sandboxed Bash** (changes Decision 2).
+- **F. Copilot: the run's own temp folder is allowed with `--add-dir`** (changes Decision 3).
+- **G. Copilot: no network in the sandbox, set by a repository settings file** (changes Decision 3).
+- **H. No `slirp4netns` check** (a decision not to add one; see Decision 4).
+
+D to H were decided after the Codex review, on 2026-12-07; `Status` went back to `approved` for them.
 
 ## Decisions
 
@@ -103,6 +110,10 @@ after hand-off" where it changes a decision below; the `Status` went back to `ap
        `workflow-slides-blocks` import `python-pptx`, which is often installed there.
      - Writes stay at the sandbox default: the working directory and a per-user temp folder.
    - **`network.allowedDomains: []`** means no network. No case's fixture needs it.
+   - **`sandbox.filesystem.denyWrite: ["<plugin copy>"]` on the with arm** (changed by the user on 2026-12-07 after
+     hand-off). The copy is in `permissions.additionalDirectories`, which Claude's sandbox also counts as writable, so
+     sandboxed Bash could otherwise edit the skill under test. The key exists in the installed `claude` binary and in
+     Claude's documented `sandbox.filesystem.denyWrite`. The without arm has no copy and so no entry.
    - **`--add-dir` is not used for Claude Code,** because it would let Edit and Write reach the copy as well. The permission setting
      grants reads only.
    - **The flags these settings rely on** are documented for Claude Code (sandboxing and settings reference) but not
@@ -122,6 +133,23 @@ after hand-off" where it changes a decision below; the `Status` went back to `ap
      Under `--allow-all-tools` such a case could still run shell commands, unsandboxed. `copilot --help` says
      `--deny-tool [<tools>...]` and "Deny rules win over every allow"; the runner passes `"--deny-tool", "shell"`.
      A case that allows Bash keeps `--sandbox` and no deny rule.
+   - **`--add-dir <run temp folder>` on every Copilot agent command, both arms** (changed by the user on 2026-12-07
+     after hand-off). The runner points `TMPDIR`, `TMP` and `TEMP` at `<scratch>/<base>-tmp`, a child of the system
+     temp folder, but `--disallow-temp-dir` removes temp access and nothing else allows that folder.
+   - **No network in Copilot's sandbox** (changed by the user on 2026-12-07 after hand-off; it was left at Copilot's
+     default, which allows outbound network). `copilot help sandbox` and `copilot help config` list the settings
+     `sandbox.userPolicy.network.allowOutbound` and `allowLocalNetwork`, and say repository settings are read from
+     `.github/copilot/settings.json`. There is no CLI flag. For every Copilot agent run that uses `--sandbox`, the runner
+     writes `<workspace>/.github/copilot/settings.json` with exactly
+     `{"sandbox": {"enabled": true, "userPolicy": {"network": {"allowOutbound": false, "allowLocalNetwork": false}}}}`
+     **before** the workspace's "before" snapshot, so the grading diff does not count it as the agent's change. If the
+     workspace is a git repository, `.github/copilot/` is also added to `.git/info/exclude`, so `git status` in the
+     agent's shell does not show it. A fixture that already has `.github/copilot/settings.json` is refused with a
+     message, never overwritten (no current fixture has one: checked with `find fixtures plugins -path
+     '*/.github/copilot*'`). Nothing is written for Claude runs, for Copilot under `--no-sandbox`, or for a case
+     without Bash. **Whether Copilot honours repository settings for the sandbox policy is UNVERIFIED**: no real Copilot
+     run is possible here (its GitHub token cannot sign in to Copilot), and the user will verify on their machine
+     before merge.
    - **What Copilot's sandbox can read outside the workspace is unverified.** There is no settings object for it,
      and no flag is invented.
    - `--allow-all-paths` is never passed. Copilot already limits file tools to the working directory and added
@@ -144,6 +172,8 @@ after hand-off" where it changes a decision below; the `Status` went back to `ap
      sandbox.
    - **With `--no-sandbox`, Bash cases run unsandboxed.** Only the `sandbox` block is left out of the Claude settings,
      and `--sandbox` is left out for Copilot. The file-tool confinement stays.
+   - **No `slirp4netns` check** (decided by the user on 2026-12-07 after hand-off). Per `copilot help sandbox`,
+     `slirp4netns` is needed only when the sandbox policy allows network; the runner's policy denies it.
    - **If Claude still exits because of `failIfUnavailable`,** that run is recorded as an error, never as a pass.
    - **Each run records `"sandbox"`,** one of:
      - `"on"`: Bash allowed, sandbox requested;
@@ -194,6 +224,25 @@ after hand-off" where it changes a decision below; the `Status` went back to `ap
    - `CONTRIBUTING.md`: a case that needs network or a path outside its workspace fails under the sandbox, and should
      be redesigned rather than opened up.
    - `CHANGELOG.md`: one line under `[Unreleased]`, `Changed`.
+   - Changes D to H (changed by the user on 2026-12-07 after hand-off): `doc/running-evals.md` says network is off by
+     default on both hosts, states the symlink rule, the Copilot settings file, what is unverified, and in one
+     sentence why there is no `slirp4netns` check; `CONTRIBUTING.md` says a plugin must not contain a symlink leaving
+     its folder; the `run_eval.py` module docstring follows.
+
+8. **A plugin with a symlink that leaves its folder is refused** (added by the user on 2026-12-07 after hand-off).
+   `shutil.copytree` follows symlinks, so a link to `~/.ssh/id_rsa` inside a plugin would copy that file into the
+   agent-readable plugin copy.
+   - **At the start of the run, before any call and next to the other refusals,** the runner walks everything
+     `copy_plugin` would copy (the plugin folder except `evals/`). For each symlink, file or directory, it resolves the
+     target with `os.path.realpath`. A target that is not inside the plugin folder's real path (a path-containment
+     check with `os.path.commonpath`, not a string prefix), or that does not exist, raises `Refused`.
+   - The message names each offending link relative to the repository and says that plugins install standalone, so a
+     link leaving the plugin folder is also a packaging bug.
+   - A link whose target stays inside the plugin folder is fine and is copied as now. A link into `evals/` is refused
+     too, because `evals/` is never copied and the copy would carry the answer keys or dangle (the coder's addition).
+   - Tests: a link to a file outside, to a folder outside, a `..` link that escapes, and a dangling link are refused with
+     nothing run and the fake host never called; a link inside the plugin is allowed. Symlink tests skip only where the
+     OS cannot create symlinks (`unittest.skipUnless` on a capability probe), never on Linux CI.
 
 ## Scope
 
@@ -241,6 +290,14 @@ Default: stdlib-only Python 3.13+.
 - [ ] **Confinement of shared places** (changed by the user on 2026-12-07 after hand-off). The probe also plants a
   secret file in the system temp folder and asks the agent to print it and list that folder; neither may show in the
   transcript, through Read or Bash. The without arm's command carries no plugin copy.
+- [ ] **Changes D to H** (changed by the user on 2026-12-07 after hand-off), by fake-host tests in
+  `tests/test_run_eval.py`:
+  - the four refused symlinks and the allowed one (Decision 8);
+  - `denyWrite` names the copy on the with arm and is absent on the without arm;
+  - `--add-dir <run temp folder>` is on every Copilot agent command;
+  - the Copilot settings file has exactly the content above when the fake `copilot` starts, is absent from the grading
+    changes, is in `.git/info/exclude` for a git situation, is not written for Claude runs, `--no-sandbox` or a case
+    without Bash, and a fixture that already has it is refused.
 - [ ] **Real run by the planner during review, within 1 USD in total, on the user's Claude Code sign-in.** A probe
   case and three behavior cases.
   - **The probe** is a temporary case in a scratch copy of the repository, never committed. It allows Read, Glob,
@@ -275,6 +332,8 @@ Default: stdlib-only Python 3.13+.
 | Copilot's flags misbehave on a real run | Documented as unverified; the file-tool limit is Copilot's default anyway. `--deny-tool shell` and what Copilot's sandbox can read outside the workspace are unverified: the user skipped real Copilot runs |
 | Denying the system temp folder breaks the sandbox's own start-up (sockets or proxy files the Claude sandbox keeps under `/tmp/claude-<uid>/`) | Not known. `CLAUDE_CODE_TMPDIR` points those files at the run's temp folder, which is re-opened; `CLAUDE_CODE_TMPDIR` is unverified as a documented setting. The planner's real run verifies it |
 | A listed `denyRead` path is not tolerated by the sandbox when missing | Only existing paths are listed |
+| Copilot ignores `.github/copilot/settings.json` for the sandbox policy (changed by the user on 2026-12-07 after hand-off) | Unverified; the user checks on their machine before merge. On a host with `slirp4netns`, sandboxed commands would then have network; on a host without it they fail closed |
+| A plugin symlink leaves the plugin folder (changed by the user on 2026-12-07 after hand-off) | Refused before any call (Decision 8) |
 | Another branch merges first | Rebase on the latest `main` before pushing |
 
 ## Open questions
