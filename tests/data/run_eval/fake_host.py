@@ -30,6 +30,14 @@ def log(scenario, entry):
             fh.write(json.dumps(entry) + "\n")
 
 
+TEMP_VARS = ("TMPDIR", "TMP", "TEMP", "CLAUDE_CODE_TMPDIR")
+
+
+def temp_env():
+    """The temp variables the runner gave this process."""
+    return {name: os.environ.get(name) for name in TEMP_VARS}
+
+
 def plugin_listing(argv):
     """What the --plugin-dir folder holds when the agent starts (None without the flag)."""
     if "--plugin-dir" not in argv:
@@ -90,7 +98,9 @@ def claude(argv, scenario):
     arm = "with" if "--plugin-dir" in argv else "without"
     prompt = argv[argv.index("-p") + 1] if "-p" in argv else ""
     log(scenario, {"kind": "agent", "arm": arm, "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir(".")),
-                   "plugin_listing": plugin_listing(argv), "pid": os.getpid()})
+                   "plugin_listing": plugin_listing(argv), "pid": os.getpid(), "temp_env": temp_env(),
+                   "temp_exists": os.path.isdir(os.environ.get("TMPDIR", "")),
+                   "scratch_listing": sorted(os.listdir(os.path.dirname(os.getcwd())))})
     steps = scenario.get("agent") or {}
     for text, by_arm in (scenario.get("agent_by_prompt") or {}).items():
         if text in prompt:
@@ -105,7 +115,8 @@ def copilot(argv, scenario):
         print("ok")
         sys.exit(0)
     log(scenario, {"kind": "copilot", "argv": argv, "env": os.environ.get("COPILOT_PLUGIN_DIR_ONLY"),
-                   "cwd": os.getcwd(), "plugin_listing": plugin_listing(argv), "pid": os.getpid()})
+                   "cwd": os.getcwd(), "plugin_listing": plugin_listing(argv), "pid": os.getpid(),
+                   "temp_env": temp_env()})
     step = scenario.get("copilot") or {}
     if "--share" in argv:
         with open(argv[argv.index("--share") + 1], "w", encoding="utf-8") as fh:

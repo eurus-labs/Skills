@@ -140,15 +140,16 @@ files minus `exclude` for `fixture`; for `git`, the `base` committed on `main`, 
 committed on `branch` (or on `main` when `branch` is null), as the fixture identity with signing off. It needs no bash.
 `file_exists` counts only files created during the run.
 
-**Starting the host.** Both arms get the same flags, except `--plugin-dir`.
+**Starting the host.** Both arms get the same flags, except `--plugin-dir` and the plugin copy, which only the with arm has.
 
 - Claude Code: `claude -p <prompt> --output-format stream-json --verbose --no-session-persistence --setting-sources
   project,local --strict-mcp-config --settings <confinement json> --tools <allowed_tools> --allowed-tools <allowed_tools> --permission-mode dontAsk`,
   plus `--max-turns <max_turns>`, `--plugin-dir <plugin copy>` for the with arm, `--model`, and `--max-budget-usd` set to what is left
-  of the ceiling.
+  of the ceiling. The agent process gets its own temp folder (`TMPDIR`, `TMP`, `TEMP` and `CLAUDE_CODE_TMPDIR`).
   `--setting-sources project,local` leaves out user settings, which is where installed plugins are enabled.
 - Copilot CLI: `copilot -p <prompt> -C <workspace> --allow-all-tools --no-ask-user --output-format json --share <file>`
-  with `COPILOT_PLUGIN_DIR_ONLY=true`, `--disallow-temp-dir`, `--sandbox` (a case that allows Bash), `--plugin-dir <plugin
+  with `COPILOT_PLUGIN_DIR_ONLY=true` and its own temp folder (`TMPDIR`, `TMP`, `TEMP`), `--disallow-temp-dir`, `--sandbox`
+  (a case that allows Bash) or `--deny-tool shell` (a case that does not), `--plugin-dir <plugin
   copy>` and `--add-dir <plugin copy>` for the with arm, and the pinned model flags, after a one-prompt
   check with the same flags, so a model your plan does not offer, a reasoning effort the model lacks, or a missing
   sign-in fails once, with Copilot's own message, and not once per case.
@@ -227,21 +228,36 @@ results folder, waited for about 5 seconds, taken over after 60). Grade before y
 Every run is confined to its scratch workspace, on both hosts, because the agent runs on
 your own machine and what it reads lands in the saved transcript.
 
-- **The plugin is a throwaway copy.** Before each run the runner copies `plugins/<plugin>/` beside the workspace,
-  without its `evals/` folder, and `--plugin-dir` names the copy. Whatever the agent does to plugin files touches the
-  copy, and the answer keys and earlier results stay out of reach.
-- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace and that copy.
-  - Claude Code: `--settings` carries `permissions.blockReadsOutsideWorkingDirectories: true` and the copy as an
-    additional directory (read only). Edit and Write outside the workspace are refused by `--permission-mode dontAsk`.
-  - Copilot CLI: `--disallow-temp-dir` drops the system temp folder, `--add-dir <copy>` adds the copy, and
+- **The plugin is a throwaway copy, on the with arm only.** Before each with-arm run the runner copies
+  `plugins/<plugin>/` beside the workspace, without its `evals/` folder, and `--plugin-dir` names the copy. Whatever the
+  agent does to plugin files touches the copy, and the answer keys and earlier results stay out of reach. **The without
+  arm gets no copy at all**: no folder is made, and its settings and flags name none, so the baseline cannot find or read
+  the skill.
+- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace and, on the with arm, that copy.
+  - Claude Code: `--settings` carries `permissions.blockReadsOutsideWorkingDirectories: true` and, on the with arm, the
+    copy as an additional directory (read only). Edit and Write outside the workspace are refused by
+    `--permission-mode dontAsk`.
+  - Copilot CLI: `--disallow-temp-dir` drops the system temp folder, `--add-dir <copy>` adds the copy (with arm), and
     `--allow-all-paths` is never passed.
 - **Bash runs in the operating system's sandbox** (a case whose `allowed_tools` include `Bash`). It reads only the
-  workspace, the copy, system locations and your Python user site-packages (`site.getusersitepackages()`, when it
-  exists, because skills such as `workflow-slides-blocks` import `python-pptx` from there). It cannot read the rest of
-  your home folder, writes only to the workspace and its temp folder, and has no network. For Claude Code the `sandbox`
-  block of `--settings` sets `enabled`, `failIfUnavailable`, `allowUnsandboxedCommands: false`,
-  `filesystem.denyRead: ["~/"]` with an `allowRead` list, and `network.allowedDomains: []`. For Copilot the flag is
-  `--sandbox`.
+  workspace, the copy (with arm), the run's own temp folder, system locations and your Python user site-packages
+  (`site.getusersitepackages()`, when it exists, because skills such as `workflow-slides-blocks` import `python-pptx`
+  from there). It cannot read the rest of your home folder, the system temp folder (where other runs' workspaces and
+  other apps' files live), or the drives mounted under `/mnt` and `/media` (Linux, where WSL mounts the Windows drives)
+  or `/Volumes` (macOS). It writes only to the workspace and its temp folder, and has no network. For Claude Code the
+  `sandbox` block of `--settings` sets `enabled`, `failIfUnavailable`, `allowUnsandboxedCommands: false`,
+  `filesystem.denyRead` (`~/`, the real path of `tempfile.gettempdir()`, and the mount folders above that exist on this
+  machine; a missing path is left out because it is not known whether the sandbox tolerates one) with an `allowRead`
+  list (workspace, copy on the with arm, the run's temp folder, user site-packages), and `network.allowedDomains: []`.
+  Each run gets its own temp folder, `<scratch>/<run>-tmp` beside the workspace, and the agent's `TMPDIR`, `TMP`,
+  `TEMP` and (Claude Code) `CLAUDE_CODE_TMPDIR` name it, so the sandbox's own temp files and the agent's scratch work
+  land in a place that is re-opened. `CLAUDE_CODE_TMPDIR` is not listed in `claude --help`; it is unverified here that
+  Claude honors it, and that the sandbox starts with the system temp folder denied. For Copilot the flag is `--sandbox`,
+  and what Copilot's sandbox can read outside the workspace is unverified: it has no settings object, and the runner
+  invents no flag for it.
+- **A Copilot case without Bash runs with `--deny-tool shell`.** Under `--allow-all-tools` it could otherwise still run
+  shell commands, unsandboxed. The form comes from `copilot --help` (`--deny-tool [<tools>...]`, "Deny rules win over
+  every allow") and is checked against `--help` only, not a real run.
 - **Platform requirements.** Claude Code's sandbox needs macOS, Linux with `bwrap` and `socat` on `PATH`, or WSL2; native
   Windows has none. Copilot's needs `bwrap` on Linux; on macOS and Windows the runner leaves the check to Copilot.
   Where the sandbox cannot start, the runner refuses the whole invocation before any call, naming each selected case
@@ -258,7 +274,8 @@ your own machine and what it reads lands in the saved transcript.
 - **The judge is not changed.** It runs with `--safe-mode --tools ""` in an empty folder.
 
 The Claude settings and the Copilot flags are documented for those tools but have not been run end to end here: the
-Copilot flags are checked against `copilot --help` of version 1.0.121 only, and no real Copilot run has verified them.
+Copilot flags (`--deny-tool shell` included) are checked against `copilot --help` of version 1.0.121 only, and no real
+Copilot run has verified them.
 
 ### Not yet verified
 

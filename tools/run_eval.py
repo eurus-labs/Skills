@@ -23,9 +23,12 @@ An interrupted run is saved as partial.
 
 Side effects: starts `claude` (and `copilot` for --host copilot) as you; both bill your own plan. The agent may run
 the tools the case allows (Claude) or any command (Copilot, `--allow-all-tools`) in a scratch folder outside this
-repository, confined to it (plan 35): the file tools reach only that folder and a throwaway copy of the plugin, and a
-case that allows Bash runs it in the host's OS sandbox, with no network. Where the sandbox cannot start the case is
-refused, unless you pass `--no-sandbox`, which runs Bash as you, unsandboxed, and records `sandbox: off`. `--max-cost-usd` covers the Claude agent runs and every judge call together. Copilot agent runs report no
+repository, confined to it (plan 35): the file tools reach only that folder and, on the with arm only, a throwaway
+copy of the plugin (the without arm gets none, so the baseline cannot find the skill). A case that allows Bash runs it in
+the host's OS sandbox, with no network, and with your home folder, the system temp folder and the mounted drives
+unreadable; the agent gets its own temp folder (`TMPDIR`, `CLAUDE_CODE_TMPDIR`). A Copilot case without Bash gets
+`--deny-tool shell`. Where the sandbox cannot start the case is refused, unless you pass `--no-sandbox`, which runs
+Bash as you, unsandboxed, and records `sandbox: off`. `--max-cost-usd` covers the Claude agent runs and every judge call together. Copilot agent runs report no
 cost and are not counted. It writes only under the plugin's evals/results/ and a temporary folder. Standard library
 only; the workspaces are built in Python, so it needs no bash (git only for `git` situations).
 """
@@ -165,14 +168,19 @@ def model_flags(model=None, effort=None):
     return (["--model", model] if model else []) + (["--reasoning-effort", effort] if effort else [])
 
 
-def copilot_command(case, arm, workspace, plugin_dir, out_dir, model=None, effort=None, sandbox=False):
-    """`plugin_dir` is the run's throwaway copy of the plugin. The file tools reach the workspace only
-    (`--disallow-temp-dir`), plus the copy on the with arm (`--add-dir`); `--allow-all-paths` is never passed.
-    `sandbox` adds Copilot's OS sandbox for shell commands. These flags are checked in `copilot --help` only."""
+def copilot_command(case, arm, workspace, plugin_dir, out_dir, model=None, effort=None, sandbox=False,
+                    shell_allowed=True):
+    """`plugin_dir` is the run's throwaway copy of the plugin (with arm only; the without arm has none). The file
+    tools reach the workspace only (`--disallow-temp-dir`), plus the copy on the with arm (`--add-dir`);
+    `--allow-all-paths` is never passed. `sandbox` adds Copilot's OS sandbox for shell commands. A case that does not
+    allow Bash gets `--deny-tool shell`, because `--allow-all-tools` would otherwise let it run shell commands
+    unsandboxed. These flags are checked in `copilot --help` only, never on a real run."""
     command = ["copilot", "-p", case["prompt"], "-C", workspace, "--allow-all-tools", "--no-ask-user",
                "--output-format", "json", "--share", os.path.join(out_dir, "%s-%s.md" % (case["name"], arm))]
     if sandbox:
         command.append("--sandbox")
+    if not shell_allowed:
+        command += ["--deny-tool", "shell"]
     command.append("--disallow-temp-dir")
     if arm == "with":
         command += ["--plugin-dir", os.path.abspath(plugin_dir), "--add-dir", os.path.abspath(plugin_dir)]
@@ -468,8 +476,10 @@ def run_captured(command, cwd, timeout, input_text):
         raise
 
 
-def run_streaming(command, cwd, timeout, log_path, err_path, on_line):
+def run_streaming(command, cwd, timeout, log_path, err_path, on_line, env=None):
     """Run `command`, saving its stdout to `log_path` and handing each line to `on_line`, which returns True to stop.
+
+    `env` is the child's environment (None keeps this process's).
 
     Returns {"code", "timed_out", "stopped", "seconds", "stderr", "start_error"}. A process past `timeout` seconds
     is killed; a stop requested by `on_line` kills it too, and neither is a crash."""
@@ -479,7 +489,7 @@ def run_streaming(command, cwd, timeout, log_path, err_path, on_line):
     try:
         with open(err_path, "w", encoding="utf-8") as err:
             proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err,
-                                    text=True, encoding="utf-8", errors="replace",
+                                    env=env, text=True, encoding="utf-8", errors="replace",
                                     start_new_session=not IS_WINDOWS)
     except OSError as exc:
         out["start_error"] = "could not start %s: %s" % (os.path.basename(command[0]), exc)
@@ -578,8 +588,28 @@ def sandbox_mode(case, no_sandbox):
     return "off" if no_sandbox else "on"
 
 
+def agent_temp(scratch, base):
+    """The run's own temp folder, beside the workspace. The agent process gets it as its temp folder, and the sandbox
+    re-opens it for reads, because the system temp folder is closed. Returns its path."""
+    path = os.path.join(scratch, base + "-tmp")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def agent_env(temp, host):
+    """The environment of an agent process: the temp variables name the run's own temp folder. `CLAUDE_CODE_TMPDIR`
+    is for Claude Code (it moves the sandbox's own temp files); it is not listed in `claude --help`."""
+    env = dict(os.environ, TMPDIR=temp, TMP=temp, TEMP=temp)
+    if host == "claude":
+        env["CLAUDE_CODE_TMPDIR"] = temp
+    else:
+        env["COPILOT_PLUGIN_DIR_ONLY"] = "true"
+    return env
+
+
 def copy_plugin(plugin_dir, scratch, base):
-    """A throwaway copy of the plugin without its evals/ folder, beside the run's workspace. Returns its path."""
+    """A throwaway copy of the plugin without its evals/ folder, beside the run's workspace. Returns its path.
+    Only the with arm gets one."""
     target = os.path.join(scratch, base + "-plugin", os.path.basename(plugin_dir.rstrip(os.sep)))
 
     def skip(folder, names):
@@ -597,17 +627,34 @@ def user_site_packages():
     return os.path.realpath(path) if isinstance(path, str) and os.path.isdir(path) else None
 
 
-def claude_settings(workspace, plugin_copy, sandbox):
+def shared_read_denials():
+    """The shared places the sandbox leaves readable by default and a run must not read: the home folder, the system
+    temp folder (other runs' workspaces and other apps' files live there) and the mounted drives (`/mnt` and `/media`
+    on Linux, where WSL mounts the Windows drives; `/Volumes` on macOS). Only paths that exist are listed, because
+    it is not known whether the sandbox tolerates a missing one."""
+    extra = {"linux": ["/mnt", "/media"], "mac": ["/Volumes"]}.get(os_family(), [])
+    paths = [os.path.realpath(tempfile.gettempdir())] + extra
+    return ["~/"] + [p for p in dict.fromkeys(paths) if os.path.isdir(p)]
+
+
+def claude_settings(workspace, plugin_copy, sandbox, temp=None):
     """The `--settings` object, with absolute paths. The `permissions` block confines Read, Glob and Grep to the
-    workspace and the plugin copy; the `sandbox` block (left out when `sandbox` is false) confines Bash."""
-    workspace, plugin_copy = os.path.realpath(workspace), os.path.realpath(plugin_copy)
-    settings = {"permissions": {"blockReadsOutsideWorkingDirectories": True, "additionalDirectories": [plugin_copy]}}
+    workspace and the plugin copy; the `sandbox` block (left out when `sandbox` is false) confines Bash. The without
+    arm passes `plugin_copy=None`: it has no copy, so the baseline cannot find the skill. `temp` is the run's own
+    temp folder, readable by Bash."""
+    workspace = os.path.realpath(workspace)
+    permissions = {"blockReadsOutsideWorkingDirectories": True}
+    copies = []
+    if plugin_copy:
+        copies = [os.path.realpath(plugin_copy)]
+        permissions["additionalDirectories"] = copies
+    settings = {"permissions": permissions}
     if sandbox:
         packages = user_site_packages()
-        readable = [workspace, plugin_copy] + ([packages] if packages else [])
+        readable = [workspace] + copies + ([os.path.realpath(temp)] if temp else []) + ([packages] if packages else [])
         settings["sandbox"] = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
                                "autoAllowBashIfSandboxed": True,
-                               "filesystem": {"denyRead": ["~/"], "allowRead": readable},
+                               "filesystem": {"denyRead": shared_read_denials(), "allowRead": readable},
                                "network": {"allowedDomains": []}}
     return settings
 
@@ -616,12 +663,13 @@ def claude_settings(workspace, plugin_copy, sandbox):
 # Claude Code: the command and the stream-json reader
 
 
-def claude_agent_command(claude, case, arm, plugin_dir, model, budget, workspace, sandbox=False):
-    """Both arms get the same flags, except --plugin-dir. `plugin_dir` is the run's throwaway copy of the plugin."""
+def claude_agent_command(claude, case, arm, plugin_dir, model, budget, workspace, sandbox=False, temp=None):
+    """Both arms get the same flags, except --plugin-dir and the plugin copy in the settings. `plugin_dir` is the
+    run's throwaway copy of the plugin on the with arm, and None on the without arm."""
     tools = ",".join(case["allowed_tools"])
     command = [claude, "-p", case["prompt"], "--output-format", "stream-json", "--verbose",
                "--no-session-persistence", "--setting-sources", "project,local", "--strict-mcp-config",
-               "--settings", json.dumps(claude_settings(workspace, plugin_dir, sandbox)),
+               "--settings", json.dumps(claude_settings(workspace, plugin_dir if arm == "with" else None, sandbox, temp)),
                "--tools", tools, "--allowed-tools", tools, "--permission-mode", "dontAsk",
                "--max-turns", str(case["max_turns"])]
     if arm == "with":
@@ -741,13 +789,15 @@ def check_isolation(init, plugin, skills, arm):
 
 
 def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, base, model, budget, timeout,
-                     sandbox=False):
-    """One agent run on Claude Code. Returns the run record the grading reads."""
+                     sandbox=False, temp=None, skills=()):
+    """One agent run on Claude Code. `plugin_dir` is the run's plugin copy (None on the without arm); `skills` are the
+    plugin's skill names, read from the checkout, for the isolation check. Returns the run record the grading reads."""
     stream = ClaudeStream(case["max_turns"])
     log = os.path.join(out_dir, base + ".jsonl")
     allowance = float(budget.flag())
-    command = claude_agent_command(claude, case, arm, plugin_dir, model, budget, workspace, sandbox)
-    ran = run_streaming(command, workspace, timeout, log, os.path.join(out_dir, base + ".stderr.txt"), stream.feed)
+    command = claude_agent_command(claude, case, arm, plugin_dir, model, budget, workspace, sandbox, temp)
+    env = agent_env(temp, "claude") if temp else None
+    ran = run_streaming(command, workspace, timeout, log, os.path.join(out_dir, base + ".stderr.txt"), stream.feed, env)
     charged = 0.0 if ran["start_error"] else budget.charge(stream.cost(), allowance)
     record = {"host": "claude", "transcript": [os.path.basename(log)], "seconds": ran["seconds"], "costUsd": charged,
               "toolCalls": stream.tool_calls, "toolCallsVerified": True, "reply": stream.reply(),
@@ -765,7 +815,7 @@ def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, 
         record.update(error="claude reported %s" % (stream.result.get("subtype") or "an error"), fatal=True)
     elif stream.stopped is None and stream.result is None:
         record.update(error="claude ended without a result event", fatal=True)
-    iso, problem, loaded = check_isolation(stream.init, plugin, plugin_skill_names(plugin_dir), arm)
+    iso, problem, loaded = check_isolation(stream.init, plugin, skills, arm)
     record.update(isolation=iso, loaded=loaded)
     if problem and not record["error"]:
         record["error"] = problem
@@ -798,10 +848,10 @@ def read_copilot(text):
     return reply, calls
 
 
-def run_copilot_polled(command, log_path, timeout):
+def run_copilot_polled(command, log_path, timeout, env=None):
     """A Copilot run's contract (an error or None, seconds; a run past `timeout` is stopped and is an
     error), plus a look at the stop file, so Stop saves a partial result and ends the child on every platform."""
-    env = dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
+    env = env or dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
     started = time.time()
     with open(log_path, "w", encoding="utf-8") as log:
         try:
@@ -818,13 +868,14 @@ def run_copilot_polled(command, log_path, timeout):
     return (None if status == 0 else "copilot exited %d" % status), seconds
 
 
-def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, effort, timeout, sandbox=False):
+def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, effort, timeout, sandbox=False,
+                      temp=None):
     command = copilot_command({"name": case["name"], "prompt": case["prompt"]}, arm, workspace, plugin_dir,
-                              out_dir, model, effort, sandbox)
+                              out_dir, model, effort, sandbox, needs_bash(case))
     share = os.path.join(out_dir, base + ".md")
     command[command.index("--share") + 1] = share
     log = os.path.join(out_dir, base + ".jsonl")
-    error, seconds = run_copilot_polled(command, log, timeout)
+    error, seconds = run_copilot_polled(command, log, timeout, agent_env(temp, "copilot") if temp else None)
     text = read(log) if os.path.isfile(log) else ""
     reply, calls = read_copilot(text)
     source = "jsonl"
@@ -1358,14 +1409,15 @@ def run_one(args, plugin, plugin_dir, repo, entry, case, arm, number, out_dir, s
     workspace = build_workspace(case["situation"], repo, os.path.join(scratch, base))
     before = snapshot(workspace)
     timeout = case.get("timeout_seconds", DEFAULT_TIMEOUT)
-    copy = copy_plugin(plugin_dir, scratch, base)
+    copy = copy_plugin(plugin_dir, scratch, base) if arm == "with" else None
+    temp = agent_temp(scratch, base)
     mode = sandbox_mode(case, args.no_sandbox)
     if args.host == "claude":
         record = run_claude_agent(ctx["claude"], case, arm, workspace, copy, plugin, out_dir, base, args.model,
-                                  ctx["budget"], timeout, mode == "on")
+                                  ctx["budget"], timeout, mode == "on", temp, plugin_skill_names(plugin_dir))
     else:
         record = run_copilot_agent(case, arm, workspace, copy, out_dir, base, args.model, args.effort, timeout,
-                                   mode == "on")
+                                   mode == "on", temp)
     print("%s after %ss" % (record["error"] or "%s finished" % args.host, record["seconds"]))
     for name in record["transcript"]:
         path = os.path.join(out_dir, name)
