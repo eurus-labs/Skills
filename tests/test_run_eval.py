@@ -39,6 +39,7 @@ FAKE = os.path.join(DATA, "fake_host.py")
 FIRES = "claude-fires.jsonl"
 SILENT = "claude-silent.jsonl"
 BUDGET_FLAG = "--max-budget-usd"
+SANDBOX_TOOLS = ("bwrap", "socat")  # what `sandbox_problem` looks for on Linux; the fake hosts never run them
 
 
 def copy_testing(root):
@@ -95,7 +96,7 @@ ASK = {"id": "ask", "question": "Is the note polite?", "rubric": {"pass_all": ["
 
 
 class Fake(unittest.TestCase):
-    """PATH with a fake `claude` and `copilot` first, and a scenario file saying what they print."""
+    """PATH with a fake `claude`, `copilot`, `bwrap` and `socat` first, and a scenario file saying what they print."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="run-eval-test-")
@@ -108,7 +109,12 @@ class Fake(unittest.TestCase):
                 fh.write("#!%s\nimport runpy, sys\nsys.argv = ['fake', %r] + sys.argv[1:]\nrunpy.run_path(%r, run_name='__main__')\n"
                          % (sys.executable, name, FAKE))
             os.chmod(path, 0o755)
-        self.log = os.path.join(self.tmp, "calls.jsonl")
+        for name in SANDBOX_TOOLS:  # so `sandbox_problem` finds them on a host that has none (a CI runner)
+            path = os.path.join(self.bin, name)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("#!%s\nimport sys\nsys.exit('fake %s: the fake hosts never start a sandbox')\n" % (sys.executable, name))
+            os.chmod(path, 0o755)
+        self.log =os.path.join(self.tmp, "calls.jsonl")
         self.scenario_path = os.path.join(self.tmp, "scenario.json")
         env = mock.patch.dict(os.environ, {"PATH": self.bin + os.pathsep + os.environ["PATH"],
                                            "FAKE_SCENARIO": self.scenario_path})
