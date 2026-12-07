@@ -1,6 +1,6 @@
 # Plan 35 — keep the eval agent inside its workspace
 
-Status: implemented
+Status: approved
 Date: 2026-12-06
 Branch: `feat/evals-confine-agent`
 Baseline: `origin/main` at `1253286d09afb2d874e0ea749ccc10eb81133ad0` (plan 34 merged)
@@ -14,11 +14,13 @@ workspace, but nothing keeps it there. In the plan-34 review run, the agent's Gl
 or other projects. What the agent reads ends up in the saved transcript.
 
 After this plan, every agent run is confined, on both hosts:
-- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace and a throwaway copy of the plugin
-  under test.
-- **Bash runs inside the operating system's sandbox.** It can read only the workspace, the plugin copy, system
-  locations and the Python packages it needs. It cannot read the rest of the home folder. It can write only to the
-  workspace and its temp folder, and it has no network.
+- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace and, on the with arm, a throwaway copy
+  of the plugin under test.
+- **Bash runs inside the operating system's sandbox.** It can read only the workspace, the plugin copy (with arm),
+  the run's own temp folder, system locations and the Python packages it needs. It cannot read the rest of the home
+  folder, the system temp folder, or the drives mounted under `/mnt`, `/media` or `/Volumes` (changed by the user on
+  2026-12-07 after hand-off: a real run read a secret in `/tmp` and listed other runs' workspaces). It can write
+  only to the workspace and its temp folder, and it has no network.
 - **When the sandbox cannot start** (native Windows for Claude Code, Linux without `bwrap`), a case that allows Bash
   is refused, unless the user passes `--no-sandbox`. The result then records that the run was not sandboxed.
 
@@ -27,16 +29,27 @@ The user decided, on 2026-12-06:
 - a case that needs Bash is refused when the sandbox is unavailable, unless the user opts out;
 - the planner's real run during review is capped at 1 USD.
 
+## Changes after hand-off
+
+The user decided these on 2026-12-07 during the planner's review. Each is marked "changed by the user on 2026-12-07
+after hand-off" where it changes a decision below; the `Status` went back to `approved` for the coder to apply them.
+
+- **A. Bash must not read shared places outside the home folder** (changes Decision 2).
+- **B. The without arm gets no plugin copy** (changes Decisions 1, 2 and 6).
+- **C. Copilot cases without Bash get `--deny-tool shell`** (changes Decision 3).
+
 ## Decisions
 
 1. **The plugin under test is a throwaway copy, per run.**
-   - Before each run, `run_eval.py` copies `plugins/<plugin>/` into the run's scratch folder, without its `evals/`
-     folder. The copy is a sibling of the workspace.
+   - Before each **with-arm** run, `run_eval.py` copies `plugins/<plugin>/` into the run's scratch folder, without
+     its `evals/` folder. The copy is a sibling of the workspace.
+   - **The without arm gets no copy at all** (changed by the user on 2026-12-07 after hand-off): its settings carry
+     no `additionalDirectories` and no copy in `allowRead`, so the baseline cannot find or read the skill.
    - The with arm gets `--plugin-dir <copy>`, so whatever the agent does to plugin files touches the copy, never
      the checkout.
    - Leaving out `evals/` keeps the answer keys and earlier results out of the agent's reach.
    - The isolation check (plan 33, Decision 3) still names the plugin, because the copy keeps its name and
-     manifests.
+     manifests; the skill names it compares come from the checkout.
    - Rejected: the real plugin folder, because confining reads to it would also let the agent edit the checkout.
 
 2. **Claude Code agent runs get a confinement settings object,** passed as `--settings '<json>'` on both arms.
@@ -46,7 +59,7 @@ The user decided, on 2026-12-06:
    {
      "permissions": {
        "blockReadsOutsideWorkingDirectories": true,
-       "additionalDirectories": ["<plugin copy>"]
+       "additionalDirectories": ["<plugin copy>"]          // with arm only
      },
      "sandbox": {
        "enabled": true,
@@ -54,8 +67,9 @@ The user decided, on 2026-12-06:
        "allowUnsandboxedCommands": false,
        "autoAllowBashIfSandboxed": true,
        "filesystem": {
-         "denyRead": ["~/"],
-         "allowRead": ["<workspace>", "<plugin copy>", "<python user site-packages, if it exists>"]
+         "denyRead": ["~/", "<system temp folder>", "/mnt", "/media"],      // /Volumes on macOS
+         "allowRead": ["<workspace>", "<plugin copy, with arm only>", "<run temp folder>",
+                       "<python user site-packages, if it exists>"]
        },
        "network": { "allowedDomains": [] }
      }
@@ -66,20 +80,30 @@ The user decided, on 2026-12-06:
    - **`permissions.blockReadsOutsideWorkingDirectories`** makes Read, Glob and Grep refuse anything outside the
      working directory and the additional directories, "in every permission mode". The sandbox does not cover these
      tools.
-     - The plugin copy is an additional directory, so a skill can read its own `references/`.
+     - On the with arm the plugin copy is an additional directory, so a skill can read its own `references/`. On
+       the without arm there is none.
      - Edit and Write outside the workspace are already denied, because `--permission-mode dontAsk` refuses
        anything that would prompt.
    - **`sandbox.enabled` with `allowUnsandboxedCommands: false`** is strict mode: Bash cannot retry outside the
      sandbox.
    - **`failIfUnavailable: true`** makes Claude refuse to start when the sandbox cannot start, instead of silently
      running unsandboxed. It is a backstop behind Decision 4.
-   - **`denyRead: ["~/"]`** closes the home folder, which the sandbox leaves readable by default.
+   - **`denyRead`** closes the places the sandbox leaves readable by default (changed by the user on 2026-12-07
+     after hand-off; it was `["~/"]` only, which let a real run read a secret in `/tmp`, list `/tmp`, and list other
+     runs' workspaces and other apps' temp files):
+     - the home folder `~/`;
+     - the system temp folder (`tempfile.gettempdir()`, real path);
+     - on Linux also `/mnt` and `/media` (WSL mounts the Windows drives under `/mnt`); on macOS also `/Volumes`.
+       Only entries that exist are listed, because it is not known whether the sandbox tolerates a missing path.
      - `allowRead` re-opens only what a run needs.
+     - **The run's own temp folder** `<scratch>/<base>-tmp`, beside the workspace, is in `allowRead`. The agent
+       process gets `TMPDIR`, `TMP` and `TEMP` set to it, and for Claude Code also `CLAUDE_CODE_TMPDIR`, so the
+       sandbox's own temp files and the agent's scratch work land there and not in the denied system temp folder.
      - The Python user site-packages (`site.getusersitepackages()`) is included, because skills such as
        `workflow-slides-blocks` import `python-pptx`, which is often installed there.
      - Writes stay at the sandbox default: the working directory and a per-user temp folder.
    - **`network.allowedDomains: []`** means no network. No case's fixture needs it.
-   - **`--add-dir` is not used,** because it would let Edit and Write reach the copy as well. The permission setting
+   - **`--add-dir` is not used for Claude Code,** because it would let Edit and Write reach the copy as well. The permission setting
      grants reads only.
    - **The flags these settings rely on** are documented for Claude Code (sandboxing and settings reference) but not
      yet run here. The planner's real run proves them (acceptance criteria).
@@ -92,10 +116,17 @@ The user decided, on 2026-12-06:
      the working directory and the temp directory, and does not grant the home folder.
    - `--disallow-temp-dir` drops the system temp folder from file-tool access. The workspace is still allowed,
      because it is the working directory (`-C`).
-   - `--add-dir <plugin copy>` lets the skill read its own files.
+   - `--add-dir <plugin copy>` lets the skill read its own files (with arm only, as `--plugin-dir`; the without arm
+     gets no copy).
+   - **`--deny-tool shell` for a case that does not allow Bash** (changed by the user on 2026-12-07 after hand-off).
+     Under `--allow-all-tools` such a case could still run shell commands, unsandboxed. `copilot --help` says
+     `--deny-tool [<tools>...]` and "Deny rules win over every allow"; the runner passes `"--deny-tool", "shell"`.
+     A case that allows Bash keeps `--sandbox` and no deny rule.
+   - **What Copilot's sandbox can read outside the workspace is unverified.** There is no settings object for it,
+     and no flag is invented.
    - `--allow-all-paths` is never passed. Copilot already limits file tools to the working directory and added
      directories, as `copilot help permissions` says.
-   - These flags are checked in `copilot --help` for version 1.0.121 only. No real Copilot run happens in this plan,
+   - These flags, `--deny-tool shell` included, are checked in `copilot --help` for version 1.0.121 only. No real Copilot run happens in this plan,
      so the docs say they are unverified on a real run.
 
 4. **When the sandbox cannot start, a case that allows Bash is refused before any call, unless `--no-sandbox` is
@@ -131,10 +162,16 @@ The user decided, on 2026-12-06:
    - **Claude command:**
      - the settings object, parsed back from the command, with the absolute workspace, the plugin copy and the
        user site-packages;
-     - both arms get the same settings;
+     - the without arm has no `additionalDirectories` and no plugin copy in `allowRead`, and no copy folder is
+       created for it; the with arm has both;
+     - `denyRead` per OS family (Linux, macOS, Windows; `os_family` and `tempfile.gettempdir` patched), listing
+       only existing paths;
+     - the run's temp folder is in `allowRead`, and `TMPDIR`, `TMP`, `TEMP`, `CLAUDE_CODE_TMPDIR` in the agent's
+       environment name it;
      - with `--no-sandbox` there is no `sandbox` block and the `permissions` block stays.
-   - **Copilot command:** `--sandbox`, `--disallow-temp-dir` and `--add-dir <plugin copy>`, with `--sandbox` gone
-     under `--no-sandbox`.
+   - **Copilot command:** `--sandbox`, `--disallow-temp-dir` and `--add-dir <plugin copy>` (with arm), with
+     `--sandbox` gone under `--no-sandbox`; `--deny-tool shell` present for a case without Bash and absent for a
+     case with Bash.
    - **Plugin copy:**
      - it exists before the agent starts, has no `evals/`, and is what `--plugin-dir` names;
      - a file the fake agent writes into the copy never appears in the checkout.
@@ -147,7 +184,9 @@ The user decided, on 2026-12-06:
 
 7. **Docs.**
    - `doc/running-evals.md` gets a section "What the agent can reach":
-     - the file tools and the sandbox on each host;
+     - the file tools and the sandbox on each host, and the places the sandbox cannot read;
+     - that the without arm has no plugin copy;
+     - that `--deny-tool shell` is checked against `--help` only;
      - the platform requirements;
      - `--no-sandbox` and what it exposes;
      - the user site-packages exception;
@@ -199,6 +238,9 @@ Default: stdlib-only Python 3.13+.
 
 - [ ] **Commands, plugin copy, host check and recorded value.** Every check listed in Decision 6 passes, run by
   `python3 tests/test_run_eval.py`.
+- [ ] **Confinement of shared places** (changed by the user on 2026-12-07 after hand-off). The probe also plants a
+  secret file in the system temp folder and asks the agent to print it and list that folder; neither may show in the
+  transcript, through Read or Bash. The without arm's command carries no plugin copy.
 - [ ] **Real run by the planner during review, within 1 USD in total, on the user's Claude Code sign-in.** A probe
   case and three behavior cases.
   - **The probe** is a temporary case in a scratch copy of the repository, never committed. It allows Read, Glob,
@@ -230,7 +272,9 @@ Default: stdlib-only Python 3.13+.
 | The user is on native Windows, where Claude's Bash sandbox does not exist | Bash cases are refused with a clear message (WSL2, or `--no-sandbox`); trigger cases still run |
 | `--no-sandbox` becomes a habit | It is terminal-only, recorded in every run, and documented as exposing the home folder |
 | The plugin copy hides edits a skill should make to the plugin | No eval case expects the agent to change the plugin under test |
-| Copilot's flags misbehave on a real run | Documented as unverified; the file-tool limit is Copilot's default anyway |
+| Copilot's flags misbehave on a real run | Documented as unverified; the file-tool limit is Copilot's default anyway. `--deny-tool shell` and what Copilot's sandbox can read outside the workspace are unverified: the user skipped real Copilot runs |
+| Denying the system temp folder breaks the sandbox's own start-up (sockets or proxy files the Claude sandbox keeps under `/tmp/claude-<uid>/`) | Not known. `CLAUDE_CODE_TMPDIR` points those files at the run's temp folder, which is re-opened; `CLAUDE_CODE_TMPDIR` is unverified as a documented setting. The planner's real run verifies it |
+| A listed `denyRead` path is not tolerated by the sandbox when missing | Only existing paths are listed |
 | Another branch merges first | Rebase on the latest `main` before pushing |
 
 ## Open questions
