@@ -1,6 +1,6 @@
 # Plan 36 — Install all and Remove marketplace in both install UIs
 
-Status: approved
+Status: implemented
 Date: 2026-12-07
 Branch: `feat/install-marketplace-bulk-actions`
 Baseline: `main` at `76286b7`
