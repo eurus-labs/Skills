@@ -702,7 +702,9 @@ const T = {
   runAll:"Run all cases…", passOf:"{p}/{n} pass", notFound:"not found on PATH", notInstalled:"not installed",
   installTitle:"Install plugins", installLede:"Choose a platform, then install, update or remove this marketplace's plugins in it. Every action shows its command and runs only after you confirm.",
   marketplace:"Marketplace", notRegistered:"not registered", registerFirst:"Register the marketplace first: the plugin actions need it.",
-  fromCheckout:"Register from this checkout", fromGithub:"Register from GitHub", updateMarket:"Update marketplace",
+  fromCheckout:"Register from this checkout", fromGithub:"Register from GitHub", updateMarket:"Update marketplace", removeMarket:"Remove marketplace",
+  confirmInstallAll:"Install all: {n} plugins in {host}?", confirmRemove:"Remove the eurus-labs marketplace from {host}?",
+  removeNote:"The installed plugins are uninstalled first, one after another, and the run stops at the first failure so the marketplace stays.",
   colPlugin:"Plugin", colHere:"In this checkout", colIn:"In {host}", install:"Install", update:"Update", uninstall:"Uninstall", installAll:"Install all", updateAll:"Update all", enable:"Enable", uninstallAll:"Uninstall all", staleNote:"no longer in this marketplace",
   willRun:"This runs:", older:"older", refresh:"Refresh", disabled:"disabled", nInstalled:"{k} of {n} installed",
   fixPath:"{label} was not found on PATH. Install it, open a new terminal so that `{exe}` runs, start this manager again from there, then Refresh.",
@@ -752,7 +754,9 @@ const T = {
   runAll:"Chạy mọi case…", passOf:"{p}/{n} đạt", notFound:"không có trong PATH", notInstalled:"chưa cài",
   installTitle:"Cài plugin", installLede:"Chọn một nền tảng, rồi cài, cập nhật hoặc gỡ các plugin của marketplace này trên đó. Mỗi thao tác hiện lệnh sẽ chạy và chỉ chạy sau khi bạn xác nhận.",
   marketplace:"Marketplace", notRegistered:"chưa đăng ký", registerFirst:"Hãy đăng ký marketplace trước: các thao tác với plugin cần nó.",
-  fromCheckout:"Đăng ký từ bản checkout này", fromGithub:"Đăng ký từ GitHub", updateMarket:"Cập nhật marketplace",
+  fromCheckout:"Đăng ký từ bản checkout này", fromGithub:"Đăng ký từ GitHub", updateMarket:"Cập nhật marketplace", removeMarket:"Gỡ marketplace",
+  confirmInstallAll:"Cài tất cả: {n} plugin vào {host}?", confirmRemove:"Gỡ marketplace eurus-labs khỏi {host}?",
+  removeNote:"Các plugin đã cài được gỡ trước, lần lượt từng cái, và dừng ở lần lỗi đầu tiên để marketplace vẫn còn.",
   colPlugin:"Plugin", colHere:"Trong checkout này", colIn:"Trong {host}", install:"Cài", update:"Cập nhật", uninstall:"Gỡ", installAll:"Cài tất cả", updateAll:"Cập nhật tất cả", enable:"Bật", uninstallAll:"Gỡ tất cả", staleNote:"không còn trong marketplace",
   willRun:"Sẽ chạy:", older:"cũ hơn", refresh:"Tải lại", disabled:"đang tắt", nInstalled:"đã cài {k}/{n}",
   fixPath:"Không tìm thấy {label} trong PATH. Hãy cài nó, mở terminal mới để lệnh `{exe}` chạy được, khởi động lại trình quản lý này từ terminal đó, rồi bấm Tải lại.",
@@ -1139,8 +1143,20 @@ async function loadInstalled(){
   if (!SERVER) return;
   try { INSTALLED = await api("/api/installed"); } catch (err) { INSTALLED = {error: err.message}; }
 }
+/* What Install all would run on this host, read from the same listing the server reads: missing plugins are installed
+   and disabled ones enabled. The server computes the real list when the request arrives. */
+function installAllSteps(host){
+  const h = INSTALLED && INSTALLED[host] ? INSTALLED[host] : {plugins: {}};
+  return DATA.plugins.filter(p => !h.plugins[p.name] || !h.plugins[p.name].enabled)
+    .map(p => [h.plugins[p.name] ? "enable" : "install", p.name]);
+}
 function commandText(host, action, plugin, source){
   const exe = hostOf(host).exe;
+  if (action === "install-all") return installAllSteps(host).map(([a, p]) => commandText(host, a, p)).join("\n");
+  if (action === "marketplace-remove") {
+    const own = INSTALLED && INSTALLED[host] ? Object.keys(INSTALLED[host].plugins) : [];
+    return own.map(p => commandText(host, "uninstall", p)).concat(`${exe} plugin marketplace remove eurus-labs`).join("\n");
+  }
   if (action === "marketplace-add") return `${exe} plugin marketplace add ${source === "checkout" ? "<this checkout>" : "eurus-labs/Skills"}`;
   if (action === "marketplace-update") return `${exe} plugin marketplace update eurus-labs`;
   /* Copilot enables a plugin by its bare name; every other command names the marketplace. */
@@ -1167,7 +1183,9 @@ function installTab(){
   $("platforms").innerHTML = HOSTS.map(h => { const s = hostStatus(h.id);
     return `<button type="button" class="platform" data-platform="${esc(h.id)}" aria-pressed="${state.platform === h.id}"><b><span class="dot ${s.dot}"></span>${esc(h.label)}</b><span>${esc(s.text)}</span></button>`; }).join("");
   const c = state.installing, j = JOB.last;
-  $("installconfirm").innerHTML = c ? `<div class="confirm"><span>${t("willRun")}</span><span class="cmd">${esc(commandText(c.host, c.action, c.plugins, c.source))}</span>
+  const intent = !c ? "" : c.action === "install-all" ? `<b>${esc(fill(t("confirmInstallAll"), {n: installAllSteps(c.host).length, host: hostOf(c.host).label}))}</b> `
+    : c.action === "marketplace-remove" ? `<b>${esc(fill(t("confirmRemove"), {host: hostOf(c.host).label}))}</b> <span>${esc(t("removeNote"))}</span> ` : "";
+  $("installconfirm").innerHTML = c ? `<div class="confirm">${intent}<span>${t("willRun")}</span><span class="cmd">${esc(commandText(c.host, c.action, c.plugins, c.source))}</span>
       <button type="button" class="btn" data-installgo="1"${JOB.active ? " disabled" : ""}>${t("confirm")}</button><button type="button" class="btn ghost" data-installno="1">${t("cancel")}</button></div>`
     : j && j.kind === "install" && (j.status === "running" || !JOB.seen)
       ? `<div class="${j.status === "failed" ? "confirm" : "notice"}"><span>${esc(j.status === "running" ? fill(t("installRunning"), {t: j.title}) + "…" : j.title + ": " + statusLabel(j))}</span><button type="button" class="btn ghost small" data-showrun="1">${t("showOutput")}</button></div>` : "";
@@ -1182,7 +1200,7 @@ function installTab(){
   const market = `<div class="card"><span class="eyebrow">${t("marketplace")}</span>
     <span>${h.marketplace ? `<span class="cmd">${esc(h.marketplace)}</span>` : `<span class="pill warn">${t("notRegistered")}</span> <span class="muted">${t("registerFirst")}</span>`}</span>
     ${h.error ? `<span class="pill warn" title="${esc(h.error)}">${esc(h.error.slice(0, 100))}</span>` : ""}
-    <div class="actions">${b("marketplace-add", t("fromCheckout"), 'data-source="checkout"')}${b("marketplace-add", t("fromGithub"), 'data-source="github"')}${h.marketplace ? b("marketplace-update", t("updateMarket")) : ""}${refresh}</div></div>`;
+    <div class="actions">${b("marketplace-add", t("fromCheckout"), 'data-source="checkout"')}${b("marketplace-add", t("fromGithub"), 'data-source="github"')}${h.marketplace ? b("marketplace-update", t("updateMarket")) + b("marketplace-remove", t("removeMarket")) : ""}${refresh}</div></div>`;
   const noMarket = !h.marketplace;
   /* Fixed slots: Install or Update always first, Uninstall always second, so the buttons line up on every row. */
   const slots = p => {
@@ -1204,7 +1222,7 @@ function installTab(){
       <td><span class="pill idle">${esc(h.plugins[n].version)}${h.plugins[n].enabled ? "" : " · " + t("disabled")}</span></td>
       <td><div class="slots"><button type="button" class="btn ghost small hold" tabindex="-1" aria-hidden="true" disabled>${t("install")}</button>${b("uninstall", t("uninstall"), `data-iplugin="${esc(n)}"`, noMarket)}</div></td></tr>`;
   body.innerHTML = market + `<div class="grid"><table><thead><tr><th>${t("colPlugin")}</th><th>${t("colHere")}</th><th>${esc(fill(t("colIn"), {host: host.label}))}</th>
-      <th><div class="slots head">${b("install", t("installAll"), 'data-all="1"', noMarket)}${b("update", t("updateAll"), 'data-all="1"', noMarket)}${b("uninstall", t("uninstallAll"), 'data-allinstalled="1"', noMarket || !Object.keys(h.plugins).length)}</div></th></tr></thead><tbody>${
+      <th><div class="slots head">${b("install-all", t("installAll"), "", noMarket || !installAllSteps(host.id).length)}${b("update", t("updateAll"), 'data-all="1"', noMarket)}${b("uninstall", t("uninstallAll"), 'data-allinstalled="1"', noMarket || !Object.keys(h.plugins).length)}</div></th></tr></thead><tbody>${
     DATA.plugins.map(p => `<tr><td><b class="mono">${esc(p.name)}</b><span class="sub">${p.skills.map(s => esc(s[0])).join(", ")}</span></td>
       <td class="mono">${esc(p.version || "")}</td><td>${chip(p)}</td><td>${slots(p)}</td></tr>`).join("") + stale.map(staleRow).join("")}</tbody></table></div>`;
 }

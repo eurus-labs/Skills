@@ -403,9 +403,21 @@ LISTING = """
   claude:{available:true, marketplace:"x", plugins:{}}};
 state.platform = "copilot"; installTab();
 const pick = {"[data-install]": {dataset: {install: "uninstall", host: "copilot", allinstalled: "1"}}};
-global.clickHandler({target: {closest: sel => pick[sel] || null}}).then(() => {
-console.log(JSON.stringify({all: state.installing, body: els.installbody.innerHTML, confirm: commandText("copilot", "enable", ["reasoning"]),
-  confirmClaude: commandText("claude", "enable", ["reasoning"]), uninstall: commandText("copilot", "uninstall", ["code-review"])}));
+const click = (action, extra) => global.clickHandler({target: {closest: sel => sel === "[data-install]" ? {dataset: Object.assign({install: action, host: "copilot"}, extra)} : null}});
+global.clickHandler({target: {closest: sel => pick[sel] || null}}).then(async () => {
+const out = {all: state.installing, body: els.installbody.innerHTML, confirm: commandText("copilot", "enable", ["reasoning"]),
+  confirmClaude: commandText("claude", "enable", ["reasoning"]), uninstall: commandText("copilot", "uninstall", ["code-review"])};
+out.installAllText = commandText("copilot", "install-all");
+out.removeText = commandText("copilot", "marketplace-remove");
+await click("install-all");
+out.installAll = state.installing; out.installAllConfirm = els.installconfirm.innerHTML;
+await click("marketplace-remove");
+out.remove = state.installing; out.removeConfirm = els.installconfirm.innerHTML;
+/* Everything installed and enabled: Install all is disabled. Not registered: both are, and Remove is hidden. */
+INSTALLED.copilot.plugins = {reasoning:{version:"1", enabled:true}, review:{version:"1", enabled:true}, docs:{version:"1", enabled:true}};
+installTab(); out.doneBody = els.installbody.innerHTML;
+INSTALLED.copilot.marketplace = null; installTab(); out.unregisteredBody = els.installbody.innerHTML;
+console.log(JSON.stringify(out));
 process.exit(0); /* the page's 5-second results timer would keep node alive */
 });
 """
@@ -687,8 +699,10 @@ class SkillsTab(unittest.TestCase):
         self.assertEqual(buttons("code-review"), [("uninstall", "code-review")], "a stale plugin offers Uninstall only")
         self.assertIn("no longer in this marketplace", rows["code-review"])
         head = re.search(r'<th><div class="slots head">(.*?)</div></th>', got["body"], re.S).group(1)
-        self.assertEqual(re.findall(r'data-install="([a-z-]+)"([^>]*)data-(all|allinstalled)="1"', head)[2][::2],
+        self.assertEqual(re.findall(r'data-install="([a-z-]+)"([^>]*)data-(all|allinstalled)="1"', head)[1][::2],
                          ("uninstall", "allinstalled"))
+        self.assertRegex(head, r'data-install="install-all" data-host="copilot" >Install all', "Install all sends no plugin list")
+        self.assertNotRegex(head, r'data-install="install-all"[^>]*disabled')
         self.assertNotIn(" disabled>Uninstall all", head)
         self.assertEqual(got["confirm"], "copilot plugin enable reasoning")
         self.assertEqual(got["confirmClaude"], "claude plugin enable reasoning@eurus-labs")
@@ -696,6 +710,22 @@ class SkillsTab(unittest.TestCase):
         self.assertEqual(got["all"]["plugins"], ["reasoning", "review", "code-review"],
                          "Uninstall all names exactly what the host has installed, stale ones included")
         self.assertEqual(got["all"]["action"], "uninstall")
+        # Install all: the missing plugin is installed, the disabled one enabled, the installed one skipped.
+        self.assertEqual(got["installAllText"], "copilot plugin enable reasoning\ncopilot plugin install docs@eurus-labs")
+        self.assertEqual(got["installAll"], {"host": "copilot", "action": "install-all", "plugins": None})
+        self.assertIn("Install all: 2 plugins in", got["installAllConfirm"])
+        # Remove marketplace: every listed plugin, a stale one included, is uninstalled before the marketplace goes.
+        self.assertEqual(got["removeText"], "\n".join([
+            "copilot plugin uninstall reasoning@eurus-labs", "copilot plugin uninstall review@eurus-labs",
+            "copilot plugin uninstall code-review@eurus-labs", "copilot plugin marketplace remove eurus-labs"]))
+        self.assertEqual(got["remove"], {"host": "copilot", "action": "marketplace-remove", "plugins": None})
+        self.assertIn("Remove the eurus-labs marketplace from", got["removeConfirm"])
+        self.assertIn("uninstalled first", got["removeConfirm"])
+        self.assertIn('data-install="marketplace-remove"', got["body"])
+        self.assertRegex(got["doneBody"], r'data-install="install-all"[^>]*disabled')
+        self.assertIn('data-install="marketplace-remove"', got["doneBody"])
+        self.assertNotIn('data-install="marketplace-remove"', got["unregisteredBody"], "Remove needs a registered marketplace")
+        self.assertRegex(got["unregisteredBody"], r'data-install="install-all"[^>]*disabled')
 
 
 if __name__ == "__main__":

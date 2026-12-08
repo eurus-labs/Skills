@@ -12,6 +12,8 @@ For people who develop the skills in this repository. It serves one local page w
   Install/Update (Enable for a disabled plugin) and Uninstall buttons sit in fixed slots. Install all,
   Update all and Uninstall all act on many plugins. A plugin the host has installed from this
   marketplace that the checkout no longer lists (a renamed one) gets a row with Uninstall only.
+  Install all installs the plugins the host lacks and enables the disabled ones. Remove marketplace uninstalls
+  every plugin the host lists from the marketplace, then removes the marketplace, stopping at the first failure.
 - Review: the graders a person has to decide after a tools/run_eval.py run (the judge was unsure, a `top` risk case,
   Copilot's unverified tool events). A row opens the evidence (the rubric, the judge's explanation, the prompt, the
   reply, the tool calls, the diff, the transcript); the form records Correct, Incorrect or Unknown, an explanation
@@ -242,7 +244,21 @@ def plugin_command(host, action, plugin=None, source=None):
         return [exe, "plugin", "marketplace", "add", REPO if source == "checkout" else GITHUB_SOURCE]
     if action == "marketplace-update":
         return [exe, "plugin", "marketplace", "update", MARKETPLACE]
+    if action == "marketplace-remove":
+        return [exe, "plugin", "marketplace", "remove", MARKETPLACE]  # no --scope: Claude Code then removes it everywhere
     raise ValueError("unknown action")
+
+
+def install_all_steps(host, names, listed):
+    """(action, plugin) steps that make every catalog plugin ready: install what the host does not list, enable
+    what it lists but has disabled, skip the rest whatever its version."""
+    steps = []
+    for name in names:
+        if name not in listed:
+            steps.append(("install", name))
+        elif not listed[name]["enabled"]:
+            steps.append(("enable", name))
+    return steps
 
 
 def run_commands(job, commands, items=None):
@@ -779,6 +795,29 @@ class Manager:
             commands = [plugin_command(host, action)]
             items = None
             title = "update the marketplace"
+        elif action in ("install-all", "marketplace-remove"):
+            # The page sends only {host, action}: the steps come from what the host lists now, and a `plugins`
+            # field is ignored.
+            entry = installed()[host]
+            if not entry["marketplace"]:
+                raise ValueError("register the marketplace in %s first" % host)
+            listed = entry["plugins"]
+            if action == "install-all":
+                steps = install_all_steps(host, names, listed)
+                if not steps:
+                    raise ValueError("every plugin is already installed and enabled")
+                commands = [plugin_command(host, a, p) for a, p in steps]
+                items = [p for _, p in steps]
+                title = "install all: %d plugins" % len(steps)
+            else:
+                bad = [p for p in listed if not PLUGIN_NAME.fullmatch(p)]
+                if bad:
+                    raise ValueError("unknown plugin: %s" % bad[0])
+                # Uninstall first, so a failed uninstall stops the run (run_commands) and the marketplace stays.
+                commands = [plugin_command(host, "uninstall", p) for p in listed]
+                commands.append(plugin_command(host, "marketplace-remove"))
+                items = list(listed) + [None]
+                title = "remove the marketplace"
         else:
             raise ValueError("unknown action")
         spec = {"kind": "install", "title": title, "host": host}

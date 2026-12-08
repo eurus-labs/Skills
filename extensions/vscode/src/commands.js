@@ -10,7 +10,7 @@ const MARKETPLACE = 'eurus-labs';
 const GITHUB_SOURCE = 'eurus-labs/Skills';
 const EXE = { copilot: 'copilot', claude: 'claude' };
 const PLUGIN_ACTIONS = ['install', 'update', 'enable', 'uninstall'];
-const ACTIONS = PLUGIN_ACTIONS.concat(['marketplace-add', 'marketplace-update']);
+const ACTIONS = PLUGIN_ACTIONS.concat(['marketplace-add', 'marketplace-update', 'marketplace-remove']);
 const VERB = { install: 'Install', update: 'Update', enable: 'Enable', uninstall: 'Uninstall' };
 const LIST_TIMEOUT_MS = 60000;
 
@@ -28,6 +28,8 @@ function build(host, action, options) {
     return { exe, args: ['plugin', action, ref] };
   }
   if (action === 'marketplace-update') return { exe, args: ['plugin', 'marketplace', 'update', MARKETPLACE] };
+  // No --scope: Claude Code then removes the marketplace from every scope.
+  if (action === 'marketplace-remove') return { exe, args: ['plugin', 'marketplace', 'remove', MARKETPLACE] };
   if (opts.source === 'checkout') {
     if (typeof opts.repo !== 'string' || !opts.repo) throw new Error('the checkout folder is unknown');
     return { exe, args: ['plugin', 'marketplace', 'add', opts.repo] };

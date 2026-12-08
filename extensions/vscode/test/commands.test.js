@@ -60,7 +60,7 @@ test('an unknown host is refused, and so is a host the catalog does not list', (
 });
 
 test('an unknown action is refused', () => {
-  for (const action of ['rm', 'install; rm -rf /', '', undefined, 'marketplace-remove']) {
+  for (const action of ['rm', 'install; rm -rf /', '', undefined, 'marketplace-delete']) {
     const result = commands.validate({ host: 'claude', action, plugin: 'planning' }, catalog, listed);
     assert.strictEqual(result.ok, false, String(action));
     assert.match(result.error, /Unknown action/);
@@ -114,4 +114,14 @@ test('readInstalled calls the program with an argument list, never a shell strin
   const seen = [];
   await commands.readInstalled('copilot', async (exe, args) => { seen.push([exe, args]); return { stdout: '[]' }; });
   assert.deepStrictEqual(seen, [['copilot', ['plugin', 'list', '--json']], ['copilot', ['plugin', 'marketplace', 'list', '--json']]]);
+});
+
+test('marketplace-remove has no options, takes no plugin, and is refused for an unknown host', () => {
+  assert.deepStrictEqual(commands.validate({ host: 'claude', action: 'marketplace-remove' }, catalog, listed),
+    { ok: true, command: { exe: 'claude', args: ['plugin', 'marketplace', 'remove', 'eurus-labs'] } });
+  assert.deepStrictEqual(commands.validate({ host: 'copilot', action: 'marketplace-remove', plugin: 'x;y', source: 'github' }, catalog, listed).command.args,
+    ['plugin', 'marketplace', 'remove', 'eurus-labs']);
+  assert.strictEqual(commands.validate({ host: 'bash', action: 'marketplace-remove' }, catalog, listed).ok, false);
+  assert.ok(commands.ACTIONS.includes('marketplace-remove'));
+  assert.ok(!commands.PLUGIN_ACTIONS.includes('marketplace-remove'));
 });

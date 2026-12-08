@@ -107,6 +107,9 @@ h1,h2,p{margin:0}
 .list{padding:8px 6px 12px;display:flex;flex-direction:column;gap:1px;flex:1}
 .updateall{margin:0 4px 6px;padding:8px 10px;border-radius:8px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:8px}
 .updateall span{flex:1;font-size:12px;color:var(--text-2)}
+.bulk{margin:0 4px 6px;padding:8px 10px;border-radius:8px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:8px}
+.bulk span{flex:1;font-size:12px;color:var(--text-2)}
+.btn.quiet.warn{color:var(--danger)}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px}
 .prow.current{background:var(--selected);box-shadow:inset 0 0 0 1px var(--line-strong),0 1px 2px var(--shadow-soft)}
 .prow .pick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:transparent;text-align:left;color:inherit}
@@ -342,8 +345,11 @@ function sidebarMain(m) {
     '<button type="button" role="tab" data-act="filter" data-id="' + esc(f.id) + '" aria-selected="' + f.selected + '">' + esc(f.label) +
     '<span class="count' + (f.hot ? ' hot' : '') + '">' + f.count + '</span></button>').join('') + '</div>';
   const updateAll = m.updateAll ? '<div class="updateall"><span>' + esc(m.updateAll.text) + '</span>' + button('Update all', 'update-all', {}, 'btn sm primary') + '</div>' : '';
+  const bulk = m.bulk ? '<div class="bulk"><span>' + esc(m.bulk.installAll ? m.bulk.installAll.text : 'Everything is installed') + '</span>' +
+    (m.bulk.installAll ? button('Install all', 'install-all', {}, 'btn sm primary') : '') +
+    button('Remove marketplace', 'remove-marketplace', {}, 'btn sm quiet warn') + '</div>' : '';
   const noMatch = m.noMatch ? '<p class="nomatch">No plugin or skill matches “' + esc(m.noMatch) + '”.</p>' : '';
-  return hosts + featured + filters + '<div class="list" role="list">' + updateAll + noMatch + m.rows.map((r) => rowHtml(r, m.selected)).join('') + '</div>' +
+  return hosts + bulk + featured + filters + '<div class="list" role="list">' + updateAll + noMatch + m.rows.map((r) => rowHtml(r, m.selected)).join('') + '</div>' +
     '<div class="foot"><span class="dot"></span><span class="grow">' + esc(m.footer.source) + '</span><span class="mono">' + esc(m.footer.version) + '</span></div>';
 }
 

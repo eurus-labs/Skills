@@ -26,7 +26,7 @@ Open the **Eurus Skills** icon in the Activity Bar. VS Code 1.85 or later is req
 
 | You | The sidebar and the plugin page |
 | --- | --- |
-| Anyone | Search, a host switch, filters (All, Installed, Updates), **Update all**, a plugin page with the eval score, a Skills / Runs / Install card, and one-click install through a terminal you confirm first. |
+| Anyone | Search, a host switch, filters (All, Installed, Updates), **Update all**, **Install all** and **Remove marketplace** for the selected host, a plugin page with the eval score, a Skills / Runs / Install card, and one-click install through a terminal you confirm first. |
 | A contributor, with this repository open | The same, plus a **Contributor** badge on the Skills tab, a chevron on each skill that opens its eval cases, **Run** buttons, and the Eval run tray with grading questions, Stop and transcripts. |
 
 Install state comes from `<host> plugin list --json` and `<host> plugin marketplace list --json`, run without a

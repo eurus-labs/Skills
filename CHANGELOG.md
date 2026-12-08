@@ -40,6 +40,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `extensions/vscode/media/catalog.json` into the `.vsix`, and the extension shows the cached copy or that snapshot,
   whichever has the higher `marketplace.version`. `eurusSkills.catalogUrl` also takes an absolute file path or a
   `file://` URI, read under the same 1 MB limit and validation as a download.
+- Install all and Remove marketplace in the VS Code sidebar and the Skill Manager's Skills tab, on both hosts. Install
+  all installs the plugins the host lacks and enables the disabled ones, and skips the rest. Remove marketplace
+  uninstalls every plugin the host lists from `eurus-labs`, then removes the marketplace, and stops at the first
+  failure so the marketplace stays. Each asks first; Remove marketplace always does. The new command is
+  `marketplace-remove`. No plugin version changes.
 
 ### Changed
 
