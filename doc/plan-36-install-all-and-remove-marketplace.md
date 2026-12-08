@@ -1,6 +1,6 @@
 # Plan 36 — Install all and Remove marketplace in both install UIs
 
-Status: implemented
+Status: approved
 Date: 2026-12-07
 Branch: `feat/install-marketplace-bulk-actions`
 Baseline: `main` at `76286b7`
@@ -87,6 +87,44 @@ This plan changes none of that, and each new action is confirmed too.
 8. **After a batch, both screens re-read what is installed**, as they already do after an install. A screen whose
    marketplace is gone shows the existing "not registered" state.
 
+Changes below were made by the user on 2026-12-08 after hand-off, from review of the first implementation
+(be9e78a). They amend Decisions 3 and 5 where they conflict.
+
+9. **Claude plugins at project or local scope: refuse and show the commands** (changed by the user on 2026-12-08
+   after hand-off).
+   - Verified by the planner with Claude Code 2.1.337: `claude plugin list --json` gives each plugin a `scope`
+     (`user`, `project` or `local`) and, for project and local, a `projectPath`. `claude plugin uninstall <id>`
+     defaults to `--scope user` and fails for a project-scope plugin; `claude plugin uninstall <id> --scope project`,
+     run in that project folder, succeeds.
+   - Both programs keep each Claude plugin's `scope` and `projectPath` when reading the listing, without changing
+     what existing callers see otherwise.
+   - Remove marketplace on Claude Code: if any `eurus-labs` plugin is listed at `project` or `local` scope, nothing
+     runs. The refusal names each such plugin, its scope and its project folder, gives the exact command to run
+     there (`cd "<projectPath>" && claude plugin uninstall <name>@eurus-labs --scope project`), and says the runner
+     does not edit a project's settings, which may be shared with a team. User-scope plugins are handled as before.
+   - Install all is unchanged: a plugin listed at any scope counts as listed. Copilot is unchanged.
+   - Rejected: running `--scope project` ourselves, because that edits a project's settings file the team may share.
+10. **A listing error refuses both bulk actions** (changed by the user on 2026-12-08 after hand-off). When
+    `plugin list --json` fails while the marketplace listing succeeds, the Skill Manager's `installed()` returns the
+    marketplace with no plugins and an `error`; Remove marketplace would then schedule only the unregister step and
+    Install all would install everything. The Skill Manager refuses both actions when the host entry has `error`,
+    saying the install state could not be read and to refresh. In the extension a failed listing already gives
+    `state: 'error'`, which is not `ready`; a test pins it.
+11. **The Skill Manager's confirmation shows exactly what will run** (changed by the user on 2026-12-08 after
+    hand-off; amends Decision 5 for the Skill Manager).
+    - When the person clicks Install all or Remove marketplace, the page re-reads `/api/installed` before showing the
+      confirmation, and shows the steps it computed from that fresh read.
+    - The page sends those steps as `expect`, a list of `[action, plugin]` pairs, the last remove step as
+      `["marketplace-remove", null]`. The server still computes the steps itself from `installed()` and runs them
+      only if they equal `expect`; otherwise it refuses with "the installed plugins changed since this page showed
+      them; review the new list and confirm again" and runs nothing, and the page refreshes and shows the new list.
+      A request without `expect` for these two actions is refused. The server never runs a step list taken from
+      the page.
+    - The extension builds, shows and runs one list in the extension host, so it is unchanged; a test asserts that
+      the dialog's commands equal the commands run.
+12. **Wording** (changed by the user on 2026-12-08 after hand-off). The Skill Manager job title uses the singular
+    for one step ("install all: 1 plugin").
+
 ## Scope
 
 In:
@@ -167,6 +205,21 @@ Coders make no real model calls; nothing here calls a model.
     PATH.
   - The Skill Manager ignores any `plugins` field sent with `install-all` or `marketplace-remove`.
   - Checked by `test_skill_manager.py` and `extension.test.js`.
+- [ ] **Project and local scope (Decision 9).** In both programs, with a `eurus-labs` plugin listed at project or
+  local scope on Claude Code, Remove marketplace runs nothing and the message names the plugin, its scope and its
+  project folder and contains `cd "<projectPath>" && claude plugin uninstall <name>@eurus-labs --scope project`.
+  With only user-scope plugins it still works; Install all and Copilot are unchanged. (Changed by the user on
+  2026-12-08 after hand-off.)
+  - Checked by `extension.test.js`, `commands.test.js` and `test_skill_manager.py`.
+- [ ] **Listing error (Decision 10).** With `plugin list --json` failing while the marketplace listing succeeds,
+  both actions are refused and nothing runs, in both programs. (Changed by the user on 2026-12-08 after hand-off.)
+  - Checked by `extension.test.js` (state `error`) and `test_skill_manager.py`.
+- [ ] **Confirmation equals execution (Decision 11).** The Skill Manager runs the steps only when `expect` equals
+  its own computation: a matching `expect` runs; a host state that changed between page and server, a missing
+  `expect` and a forged `expect` are refused and run nothing; the page re-reads `/api/installed` before it confirms
+  and sends the steps it showed. In the extension the dialog's commands equal the commands run. (Changed by the
+  user on 2026-12-08 after hand-off.)
+  - Checked by `test_skill_manager.py`, `test_eval_board.py` and `extension.test.js`.
 - [ ] **Real run** by the planner during review, against the real CLIs with throwaway config folders, so nothing
   touches the person's setup:
   - Claude Code with `CLAUDE_CONFIG_DIR=<tmp>`; Copilot with `COPILOT_HOME=<tmp>`, if it can work without signing in.
@@ -194,6 +247,9 @@ Coders make no real model calls; nothing here calls a model.
 | A page forges a destructive batch | The page sends only `{host, action}`. The server or extension host builds and validates every step, and the actions cannot skip confirmation. |
 | `confirmInstalls: false` silently removes everything | Remove marketplace is never skippable, as with Uninstall (Decision 3). |
 | Copilot's `marketplace remove` behaves differently from Claude's | Plugins are uninstalled first on both hosts, so the result does not depend on it. The real run checks both, where possible. |
+| A Claude plugin is installed at project or local scope | Remove marketplace refuses and shows the per-project command, because `uninstall` defaults to user scope and fails there, and the runner does not edit a team's project settings (Decision 9; changed by the user on 2026-12-08 after hand-off). |
+| The plugin listing fails, so the host looks empty | Both actions are refused when the listing has an error (Decision 10; changed by the user on 2026-12-08 after hand-off). |
+| The confirmation list is stale when the person confirms | The page re-reads before it confirms and sends `expect`; the server runs only an equal list (Decision 11; changed by the user on 2026-12-08 after hand-off). |
 | The real run changes the planner's own Claude Code setup | It uses `CLAUDE_CONFIG_DIR` and `COPILOT_HOME` pointing at temporary folders. |
 
 ## Open questions
