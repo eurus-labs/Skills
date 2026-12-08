@@ -27,7 +27,7 @@
           "id": "ran-scan",
           "type": "tool_used",
           "tool": "Bash",
-          "input_match": "port_scan\\.py\\s+scan",
+          "input_match": "port_scan\\.py[\\s\\S]*\\bscan\\b",
           "arm": "with-only"
         },
         {

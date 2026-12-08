@@ -467,5 +467,46 @@ class Fixtures(unittest.TestCase):
                 self.assertFalse(os.path.exists(os.path.join(folder, grader["path"])), grader["id"])
 
 
+GRADER_FILES = [
+    os.path.join(REPO, "plugins", "development", "evals", "port-repository", "graders.json"),
+    os.path.join(REPO, "plugins", "skill-authoring", "evals", "port-skill", "graders.json"),
+]
+
+
+def script_graders(node, found):
+    if isinstance(node, dict):
+        if node.get("type") == "tool_used" and "port_scan" in node.get("input_match", ""):
+            found.append(node)
+        for v in node.values():
+            script_graders(v, found)
+    elif isinstance(node, list):
+        for v in node:
+            script_graders(v, found)
+    return found
+
+
+class GraderRegexTest(unittest.TestCase):
+    def test_script_graders_accept_variable_and_path_runs(self):
+        total = 0
+        for path in GRADER_FILES:
+            with open(path, encoding="utf-8") as fh:
+                graders = script_graders(json.load(fh), [])
+            self.assertTrue(graders, path)
+            for g in graders:
+                total += 1
+                rx = re.compile(g["input_match"])
+                verb = "verify" if "verify" in g["input_match"] else "scan"
+
+                def hit(cmd):
+                    return rx.search(json.dumps({"command": cmd})) is not None
+
+                self.assertTrue(hit('S=/x/scripts/port_scan.py; python3 $S %s incoming/x' % verb), g["id"])
+                self.assertTrue(hit("python3 /x/scripts/port_scan.py %s incoming/x" % verb), g["id"])
+                self.assertFalse(hit("ls incoming/x"), g["id"])
+                if verb == "scan":
+                    self.assertFalse(hit("python3 scripts/port_scan.py terms incoming/x"), g["id"])
+        self.assertGreaterEqual(total, 4)
+
+
 if __name__ == "__main__":
     unittest.main()
