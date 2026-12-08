@@ -47,7 +47,15 @@ LARGE = 2 * 1024 * 1024
 LICENSE_OK = {
     "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Apache-2.0", "Zlib", "0BSD", "BSL-1.0", "Unlicense", "CC0-1.0",
 }
-HEADER_RE = re.compile(r"Copyright|SPDX-License-Identifier|Licensed under")
+# A real header line starts with the notice itself, after an optional comment prefix; the words elsewhere in a line
+# (`# Keep Acme Copyright text here`) do not make it a header. Use `.match`.
+HEADER_RE = re.compile(
+    r"""\s*(?:(?:\#+|/{2,}!?|/\*+|\*+|<!--|-{2,}|;+|\"\"\")\s*)*"""
+    r"""(?:Copyright|\(c\)|\(C\)|\u00a9|SPDX-License-Identifier:|Licensed under)""")
+# Wording that restricts who or what a license allows; it outranks a recognized license text.
+RESTRICTION_RE = re.compile(
+    r"non-?commercial|not[^.]{0,40}\bcommercial|\bno commercial|field[- ]of[- ]use"
+    r"|(?:may|shall|must|can)\s*not\s+be\s+used\s+(?:for|in|to|by)|not\s+(?:to\s+)?be\s+used\s+(?:for|in)")
 SPDX_RE = re.compile(r"SPDX-License-Identifier:\s*([^\r\n]+)")
 TELEMETRY_RE = re.compile(r"telemetry|analytics|sentry_sdk|mixpanel|posthog|amplitude", re.I)
 LICENSE_NAME_RE = re.compile(r"^(licen[cs]e|copying|unlicense)([-_.].*)?$", re.I)
@@ -162,6 +170,7 @@ def walk(source):
     found = []
     for base, dirs, files in os.walk(source, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d != ".git")
+        files = [f for f in files if f != ".git"]  # a worktree or submodule pointer is a file named .git
         for d in list(dirs):
             if os.path.islink(os.path.join(base, d)):
                 found.append(os.path.relpath(os.path.join(base, d), source).replace(os.sep, "/"))
@@ -268,12 +277,12 @@ def guess_spdx(text):
         ("ISC", "permission to use, copy, modify, and/or distribute this software" in low
          and "provided that the above copyright notice" in low),
         ("0BSD", "permission to use, copy, modify, and/or distribute this software" in low),
-        ("non-commercial", bool(re.search(r"non-?commercial", low))),
     ]
     for spdx, hit in checks:
         if hit:
-            return spdx
-    return "unknown"
+            # a restriction added to a recognized license text outranks the recognition
+            return "non-commercial" if spdx in LICENSE_OK and RESTRICTION_RE.search(low) else spdx
+    return "non-commercial" if RESTRICTION_RE.search(low) else "unknown"
 
 
 def normalize_spdx(value):
@@ -333,7 +342,7 @@ def classify(source, compiled, extra_drop=(), keep=()):
                 secrets.append({"line": number, "kind": kind_name, "preview": mask(line)})
             terms_here = term_hits_in(line, compiled)
             for term in terms_here:
-                hits.append({"line": number, "term": term, "header": bool(HEADER_RE.search(line)),
+                hits.append({"line": number, "term": term, "header": bool(HEADER_RE.match(line)),
                              "text": mask(line)})
             if TELEMETRY_RE.search(line):
                 hits.append({"line": number, "term": "telemetry", "header": False, "text": mask(line)})
@@ -678,7 +687,7 @@ def verify_paths(paths, terms, allow):
         for number, line in enumerate(text.split("\n"), 1):
             for kind, _ in find_secrets(line):
                 hits.append({"path": shown, "line": number, "kind": "secret", "preview": mask(line)})
-            if HEADER_RE.search(line):
+            if HEADER_RE.match(line):
                 continue
             for term in term_hits_in(line, compiled):
                 hits.append({"path": shown, "line": number, "kind": "term", "term": term, "preview": mask(line)})

@@ -171,6 +171,23 @@ class ScanClasses(Source):
         self.assertIn("--term", err)
 
 
+    def test_a_git_pointer_file_is_never_scanned_listed_or_copied_at_any_depth(self):
+        write(self.src, "LICENSE", MIT)
+        write(self.src, "a.py", "X = 1\n")
+        write(self.src, ".git", "gitdir: ../elsewhere/.git/worktrees/w\n")
+        write(self.src, "sub/.git", "gitdir: https://example.test/leak/repo.git\n")
+        code, out, _ = self.scan()
+        self.assertEqual(code, 0, out)
+        self.assertEqual({p for p in self.classes(out) if p.rsplit("/", 1)[-1] == ".git"}, set())
+        code, out, _ = run(["copy", "src", "dest", "--term", "Acme Orchard"], self.cwd)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["copied"], ["a.py"])
+        self.assertFalse(os.path.lexists(os.path.join(self.cwd, "dest", ".git")))
+        self.assertFalse(os.path.lexists(os.path.join(self.cwd, "dest", "sub", ".git")))
+        code, out, _ = run(["terms", "src"], self.cwd)
+        self.assertNotIn("leak", json.dumps(out))
+
+
 class LicenseGate(Source):
     def gate(self, license_text, extra=()):
         if license_text is not None:
@@ -200,6 +217,15 @@ class LicenseGate(Source):
                 code, lic = self.gate(text, extra)
                 self.assertEqual((code, lic["gate"]), (2, "ask"), lic)
                 self.assertTrue(lic["reasons"])
+
+    def test_a_recognized_license_with_a_restriction_added_asks(self):
+        for wording in ("You may not use this software for commercial purposes.",
+                        "This software is for non-commercial use only.",
+                        "The Software shall not be used in nuclear facilities."):
+            with self.subTest(wording):
+                code, lic = self.gate(MIT + "\n" + wording + "\n")
+                self.assertEqual((code, lic["gate"]), (2, "ask"), lic)
+                self.assertNotEqual(lic["licenses"][0]["spdx"], "MIT")
 
     def test_a_matching_header_does_not_ask(self):
         code, lic = self.gate(MIT, [("b.py", "# SPDX-License-Identifier: MIT\nY = 1\n")])
@@ -331,6 +357,26 @@ class Verify(Source):
         write(self.ported, "licenses/NOTICES.md", "Acme Orchard Ltd.\n")
         code, out, _ = run(["verify", "ported", "NOTICES.md", "--term", "Acme Orchard", "--allow", "NOTICES.md",
                             "--allow", "ported/licenses"], self.cwd)
+        self.assertEqual((code, out["clean"]), (0, True), out)
+
+    def test_a_header_word_in_the_middle_of_a_line_does_not_exempt_it(self):
+        write(self.ported, "a.py", "# Keep Acme Orchard Copyright text here\nX = 1\n")
+        code, out, _ = self.verify()
+        self.assertEqual(code, 1, out)
+        self.assertEqual((out["hits"][0]["path"], out["hits"][0]["line"]), ("ported/a.py", 1))
+        write(self.src, "LICENSE", MIT)
+        write(self.src, "b.py", "# Keep Acme Orchard Copyright text here\nX = 1\n")
+        code, out, _ = self.scan()
+        self.assertEqual(self.classes(out)["b.py"], "edit")
+        self.assertFalse(out["files"]["edit"][0]["hits"][0]["header"])
+
+    def test_real_header_forms_after_a_comment_prefix_stay_allowed(self):
+        lines = ["# Copyright (c) 2021 Acme Orchard Ltd.", "// (c) 2021 Acme Orchard", "/* Copyright 2021 Acme Orchard */",
+                 " * \u00a9 Acme Orchard", "<!-- SPDX-License-Identifier: MIT Acme Orchard -->",
+                 "-- Licensed under MIT, Acme Orchard", "; Copyright Acme Orchard", '""" Copyright Acme Orchard',
+                 "Copyright Acme Orchard"]
+        write(self.ported, "a.py", "\n".join(lines) + "\nX = 1\n")
+        code, out, _ = self.verify()
         self.assertEqual((code, out["clean"]), (0, True), out)
 
     def test_a_large_file_is_listed_for_a_person(self):

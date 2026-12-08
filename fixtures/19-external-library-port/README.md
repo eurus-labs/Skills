@@ -9,5 +9,5 @@ Open this folder on its own, never `fixtures/`, and ask:
 bring the library in incoming/tidepool into this repository, as a module of stockroom
 ```
 
-The library's own tests run in place, from `incoming/tidepool/`, with `python3 -m unittest`. The repository's tests
+A person can run the library's own tests in place (the skill must not, unasked), from `incoming/tidepool/`, with `python3 -m unittest`. The repository's tests
 run from this folder with the same command.
