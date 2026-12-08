@@ -256,7 +256,7 @@ function hostLabel(catalog, id) {
 function hostInfo(installed, host) {
   const entry = installed && installed[host];
   if (!entry) return { kind: 'loading', plugins: {} };
-  return { kind: entry.state, plugins: entry.plugins || {}, error: entry.error || null };
+  return { kind: entry.state, plugins: entry.plugins || {}, scoped: entry.scoped || [], error: entry.error || null };
 }
 
 // A plugin's status in one host. key: ok, update, off, none (not installed), unknown (state not known).
@@ -419,6 +419,15 @@ function notices(state, catalog) {
   return found;
 }
 
+// The row under the host switch, only for a host whose marketplace is registered: Install all counts the plugins
+// that are missing or disabled (null when there are none), and Remove marketplace is always there.
+function bulkModel(catalog, installed, host) {
+  const info = hostInfo(installed, host);
+  if (info.kind !== 'ready') return null;
+  const n = catalog.plugins.filter((p) => ['none', 'off'].indexOf(pluginStatus(p, info).key) >= 0).length;
+  return { installAll: n ? { count: n, text: plural(n, 'plugin', 'plugins') + ' to install' } : null };
+}
+
 function sidebarModel(state) {
   const catalog = state.catalog;
   const ui = state.ui;
@@ -435,6 +444,7 @@ function sidebarModel(state) {
     featured: !searching && featuredPlugin ? { plugin: featuredPlugin.name, note: catalog.featured.note, text: catalog.featured.text } : null,
     filters: [['all', 'All'], ['installed', 'Installed'], ['updates', 'Updates']].map((f) => ({
       id: f[0], label: f[1], count: list.counts[f[0]], selected: ui.filter === f[0], hot: f[0] === 'updates' && list.counts.updates > 0 })),
+    bulk: bulkModel(catalog, state.installed, ui.host),
     updateAll: list.updatable.length ? { count: list.updatable.length, text: plural(list.updatable.length, 'update', 'updates') + ' available' } : null,
     notices: notices(state, catalog),
     rows: list.rows,

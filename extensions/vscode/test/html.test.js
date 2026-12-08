@@ -180,3 +180,19 @@ test('with no catalog the sidebar says it is loading, or why it could not load',
   assert.ok(failed.includes('The catalog could not be loaded'));
   assert.ok(failed.includes('HTTP 404'));
 });
+
+test('the sidebar shows Install all and Remove marketplace for a registered host, and hides Install all when nothing is left to do', () => {
+  const ready = (plugins) => ({ state: 'ready', marketplace: 'eurus-labs/Skills', plugins, error: null });
+  const one = { version: '9.9.9', enabled: true };
+  const all = { planning: one, docs: one, testing: one, review: one, 'skill-authoring': one };
+  const some = html.sidebarDocument(cat.sidebarModel(Object.assign(state(sample()), { installed: installed(ready({ docs: one })) })), null, OPTIONS);
+  assert.ok(some.includes('data-act="install-all"'));
+  assert.ok(some.includes('data-act="remove-marketplace"'));
+  assert.ok(some.includes('4 plugins to install'));
+  const done = html.sidebarDocument(cat.sidebarModel(Object.assign(state(sample()), { installed: installed(ready(all)) })), null, OPTIONS);
+  assert.ok(!done.includes('data-act="install-all"'), 'no Install all with nothing to do');
+  assert.ok(done.includes('data-act="remove-marketplace"'));
+  const none = html.sidebarDocument(cat.sidebarModel(Object.assign(state(sample()),
+    { installed: installed({ state: 'no-marketplace', marketplace: null, plugins: {}, error: null }) })), null, OPTIONS);
+  assert.ok(!none.includes('data-act="install-all"') && !none.includes('data-act="remove-marketplace"'), 'neither before the marketplace is registered');
+});

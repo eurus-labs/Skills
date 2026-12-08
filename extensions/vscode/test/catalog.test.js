@@ -392,6 +392,22 @@ test('the featured card is hidden while searching or filtering, and the Update a
   assert.strictEqual(none.filters.find((f) => f.id === 'updates').hot, false);
 });
 
+test('the bulk row counts the plugins that are missing or disabled, and exists only for a registered marketplace', () => {
+  const all = cat.sidebarModel(state({ installed: installed(entry({ docs: have('1.9.0') })) }));
+  assert.strictEqual(all.bulk.installAll.count, 4);
+  assert.strictEqual(all.bulk.installAll.text, '4 plugins to install');
+  const off = cat.sidebarModel(state({ installed: installed(entry({ planning: have('0.1.0'), docs: have('1.9.0'), testing: have('0.3.6'), review: have('0.3.0'),
+    'skill-authoring': { version: '0.1.2', enabled: false } })) }));
+  assert.strictEqual(off.bulk.installAll.count, 1, 'a disabled plugin counts, an old version does not');
+  assert.strictEqual(off.bulk.installAll.text, '1 plugin to install');
+  const done = cat.sidebarModel(state({ installed: installed(entry({ planning: have('0.0.1'), docs: have('1.9.0'), testing: have('0.3.6'), review: have('0.3.0'), 'skill-authoring': have('0.1.2') })) }));
+  assert.strictEqual(done.bulk.installAll, null);
+  assert.notStrictEqual(done.bulk, null, 'Remove marketplace stays');
+  for (const kind of ['no-marketplace', 'missing-exe', 'error']) {
+    assert.strictEqual(cat.sidebarModel(state({ installed: installed({ state: kind, marketplace: null, plugins: {}, error: null }) })).bulk, null, kind);
+  }
+});
+
 test('the footer names the source and the marketplace version', () => {
   assert.strictEqual(cat.sidebarModel(state()).footer.source, 'Catalog from GitHub · 26 Nov');
   assert.strictEqual(cat.sidebarModel(state({ source: { kind: 'checkout', date: null } })).footer.source, 'Catalog from this checkout');

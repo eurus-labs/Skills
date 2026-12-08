@@ -372,9 +372,32 @@ function newId() {
   return crypto.randomBytes(8).toString('hex');
 }
 
-function describeRequests(requests) {
+// `bulk` is 'install-all' or 'remove-marketplace' for the two batches that are named by intent, else undefined.
+function describeRequests(requests, bulk) {
   const first = requests[0];
   const label = catalogs.hostLabel(S.catalog, first.host);
+  if (bulk === 'install-all') {
+    return {
+      title: 'Install all: ' + requests.length + (requests.length === 1 ? ' plugin' : ' plugins') + ' in ' + label + '?',
+      body: 'This changes your ' + label + ' configuration. Plugins that are missing are installed and disabled ones are enabled. The commands run one after another in VS Code terminals, where you can follow the output.',
+      commands: requests.map((r) => commands.display(r.command)),
+      canSkip: true,
+      confirmLabel: 'Install all',
+      danger: false
+    };
+  }
+  if (bulk === 'remove-marketplace') {
+    const plugins = requests.length - 1;
+    return {
+      title: 'Remove the eurus-labs marketplace from ' + label + '?',
+      body: 'This changes your ' + label + ' configuration. ' + (plugins ? 'The ' + (plugins === 1 ? 'installed plugin is' : plugins + ' installed plugins are') + ' uninstalled first, then the marketplace is removed. ' : '') +
+        'The commands run one after another in VS Code terminals and stop at the first failure, which leaves the marketplace in place.',
+      commands: requests.map((r) => commands.display(r.command)),
+      canSkip: false,
+      confirmLabel: 'Remove marketplace',
+      danger: true
+    };
+  }
   const verb = first.action === 'marketplace-add' ? 'Register' : commands.VERB[first.action];
   const n = requests.length;
   const subject = first.action === 'marketplace-add' ? 'eurus-labs' : n === 1 ? first.plugin : n + ' plugins';
@@ -395,7 +418,7 @@ function listedPlugins() {
 }
 
 // Validate requests from a webview, then confirm them (or run them at once when the person turned asking off).
-function askInstall(origin, requests) {
+function askInstall(origin, requests, bulk) {
   if (!S.catalog || !requests.length) return;
   const checked = [];
   for (const request of requests) {
@@ -412,13 +435,60 @@ function askInstall(origin, requests) {
     checked.push(Object.assign({}, request, { command: result.command }));
   }
   const first = checked[0];
-  const skippable = first.action !== 'uninstall' && first.action !== 'marketplace-add';
+  const skippable = bulk !== 'remove-marketplace' && first.action !== 'uninstall' && first.action !== 'marketplace-add';
   if (skippable && config().get('confirmInstalls') === false) {
     runInTerminals(checked);
     return;
   }
-  S.dialog = Object.assign({ origin, id: newId(), kind: 'install', requests: checked }, describeRequests(checked));
+  S.dialog = Object.assign({ origin, id: newId(), kind: 'install', requests: checked }, describeRequests(checked, bulk));
   renderAll(false);
+}
+
+// The refusal shown instead of a Remove marketplace dialog while Claude Code lists a plugin at project or local scope.
+function scopeRefusal(scoped) {
+  return 'Eurus Skills: Remove marketplace ran nothing. These plugins are installed outside your user scope, where uninstall fails, and Eurus Skills does not edit a project\'s settings, which may be shared with a team. Run each command in its project folder, then try again. ' +
+    scoped.map((item) => {
+      const where = item.projectPath || '<the project folder>';
+      return item.name + ' (' + item.scope + ' scope, ' + where + '): cd "' + where + '" && claude plugin uninstall ' + item.name + '@' + commands.MARKETPLACE + ' --scope ' + item.scope;
+    }).join(' ; ');
+}
+
+// The steps of Install all and Remove marketplace for the selected host, built here from what the host lists and
+// never from the webview. An empty list means a warning was shown (or, for Install all, there is nothing to do).
+function bulkRequests(kind) {
+  const host = S.ui.host;
+  const info = hostInfoFor(host);
+  if (info.kind === 'missing-exe') {
+    vscode.window.showWarningMessage('Eurus Skills: ' + commands.EXE[host] + ' is not on PATH.');
+    return [];
+  }
+  if (info.kind !== 'ready') {
+    const label = catalogs.hostLabel(S.catalog, host);
+    vscode.window.showWarningMessage('Eurus Skills: ' + (info.kind === 'no-marketplace'
+      ? 'register the eurus-labs marketplace in ' + label + ' first.'
+      : info.kind === 'error' ? 'the install state of ' + label + ' could not be read' + (info.error ? ' (' + info.error.replace(/\s+/g, ' ').trim() + ')' : '') + '. Refresh and try again.'
+      : 'the install state of ' + label + ' is not known yet. Refresh and try again.'));
+    return [];
+  }
+  if (kind === 'install-all') {
+    const steps = [];
+    S.catalog.plugins.forEach((p) => {
+      const have = info.plugins[p.name];
+      if (!have) steps.push({ host, action: 'install', plugin: p.name });
+      else if (have.enabled === false) steps.push({ host, action: 'enable', plugin: p.name });
+    });
+    if (!steps.length) vscode.window.showInformationMessage('Eurus Skills: every plugin is already installed and enabled.');
+    return steps;
+  }
+  // `claude plugin uninstall` defaults to the user scope and fails for a plugin installed for a project, and the
+  // runner does not edit a project's settings, which a team may share: refuse and show the command for each one.
+  if (info.scoped.length) {
+    vscode.window.showWarningMessage(scopeRefusal(info.scoped));
+    return [];
+  }
+  // Uninstalls first: a failed one stops the run, so the marketplace stays until every plugin is gone.
+  return Object.keys(info.plugins).map((name) => ({ host, action: 'uninstall', plugin: name }))
+    .concat([{ host, action: 'marketplace-remove' }]);
 }
 
 function hostInfoFor(host) {
@@ -560,6 +630,8 @@ function onSidebarMessage(message) {
       askInstall('sidebar', list.map((r) => ({ host: S.ui.host, action: 'update', plugin: r.name })));
       break;
     }
+    case 'install-all': if (S.catalog) askInstall('sidebar', bulkRequests('install-all'), 'install-all'); break;
+    case 'remove-marketplace': if (S.catalog) askInstall('sidebar', bulkRequests('remove-marketplace'), 'remove-marketplace'); break;
     case 'register':
       askInstall('sidebar', [{ host: S.ui.host, action: 'marketplace-add', source: message.source === 'checkout' && S.inRepo ? 'checkout' : 'github' }]);
       break;

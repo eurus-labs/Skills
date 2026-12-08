@@ -573,6 +573,304 @@ class Install(Server):
         self.assertEqual([c[-1] for c in started], ["testing@eurus-labs", "docs@eurus-labs"])
         self.assertIn('Plugin "docs@eurus-labs" installed successfully.', job["log"])
 
+    def fake_host(self, started, fail_on=None):
+        """A spawn replacement that records each command and exits 1 for the command numbered `fail_on`."""
+        class FakeProc:
+            def __init__(self, command, **kwargs):
+                started.append(command)
+                self.code = 1 if fail_on is not None and len(started) == fail_on else 0
+                self.stdout = io.StringIO("ok\n")
+
+            def wait(self):
+                return self.code
+
+            def poll(self):
+                return self.code
+
+            def terminate(self):
+                pass
+
+        return FakeProc
+
+    def catalog_names(self):
+        return [p["name"] for p in ebs.board.catalog()]
+
+    def listing_of(self, host_entry):
+        return {"copilot": dict(host_entry), "claude": dict(host_entry)}
+
+    def test_marketplace_remove_has_no_scope_and_matches_the_vscode_table(self):
+        with patch("shutil.which", side_effect=on_path("copilot", "claude")):
+            for host in ("copilot", "claude"):
+                self.assertEqual(ebs.plugin_command(host, "marketplace-remove")[1:],
+                                 ["plugin", "marketplace", "remove", "eurus-labs"])
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "extensions", "vscode", "test", "commands.json")
+        with open(path, encoding="utf-8") as fh:
+            rows = [r for r in json.load(fh)["cases"] if r["action"] == "marketplace-remove"]
+        self.assertEqual(sorted(r["host"] for r in rows), ["claude", "copilot"])
+
+    def test_install_all_runs_install_for_the_missing_and_enable_for_the_disabled_and_nothing_else(self):
+        names = self.catalog_names()
+        self.assertEqual(len(names), 9)
+        missing, disabled = names[2], names[4]
+        for host, enable_args in (("copilot", lambda n: ["plugin", "enable", n]),
+                                  ("claude", lambda n: ["plugin", "enable", n + "@eurus-labs"])):
+            plugins = {n: {"version": "0.0.1", "enabled": n != disabled} for n in names if n != missing}
+            plugins["old-name"] = {"version": "1", "enabled": True}  # stale: not touched by Install all
+            entry = {"available": True, "marketplace": "x", "error": None, "plugins": plugins}
+            started = []
+            with patch("shutil.which", side_effect=on_path("copilot", "claude")),                     patch.object(ebs, "spawn", self.fake_host(started)),                     patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+                # A `plugins` field from the page is ignored: the server computes the list.
+                status, _ = self.request("POST", "/api/install", {"host": host, "action": "install-all",
+                                                                  "plugins": ["old-name", "evil;rm"],
+                                                                  "expect": [["install", missing], ["enable", disabled]]})
+                self.assertEqual(status, 200, host)
+                job = self.wait_for(lambda j: j["status"] != "running")
+            self.assertEqual(job["status"], "done")
+            self.assertEqual([c[1:] for c in started],
+                             [["plugin", "install", missing + "@eurus-labs"], enable_args(disabled)], host)
+
+    def test_install_all_with_nothing_to_do_is_refused_and_runs_nothing(self):
+        names = self.catalog_names()
+        entry = {"available": True, "marketplace": "x", "error": None,
+                 "plugins": {n: {"version": "0.0.1", "enabled": True} for n in names}}
+        started = []
+        with patch("shutil.which", side_effect=on_path("copilot", "claude")),                 patch.object(ebs, "spawn", self.fake_host(started)),                 patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            status, data = self.request("POST", "/api/install", {"host": "claude", "action": "install-all", "expect": []})
+            self.assertEqual(status, 400)
+            self.assertIn("already installed", data["error"])
+            self.assertEqual(self.request("GET", "/api/job")[1]["status"], "idle")
+        self.assertEqual(started, [])
+
+    def test_remove_marketplace_uninstalls_every_listed_plugin_then_removes_it(self):
+        plugins = {"docs": {"version": "1", "enabled": True}, "old-name": {"version": "1", "enabled": False}}
+        entry = {"available": True, "marketplace": "x", "error": None, "plugins": plugins}
+        started = []
+        with patch("shutil.which", side_effect=on_path("copilot", "claude")),                 patch.object(ebs, "spawn", self.fake_host(started)),                 patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            status, _ = self.request("POST", "/api/install", {"host": "claude", "action": "marketplace-remove",
+                                                              "plugins": ["something-else"], "plugin": "x",
+                                                              "expect": [["uninstall", "docs"], ["uninstall", "old-name"],
+                                                                         ["marketplace-remove", None]]})
+            self.assertEqual(status, 200)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        self.assertEqual(job["status"], "done")
+        self.assertEqual([c[1:] for c in started], [["plugin", "uninstall", "docs@eurus-labs"],
+                                                    ["plugin", "uninstall", "old-name@eurus-labs"],
+                                                    ["plugin", "marketplace", "remove", "eurus-labs"]])
+
+    def test_remove_marketplace_with_no_plugin_installed_is_only_the_removal(self):
+        entry = {"available": True, "marketplace": "x", "error": None, "plugins": {}}
+        started = []
+        with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs, "spawn", self.fake_host(started)),                 patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            self.assertEqual(self.request("POST", "/api/install", {"host": "copilot", "action": "marketplace-remove",
+                                                                   "expect": [["marketplace-remove", None]]})[0], 200)
+            self.assertEqual(self.wait_for(lambda j: j["status"] != "running")["status"], "done")
+        self.assertEqual([c[1:] for c in started], [["plugin", "marketplace", "remove", "eurus-labs"]])
+
+    def test_a_failed_uninstall_stops_the_run_and_keeps_the_marketplace(self):
+        plugins = {"docs": {"version": "1", "enabled": True}, "testing": {"version": "1", "enabled": True}}
+        entry = {"available": True, "marketplace": "x", "error": None, "plugins": plugins}
+        started = []
+        with patch("shutil.which", side_effect=on_path("copilot")),                 patch.object(ebs, "spawn", self.fake_host(started, fail_on=1)),                 patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            self.assertEqual(self.request("POST", "/api/install", {
+                "host": "copilot", "action": "marketplace-remove",
+                "expect": [["uninstall", "docs"], ["uninstall", "testing"], ["marketplace-remove", None]]})[0], 200)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual([c[1:] for c in started], [["plugin", "uninstall", "docs@eurus-labs"]],
+                         "no second uninstall and no marketplace removal")
+
+    def test_a_failed_install_all_step_stops_the_run(self):
+        names = self.catalog_names()
+        entry = {"available": True, "marketplace": "x", "error": None, "plugins": {}}
+        started = []
+        with patch("shutil.which", side_effect=on_path("claude")),                 patch.object(ebs, "spawn", self.fake_host(started, fail_on=2)),                 patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            self.assertEqual(self.request("POST", "/api/install", {"host": "claude", "action": "install-all",
+                                                                   "expect": [["install", n] for n in names]})[0], 200)
+            job = self.wait_for(lambda j: j["status"] != "running")
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(len(started), 2)
+        self.assertLess(len(started), len(names))
+
+    def test_both_bulk_actions_need_a_registered_marketplace_and_the_program_on_path(self):
+        started = []
+        unregistered = {"available": True, "marketplace": None, "error": None,
+                        "plugins": {"docs": {"version": "1", "enabled": True}}}
+        registered = {"available": True, "marketplace": "x", "error": None, "plugins": {}}
+        for action in ("install-all", "marketplace-remove"):
+            body = {"host": "claude", "action": action, "expect": []}
+            with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", self.fake_host(started)):
+                with patch.object(ebs, "installed", lambda: self.listing_of(unregistered)):
+                    status, data = self.request("POST", "/api/install", body)
+                    self.assertEqual(status, 400, action)
+                    self.assertIn("register the marketplace", data["error"])
+                with patch.object(ebs, "installed", lambda: self.listing_of(registered)):
+                    status, data = self.request("POST", "/api/install", dict(body, host="copilot"))
+                    self.assertEqual(status, 400, action)
+                    self.assertIn("copilot is not on PATH", data["error"])
+        self.assertEqual(started, [])
+
+    def test_remove_marketplace_refuses_a_listed_name_that_is_not_a_plugin_name(self):
+        hostile = {"available": True, "marketplace": "x", "error": None,
+                   "plugins": {"a;rm -rf ~": {"version": "1", "enabled": True}}}
+        started = []
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", self.fake_host(started)),                 patch.object(ebs, "installed", lambda: self.listing_of(hostile)):
+            self.assertEqual(self.request("POST", "/api/install", {"host": "claude", "action": "marketplace-remove",
+                                                                   "expect": [["uninstall", "a;rm -rf ~"],
+                                                                              ["marketplace-remove", None]]})[0], 400)
+        self.assertEqual(started, [])
+
+    def run_bulk(self, host, action, entry, expect, **extra):
+        """POST one bulk request against a fake host listing; returns (status, data, commands started)."""
+        started = []
+        with patch("shutil.which", side_effect=on_path("copilot", "claude")), \
+                patch.object(ebs, "spawn", self.fake_host(started)), \
+                patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            body = dict({"host": host, "action": action}, **extra)
+            if expect is not None:
+                body["expect"] = expect
+            status, data = self.request("POST", "/api/install", body)
+            if status == 200:
+                self.wait_for(lambda j: j["status"] != "running")
+        return status, data, started
+
+    def test_installed_keeps_the_scope_and_project_folder_of_claude_plugins(self):
+        claude = [{"id": "docs@eurus-labs", "version": "1", "enabled": True, "scope": "user"},
+                  {"id": "testing@eurus-labs", "version": "1", "enabled": True, "scope": "project", "projectPath": "/work/app"},
+                  {"id": "review@eurus-labs", "version": "1", "enabled": False, "scope": "local", "projectPath": "/work/other"},
+                  {"id": "x@elsewhere", "version": "1", "enabled": True, "scope": "project", "projectPath": "/work/app"}]
+        copilot = [{"name": "docs", "marketplace": "eurus-labs", "version": "1", "enabled": True, "scope": "project"}]
+
+        def fake(command, timeout=60):
+            if "marketplace" in command:
+                return [{"name": "eurus-labs", "source": "x"}], None
+            return (claude if os.path.basename(command[0]) == "claude" else copilot), None
+
+        with patch("shutil.which", side_effect=on_path("copilot", "claude")), patch.object(ebs, "list_json", fake):
+            found = ebs.installed()
+        self.assertEqual(found["claude"]["scoped"], [
+            {"name": "testing", "scope": "project", "projectPath": "/work/app"},
+            {"name": "review", "scope": "local", "projectPath": "/work/other"}], "only this marketplace's plugins")
+        self.assertEqual(sorted(found["claude"]["plugins"]), ["docs", "review", "testing"], "a scoped plugin is still listed")
+        self.assertEqual(found["claude"]["plugins"]["docs"], {"version": "1", "enabled": True})
+        self.assertEqual(found["copilot"]["scoped"], [], "Copilot is unchanged")
+
+    def test_remove_marketplace_refuses_claude_plugins_at_project_or_local_scope_and_shows_the_commands(self):
+        entry = {"available": True, "marketplace": "x", "error": None,
+                 "plugins": {"docs": {"version": "1", "enabled": True}, "testing": {"version": "1", "enabled": True},
+                             "review": {"version": "1", "enabled": True}},
+                 "scoped": [{"name": "testing", "scope": "project", "projectPath": "/work/app"},
+                            {"name": "review", "scope": "local", "projectPath": "/work/other"}]}
+        expect = [["uninstall", "docs"], ["uninstall", "testing"], ["uninstall", "review"], ["marketplace-remove", None]]
+        status, data, started = self.run_bulk("claude", "marketplace-remove", entry, expect)
+        self.assertEqual(status, 400)
+        self.assertIn('testing (project scope, /work/app): cd "/work/app" && claude plugin uninstall testing@eurus-labs --scope project',
+                      data["error"])
+        self.assertIn('review (local scope, /work/other): cd "/work/other" && claude plugin uninstall review@eurus-labs --scope local',
+                      data["error"])
+        self.assertIn("does not edit a project's settings", data["error"])
+        self.assertNotIn("docs", data["error"].split("\n", 1)[1], "the user-scope plugin is not listed")
+        self.assertEqual(started, [], "nothing ran, not even the user-scope uninstall")
+        # Install all counts a plugin listed at any scope as listed.
+        missing = [n for n in self.catalog_names() if n not in entry["plugins"]]
+        status, _, started = self.run_bulk("claude", "install-all", entry, [["install", n] for n in missing])
+        self.assertEqual(status, 200)
+        self.assertEqual([c[-1] for c in started], [n + "@eurus-labs" for n in missing])
+
+    def test_remove_marketplace_with_user_scope_plugins_only_still_runs(self):
+        entry = {"available": True, "marketplace": "x", "error": None, "scoped": [],
+                 "plugins": {"docs": {"version": "1", "enabled": True}}}
+        status, _, started = self.run_bulk("claude", "marketplace-remove", entry,
+                                           [["uninstall", "docs"], ["marketplace-remove", None]])
+        self.assertEqual(status, 200)
+        self.assertEqual([c[1:] for c in started], [["plugin", "uninstall", "docs@eurus-labs"],
+                                                    ["plugin", "marketplace", "remove", "eurus-labs"]])
+
+    def test_a_failed_plugin_listing_refuses_both_actions_end_to_end(self):
+        """plugin list fails while marketplace list works: installed() has the marketplace, no plugins and an error."""
+        def fake(command, timeout=60):
+            if "marketplace" in command:
+                return [{"name": "eurus-labs", "source": "x"}], None
+            return None, "plugin list exploded"
+
+        started = []
+        with patch("shutil.which", side_effect=on_path("copilot", "claude")), patch.object(ebs, "list_json", fake), \
+                patch.object(ebs, "spawn", self.fake_host(started)):
+            entry = ebs.installed()["claude"]
+            self.assertEqual((entry["plugins"], bool(entry["marketplace"]), entry["error"]), ({}, True, "plugin list exploded"))
+            for action, expect in (("install-all", [["install", n] for n in self.catalog_names()]),
+                                   ("marketplace-remove", [["marketplace-remove", None]])):
+                status, data = self.request("POST", "/api/install", {"host": "claude", "action": action, "expect": expect})
+                self.assertEqual(status, 400, action)
+                self.assertIn("could not be read", data["error"])
+                self.assertIn("Refresh", data["error"])
+        self.assertEqual(started, [], "nothing ran")
+
+    def test_the_steps_run_only_when_they_equal_what_the_page_showed(self):
+        names = self.catalog_names()
+        entry = {"available": True, "marketplace": "x", "error": None, "scoped": [],
+                 "plugins": {n: {"version": "1", "enabled": True} for n in names if n != names[0]}}
+        shown = [["install", names[0]]]
+        stale = "changed since this page showed them"
+        # Matching: runs.
+        status, _, started = self.run_bulk("claude", "install-all", entry, shown)
+        self.assertEqual((status, [c[-1] for c in started]), (200, [names[0] + "@eurus-labs"]))
+        # The host changed between the page and the server (someone installed it): refused, nothing runs.
+        done = dict(entry, plugins={n: {"version": "1", "enabled": True} for n in names})
+        status, data, started = self.run_bulk("claude", "install-all", done, shown)
+        self.assertEqual(status, 400)
+        self.assertIn(stale, data["error"])
+        self.assertEqual(started, [])
+        # A plugin appeared in the host after the page showed the remove list.
+        grown = dict(entry, plugins={"docs": {"version": "1", "enabled": True}, "extra": {"version": "1", "enabled": True}})
+        status, data, started = self.run_bulk("claude", "marketplace-remove", grown,
+                                              [["uninstall", "docs"], ["marketplace-remove", None]])
+        self.assertEqual(status, 400)
+        self.assertIn(stale, data["error"])
+        self.assertEqual(started, [])
+        # Missing, not a list, forged, extra, reordered: all refused, nothing runs.
+        both = {"docs": {"version": "1", "enabled": True}, "testing": {"version": "1", "enabled": True}}
+        removal = dict(entry, plugins=both)
+        end = ["marketplace-remove", None]
+        for action, host_entry, forged in (
+                ("install-all", entry, None), ("install-all", entry, "install everything"), ("install-all", entry, {"a": 1}),
+                ("install-all", entry, [["install", "evil;rm"]]), ("install-all", entry, shown + [["install", names[1]]]),
+                ("install-all", entry, [["enable", names[0]]]), ("install-all", entry, [["install", names[0], "x"]]),
+                ("marketplace-remove", removal, None),
+                ("marketplace-remove", removal, [end]),
+                ("marketplace-remove", removal, [["uninstall", "testing"], ["uninstall", "docs"], end]),
+                ("marketplace-remove", removal, [["uninstall", "docs"], ["uninstall", "testing"]]),
+                ("marketplace-remove", removal, [["uninstall", "docs"], ["uninstall", "testing"], ["marketplace-remove", "x"]])):
+            status, data, started = self.run_bulk("claude", action, host_entry, forged)
+            self.assertEqual(status, 400, (action, forged))
+            self.assertEqual(started, [], (action, forged))
+        status, data, _ = self.run_bulk("claude", "install-all", entry, None)
+        self.assertIn("expect", data["error"])
+
+    def test_the_install_all_title_uses_the_singular_for_one_plugin(self):
+        names = self.catalog_names()
+        entry = {"available": True, "marketplace": "x", "error": None, "scoped": [],
+                 "plugins": {n: {"version": "1", "enabled": True} for n in names if n != names[0]}}
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", self.fake_host([])), \
+                patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            self.assertEqual(self.request("POST", "/api/install", {"host": "claude", "action": "install-all",
+                                                                   "expect": [["install", names[0]]]})[0], 200)
+            self.assertEqual(self.wait_for(lambda j: j["status"] != "running")["title"], "install all: 1 plugin")
+        entry["plugins"].pop(names[1])
+        with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", self.fake_host([])), \
+                patch.object(ebs, "installed", lambda: self.listing_of(entry)):
+            self.assertEqual(self.request("POST", "/api/install", {"host": "claude", "action": "install-all",
+                                                                   "expect": [["install", names[0]], ["install", names[1]]]})[0], 200)
+            self.assertEqual(self.wait_for(lambda j: j["status"] != "running")["title"], "install all: 2 plugins")
+
+    def test_the_page_offers_the_two_actions_with_english_and_vietnamese_strings(self):
+        page = ebs.board.PAGE
+        for needle in ('b("install-all"', 'b("marketplace-remove"'):
+            self.assertIn(needle, page)
+        for key in ("removeMarket:", "confirmRemove:", "confirmInstallAll:", "confirmInstallOne:", "removeNote:",
+                    "unreadable:", "scopedRemove:"):
+            self.assertEqual(page.count(key), 2, key)
+
     def test_a_missing_enabled_field_means_enabled(self):
         def fake(command, timeout=60):
             if "marketplace" in command:

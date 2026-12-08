@@ -14,12 +14,14 @@
     {"host": "copilot", "action": "marketplace-add", "source": "github", "args": ["plugin", "marketplace", "add", "eurus-labs/Skills"]},
     {"host": "copilot", "action": "marketplace-add", "source": "checkout", "args": ["plugin", "marketplace", "add", "<repo>"]},
     {"host": "copilot", "action": "marketplace-update", "args": ["plugin", "marketplace", "update", "eurus-labs"]},
+    {"host": "copilot", "action": "marketplace-remove", "args": ["plugin", "marketplace", "remove", "eurus-labs"]},
     {"host": "claude", "action": "install", "args": ["plugin", "install", "planning@eurus-labs"]},
     {"host": "claude", "action": "update", "args": ["plugin", "update", "planning@eurus-labs"]},
     {"host": "claude", "action": "uninstall", "args": ["plugin", "uninstall", "planning@eurus-labs"]},
     {"host": "claude", "action": "enable", "args": ["plugin", "enable", "planning@eurus-labs"]},
     {"host": "claude", "action": "marketplace-add", "source": "github", "args": ["plugin", "marketplace", "add", "eurus-labs/Skills"]},
     {"host": "claude", "action": "marketplace-add", "source": "checkout", "args": ["plugin", "marketplace", "add", "<repo>"]},
-    {"host": "claude", "action": "marketplace-update", "args": ["plugin", "marketplace", "update", "eurus-labs"]}
+    {"host": "claude", "action": "marketplace-update", "args": ["plugin", "marketplace", "update", "eurus-labs"]},
+    {"host": "claude", "action": "marketplace-remove", "args": ["plugin", "marketplace", "remove", "eurus-labs"]}
   ]
 }
