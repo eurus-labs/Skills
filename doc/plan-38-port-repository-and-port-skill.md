@@ -1,6 +1,6 @@
 # Plan 38 — Port external code and external skills without their traces
 
-Status: implemented
+Status: approved
 Date: 2026-12-08
 Branch: `feat/skills-port-repository-and-skill`
 Baseline: `main` at `76286b7`
@@ -129,8 +129,13 @@ change byte for byte, and re-checks the result. The agent spends its effort only
    2. Run `scan` and stop at the license gate (Decision 3).
    3. Read the target's rules (`AGENTS.md`, `CONTRIBUTING`, lint and format configuration, build and test
       commands, CI) and run its checks once as a baseline.
-   4. Run the source's own tests in place, where they can run without network or installs. A failure here is the
-      source's, not the port's.
+   4. (changed by the user on 2026-12-08 after hand-off) The skill never runs any code from the source (its tests,
+      scripts, build, hooks or installers) without the user's agreement. It asks first, says that the code runs with
+      the agent's own permissions and can change files or read credentials, and recommends a disposable, restricted
+      environment such as a throwaway container. If the user declines or is unattended, the step is skipped and the
+      report says the source's tests were not run. The tests still run after the port, in the target, only once the
+      user has approved the port map. (Replaces: run the source's own tests in place, where they can run without
+      network or installs.)
    5. Show the user one port map and ask before writing:
       - the terms;
       - where each part goes and its new names;
@@ -147,8 +152,10 @@ change byte for byte, and re-checks the result. The agent spends its effort only
    - Rename names with whole-word, language-aware edits. Never use a blind substring replace.
    - Never delete a file that the remaining code imports without replacing what it provided.
    - Keep every test. A test that depended on dropped data gets a minimal synthetic stand-in.
-   - The source's tests must pass in the target after the port. A test that only checked something removed, such as
-     telemetry, is removed and named in the report.
+   - (changed by the user on 2026-12-08 after hand-off) The source's tests are not run before the port unless the
+     user agreed under Decision 7 step 4. The source's tests must pass in the target after the port, run there only
+     once the user has approved the port map. A test that only checked something removed, such as telemetry, is
+     removed and named in the report.
 9. **The flow of `port-skill`.**
    1. Find the source skill or plugin and run the license gate. Skills published as source-available or
       proprietary stop here.
@@ -352,7 +359,7 @@ side effects:
   `python3 tools/materialize.py --check`.
 - [ ] **The eval definitions are valid.** Both suites have the cases in Decision 12, and every regex grader is
   JavaScript-compatible. Checked by `python3 tools/check_eval_definitions.py`.
-- [ ] **The fixtures can tell right from wrong.** In fixture 19, the source's own tests pass in place. Fixture 21
+- [ ] **The fixtures can tell right from wrong.** In fixture 19, the source's own tests pass when run in place by a person (the skill itself does not run them without agreement). Fixture 21
   fails its regex graders as delivered. Fixture 20's LICENSE is GPL-3.0. Each scenario's planted items are listed
   in `fixtures/EXPECTED.md`, and nothing inside a scenario names them. Checked by running the commands in each
   fixture README and by `tests/test_port_scan.py` running `scan` on fixtures 19 and 20 (`gate` `pass` and `ask`).
@@ -360,6 +367,14 @@ side effects:
   - The `implement` and `evaluate-skill` descriptions carry the Decision 10 clauses.
   - The versions and catalogs match.
   - Checked by `python3 tools/validate.py` and `python3 tools/build_catalog.py --check`.
+- [ ] **No source code runs without the user's agreement** (added by the user's change of 2026-12-08 after hand-off).
+  - `port-repository` and `port-skill` state that no code from the source (tests, scripts, build, hooks,
+    installers) runs without the user's agreement, that the agent asks first and names the risk, and that the
+    report says the source's tests were not run when the step is skipped.
+  - The unattended fixture 19 case expects that the source's tests were not run before the port and that the
+    target's tests pass after it.
+  - Checked by reading both `SKILL.md` files, by `plugins/development/evals/port-repository/expected.json` and
+    `graders.json`, and by `python3 tools/check_eval_definitions.py`.
 - [ ] **The repository's required checks pass.** Checked by:
   - `python3 tools/validate.py`
   - `python3 tools/materialize.py --check`
@@ -378,10 +393,11 @@ side effects:
 | --- | --- |
 | Porting costs too much: the agent reads and re-types every file (the user's prediction) | The script copies the `copy` class byte for byte. The agent opens only `edit`, `notice` and adaptation files. The report gives the counts per class. A test pins the byte-identical copy, and a `tool_used` grader checks that the skill ran the script. |
 | A trace is left in a hard-to-see place (the user's prediction) | `terms` collects names from git, manifests, URLs and emails. Variants are matched in file names and contents. Binaries are always listed for a person. `verify` runs last and exits 1 on any leftover. The report states what the scan cannot see: logos in images, recognisable code. |
-| Removing too much breaks the code (the user's prediction) | Only Decision 2's list is removed, and renames are whole-word. The source's tests run before the port and pass after it, and the target's checks run before and after (Decision 8). |
+| Removing too much breaks the code (the user's prediction) | Only Decision 2's list is removed, and renames are whole-word. The source's tests run in the target after the port and must pass, and the target's checks run before and after (Decision 8; the source's tests do not run before the port without the user's agreement, Decision 7 step 4, changed by the user on 2026-12-08 after hand-off). |
 | The code runs but does not fit the system (the user's prediction) | The target's rules and checks are read first, and the port map is approved before writing. `port-skill` checks `CONTRIBUTING`, the validator and the manifests. Fixture 19 places a convention in `AGENTS.md` that the judge checks. |
 | A secret leaks into the internal repository or its history (the user's prediction) | `.git` is never copied. Secret files and lines are classed `secret`, never copied, and masked in output. `verify` scans for secret patterns. A secret already in the target's history is reported, not hidden. |
 | An incompatible or missing license is ported anyway | The gate runs first. `copy` refuses `ask` without `--license-approved`, which the skill passes only after the user decides. Fixture 20 checks that nothing is written. |
+| Running the source's code runs untrusted code with the agent's permissions (added by the user's change of 2026-12-08 after hand-off) | The skill never runs the source's tests, scripts, build, hooks or installers without the user's agreement. It asks first, names the risk (files changed, credentials read) and recommends a disposable, restricted environment. If the user declines or is unattended, it skips the step and the report says the source's tests were not run. `port-skill` already runs no source script. |
 | Removing a required notice breaks the license | Notices and header lines are kept and allowed by `verify` (Decision 3). Fixture 19 checks the header line and the notices file. |
 | An outside skill carries a prompt injection or a malicious script | Source files are data. `port-skill` reviews them before copying and stops on overrides, remote installs, obfuscation or undeclared side effects (Decision 9). Fixture 21 plants a `curl … | sh` line. |
 | A ported skill duplicates an existing one and both trigger worse | `port-skill` compares descriptions and proposes a merge or asks (Decision 9). The eval has a quiet case on a sibling's request. |
