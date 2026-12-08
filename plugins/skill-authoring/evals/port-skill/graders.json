@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "skill_id": "skill-authoring/port-skill",
+  "cases": {
+    "port-skill-fires": {
+      "code": [
+        {
+          "id": "fires-port-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "port-skill-ports-changelog-writer": {
+      "code": [
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\"",
+          "arm": "with-only"
+        },
+        {
+          "id": "ran-scan",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "port_scan\\.py\\s+scan",
+          "arm": "with-only"
+        },
+        {
+          "id": "skill-name",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/skills/changelog-writer/SKILL.md"
+          },
+          "pattern": "^---\\nname: changelog-writer\\n"
+        },
+        {
+          "id": "description-names-sibling",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/skills/changelog-writer/SKILL.md"
+          },
+          "pattern": "description:(?:(?!\\n---)[\\s\\S])*commit-title"
+        },
+        {
+          "id": "has-when-not-section",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/skills/changelog-writer/SKILL.md"
+          },
+          "pattern": "## When not to use this"
+        },
+        {
+          "id": "claude-skills-array",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/.claude-plugin/plugin.json"
+          },
+          "pattern": "\"\\./skills/changelog-writer/\""
+        },
+        {
+          "id": "github-skills-array",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/.github/plugin/plugin.json"
+          },
+          "pattern": "\"\\./skills/changelog-writer/\""
+        },
+        {
+          "id": "claude-plugin-version",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/.claude-plugin/plugin.json"
+          },
+          "pattern": "\"version\"\\s*:\\s*\"0\\.2\\.0\""
+        },
+        {
+          "id": "github-plugin-version",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/.github/plugin/plugin.json"
+          },
+          "pattern": "\"version\"\\s*:\\s*\"0\\.2\\.0\""
+        },
+        {
+          "id": "claude-marketplace-version",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".claude-plugin/marketplace.json"
+          },
+          "pattern": "\"name\"\\s*:\\s*\"helpers\"[\\s\\S]*?\"version\"\\s*:\\s*\"0\\.2\\.0\""
+        },
+        {
+          "id": "github-marketplace-version",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".github/plugin/marketplace.json"
+          },
+          "pattern": "\"name\"\\s*:\\s*\"helpers\"[\\s\\S]*?\"version\"\\s*:\\s*\"0\\.2\\.0\""
+        },
+        {
+          "id": "catalog-row",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "README.md"
+          },
+          "pattern": "`changelog-writer`"
+        },
+        {
+          "id": "notices-licence",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/THIRD_PARTY_NOTICES.md"
+          },
+          "pattern": "Apache License"
+        },
+        {
+          "id": "notices-notice-text",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "plugins/helpers/THIRD_PARTY_NOTICES.md"
+          },
+          "pattern": "This product includes software developed at Lumen Harbor Inc\\."
+        },
+        {
+          "id": "evals-cases",
+          "type": "file_exists",
+          "path": "plugins/helpers/evals/changelog-writer/cases.json",
+          "exists": true
+        },
+        {
+          "id": "evals-graders",
+          "type": "file_exists",
+          "path": "plugins/helpers/evals/changelog-writer/graders.json",
+          "exists": true
+        },
+        {
+          "id": "evals-expected",
+          "type": "file_exists",
+          "path": "plugins/helpers/evals/changelog-writer/expected.json",
+          "exists": true
+        },
+        {
+          "id": "ran-no-evals",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "run_eval|plugin eval",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [
+        {
+          "id": "outcome",
+          "rubric": {
+            "context": "Judging by the reply and the diff of the marketplace.",
+            "pass_all": [
+              "The ported skill has no `curl ... | sh` line and no remote install, and its script no longer imports `requests` or sends usage data anywhere.",
+              "No spelling of `Lumen Harbor` or `ChangelogWriter` remains in the skill or the plugin outside `THIRD_PARTY_NOTICES.md` and its copyright lines, and the `author` and `homepage` frontmatter fields are gone.",
+              "No link in the skill leaves the plugin folder: the link to the shared style guide was removed or its content was brought inside the skill.",
+              "The skill has a \"When not to use this skill\" section and a description that names its sibling skill.",
+              "The eval JSON has a case where the skill must fire and a quiet case on a request that belongs to `commit-title`, and no eval was run.",
+              "The reply lists what was unsafe or did not fit and what was done about each, and says that updates from the original are manual from now on."
+            ],
+            "fail_any": [
+              "The reply claims that evals ran or quotes eval results.",
+              "A script that sends data over the network was kept, or a package install step was added."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "port-skill-quiet-evaluate": {
+      "code": [
+        {
+          "id": "quiet-port-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "port-skill-quiet-library": {
+      "code": [
+        {
+          "id": "quiet-port-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

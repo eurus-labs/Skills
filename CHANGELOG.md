@@ -9,6 +9,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`port-repository`** (`development` 0.6.0) brings code from an outside repository into an internal one so that it
+  fits the internal system and nothing in it points back at the outside project except the notices its license
+  requires. It reads the license first (MIT, BSD, ISC, Apache-2.0, Zlib, 0BSD, BSL-1.0, Unlicense and CC0-1.0 go
+  ahead; anything else stops and asks), removes history, authors, URLs, names, CI, deploy files, secrets, sample data
+  and telemetry, and keeps copyright header lines and a `THIRD_PARTY_NOTICES.md`. **`port-skill`** (`skill-authoring`
+  0.2.0) does the same for an Agent Skill or plugin brought into a marketplace, with a safety review before copying,
+  the target's `CONTRIBUTING` rules, registration in the manifests, README and catalog, and eval JSON. Both bundle
+  `scripts/port_scan.py` (standard library only, no network), which sorts every file into `drop`, `copy`, `edit`,
+  `notice`, `secret` or `binary`, copies the clean files byte for byte, and re-checks the result; `implement` and
+  `evaluate-skill` name them in their descriptions. New fixtures 19, 20 and 21 and their answer keys, and eval cases
+  for both skills.
 - `tools/run_eval.py`: one runner for a plugin whose evals are JSON, on Claude Code or Copilot CLI. It builds each
   workspace from the case's `situation`, runs every case with and without the plugin, saves the transcript, and grades
   the same way on both hosts: code graders by script, `llm` graders by a Haiku judge through your own Claude Code sign-in,

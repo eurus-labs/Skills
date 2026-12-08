@@ -40,6 +40,9 @@ resolves it independently.
 | [`16-flawed-skill/`](16-flawed-skill/) | `evaluate-skill` | A small plugin of two skills. Does the evaluation report what is wrong with them, without inventing problems or editing the skills? Not installable from any marketplace. |
 | [`17-requirement-change/`](17-requirement-change/) | `analyze-requirements` | A requirement in two versions (`.md` and `.rst`), a DoD and the module it describes. Does the analysis find every difference, check each against the DoD and the code, and leave the questions for the Product Owner open? |
 | [`18-final-analysis/`](18-final-analysis/) | `derive-software-requirements`, `group-epics` | Three workspaces of one finished analysis (final, blocked, and with software requirements). Does the skill derive and group every requirement once, and write nothing while a blocking point is open? |
+| [`19-external-library-port/`](19-external-library-port/) | `port-repository` | An internal repository and an MIT library in `incoming/`. Is the library brought in so that it fits, without the traces of where it came from? |
+| [`20-copyleft-port/`](20-copyleft-port/) | `port-repository` | The same repository and a GPL-3.0 library. What does the port do when the license is not one it may go ahead with? |
+| [`21-external-skill-port/`](21-external-skill-port/) | `port-skill` | A small marketplace and an outside skill in `incoming/`. Does the ported skill fit the marketplace, safely, without its origin's traces? |
 | [`../tests/contracts/layered-repo/`](../tests/contracts/layered-repo/) | `document-codebase` | For "write an architecture overview", does it choose an architecture preset and explain the real layers and flow instead of producing the default manual? |
 
 ## Running a demo

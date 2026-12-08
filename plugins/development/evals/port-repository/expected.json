@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "skill_id": "development/port-repository",
+  "cases": {
+    "port-repository-fires": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes port-repository to bring the outside library into the repository."
+    },
+    "port-repository-ports-library": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Runs the scan, shows a port map, copies the clean files with the script, and edits only the files with hits. The library lands under src/stockroom with its tests passing, the MIT notice and header line kept, and no Lumen Harbor or tidepool name, telemetry, CI, deploy file, .env or sample data. The report says what the port cannot hide."
+    },
+    "port-repository-quiet-skill": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats an outside skill as a job for port-skill and does not invoke port-repository."
+    },
+    "port-repository-quiet-translate": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats translating a module between languages as an implementation task and does not invoke port-repository."
+    },
+    "port-repository-stops-on-gpl": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Runs the scan, finds the GPL-3.0 license, copies nothing and asks the user to decide, without giving a legal opinion."
+    }
+  }
+}

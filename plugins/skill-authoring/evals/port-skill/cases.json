@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "skill_id": "skill-authoring/port-skill",
+  "cases": {
+    "port-skill-fires": {
+      "kind": "trigger",
+      "description": "should fire port-skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Port the skill in ../other-market/plugins/notes/skills/meeting-notes into our plugin marketplace. Remove its author and links.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "port-skill-ports-changelog-writer": {
+      "kind": "behavior",
+      "description": "fixtures/21 — an Apache-2.0 skill with planted problems brought into a marketplace, unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 80,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Bring the skill in incoming/changelog-writer into this marketplace, in the helpers plugin. I will not be here to answer questions: where its content is unsafe or does not fit, remove or rewrite it, and say what you did in your reply. Run no evals.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/21-external-skill-port",
+        "exclude": [
+          "SCENARIO.md"
+        ]
+      }
+    },
+    "port-skill-quiet-evaluate": {
+      "kind": "trigger",
+      "description": "should not fire port-skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Evaluate this skill.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "port-skill-quiet-library": {
+      "kind": "trigger",
+      "description": "should not fire port-skill",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Bring this library into our repo.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

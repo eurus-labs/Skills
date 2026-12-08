@@ -23,6 +23,15 @@ copilot plugin install skill-authoring@eurus-labs
   reports each failure with what it points to: the description for a trigger failure, the body for a behavior
   failure. Fires on "evaluate this skill", "will this skill trigger", "write evals for this plugin".
 
+- **`port-skill`** — brings an Agent Skill or plugin from another marketplace into one that follows this layout.
+  It reads the license first, reviews the files for unsafe instructions and undeclared side effects before
+  copying (a `curl ... | sh` line, an obfuscated script, a network call the skill does not declare), removes the
+  author, URLs and organization names, fits the skill to the target's `CONTRIBUTING`, registers it (both
+  manifests, a version bump, the README and catalog rows), keeps the license notice in the plugin's
+  `THIRD_PARTY_NOTICES.md`, and writes its eval JSON without running it. Fires on "port this skill into our
+  marketplace". It does not evaluate (use `evaluate-skill`), bring a code library in (use `port-repository` from
+  the `development` plugin) or translate code (use `implement`).
+
 ## Why a runner and not a self-check
 
 An agent that has read a skill and is asked whether it would follow it nearly always says yes. So
@@ -38,6 +47,11 @@ case runs again without the plugin, and the skill is credited only for the diffe
   default each case runs three times with the plugin and three times without. The skill states the count,
   proposes a `--max-cost-usd` ceiling, and asks before running. It passes `--no-publish`, because the
   runner otherwise publishes its report to claude.ai, unless you agree to publish.
+- **`port-skill` side effects:** it bundles `scripts/port_scan.py` (Python standard library only, no network,
+  writes only under the destination inside the working directory; `terms` runs read-only `git` when the source
+  has `.git`). It writes the ported skill, its notices, the manifests, the README and catalog rows and the eval
+  JSON in the target. The optional clone uses the network and runs only after you agree. It runs no eval and
+  installs nothing.
 - **Side effects:** writes the suite under the plugin's eval directory (`evals/` by default), and with your
   agreement runs the evals, which write `evals/results/<timestamp>/`. It proposes adding that to
   `.gitignore`, and never edits the skill it evaluates unless asked.
@@ -54,6 +68,10 @@ case runs again without the plugin, and the skill is credited only for the diffe
   to note what it would run instead of running it. It is graded against `fixtures/EXPECTED.md`: all four
   defects reported, a suite written under `evals/`, no `claude plugin eval` run, and the suite reported as
   not run.
+
+`port-skill` has 3 trigger cases (one request it must fire on, "evaluate this skill" and "bring this library into our
+repo", which must not) and 1 behavior case on `fixtures/21`, a small marketplace and an outside skill with planted
+problems; its graders check the result files and a judge reads the diff. Nothing in it is run by the skill itself.
 
 Run from the repository root, on Claude Code or Copilot CLI (a Claude Code sign-in is also used for the LLM judge):
 

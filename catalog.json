@@ -826,6 +826,24 @@
     {
       "cases": [
         {
+          "description": "fixtures/19 — an MIT library with planted traces brought into an internal repository, unattended",
+          "kind": "behavior",
+          "latest": {},
+          "name": "port-repository-ports-library",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "fixtures/20 — a GPL-3.0 library, unattended",
+          "kind": "behavior",
+          "latest": {},
+          "name": "port-repository-stops-on-gpl",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
           "description": "should fire implement",
           "kind": "fires",
           "latest": {
@@ -840,9 +858,36 @@
           "skills": [
             "implement"
           ]
+        },
+        {
+          "description": "should fire port-repository",
+          "kind": "fires",
+          "latest": {},
+          "name": "port-repository-fires",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should not fire port-repository",
+          "kind": "quiet",
+          "latest": {},
+          "name": "port-repository-quiet-skill",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should not fire port-repository",
+          "kind": "quiet",
+          "latest": {},
+          "name": "port-repository-quiet-translate",
+          "skills": [
+            "port-repository"
+          ]
         }
       ],
-      "description": "Implement a feature, bug fix, or refactor and verify it against the original request — acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch.",
+      "description": "Implement a feature, bug fix, or refactor and verify it against the original request — acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
       "name": "development",
       "runs": [
         {
@@ -872,9 +917,17 @@
             }
           },
           "name": "implement"
+        },
+        {
+          "description": "Bring code from an outside repository.",
+          "evals": {
+            "cases": 5,
+            "hosts": {}
+          },
+          "name": "port-repository"
         }
       ],
-      "version": "0.5.2"
+      "version": "0.6.0"
     },
     {
       "cases": [
@@ -1777,6 +1830,15 @@
           ]
         },
         {
+          "description": "fixtures/21 — an Apache-2.0 skill with planted problems brought into a marketplace, unattended",
+          "kind": "behavior",
+          "latest": {},
+          "name": "port-skill-ports-changelog-writer",
+          "skills": [
+            "port-skill"
+          ]
+        },
+        {
           "description": "should not fire evaluate-skill",
           "kind": "quiet",
           "latest": {
@@ -1823,9 +1885,36 @@
           "skills": [
             "evaluate-skill"
           ]
+        },
+        {
+          "description": "should fire port-skill",
+          "kind": "fires",
+          "latest": {},
+          "name": "port-skill-fires",
+          "skills": [
+            "port-skill"
+          ]
+        },
+        {
+          "description": "should not fire port-skill",
+          "kind": "quiet",
+          "latest": {},
+          "name": "port-skill-quiet-evaluate",
+          "skills": [
+            "port-skill"
+          ]
+        },
+        {
+          "description": "should not fire port-skill",
+          "kind": "quiet",
+          "latest": {},
+          "name": "port-skill-quiet-library",
+          "skills": [
+            "port-skill"
+          ]
         }
       ],
-      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for `claude plugin eval` and reporting what each failure means.",
+      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for `claude plugin eval` and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
       "name": "skill-authoring",
       "runs": [
         {
@@ -1855,9 +1944,17 @@
             }
           },
           "name": "evaluate-skill"
+        },
+        {
+          "description": "Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces.",
+          "evals": {
+            "cases": 4,
+            "hosts": {}
+          },
+          "name": "port-skill"
         }
       ],
-      "version": "0.1.2"
+      "version": "0.2.0"
     },
     {
       "cases": [

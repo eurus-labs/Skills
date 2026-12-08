@@ -25,7 +25,7 @@ test('the committed catalog.json passes validation', () => {
   const result = cat.parseCatalog(text);
   assert.strictEqual(result.ok, true, result.error);
   assert.strictEqual(result.catalog.plugins.length, 9);
-  assert.strictEqual(result.catalog.plugins.reduce((n, p) => n + p.skills.length, 0), 18);
+  assert.strictEqual(result.catalog.plugins.reduce((n, p) => n + p.skills.length, 0), 20);
 });
 
 test('a catalog over 1 MB is rejected before it is parsed', () => {

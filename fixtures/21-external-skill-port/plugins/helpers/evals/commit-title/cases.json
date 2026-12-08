@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "skill_id": "helpers/commit-title",
+  "cases": {
+    "commit-title-fires": {
+      "kind": "trigger",
+      "description": "should fire commit-title",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write a commit title for the change I just staged.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}
