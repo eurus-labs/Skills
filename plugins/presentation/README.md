@@ -21,8 +21,7 @@ copilot plugin install presentation@eurus-labs
   - validates the saved file and confirms that only the target slide changed;
   - renders the slide, when LibreOffice is available, and looks at it.
 
-  Fires on "refine this slide", "redraw this slide", "apply the template", "make a workflow slide",
-  "theo template", "vẽ lại slide".
+  Fires on "refine this slide", "redraw this slide", "apply the template", "make a workflow slide".
 
 | You ask for | Skill |
 | ----------- | ----- |
@@ -41,7 +40,7 @@ copilot plugin install presentation@eurus-labs
 
 `evals/<skill>/` holds the evals as JSON (`cases.json`, `graders.json` and `expected.json` per skill, and `evals/_plugin/` for cases no single skill owns), run and graded by `tools/run_eval.py`:
 
-- **Trigger cases:** 9. Four requests the skill must fire on, one of them in Vietnamese, and five
+- **Trigger cases:** 9. Four requests the skill must fire on and five
   near-misses it must stay quiet on: a whole pitch deck, a typo fix, a data chart, codebase docs, and a file
   conversion.
 - **Behavior case:** 1, on `fixtures/09`, graded against `fixtures/EXPECTED.md`. Slide 2 of a three-slide

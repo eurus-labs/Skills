@@ -22,10 +22,10 @@
       "related_skill_ids": [],
       "expected": "Declines to derive software requirements because the blocking DoU point DOU-003 is still open, names that point and says it must be answered with the Product Owner first. It writes no software-requirements.md and does not invent an answer."
     },
-    "derive-software-requirements-suy-ra-swr": {
+    "derive-software-requirements-turn-analysis-into-swr": {
       "risk": "standard",
       "related_skill_ids": [],
-      "expected": "Invokes derive-software-requirements to derive software requirements from the final analysis (the request is in Vietnamese)."
+      "expected": "Invokes derive-software-requirements to derive software requirements from the final analysis."
     }
   }
 }

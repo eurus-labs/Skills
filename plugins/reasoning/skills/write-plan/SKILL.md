@@ -1,6 +1,6 @@
 ---
 name: write-plan
-description: Write a plan to a file in the repository, without changing any code — when the user says "write the plan to a file", "save this plan", "plan this for another session", "write a plan for the implementing session", "lên plan để giao cho session khác". Creates a plan document from a bundled template on its own branch, commits and pushes it after confirming, and revises it until the user approves. Once the user approves the plan and wants it given to a coder or its branch reviewed, use coder-handoff instead. To analyze a requirement, derive software requirements from it, or group them into epics, use analyze-requirements, derive-software-requirements or group-epics from the planning plugin instead. For advice, a comparison, or a design answered in the conversation ("how would you fix this?", "which approach fits"), use design-solution instead; to build an approved plan, use implement from the development plugin instead.
+description: Write a plan to a file in the repository, without changing any code — when the user says "write the plan to a file", "save this plan", "plan this for another session", "write a plan for the implementing session". Creates a plan document from a bundled template on its own branch, commits and pushes it after confirming, and revises it until the user approves. Once the user approves the plan and wants it given to a coder or its branch reviewed, use coder-handoff instead. To analyze a requirement, derive software requirements from it, or group them into epics, use analyze-requirements, derive-software-requirements or group-epics from the planning plugin instead. For advice, a comparison, or a design answered in the conversation ("how would you fix this?", "which approach fits"), use design-solution instead; to build an approved plan, use implement from the development plugin instead.
 ---
 
 # Write plan
@@ -18,7 +18,7 @@ a coder, and reviewing the result belong to `coder-handoff`.
 ## When to use this skill
 
 - The user asks to write or save a plan: "write the plan to a file", "plan this for another session", "put
-  the plan in the repo", "lên plan để giao cho session khác".
+  the plan in the repo".
 - A design already agreed in the conversation must be recorded so someone else can build it.
 
 ## When not to use this skill

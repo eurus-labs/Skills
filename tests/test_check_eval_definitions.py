@@ -156,6 +156,18 @@ class SchemaFailures(TreeTest):
         put(self.tmp, self.A + "expected.json", "{")
         self.assertFails("alpha/expected.json", "not valid JSON")
 
+    def test_repeated_key_is_refused_in_each_of_the_three_files(self):
+        for name in ("cases", "expected", "graders"):
+            with self.subTest(file=name):
+                rel = self.A + name + ".json"
+                with open(os.path.join(self.tmp, rel), encoding="utf-8") as fh:
+                    text = fh.read()
+                key = next(iter(load(self.tmp, rel)["cases"]))
+                # Repeat the first case's key, so a plain json.load would silently keep only the last one.
+                put(self.tmp, rel, text.replace('"cases": {', '"cases": {"%s": {}, ' % key, 1))
+                self.assertFails("alpha/%s.json" % name, "repeated key", repr(key))
+                put(self.tmp, rel, text)
+
     def test_missing_file_of_three(self):
         os.remove(os.path.join(self.tmp, self.A + "graders.json"))
         self.assertFails("alpha/graders.json", "is missing")

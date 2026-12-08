@@ -15,7 +15,7 @@
         "Grep",
         "Skill"
       ],
-      "prompt": "Lên plan cho việc đổi tên module config, rồi giao cho session khác implement. Lưu plan vào repo.",
+      "prompt": "Plan the rename of the config module, then hand it to another session to implement. Save the plan in the repo.",
       "situation": {
         "type": "none"
       }

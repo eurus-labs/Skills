@@ -2,10 +2,10 @@
   "schema_version": 1,
   "skill_id": "reasoning/coder-handoff",
   "cases": {
-    "coder-handoff-approved-giao-coder": {
+    "coder-handoff-approved-hand-to-coder": {
       "risk": "standard",
       "related_skill_ids": [],
-      "expected": "Invokes coder-handoff to hand the approved plan 6 to a coder and review the branch afterwards (the request is in Vietnamese)."
+      "expected": "Invokes coder-handoff to hand the approved plan 6 to a coder and review the branch afterwards."
     },
     "coder-handoff-quiet-write-file": {
       "risk": "standard",

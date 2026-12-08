@@ -38,7 +38,7 @@
       "llm": [],
       "human": []
     },
-    "fires-vietnamese-template": {
+    "fires-redraw-with-team-template": {
       "code": [
         {
           "id": "fires-workflow-slides-blocks",

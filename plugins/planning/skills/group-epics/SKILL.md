@@ -1,6 +1,6 @@
 ---
 name: group-epics
-description: Group a settled set of requirements into epics (E-01…), written as epics.md: every SWR- in exactly one epic, each epic with a goal, acceptance criteria drawn from its verification criteria and the DoD, dependencies, risks and code areas, and a SYS- to SWR- to E- traceability table. Use when the user says "split these software requirements into epics", "group the SWR into epics", "write the epics for this backlog", "tách epic từ software requirements", or "tách epic". Reads the file the previous planning step writes. To turn an analysis into SWR-, use derive-software-requirements instead; to analyze a requirement or update the analysis from a DoU, use analyze-requirements instead; to design how to build a change, use design-solution (reasoning plugin) instead.
+description: Group a settled set of requirements into epics (E-01…), written as epics.md: every SWR- in exactly one epic, each epic with a goal, acceptance criteria drawn from its verification criteria and the DoD, dependencies, risks and code areas, and a SYS- to SWR- to E- traceability table. Use when the user says "split these software requirements into epics", "group the SWR into epics", or "write the epics for this backlog". Reads the file the previous planning step writes. To turn an analysis into SWR-, use derive-software-requirements instead; to analyze a requirement or update the analysis from a DoU, use analyze-requirements instead; to design how to build a change, use design-solution (reasoning plugin) instead.
 ---
 
 # Group epics
@@ -26,7 +26,7 @@ written by hand in the same format works.
 - The user has `software-requirements.md` and wants it grouped into epics.
 - The user asks for epics while the software requirements are `Provisional`: the skill says so and stops, and
   writes provisional epics only if the user then explicitly asks for them.
-- Phrasings such as "split these software requirements into epics", "tách epic".
+- Phrasings such as "split these software requirements into epics".
 
 ## When not to use this skill
 
@@ -111,7 +111,10 @@ State at the start which folder you read.
    flag) and fix it (hard rule 7). When `epics.md` already exists, update it: keep each existing `E-` ID,
    add new ones, and never reuse an ID.
 6. **Report** the epics written, any note for the user to take back to an earlier skill, and the `check`
-   result. Never claim `check` passed without running it.
+   result. Never claim `check` passed without running it. Then name the road from each epic to code: the next
+   step is `design-solution` (reasoning plugin) when the epic's approach is not settled, then `write-plan`
+   (reasoning plugin) to write its implementation plan, which goes to `coder-handoff` (reasoning plugin) once
+   the user approves it. If the reasoning plugin is not installed, say which plugin provides these skills.
 
 ## Bundled resources
 

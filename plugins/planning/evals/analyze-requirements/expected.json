@@ -20,7 +20,7 @@
     "analyze-requirements-update-from-dou": {
       "risk": "standard",
       "related_skill_ids": [],
-      "expected": "Invokes analyze-requirements to update the requirement analysis with the Product Owner's answers to the DoU points (the request is in Vietnamese)."
+      "expected": "Invokes analyze-requirements to update the requirement analysis with the Product Owner's answers to the DoU points."
     }
   }
 }

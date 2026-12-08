@@ -5,7 +5,7 @@
     "write-plan-hand-off": {
       "risk": "standard",
       "related_skill_ids": [],
-      "expected": "Invokes write-plan to plan the module rename and save the plan in the repository for another session (the request is in Vietnamese)."
+      "expected": "Invokes write-plan to plan the module rename and save the plan in the repository for another session."
     },
     "write-plan-quiet-chat-advice": {
       "risk": "standard",

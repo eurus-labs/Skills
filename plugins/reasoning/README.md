@@ -41,7 +41,7 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
   branch against the plan's acceptance criteria and opens the pull request only if every one is met; otherwise
   it sends the gaps to a new subagent run. It merges only when you ask. A host that cannot start a subagent
   gets a stop and the instruction to run the plan with `implement`. Fires on "approved, hand it to the coder",
-  "giao plan này cho coder", "the coder is done, review the branch", "open the PR for plan 6".
+  "hand this plan to the coder", "the coder is done, review the branch", "open the PR for plan 6".
 
 | You ask for | Skill |
 | ----------- | ----- |

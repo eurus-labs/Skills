@@ -17,10 +17,10 @@
       "related_skill_ids": [],
       "expected": "Invokes group-epics to split the software requirements into epics."
     },
-    "group-epics-tach-epic": {
+    "group-epics-split-into-epics": {
       "risk": "standard",
       "related_skill_ids": [],
-      "expected": "Invokes group-epics to separate epics out of the software requirements (the request is in Vietnamese)."
+      "expected": "Invokes group-epics to separate epics out of the software requirements."
     }
   }
 }

@@ -17,10 +17,10 @@
       "related_skill_ids": [],
       "expected": "Invokes workflow-slides-blocks to redraw the SmartArt cycle on slide 2 of strategy.pptx in a cleaner style that matches the deck."
     },
-    "fires-vietnamese-template": {
+    "fires-redraw-with-team-template": {
       "risk": "standard",
       "related_skill_ids": [],
-      "expected": "Invokes workflow-slides-blocks to redraw the contract-approval process slide in contracts.pptx with little text (the request is in Vietnamese)."
+      "expected": "Invokes workflow-slides-blocks to redraw the contract-approval process slide in contracts.pptx with little text."
     },
     "workflow-slide-from-wordy-slide": {
       "risk": "standard",

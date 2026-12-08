@@ -106,7 +106,7 @@
       "llm": [],
       "human": []
     },
-    "group-epics-tach-epic": {
+    "group-epics-split-into-epics": {
       "code": [
         {
           "id": "fires-group-epics",

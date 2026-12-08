@@ -56,9 +56,9 @@
         "type": "none"
       }
     },
-    "fires-vietnamese-template": {
+    "fires-redraw-with-team-template": {
       "kind": "trigger",
-      "description": "should fire workflow-slides-blocks (Vietnamese request)",
+      "description": "should fire workflow-slides-blocks",
       "tags": [
         "trigger"
       ],
@@ -69,7 +69,7 @@
         "Grep",
         "Skill"
       ],
-      "prompt": "Vẽ lại slide quy trình duyệt hợp đồng trong file contracts.pptx theo template của team, ít chữ thôi.",
+      "prompt": "Redraw the contract-approval process slide in contracts.pptx with the team's template, with little text.",
       "situation": {
         "type": "none"
       }
