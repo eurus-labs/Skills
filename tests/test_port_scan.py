@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -539,6 +540,40 @@ def script_graders(node, found):
         for v in node:
             script_graders(v, found)
     return found
+
+
+class RegexTimeTest(unittest.TestCase):
+    """A long line of comment characters or blanks must not make a regex backtrack for seconds."""
+
+    def timed(self, code, payload):
+        start = time.monotonic()
+        try:
+            proc = subprocess.run([sys.executable, "-c", code, SCRIPT, payload], capture_output=True, text=True,
+                                  timeout=3)
+        except subprocess.TimeoutExpired:
+            self.fail("regex still running after 3 s on %r..." % payload[:12])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertLess(time.monotonic() - start, 1.0, payload[:12])
+        return proc.stdout.strip()
+
+    def test_a_long_run_of_comment_characters_is_not_a_header_and_is_fast(self):
+        code = ("import importlib.util as u, sys\n"
+                "sp = u.spec_from_file_location('port_scan', sys.argv[1]); m = u.module_from_spec(sp)\n"
+                "sp.loader.exec_module(m)\n"
+                "print(bool(m.HEADER_RE.match(sys.argv[2])))\n")
+        for unit in ("#", "*", ";", "/", "-", "**/"):
+            self.assertEqual(self.timed(code, unit * 5000 + "x"), "False", unit)
+        self.assertEqual(self.timed(code, "#" * 5000 + " Copyright 2021 Acme"), "True")
+
+    def test_a_long_assigned_secret_candidate_line_is_scanned_fast(self):
+        code = ("import importlib.util as u, sys\n"
+                "sp = u.spec_from_file_location('port_scan', sys.argv[1]); m = u.module_from_spec(sp)\n"
+                "sp.loader.exec_module(m)\n"
+                "rx = dict(m.SECRET_PATTERNS)['assigned-secret']\n"
+                "print(bool(rx.search(sys.argv[2])))\n")
+        self.assertEqual(self.timed(code, "token = " + "a" * 5000 + " " * 5000 + "x"), "False")
+        self.assertEqual(self.timed(code, "a" * 20000), "False")
+        self.assertEqual(self.timed(code, "token = abcdefgh12 ;  # note"), "True")
 
 
 class GraderRegexTest(unittest.TestCase):

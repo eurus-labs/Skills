@@ -50,8 +50,7 @@ LICENSE_OK = {
 # A real header line starts with the notice itself, after an optional comment prefix; the words elsewhere in a line
 # (`# Keep Acme Copyright text here`) do not make it a header. Use `.match`.
 HEADER_RE = re.compile(
-    r"""\s*(?:(?:\#+|/{2,}!?|/\*+|\*+|<!--|-{2,}|;+|\"\"\")\s*)*"""
-    r"""(?:Copyright|\(c\)|\(C\)|\u00a9|SPDX-License-Identifier:|Licensed under)""")
+    r"""[\s#/*;!<"-]*(?:Copyright|\(c\)|\(C\)|\u00a9|SPDX-License-Identifier:|Licensed under)""")
 # Wording that restricts who or what a license allows; it outranks a recognized license text.
 RESTRICTION_RE = re.compile(
     r"non-?commercial|not[^.]{0,40}\bcommercial|\bno commercial|field[- ]of[- ]use"
@@ -93,8 +92,8 @@ SECRET_PATTERNS = [
     ("url-credentials", re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:([^/\s:@]+)@")),
     # key name ends in a secret-like word, value is a long literal with a letter and a digit (not an identifier)
     ("assigned-secret", re.compile(
-        r"(?i)[\w.-]*(?:api[_-]?key|secret|token|passwd|password|access[_-]?key|private[_-]?key|auth)\b"
-        r"[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_\-+/=.~]{8,})[\"']?\s*[,;]?\s*(?:#.*|//.*)?$")),
+        r"(?i)(?:api[_-]?key|secret|token|passwd|password|access[_-]?key|private[_-]?key|auth)\b"
+        r"[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9_\-+/=.~]{8,})[\"']?\s*(?:[,;]\s*)?(?:#.*|//.*)?$")),
 ]
 
 
