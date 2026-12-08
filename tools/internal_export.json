@@ -1,0 +1,340 @@
+{
+  "keys": {
+    "marketplace": {
+      "default": "your-org-skills",
+      "rule": "kebab",
+      "meaning": "The marketplace name, the part after @ in `plugin install <plugin>@<marketplace>`."
+    },
+    "owner": {
+      "default": "your-org",
+      "rule": "kebab",
+      "meaning": "The organization that owns the marketplace (`owner.name` in marketplace.json)."
+    },
+    "repository": {
+      "default": "your-org/skills",
+      "rule": "owner/name",
+      "meaning": "The repository as owner/name, the argument of `marketplace add`."
+    },
+    "repository_url": {
+      "default": "https://git.example.internal/your-org/skills",
+      "rule": "https",
+      "meaning": "The https URL of the repository."
+    },
+    "catalog_url": {
+      "default": "https://git.example.internal/your-org/skills/raw/main/catalog.json",
+      "rule": "https",
+      "meaning": "The https URL of the raw catalog.json the public page reads."
+    },
+    "pages_url": {
+      "default": "https://docs.example.internal/skills/",
+      "rule": "https",
+      "meaning": "The https URL of the public page."
+    },
+    "display_name": {
+      "default": "Your Org Skills",
+      "rule": "text",
+      "meaning": "The product name shown to people."
+    },
+    "author_name": {
+      "default": "Your Name",
+      "rule": "text",
+      "meaning": "The plugin author (`author.name` in plugin.json)."
+    }
+  },
+  "internal_guide": "tools/internal/INTERNAL.md",
+  "remove": [
+    {
+      "paths": [
+        "doc/plan-*.md"
+      ],
+      "why": "Plans are logs of the public repository's own work."
+    },
+    {
+      "paths": [
+        "doc/e2e-evaluation.md"
+      ],
+      "why": "A log of one end-to-end run."
+    },
+    {
+      "paths": [
+        "doc/eval-results.md"
+      ],
+      "why": "A log of eval runs on the public repository's main branch."
+    },
+    {
+      "paths": [
+        "doc/skill-manager-redesign.md"
+      ],
+      "why": "A design log of one change."
+    },
+    {
+      "paths": [
+        "doc/internal-export.md"
+      ],
+      "why": "Maintainer guide for the exporter, which does not ship."
+    },
+    {
+      "paths": [
+        "tools/export_internal.py",
+        "tools/internal_export.json",
+        "tests/test_export_internal.py"
+      ],
+      "why": "The exporter, its mapping and its test live in the public repository only."
+    }
+  ],
+  "remove_text": [
+    {
+      "path": "README.md",
+      "why": "The note about the internal version points at a maintainer doc that does not ship.",
+      "text": "## Internal version\n\n`python3 tools/export_internal.py --out <folder>` writes a copy of this repository with no outside\nnames and no history; `tools/configure.py` then sets its organization, repository and host names from one config\nfile. See [`doc/internal-export.md`](doc/internal-export.md).\n\n"
+    }
+  ],
+  "rename": [
+    {
+      "from": "tests/test_codex_findings.py",
+      "to": "tests/test_review_findings.py",
+      "why": "The name carries an outside review service."
+    }
+  ],
+  "replace": [
+    {
+      "paths": [
+        ".github/plugin/marketplace.json",
+        ".claude-plugin/marketplace.json"
+      ],
+      "old": "eurus-labs",
+      "within": "\"owner\": {\n    \"name\": \"eurus-labs\"",
+      "key": "owner"
+    },
+    {
+      "paths": [
+        "plugins/*/.github/plugin/plugin.json",
+        "plugins/*/.claude-plugin/plugin.json"
+      ],
+      "old": "eurus-labs",
+      "within": "\"author\": {\n    \"name\": \"eurus-labs\"",
+      "key": "author_name"
+    },
+    {
+      "paths": [
+        "AGENTS.md"
+      ],
+      "old": "never put `codex` or `claude` in branch names or PR titles",
+      "new": "never put tool or AI names in branch names or PR titles"
+    },
+    {
+      "paths": [
+        ".github/instructions/org/git-conventions.instructions.md"
+      ],
+      "old": "`codex` or `claude` in a branch name or pull request title",
+      "new": "a tool or AI name in a branch name or pull request title"
+    },
+    {
+      "paths": [
+        "tests/test_checkpoint_decisions.py"
+      ],
+      "old": "CodexRoundTwoTests",
+      "new": "ReviewRoundTwoTests"
+    },
+    {
+      "paths": [
+        "tests/test_requirements_script.py"
+      ],
+      "old": "(Codex ",
+      "new": "(review "
+    },
+    {
+      "paths": [
+        "AGENTS.md"
+      ],
+      "old": "- `tools/export_internal.py` writes the internal version of this repository and `tools/configure.py` applies its config to an export; see `doc/internal-export.md`.",
+      "new": "- Internal version: this copy is configured through `internal.config.json`. Read `INTERNAL.md` before adding an organization, person, repository or host name, and run `python3 tools/configure.py --check` before a pull request."
+    },
+    {
+      "paths": [
+        "tests/test_eval_board.py"
+      ],
+      "old": "        for name, _, changed in plugin[\"skills\"]:\n",
+      "new": "        if not os.path.exists(os.path.join(board.REPO, \".git\")):\n            self.skipTest(\"the status needs git history, and this copy has none\")\n        for name, _, changed in plugin[\"skills\"]:\n"
+    },
+    {
+      "paths": [
+        "tests/test_write_conf.py"
+      ],
+      "old": "Eurus",
+      "new": "Test Author"
+    },
+    {
+      "paths": [
+        "README.md"
+      ],
+      "old": "[eurus-labs.github.io/Skills]",
+      "new": "[the public page]"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "https://eurus-labs.github.io/Skills/",
+      "key": "pages_url"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json",
+      "key": "catalog_url"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "https://github.com/eurus-labs/Skills",
+      "key": "repository_url"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurus-labs/Skills",
+      "key": "repository"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "Eurus Skills",
+      "key": "display_name"
+    },
+    {
+      "paths": [
+        "site/index.html"
+      ],
+      "old": "EURUS SKILLS",
+      "new": "SKILLS"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "EurusTheme",
+      "new": "SkillsTheme"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "EurusCatalog",
+      "new": "SkillsCatalog"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "EurusCommands",
+      "new": "SkillsCommands"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "EurusSite",
+      "new": "SkillsSite"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurusSkills.catalogUrl",
+      "new": "skills.catalogUrl"
+    },
+    {
+      "paths": [
+        "site/test/catalog.test.js"
+      ],
+      "old": "eurusSkills\\.catalogUrl",
+      "new": "skills\\.catalogUrl"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurus-skills-vscode",
+      "new": "skills-site"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurus-skills-theme",
+      "new": "skills-theme"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurus-source-",
+      "new": "skills-source-"
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurus-skills",
+      "new": "previous-skills"
+    },
+    {
+      "paths": [
+        "README.md"
+      ],
+      "old": ", the same as the GitHub org",
+      "new": ""
+    },
+    {
+      "paths": [
+        "**"
+      ],
+      "old": "eurus-labs",
+      "key": "marketplace"
+    }
+  ],
+  "write": {
+    "CHANGELOG.md": "# Changelog\n\nAll notable changes to this copy. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).\n\n## [Unreleased]\n"
+  },
+  "generated": [
+    "catalog.json"
+  ],
+  "allowed_outside_hosts": [
+    {
+      "path": "plugins/*/evals/archive/**",
+      "why": "Recorded eval runs are kept byte for byte (archive_eval_results.py --check); they link to the Claude Code documentation."
+    },
+    {
+      "path": ".gitignore",
+      "why": "The standard Python and editor template comments link to the projects they came from."
+    },
+    {
+      "path": "plugins/review/README.md",
+      "why": "Cites a public engineering-practices guide as the review standard."
+    },
+    {
+      "path": "tests/test_port_scan.py",
+      "why": "A test input that stands for an outside project's repository link."
+    }
+  ],
+  "forbidden_terms": [
+    "eurus",
+    "Eurus7895",
+    "56497078",
+    "codex",
+    "codeql",
+    "github.com/eurus-labs",
+    "raw.githubusercontent.com/eurus-labs"
+  ],
+  "outside_host_patterns": [
+    "https?://(?:www\\.)?github\\.com/",
+    "https?://raw\\.githubusercontent\\.com",
+    "https?://[a-z0-9.-]*\\.github\\.io",
+    "https?://code\\.claude\\.com"
+  ]
+}
