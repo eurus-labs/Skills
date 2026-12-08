@@ -33,8 +33,7 @@ build_eval_board.HOSTS.
     python3 tools/skill_manager.py              # opens http://127.0.0.1:<port>/?token=…
     python3 tools/skill_manager.py --port 8765 --no-open
 
-The VS Code extension (extensions/vscode/) runs this headless and calls its API with the token. `GET /api/catalog`
-returns catalog.json's schema (tools/build_catalog.py) built from the runs in results/ and archive/, so a run
+`GET /api/catalog` returns catalog.json's schema (tools/build_catalog.py) built from the runs in results/ and archive/, so a run
 finished a moment ago shows up.
 
 What it can do, and what it refuses:
@@ -121,7 +120,7 @@ class Job:
 
     def ask(self, prompt=""):
         """A question for the page: it waits for an answer. tools/run_eval.py asks nothing during a run, so nothing
-        calls this now; it stays with `answer` and /api/answer, which the VS Code extension's API includes."""
+        calls this now; it stays with `answer` and /api/answer."""
         if self.stopping.is_set():
             raise KeyboardInterrupt
         text = prompt.strip()

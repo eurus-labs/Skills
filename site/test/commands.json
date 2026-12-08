@@ -1,5 +1,5 @@
 {
-  "_comment": "One table for two builders: tests/test_skill_manager.py checks plugin_command against it and extensions/vscode/test/commands.test.js checks src/commands.js. <repo> stands for the repository folder. exe is the program and args its arguments; no shell parses them.",
+  "_comment": "One table for two builders: tests/test_skill_manager.py checks plugin_command against it and site/test/commands.test.js checks site/src/commands.js. <repo> stands for the repository folder. exe is the program and args its arguments; no shell parses them.",
   "marketplace": "eurus-labs",
   "plugin": "planning",
   "exe": {

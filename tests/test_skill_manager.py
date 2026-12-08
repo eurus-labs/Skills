@@ -448,10 +448,10 @@ class Catalog(Server):
 
 
 class Install(Server):
-    def test_commands_match_the_table_the_vscode_extension_is_tested_against(self):
-        # extensions/vscode/test/commands.test.js checks src/commands.js against the same file.
+    def test_commands_match_the_table_the_site_is_tested_against(self):
+        # site/test/commands.test.js checks site/src/commands.js against the same file.
         path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "extensions", "vscode", "test", "commands.json")
+                            "site", "test", "commands.json")
         with open(path, encoding="utf-8") as fh:
             table = json.load(fh)
         self.assertEqual(table["exe"], ebs.HOSTS)
@@ -598,13 +598,13 @@ class Install(Server):
     def listing_of(self, host_entry):
         return {"copilot": dict(host_entry), "claude": dict(host_entry)}
 
-    def test_marketplace_remove_has_no_scope_and_matches_the_vscode_table(self):
+    def test_marketplace_remove_has_no_scope_and_matches_the_site_table(self):
         with patch("shutil.which", side_effect=on_path("copilot", "claude")):
             for host in ("copilot", "claude"):
                 self.assertEqual(ebs.plugin_command(host, "marketplace-remove")[1:],
                                  ["plugin", "marketplace", "remove", "eurus-labs"])
         path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "extensions", "vscode", "test", "commands.json")
+                            "site", "test", "commands.json")
         with open(path, encoding="utf-8") as fh:
             rows = [r for r in json.load(fh)["cases"] if r["action"] == "marketplace-remove"]
         self.assertEqual(sorted(r["host"] for r in rows), ["claude", "copilot"])

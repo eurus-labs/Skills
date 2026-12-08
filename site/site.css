@@ -1,5 +1,5 @@
-/* The public catalog page. The colors are custom properties that app.js sets from the extension's palettes
-   (EurusTheme.PALETTES), so this file holds none; the layout and the component styles follow the extension's webviews. */
+/* The public catalog page. The colors are custom properties that app.js sets from the theme palettes
+   (EurusTheme.PALETTES), so this file holds none; the layout and the component styles follow the original sidebar design. */
 :root{
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;

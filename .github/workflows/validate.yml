@@ -97,11 +97,9 @@ jobs:
           done
           exit $status
 
-  # The VS Code extension (extensions/vscode/) and the public page (site/) are plain JavaScript with no
-  # dependency and no build step, so the only thing to install is Node. Node 18 is the floor the extension's
-  # `engines.vscode` bundles; Node 22 is a current release. The tests also start the real eval engine, which is
-  # stdlib-only Python.
-  extension:
+  # The public page (site/) is plain JavaScript with no dependency and no build step, so the only thing to
+  # install is Node. Node 18 is the oldest release the page's tests support; Node 22 is a current release.
+  site:
     timeout-minutes: 15
     runs-on: ubuntu-24.04
 
@@ -117,8 +115,8 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Extension and site tests
-        run: node --test extensions/vscode/test/ site/test/
+      - name: Site tests
+        run: node --test site/test/
 
   # The one check the branch ruleset requires. Its name stays fixed when the matrix
   # above changes, so adding or dropping a Python version never strands the ruleset.
@@ -126,15 +124,15 @@ jobs:
   # counts a skipped required check as passing.
   verify:
     if: always()
-    needs: [validate, extension]
+    needs: [validate, site]
     runs-on: ubuntu-latest
     steps:
-      - name: Every validate and extension job passed
+      - name: Every validate and site job passed
         env:
           VALIDATE: ${{ needs.validate.result }}
-          EXTENSION: ${{ needs.extension.result }}
+          SITE: ${{ needs.site.result }}
         run: |
           echo "validate: $VALIDATE"
-          echo "extension: $EXTENSION"
+          echo "site: $SITE"
           test "$VALIDATE" = success
-          test "$EXTENSION" = success
+          test "$SITE" = success

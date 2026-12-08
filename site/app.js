@@ -1,7 +1,7 @@
 'use strict';
 // Draws the public catalog page. Every catalog text reaches the DOM through textContent or setAttribute, never
 // through innerHTML, and the page loads nothing but its own files (see the CSP in index.html). The data and the
-// rules come from model.js and the extension's modules in vendor/.
+// rules come from model.js and the src/ modules in vendor/.
 (function () {
 const theme = EurusTheme;
 const catalogs = EurusCatalog;

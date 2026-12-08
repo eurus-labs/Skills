@@ -204,7 +204,7 @@ SIGTERM and Ctrl+C do the same on other systems.
 reads plus `"runner": "run_eval"`, the `judgeModel`, `costUsd`, and per run its `transcript`, an `evidence` file, every grader's
 `verdict`, `error` and `review`, and `pendingReview`. The evidence file (`<case>-<arm>-<n>.evidence.json`) holds what the
 Review screen shows: the prompt, the reply, the tool calls, the diff, and the judge's prompt and reply. The runner prints
-`transcript file: <path>` lines, so the page and the extension list the transcripts.
+`transcript file: <path>` lines, so the page lists the transcripts.
 
 **Scoring.** A run's score is the weighted share of `correct` among its settled graders. Settled means a code verdict, an LLM
 verdict that is not queued and not `unknown`, or a person's `correct` or `incorrect`; a person's verdict replaces the judge's
@@ -283,8 +283,8 @@ your own machine and what it reads lands in the saved transcript.
   that allows Bash. A case without Bash needs no OS sandbox and runs on every host.
 - **`--no-sandbox`** runs the Bash cases anyway, unsandboxed, as you: the agent can read your whole home folder
   (`~/.ssh`, cloud credentials, other projects), and what it reads is saved in the transcript. The file-tool
-  confinement stays. Use it only on a machine and a case you trust. The Skill Manager and the VS Code extension never
-  pass it. A refused run there shows the runner's message.
+  confinement stays. Use it only on a machine and a case you trust. The Skill Manager never
+  passes it. A refused run there shows the runner's message.
 - **Each run records `sandbox`** in `aggregate-result.json` and its evidence file: `on` (Bash allowed, sandbox
   requested), `off` (Bash allowed, `--no-sandbox`) or `not_needed` (no Bash). An `off` run is still scored and trusted.
   If Claude exits because it could not start the sandbox (`failIfUnavailable`), the run is an error, never a pass.
@@ -323,7 +323,7 @@ One local page with three tabs, for people who develop the skills:
 
 - The plugin sidebar opens **Evals** for one plugin at a time. Its overview shows the plugin version, its
   install status per host and its eval counts. Choose **All plugins** to see the whole marketplace.
-- The **Theme** menu offers **Stone**, **Charcoal** and **Black**, matching the Eurus Skills extension.
+- The **Theme** menu offers **Stone**, **Charcoal** and **Black**, matching the public catalog page.
   The browser remembers your selection for the current origin.
 - **Evals**: one row per skill with its goal, its plugin's version, whether that plugin is installed in each host
   (and whether the installed copy is older than this checkout), how many eval cases test it in each direction
@@ -370,20 +370,6 @@ the page draws its badges, run forms and platform buttons from it.
   you. Installing changes your Copilot or Claude Code configuration.
 - It never passes `--trust-plugin`.
 
-
-### Running evals from VS Code
-
-The VS Code extension in `extensions/vscode/` runs the same engine from the plugin page, so a contributor does
-not need the browser. Open this repository in VS Code, open a plugin from the Eurus Skills sidebar, and use the
-Skills tab: **Run all N cases** on the bar, **Run N cases** on a skill's chevron, or **Run** on one case. Each
-asks first, names who is billed (your Claude plan with the `eurusSkills.evalMaxCostUsd` ceiling, 2 by default, or
-your Copilot plan), and shows the command. The extension starts `python3 -u tools/skill_manager.py --no-open`
-(`eurusSkills.python` changes the Python), calls its API with the token it prints, and shows progress, **Stop** and
-transcripts in a tray under the page. It does not start the engine in a workspace you
-have not trusted. The engine runs one job at a time, so Run buttons wait for the run in progress. A finished run
-shows within about 5 seconds, because the extension reads `GET /api/catalog` while the page is visible. That
-endpoint returns the schema of `catalog.json` with the runs in `results/` as well as `archive/`. The extension never passes
-`--trust-plugin`. The browser page above stays available as **Eurus Skills: Open skill manager in browser**.
 
 ## Cases, graders and expected results
 
