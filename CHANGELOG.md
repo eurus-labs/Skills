@@ -9,6 +9,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`port-repository`** (`development` 0.6.0) brings code from an outside repository into an internal one so that it
+  fits the internal system and nothing in it points back at the outside project except the notices its license
+  requires. It reads the license first (MIT, BSD, ISC, Apache-2.0, Zlib, 0BSD, BSL-1.0, Unlicense and CC0-1.0 go
+  ahead; anything else stops and asks), removes history, authors, URLs, names, CI, deploy files, secrets, sample data
+  and telemetry, and keeps copyright header lines and a `THIRD_PARTY_NOTICES.md`. **`port-skill`** (`skill-authoring`
+  0.2.0) does the same for an Agent Skill or plugin brought into a marketplace, with a safety review before copying,
+  the target's `CONTRIBUTING` rules, registration in the manifests, README and catalog, and eval JSON. Both bundle
+  `scripts/port_scan.py` (standard library only, no network), which sorts every file into `drop`, `copy`, `edit`,
+  `notice`, `secret` or `binary`, copies the clean files byte for byte, and re-checks the result; `implement` and
+  `evaluate-skill` name them in their descriptions. New fixtures 19, 20 and 21 and their answer keys, and eval cases
+  for both skills.
 - `tools/run_eval.py`: one runner for a plugin whose evals are JSON, on Claude Code or Copilot CLI. It builds each
   workspace from the case's `situation`, runs every case with and without the plugin, saves the transcript, and grades
   the same way on both hosts: code graders by script, `llm` graders by a Haiku judge through your own Claude Code sign-in,
@@ -40,6 +51,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `extensions/vscode/media/catalog.json` into the `.vsix`, and the extension shows the cached copy or that snapshot,
   whichever has the higher `marketplace.version`. `eurusSkills.catalogUrl` also takes an absolute file path or a
   `file://` URI, read under the same 1 MB limit and validation as a download.
+- Install all and Remove marketplace in the VS Code sidebar and the Skill Manager's Skills tab, on both hosts. Install
+  all installs the plugins the host lacks and enables the disabled ones, and skips the rest. Remove marketplace
+  uninstalls every plugin the host lists from `eurus-labs`, then removes the marketplace, and stops at the first
+  failure so the marketplace stays. Each asks first; Remove marketplace always does. The new command is
+  `marketplace-remove`. No plugin version changes. Both are refused when the host's plugin listing could not be read.
+  On Claude Code, Remove marketplace is refused, with the command to run in each project folder, while a
+  `eurus-labs` plugin is installed at project or local scope: `uninstall` fails for it and the runner does not edit
+  a project's settings. In the Skill Manager the page re-reads what is installed before it confirms and sends the
+  steps it showed; the server runs them only if they equal the steps it computes itself.
 
 ### Changed
 
@@ -82,6 +102,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- The VS Code extension (`extensions/vscode/`). It was never published to the VS Code Marketplace or attached to a
+  release. Install plugins with the Copilot CLI or Claude Code commands, or with the Skill Manager
+  (`python3 tools/skill_manager.py`), which stay as they are. The public catalog page `site/` stays; its `theme.js`,
+  `commands.js` and `catalog.js` moved to `site/src/`, and `build_catalog.py` no longer writes
+  `extensions/vscode/media/catalog.json`. The `extension` CI job is now the `site` job. A `.vsix` built earlier keeps
+  working but gets no updates.
 - `testing`'s native eval files: `evals/trigger/` and `evals/behavior/` (15 case folders with their `prompt.md`,
   `case.yaml`, `scaffold.sh` and `graders/*.md`). The JSON is the only source, and `tools/check_eval_definitions.py` now
   fails on a native case folder in a migrated plugin. Use `tools/run_eval.py` for `testing`; `claude plugin eval

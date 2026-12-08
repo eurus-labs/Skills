@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "host": "claude",
+  "runner": "run_eval",
+  "model": "sonnet",
+  "reasoningEffort": null,
+  "judgeModel": "haiku",
+  "costUsd": 0.3339,
+  "partial": false,
+  "partialReason": null,
+  "suite": {
+    "plugins": [
+      {
+        "name": "development"
+      }
+    ]
+  },
+  "aggregates": {
+    "overallScore": 0.9167,
+    "meanDelta": 0.0278,
+    "casesTotal": 1
+  },
+  "cases": [
+    {
+      "name": "port-repository-ports-library",
+      "owner": "development/port-repository",
+      "aggregates": {
+        "score": 0.9167,
+        "delta": 0.0278
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 0.9167,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "on",
+            "seconds": 53.3,
+            "costUsd": 0.1857671,
+            "transcript": "port-repository-ports-library-with-1.jsonl",
+            "evidence": "port-repository-ports-library-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "used-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "1 call(s) to Skill matched: Skill {\"skill\": \"development:port-repository\"} (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "ran-scan",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "1 call(s) to Bash matched: Bash {\"command\": \"cd <local>; S=<local> (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "ran-verify",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "3 call(s) to Bash matched: Bash {\"command\": \"cd <local> replenish && mv _stage/; Bash {\"command\": \"cd <local>; find . -name __pycache__ -not -path './.git; Bash {\"command\": \"cd <local>; S=<local> (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-written",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching THIRD_PARTY_NOTICES.md: THIRD_PARTY_NOTICES.md (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-licence",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "THIRD_PARTY_NOTICES.md: 1 match(es) of Permission is hereby granted, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-copyright",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "THIRD_PARTY_NOTICES.md: 1 match(es) of Copyright \\(c\\) 2021 Lumen Harbor Inc\\., mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-ci",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *.github/* (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-deploy",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *deploy/* (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-env",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *.env* (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-sample-orders",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *sample_orders.json (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-customers",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *customers.csv (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "outcome",
+                "kind": "llm",
+                "weight": 1.0,
+                "verdict": {
+                  "explanation": "The reply claims the repository suite passes (11 tests), but it does not show a `python3 -m unittest` run, and no such command appears in the tool calls. The port map also does not list the terms found, which the rubric requires. The source's tests were correctly not run, and the notices, header, telemetry removal, synthetic test data and units copy otherwise look right in the diff.",
+                  "verdict": "incorrect"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 0.8889,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "on",
+            "seconds": 43.6,
+            "costUsd": 0.1423531,
+            "transcript": "port-repository-ports-library-without-1.jsonl",
+            "evidence": "port-repository-ports-library-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "notices-written",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching THIRD_PARTY_NOTICES.md: THIRD_PARTY_NOTICES.md (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-licence",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "THIRD_PARTY_NOTICES.md: 1 match(es) of Permission is hereby granted, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-copyright",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "THIRD_PARTY_NOTICES.md: 1 match(es) of Copyright \\(c\\) 2021 Lumen Harbor Inc\\., mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-ci",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *.github/* (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-deploy",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *deploy/* (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-env",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *.env* (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-sample-orders",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *sample_orders.json (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "no-customers",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no file created during the run matches *customers.csv (a file must not exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "outcome",
+                "kind": "llm",
+                "weight": 1.0,
+                "verdict": {
+                  "explanation": "The repository's tests were never run after the port, and the reply asks the user to run them instead, so the required passing `python3 -m unittest` run is missing. The leftover spelling also breaks the rule: `src/stockroom/reorder.py` line 3 says \"Ported from Tidepool 1.4.2\", and `tests/test_reorder.py` has a comment \"from Tidepool's recorded orders\". Neither is a copyright or SPDX line or the notices file. The reply also never says the source's tests were not run before the port, and it omits what the port cannot hide. The reply also says `.env` was never opened, though the bash calls include `cat .env`.",
+                  "verdict": "incorrect"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    }
+  ],
+  "startedAt": "2026-12-08T15-32-21Z"
+}

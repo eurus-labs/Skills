@@ -1,7 +1,7 @@
 {
   "name": "development",
-  "description": "Implement a feature, bug fix, or refactor and verify it against the original request \u2014 acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch.",
-  "version": "0.5.2",
+  "description": "Implement a feature, bug fix, or refactor and verify it against the original request \u2014 acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
+  "version": "0.6.0",
   "keywords": [
     "development",
     "implementation",
@@ -14,6 +14,7 @@
   "repository": "https://github.com/eurus-labs/Skills",
   "license": "MIT",
   "skills": [
-    "./skills/implement/"
+    "./skills/implement/",
+    "./skills/port-repository/"
   ]
 }

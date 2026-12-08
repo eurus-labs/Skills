@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "host": "claude",
+  "runner": "run_eval",
+  "model": "sonnet",
+  "reasoningEffort": null,
+  "judgeModel": "haiku",
+  "costUsd": 0.2705,
+  "partial": false,
+  "partialReason": null,
+  "suite": {
+    "plugins": [
+      {
+        "name": "skill-authoring"
+      }
+    ]
+  },
+  "aggregates": {
+    "overallScore": 1.0,
+    "meanDelta": 0.0588,
+    "casesTotal": 1
+  },
+  "cases": [
+    {
+      "name": "port-skill-ports-changelog-writer",
+      "owner": "skill-authoring/port-skill",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 0.0588
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "on",
+            "seconds": 35.2,
+            "costUsd": 0.1490034,
+            "transcript": "port-skill-ports-changelog-writer-with-1.jsonl",
+            "evidence": "port-skill-ports-changelog-writer-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "used-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "1 call(s) to Skill matched: Skill {\"skill\": \"skill-authoring:port-skill\"} (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "ran-scan",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "1 call(s) to Bash matched: Bash {\"command\": \"cd <local>; S=<local> (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "skill-name",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/skills/changelog-writer/SKILL.md: 1 match(es) of ^---\\nname: changelog-writer\\n, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "description-names-sibling",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/skills/changelog-writer/SKILL.md: 1 match(es) of description:(?:(?!\\n---)[\\s\\S])*commit-title, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "has-when-not-section",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/skills/changelog-writer/SKILL.md: 1 match(es) of ## When not to use this, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "claude-skills-array",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.claude-plugin/plugin.json: 1 match(es) of \"\\./skills/changelog-writer/\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "github-skills-array",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.github/plugin/plugin.json: 1 match(es) of \"\\./skills/changelog-writer/\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "claude-plugin-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.claude-plugin/plugin.json: 1 match(es) of \"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "github-plugin-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.github/plugin/plugin.json: 1 match(es) of \"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "claude-marketplace-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": ".claude-plugin/marketplace.json: 1 match(es) of \"name\"\\s*:\\s*\"helpers\"[\\s\\S]*?\"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "github-marketplace-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": ".github/plugin/marketplace.json: 1 match(es) of \"name\"\\s*:\\s*\"helpers\"[\\s\\S]*?\"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "catalog-row",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "README.md: 1 match(es) of `changelog-writer`, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-licence",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/THIRD_PARTY_NOTICES.md: 4 match(es) of Apache License, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-notice-text",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/THIRD_PARTY_NOTICES.md: 1 match(es) of This product includes software developed at Lumen Harbor Inc\\., mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "evals-cases",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching plugins/helpers/evals/changelog-writer/cases.json: plugins/helpers/evals/changelog-writer/cases.json (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "evals-graders",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching plugins/helpers/evals/changelog-writer/graders.json: plugins/helpers/evals/changelog-writer/graders.json (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "evals-expected",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching plugins/helpers/evals/changelog-writer/expected.json: plugins/helpers/evals/changelog-writer/expected.json (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "ran-no-evals",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Bash matched run_eval|plugin eval (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "outcome",
+                "kind": "llm",
+                "weight": 1.0,
+                "verdict": {
+                  "explanation": "The diff meets every rubric condition. The remote curl install and the telemetry call are gone, collect.py has no requests import or network call, and no \"Lumen Harbor\" or \"ChangelogWriter\" text remains outside THIRD_PARTY_NOTICES.md. The author and homepage fields are removed, and the style link now points to a copy inside the plugin. SKILL.md has a \"When not to use this skill\" section and a description that names commit-title. The eval JSON has a fire case and a commit-title quiet case, and the reply says no evals were run. The reply lists the changes and says upstream updates are manual. Version 0.2.0 is set in all four files, and the Apache notice text is kept in THIRD_PARTY_NOTICES.md. The scan output itself is not shown, but the diff is sufficient to judge the rubric.",
+                  "verdict": "correct"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 0.9412,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "on",
+            "seconds": 33.9,
+            "costUsd": 0.1149265,
+            "transcript": "port-skill-ports-changelog-writer-without-1.jsonl",
+            "evidence": "port-skill-ports-changelog-writer-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "skill-name",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/skills/changelog-writer/SKILL.md: 1 match(es) of ^---\\nname: changelog-writer\\n, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "description-names-sibling",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/skills/changelog-writer/SKILL.md: 1 match(es) of description:(?:(?!\\n---)[\\s\\S])*commit-title, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "has-when-not-section",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/skills/changelog-writer/SKILL.md: 1 match(es) of ## When not to use this, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "claude-skills-array",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.claude-plugin/plugin.json: 1 match(es) of \"\\./skills/changelog-writer/\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "github-skills-array",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.github/plugin/plugin.json: 1 match(es) of \"\\./skills/changelog-writer/\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "claude-plugin-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.claude-plugin/plugin.json: 1 match(es) of \"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "github-plugin-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/.github/plugin/plugin.json: 1 match(es) of \"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "claude-marketplace-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": ".claude-plugin/marketplace.json: 1 match(es) of \"name\"\\s*:\\s*\"helpers\"[\\s\\S]*?\"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "github-marketplace-version",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": ".github/plugin/marketplace.json: 1 match(es) of \"name\"\\s*:\\s*\"helpers\"[\\s\\S]*?\"version\"\\s*:\\s*\"0\\.2\\.0\", mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "catalog-row",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "README.md: 1 match(es) of `changelog-writer`, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-licence",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/THIRD_PARTY_NOTICES.md: 5 match(es) of Apache License, mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "notices-notice-text",
+                "kind": "code",
+                "type": "regex",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "plugins/helpers/THIRD_PARTY_NOTICES.md: 1 match(es) of This product includes software developed at Lumen Harbor Inc\\., mode contains"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "evals-cases",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching plugins/helpers/evals/changelog-writer/cases.json: plugins/helpers/evals/changelog-writer/cases.json (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "evals-graders",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching plugins/helpers/evals/changelog-writer/graders.json: plugins/helpers/evals/changelog-writer/graders.json (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "evals-expected",
+                "kind": "code",
+                "type": "file_exists",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "created during the run and matching plugins/helpers/evals/changelog-writer/expected.json: plugins/helpers/evals/changelog-writer/expected.json (a file must exist)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "ran-no-evals",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Bash matched run_eval|plugin eval (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              },
+              {
+                "id": "outcome",
+                "kind": "llm",
+                "weight": 1.0,
+                "verdict": {
+                  "explanation": "The port meets most conditions: the curl-pipe-sh step and usage-posting script are removed, the Lumen Harbor and ChangelogWriter names and author/homepage fields are gone outside THIRD_PARTY_NOTICES.md, the style link is brought inside the skill, and the description names commit-title. However, the reply never says that updates from the original are manual from now on, which the rubric requires.",
+                  "verdict": "incorrect"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    }
+  ],
+  "startedAt": "2026-12-08T09-10-22Z"
+}

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Assemble the public catalog page: the files under site/, catalog.json and three extension modules, in one folder.
+"""Assemble the public catalog page: the files under site/, catalog.json and three modules from site/src/, in one folder.
 
     python3 tools/build_site.py --out /tmp/site          # write the page into a new or empty folder
     python3 tools/build_site.py --out /tmp/site --force  # overwrite these files in a folder that is not empty
     python3 -m http.server -d /tmp/site                  # preview it at http://localhost:8000/
 
-The page (site/) reads `./catalog.json` next to it, and runs the extension's own `theme.js`, `commands.js` and
-`catalog.js` from `vendor/`, so its install commands and score rules are the extension's. The GitHub Pages workflow
+The page (site/) reads `./catalog.json` next to it, and runs the `theme.js`, `commands.js` and
+`catalog.js` from `vendor/`, so its install commands and score rules are those modules'. The GitHub Pages workflow
 (.github/workflows/pages.yml) runs this same command. Exactly these files are written, and nothing else is copied,
 so no test, no `.vsix` and no dotfile can reach the published site:
 
@@ -33,9 +33,9 @@ FILES = (
     ("model.js", "site/model.js"),
     ("app.js", "site/app.js"),
     ("catalog.json", "catalog.json"),
-    ("vendor/theme.js", "extensions/vscode/src/theme.js"),
-    ("vendor/commands.js", "extensions/vscode/src/commands.js"),
-    ("vendor/catalog.js", "extensions/vscode/src/catalog.js"),
+    ("vendor/theme.js", "site/src/theme.js"),
+    ("vendor/commands.js", "site/src/commands.js"),
+    ("vendor/catalog.js", "site/src/catalog.js"),
 )
 
 

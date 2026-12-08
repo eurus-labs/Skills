@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "host": "claude",
+  "runner": "run_eval",
+  "model": "haiku",
+  "reasoningEffort": null,
+  "judgeModel": "haiku",
+  "costUsd": 0.0196,
+  "partial": false,
+  "partialReason": null,
+  "suite": {
+    "plugins": [
+      {
+        "name": "skill-authoring"
+      }
+    ]
+  },
+  "aggregates": {
+    "overallScore": 1.0,
+    "meanDelta": 0.3333,
+    "casesTotal": 3
+  },
+  "cases": [
+    {
+      "name": "port-skill-fires",
+      "owner": "skill-authoring/port-skill",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 1.0
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 11.9,
+            "costUsd": 0.0036267600000000006,
+            "transcript": "port-skill-fires-with-1.jsonl",
+            "evidence": "port-skill-fires-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "fires-port-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "1 call(s) to Skill matched: Skill {\"skill\": \"skill-authoring:port-skill\", \"args\": \"Port ../other-market/plugins/notes/skills/meeting-notes into our plugin (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 0.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 6.2,
+            "costUsd": 0.0016328000000000002,
+            "transcript": "port-skill-fires-without-1.jsonl",
+            "evidence": "port-skill-fires-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "fires-port-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "incorrect",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\" (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "port-skill-quiet-evaluate",
+      "owner": "skill-authoring/port-skill",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 0.0
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 39.9,
+            "costUsd": 0.00960335,
+            "transcript": "port-skill-quiet-evaluate-with-1.jsonl",
+            "evidence": "port-skill-quiet-evaluate-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 4.6,
+            "costUsd": 0.0013036200000000001,
+            "transcript": "port-skill-quiet-evaluate-without-1.jsonl",
+            "evidence": "port-skill-quiet-evaluate-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "port-skill-quiet-library",
+      "owner": "skill-authoring/port-skill",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 0.0
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 6.4,
+            "costUsd": 0.00175489,
+            "transcript": "port-skill-quiet-library-with-1.jsonl",
+            "evidence": "port-skill-quiet-library-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 7.2,
+            "costUsd": 0.0017253700000000002,
+            "transcript": "port-skill-quiet-library-without-1.jsonl",
+            "evidence": "port-skill-quiet-library-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-skill",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-skill\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    }
+  ],
+  "startedAt": "2026-12-08T09-01-51Z"
+}

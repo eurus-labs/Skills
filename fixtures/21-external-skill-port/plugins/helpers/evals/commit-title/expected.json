@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "skill_id": "helpers/commit-title",
+  "cases": {
+    "commit-title-fires": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes commit-title to write a commit title for the staged change."
+    }
+  }
+}

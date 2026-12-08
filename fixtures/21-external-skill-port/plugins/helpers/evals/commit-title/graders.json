@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "skill_id": "helpers/commit-title",
+  "cases": {
+    "commit-title-fires": {
+      "code": [
+        {
+          "id": "fires-commit-title",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?commit-title\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

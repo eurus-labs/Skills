@@ -1,0 +1,5 @@
+app = "tidepool-demo"
+primary_region = "ams"
+
+[http_service]
+  internal_port = 8080

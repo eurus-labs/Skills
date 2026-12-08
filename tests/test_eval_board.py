@@ -395,17 +395,67 @@ const mk = () => ({innerHTML:"", textContent:"", hidden:false, style:{}, dataset
 global.document = {getElementById: id => els[id] || (els[id] = mk()), querySelectorAll: () => [], addEventListener(t, f){ if (t === "click") global.clickHandler = f; }, documentElement:{dataset:{}}};
 global.window = {scrollTo(){}};
 global.localStorage = {getItem(){return null}, setItem(){}};
-global.fetch = () => new Promise(() => {});
+/* /api/installed answers with SERVER_INSTALLED, a copy of what the host has now; /api/install records its body and
+   answers INSTALL_REPLY. Anything else never answers. */
+global.POSTS = []; global.SERVER_INSTALLED = {}; global.INSTALL_REPLY = {ok: true, data: {}};
+global.fetch = (path, opts) => {
+  const reply = (ok, data) => Promise.resolve({ok, statusText: "error", json: () => Promise.resolve(data)});
+  if (path === "/api/installed") return reply(true, JSON.parse(JSON.stringify(global.SERVER_INSTALLED)));
+  if (path === "/api/install") { global.POSTS.push(JSON.parse(opts.body)); return reply(INSTALL_REPLY.ok, INSTALL_REPLY.data); }
+  return new Promise(() => {});
+};
 """
 LISTING = """
 ;INSTALLED = {copilot:{available:true, marketplace:"x", plugins:{reasoning:{version:"0.2.2", enabled:false},
   review:{version:"0.3.0", enabled:true}, "code-review":{version:"0.2.0", enabled:true}}},
   claude:{available:true, marketplace:"x", plugins:{}}};
+const ORIG = JSON.parse(JSON.stringify(INSTALLED));
+global.SERVER_INSTALLED = JSON.parse(JSON.stringify(INSTALLED));
 state.platform = "copilot"; installTab();
 const pick = {"[data-install]": {dataset: {install: "uninstall", host: "copilot", allinstalled: "1"}}};
-global.clickHandler({target: {closest: sel => pick[sel] || null}}).then(() => {
-console.log(JSON.stringify({all: state.installing, body: els.installbody.innerHTML, confirm: commandText("copilot", "enable", ["reasoning"]),
-  confirmClaude: commandText("claude", "enable", ["reasoning"]), uninstall: commandText("copilot", "uninstall", ["code-review"])}));
+const click = (action, extra, host) => global.clickHandler({target: {closest: sel => sel === "[data-install]" ? {dataset: Object.assign({install: action, host: host || "copilot"}, extra)} : null}});
+const go = () => global.clickHandler({target: {closest: sel => sel === "[data-installgo]" ? {} : null}});
+const copy = o => JSON.parse(JSON.stringify(o));
+global.clickHandler({target: {closest: sel => pick[sel] || null}}).then(async () => {
+const out = {all: state.installing, body: els.installbody.innerHTML, confirm: commandText("copilot", "enable", ["reasoning"]),
+  confirmClaude: commandText("claude", "enable", ["reasoning"]), uninstall: commandText("copilot", "uninstall", ["code-review"])};
+out.installAllText = commandText("copilot", "install-all");
+out.removeText = commandText("copilot", "marketplace-remove");
+await click("install-all");
+out.installAll = state.installing; out.installAllConfirm = els.installconfirm.innerHTML;
+/* Confirming sends the steps that were shown, and no plugin list. */
+await go(); out.installPost = POSTS.pop();
+/* The host changed after the page last read it: the confirmation re-reads first and shows the new list. */
+const fresh = copy(global.SERVER_INSTALLED); fresh.copilot.plugins.docs = {version:"1", enabled:true}; global.SERVER_INSTALLED = fresh;
+await click("install-all"); out.reread = state.installing; out.rereadConfirm = els.installconfirm.innerHTML;
+/* Everything done between the read and the click: nothing to confirm, so no confirmation opens. */
+fresh.copilot.plugins.reasoning.enabled = true; await click("install-all"); out.nothingLeft = state.installing;
+/* The server refuses a list that is no longer its own: the page shows the message and the new list. */
+global.SERVER_INSTALLED = copy(ORIG); global.SERVER_INSTALLED.copilot.plugins.reasoning.enabled = false;
+await click("install-all"); out.beforeStale = state.installing;
+global.SERVER_INSTALLED.copilot.plugins.docs = {version:"1", enabled:true};
+INSTALL_REPLY = {ok: false, data: {error: "the installed plugins changed since this page showed them; review the new list and confirm again"}};
+await go(); out.stalePost = POSTS.pop(); out.afterStale = state.installing; out.staleLog = JOB.last.log; INSTALL_REPLY = {ok: true, data: {}};
+global.SERVER_INSTALLED = copy(ORIG);
+await click("marketplace-remove");
+out.remove = state.installing; out.removeConfirm = els.installconfirm.innerHTML;
+await go(); out.removePost = POSTS.pop();
+/* A host whose listing failed, and Claude Code plugins at project scope: nothing to confirm, and the reason is shown. */
+JOB.last = null;
+global.SERVER_INSTALLED = copy(ORIG); global.SERVER_INSTALLED.copilot.error = "plugin list failed";
+await click("install-all"); out.errorInstall = state.installing; out.errorLog = JOB.last && JOB.last.log;
+await click("marketplace-remove"); out.errorRemove = state.installing;
+global.SERVER_INSTALLED = copy(ORIG);
+global.SERVER_INSTALLED.claude.plugins = {docs:{version:"1", enabled:true}, review:{version:"1", enabled:true}};
+global.SERVER_INSTALLED.claude.scoped = [{name:"docs", scope:"project", projectPath:"/work/app"}];
+JOB.last = null; await click("marketplace-remove", {}, "claude"); out.scopedRemove = state.installing; out.scopedLog = JOB.last && JOB.last.log;
+await click("install-all", {}, "claude"); out.scopedInstall = state.installing;
+global.SERVER_INSTALLED = copy(ORIG); await loadInstalled();
+/* Everything installed and enabled: Install all is disabled. Not registered: both are, and Remove is hidden. */
+INSTALLED.copilot.plugins = {reasoning:{version:"1", enabled:true}, review:{version:"1", enabled:true}, docs:{version:"1", enabled:true}};
+installTab(); out.doneBody = els.installbody.innerHTML;
+INSTALLED.copilot.marketplace = null; installTab(); out.unregisteredBody = els.installbody.innerHTML;
+console.log(JSON.stringify(out));
 process.exit(0); /* the page's 5-second results timer would keep node alive */
 });
 """
@@ -687,8 +737,10 @@ class SkillsTab(unittest.TestCase):
         self.assertEqual(buttons("code-review"), [("uninstall", "code-review")], "a stale plugin offers Uninstall only")
         self.assertIn("no longer in this marketplace", rows["code-review"])
         head = re.search(r'<th><div class="slots head">(.*?)</div></th>', got["body"], re.S).group(1)
-        self.assertEqual(re.findall(r'data-install="([a-z-]+)"([^>]*)data-(all|allinstalled)="1"', head)[2][::2],
+        self.assertEqual(re.findall(r'data-install="([a-z-]+)"([^>]*)data-(all|allinstalled)="1"', head)[1][::2],
                          ("uninstall", "allinstalled"))
+        self.assertRegex(head, r'data-install="install-all" data-host="copilot" >Install all', "Install all sends no plugin list")
+        self.assertNotRegex(head, r'data-install="install-all"[^>]*disabled')
         self.assertNotIn(" disabled>Uninstall all", head)
         self.assertEqual(got["confirm"], "copilot plugin enable reasoning")
         self.assertEqual(got["confirmClaude"], "claude plugin enable reasoning@eurus-labs")
@@ -696,6 +748,45 @@ class SkillsTab(unittest.TestCase):
         self.assertEqual(got["all"]["plugins"], ["reasoning", "review", "code-review"],
                          "Uninstall all names exactly what the host has installed, stale ones included")
         self.assertEqual(got["all"]["action"], "uninstall")
+        # Install all: the missing plugin is installed, the disabled one enabled, the installed one skipped.
+        self.assertEqual(got["installAllText"], "copilot plugin enable reasoning\ncopilot plugin install docs@eurus-labs")
+        steps = [["enable", "reasoning"], ["install", "docs"]]
+        self.assertEqual(got["installAll"], {"host": "copilot", "action": "install-all", "plugins": None, "expect": steps})
+        self.assertEqual(got["installPost"], {"host": "copilot", "action": "install-all", "expect": steps},
+                         "confirming sends the steps that were shown, and no plugin list")
+        self.assertIn("copilot plugin install docs@eurus-labs", got["installAllConfirm"])
+        # The confirmation re-reads what is installed: a plugin installed meanwhile is not in the list it shows.
+        self.assertEqual(got["reread"]["expect"], [["enable", "reasoning"]])
+        self.assertNotIn("install docs", got["rereadConfirm"])
+        self.assertIn("Install all: 1 plugin in", got["rereadConfirm"])
+        self.assertIsNone(got["nothingLeft"], "nothing left to do opens no confirmation")
+        # The server refused a list that was no longer its own: the page shows why, re-reads and offers the new list.
+        self.assertEqual(got["beforeStale"]["expect"], steps)
+        self.assertEqual(got["stalePost"]["expect"], steps)
+        self.assertEqual(got["afterStale"]["expect"], [["enable", "reasoning"]])
+        self.assertIn("changed since this page showed them", got["staleLog"][-1])
+        self.assertIn("Install all: 2 plugins in", got["installAllConfirm"])
+        # Remove marketplace: every listed plugin, a stale one included, is uninstalled before the marketplace goes.
+        self.assertEqual(got["removeText"], "\n".join([
+            "copilot plugin uninstall reasoning@eurus-labs", "copilot plugin uninstall review@eurus-labs",
+            "copilot plugin uninstall code-review@eurus-labs", "copilot plugin marketplace remove eurus-labs"]))
+        remove = [["uninstall", "reasoning"], ["uninstall", "review"], ["uninstall", "code-review"], ["marketplace-remove", None]]
+        self.assertEqual(got["remove"], {"host": "copilot", "action": "marketplace-remove", "plugins": None, "expect": remove})
+        self.assertEqual(got["removePost"], {"host": "copilot", "action": "marketplace-remove", "expect": remove})
+        # A listing that failed, or project-scope plugins on Claude Code: no confirmation, and the reason is shown.
+        self.assertIsNone(got["errorInstall"])
+        self.assertIsNone(got["errorRemove"])
+        self.assertIn("could not be read", got["errorLog"][-1])
+        self.assertIsNone(got["scopedRemove"])
+        self.assertIn('cd "/work/app" && claude plugin uninstall docs@eurus-labs --scope project', got["scopedLog"][-1])
+        self.assertIsNotNone(got["scopedInstall"], "Install all is not affected by plugin scope")
+        self.assertIn("Remove the eurus-labs marketplace from", got["removeConfirm"])
+        self.assertIn("uninstalled first", got["removeConfirm"])
+        self.assertIn('data-install="marketplace-remove"', got["body"])
+        self.assertRegex(got["doneBody"], r'data-install="install-all"[^>]*disabled')
+        self.assertIn('data-install="marketplace-remove"', got["doneBody"])
+        self.assertNotIn('data-install="marketplace-remove"', got["unregisteredBody"], "Remove needs a registered marketplace")
+        self.assertRegex(got["unregisteredBody"], r'data-install="install-all"[^>]*disabled')
 
 
 if __name__ == "__main__":

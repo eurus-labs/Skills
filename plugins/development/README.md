@@ -1,7 +1,7 @@
 # development
 
-Make a change to a repository and prove it works. One skill, `implement`, which also builds a supplied
-design or an approved plan.
+Make a change to a repository and prove it works, or bring outside code into one. `implement` also builds a
+supplied design or an approved plan; `port-repository` ports a library or repository into an internal one.
 
 ## Install
 
@@ -20,6 +20,11 @@ a planning session; `implement` does not need it.
   verify against the original request, and repair. Builds from a supplied design or fixes review findings
   when given them. Fires on "implement this", "fix this bug", "refactor X", "design and implement",
   "implement this plan", "fix these review comments".
+- **`port-repository`** — brings code from an outside repository into an internal one so that it fits the
+  internal system and nothing in it points back at the outside project except the notices its license
+  requires. It reads the license first and stops on one it may not go ahead with, shows a port map, copies the
+  files that need no change byte for byte with a bundled script, edits only the files with hits, and checks the
+  result. Fires on "port this library into our repo", "bring this code in without its traces".
 
 | You ask for | Skill |
 | ----------- | ----- |
@@ -27,6 +32,9 @@ a planning session; `implement` does not need it.
 | Design **and** implementation | `implement` |
 | A supplied design or an approved plan built | `implement` |
 | Review findings fixed | `implement` |
+| An outside library or repository brought into this one, without its traces | `port-repository` |
+| An outside skill or plugin brought into a marketplace | `port-skill`, in the `skill-authoring` plugin |
+| Code translated to another language, or a package added as a dependency | `implement` |
 | A design, advice, or comparison of approaches, no code | `design-solution`, in the `reasoning` plugin |
 | A plan written to a file for another session | `write-plan`, in the `reasoning` plugin |
 | An approved plan handed to a coder subagent and its branch reviewed | `coder-handoff`, in the `reasoning` plugin |
@@ -48,6 +56,17 @@ merges, never opens a pull request, and changes no permissions or environments. 
 the plan's `Status` line from `approved` to `implemented`, and touches no Decision; its final report returns to
 the planning session, which reviews the branch and opens the pull request. A change to a Decision or to the
 Scope comes to you. Used directly, without a hand-off, `implement` opens a pull request only when you ask.
+
+## Porting a repository
+
+`port-repository` takes a local source folder (for a URL it gives you the `git clone --depth 1` command and runs
+it only after you agree). It removes git history, authors, the source's URLs, organization and product names, CI,
+deploy files, secrets, the source's sample data, telemetry and project files that only describe the source. It
+keeps what the license requires: license texts and copyright lines go in `THIRD_PARTY_NOTICES.md` (or the
+target's own notices file), and copyright and SPDX header lines stay in the source files. MIT, BSD-2-Clause,
+BSD-3-Clause, ISC, Apache-2.0, Zlib, 0BSD, BSL-1.0, Unlicense and CC0-1.0 go ahead; anything else, including no
+license, stops and asks you. The skill reports what it found and gives no legal advice. It says plainly what a
+port cannot hide: the notices name the source, and the code may still be recognisable.
 
 ## Verification and status
 
@@ -76,7 +95,11 @@ fixed before coding, and the handoff reports one status:
   the plan hand-off asks for commits on the plan's branch. It still pushes only when asked.
 - No skill depends on another loading. A design from `design-solution` or a plan from `write-plan` is an
   input to `implement`, which re-checks its assumptions against the code.
-- No bundled scripts or reference files: every required rule is in each skill's `SKILL.md`.
+- `implement` has no bundled scripts or reference files: every required rule is in its `SKILL.md`. `port-repository`
+  bundles one script, `scripts/port_scan.py` (Python standard library only, no network, writes only under the
+  destination inside the working directory; `terms` runs read-only `git` when the source has `.git`). It declares
+  the optional clone, which uses the network, and the target's and the source's own test commands, which may.
+  Nothing is installed.
 - This plugin was called `implementation` before 0.3.0, and `setup-verification` lived in it. Reinstall as
   `development@eurus-labs` and `verification@eurus-labs`.
 - `design-solution` lived here before 0.4.0. It is in `reasoning@eurus-labs` now; install that plugin to keep it.

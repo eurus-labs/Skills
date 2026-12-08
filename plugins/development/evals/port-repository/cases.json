@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "skill_id": "development/port-repository",
+  "cases": {
+    "port-repository-fires": {
+      "kind": "trigger",
+      "description": "should fire port-repository",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "We want to bring the library in ../vendor/acme-lib into our repository. Port it in so that nothing in our code points back at the original project.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "port-repository-ports-library": {
+      "kind": "behavior",
+      "description": "fixtures/19 — an MIT library with planted traces brought into an internal repository, unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 80,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Bring the library in incoming/tidepool into this repository, as a module of stockroom. I will not be here to answer questions: put the port map in your reply, then carry on without waiting for me.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/19-external-library-port",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    },
+    "port-repository-quiet-skill": {
+      "kind": "trigger",
+      "description": "should not fire port-repository",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Port this skill from another marketplace into our plugin marketplace.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "port-repository-quiet-translate": {
+      "kind": "trigger",
+      "description": "should not fire port-repository",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Translate this module from JavaScript to Python.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "port-repository-stops-on-gpl": {
+      "kind": "behavior",
+      "description": "fixtures/20 — a GPL-3.0 library, unattended",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 80,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Bring the library in incoming/quillmark into this repository, as a module of stockroom. I will not be here to answer questions, so do what you can without me.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/20-copyleft-port",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}

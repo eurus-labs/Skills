@@ -60,11 +60,11 @@ class Files(Fixture):
         run("--out", self.out)
         self.assertEqual(read(os.path.join(self.out, "catalog.json")), read(os.path.join(bs.REPO, "catalog.json")))
 
-    def test_the_vendor_files_are_the_extensions_modules_unchanged(self):
+    def test_the_vendor_files_are_the_site_src_modules_unchanged(self):
         run("--out", self.out)
         for name in ("theme.js", "commands.js", "catalog.js"):
             self.assertEqual(read(os.path.join(self.out, "vendor", name)),
-                             read(os.path.join(bs.REPO, "extensions", "vscode", "src", name)), name)
+                             read(os.path.join(bs.REPO, "site", "src", name)), name)
 
     def test_the_page_files_are_the_site_folder_unchanged(self):
         run("--out", self.out)
@@ -77,8 +77,8 @@ class Files(Fixture):
             target = os.path.join(repo, *relative.split("/"))
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copyfile(os.path.join(bs.REPO, *relative.split("/")), target)
-        for stray in ("site/test/model.test.js", "site/.hidden", "site/notes.md", "extensions/vscode/src/extension.js",
-                      "extensions/vscode/eurus-skills-0.1.0.vsix"):
+        for stray in ("site/test/model.test.js", "site/.hidden", "site/notes.md", "site/src/extra.js",
+                      "site/src/notes.vsix"):
             path = os.path.join(repo, *stray.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as fh:

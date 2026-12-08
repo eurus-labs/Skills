@@ -826,6 +826,38 @@
     {
       "cases": [
         {
+          "description": "fixtures/19 — an MIT library with planted traces brought into an internal repository, unattended",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 0.92,
+              "stamp": "claude-2026-12-08T15-32-21Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-ports-library",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "fixtures/20 — a GPL-3.0 library, unattended",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-08-09Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-stops-on-gpl",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
           "description": "should fire implement",
           "kind": "fires",
           "latest": {
@@ -840,9 +872,57 @@
           "skills": [
             "implement"
           ]
+        },
+        {
+          "description": "should fire port-repository",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-fires",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should not fire port-repository",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-quiet-skill",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should not fire port-repository",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-quiet-translate",
+          "skills": [
+            "port-repository"
+          ]
         }
       ],
-      "description": "Implement a feature, bug fix, or refactor and verify it against the original request — acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch.",
+      "description": "Implement a feature, bug fix, or refactor and verify it against the original request — acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
       "name": "development",
       "runs": [
         {
@@ -856,6 +936,24 @@
           "host": "claude",
           "score": 0.0,
           "stamp": "2026-11-17T07-29-21-821Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-01-00Z"
+        },
+        {
+          "cases": 2,
+          "host": "claude",
+          "score": 0.96,
+          "stamp": "claude-2026-12-08T09-08-09Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.92,
+          "stamp": "claude-2026-12-08T15-32-21Z"
         }
       ],
       "skills": [
@@ -872,9 +970,23 @@
             }
           },
           "name": "implement"
+        },
+        {
+          "description": "Bring code from an outside repository.",
+          "evals": {
+            "cases": 5,
+            "hosts": {
+              "claude": {
+                "cases": 5,
+                "latest": "claude-2026-12-08T15-32-21Z",
+                "score": 0.98
+              }
+            }
+          },
+          "name": "port-repository"
         }
       ],
-      "version": "0.5.2"
+      "version": "0.6.0"
     },
     {
       "cases": [
@@ -1756,6 +1868,22 @@
           ]
         },
         {
+          "description": "fixtures/21 — an Apache-2.0 skill with planted problems brought into a marketplace, unattended",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-10-22Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-ports-changelog-writer",
+          "skills": [
+            "port-skill"
+          ]
+        },
+        {
           "description": "should not fire evaluate-skill",
           "kind": "quiet",
           "latest": {
@@ -1802,9 +1930,57 @@
           "skills": [
             "evaluate-skill"
           ]
+        },
+        {
+          "description": "should fire port-skill",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-fires",
+          "skills": [
+            "port-skill"
+          ]
+        },
+        {
+          "description": "should not fire port-skill",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-quiet-evaluate",
+          "skills": [
+            "port-skill"
+          ]
+        },
+        {
+          "description": "should not fire port-skill",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-quiet-library",
+          "skills": [
+            "port-skill"
+          ]
         }
       ],
-      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for `claude plugin eval` and reporting what each failure means.",
+      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for `claude plugin eval` and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
       "name": "skill-authoring",
       "runs": [
         {
@@ -1818,6 +1994,18 @@
           "host": "claude",
           "score": 1.0,
           "stamp": "2026-11-23T09-05-33-603Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-01-51Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-10-22Z"
         }
       ],
       "skills": [
@@ -1834,9 +2022,23 @@
             }
           },
           "name": "evaluate-skill"
+        },
+        {
+          "description": "Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces.",
+          "evals": {
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "claude-2026-12-08T09-10-22Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "port-skill"
         }
       ],
-      "version": "0.1.2"
+      "version": "0.2.0"
     },
     {
       "cases": [

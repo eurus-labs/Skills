@@ -443,7 +443,7 @@ class JavaScriptRegExp(TreeTest):
 
 
 class RealRepository(unittest.TestCase):
-    def test_all_nine_plugins_are_migrated_with_87_cases_and_200_graders(self):
+    def test_all_nine_plugins_are_migrated_with_96_cases_and_242_graders(self):
         report = cd.run()
         self.assertEqual(report.errors, [])
         self.assertEqual(len(report.lines), 9)
@@ -451,7 +451,7 @@ class RealRepository(unittest.TestCase):
         self.assertIn("testing: migrated, 15 cases each owned once across 12 files, 47 graders", report.lines)
         cases = sum(int(ln.split(", ")[1].split()[0]) for ln in report.lines)
         graders = sum(int(ln.rsplit(", ", 1)[1].split()[0]) for ln in report.lines)
-        self.assertEqual((cases, graders), (87, 200))
+        self.assertEqual((cases, graders), (96, 242))
 
 
     def test_owners_follow_the_rules(self):
@@ -471,7 +471,7 @@ class RealRepository(unittest.TestCase):
                     quiet_cases += 1
                     self.assertTrue(entry["name"].startswith(entry["folder"]), entry["name"])
                     self.assertEqual(entry["expected"]["related_skill_ids"], [], entry["name"])
-        self.assertEqual((none_cases, quiet_cases), (12, 10))
+        self.assertEqual((none_cases, quiet_cases), (12, 14))
 
 
 class Verdicts(unittest.TestCase):
