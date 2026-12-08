@@ -205,6 +205,16 @@ class LicenseGate(Source):
         code, lic = self.gate(MIT, [("b.py", "# SPDX-License-Identifier: MIT\nY = 1\n")])
         self.assertEqual((code, lic["gate"]), (0, "pass"))
 
+    def test_html_comment_closers_are_stripped_from_an_spdx_header(self):
+        for closer in ("-->", "--!>"):
+            with self.subTest(closer, header="matching"):
+                code, lic = self.gate(MIT, [("b.md", "<!-- SPDX-License-Identifier: MIT %s\n" % closer)])
+                self.assertEqual((code, lic["gate"]), (0, "pass"), lic)
+            with self.subTest(closer, header="differing"):
+                code, lic = self.gate(MIT, [("b.md", "<!-- SPDX-License-Identifier: GPL-3.0-only %s\n" % closer)])
+                self.assertEqual((code, lic["gate"]), (2, "ask"), lic)
+                self.assertEqual([h["spdx"] for h in lic["header_conflicts"]], ["GPL-3.0-only"], lic)
+
     def test_copy_refuses_ask_without_approval_and_writes_nothing(self):
         write(self.src, "LICENSE", GPL)
         write(self.src, "a.py", "X = 1\n")

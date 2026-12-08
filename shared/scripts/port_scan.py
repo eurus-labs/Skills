@@ -274,7 +274,7 @@ def guess_spdx(text):
 
 
 def normalize_spdx(value):
-    return re.sub(r"\s*(\*/|-->|\"\"\"|'''|#}|\}\})\s*$", "", value).strip()
+    return re.sub(r"\s*(\*/|--!?>|\"\"\"|'''|#}|\}\})\s*$", "", value).strip()
 
 
 def classify(source, compiled, extra_drop=(), keep=()):
