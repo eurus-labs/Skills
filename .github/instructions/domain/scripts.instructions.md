@@ -16,7 +16,7 @@ a written exemption is read the text is already in context. Fixture rules live i
 
 ## Hard constraints
 
-- **Python 3, standard library by default.** A bundled script runs on a stranger's machine with no install
+- **Python 3.12+, standard library by default.** A bundled script runs on a stranger's machine with no install
   step, so the stdlib path must always work end to end. A top-level `import requests` is a broken skill.
 - Scripts must be readable. No obfuscation, no minification, no code generation that produces unreadable
   output.

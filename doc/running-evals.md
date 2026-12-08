@@ -34,7 +34,7 @@ pin the model whenever you compare runs; see [Choosing the model](#choosing-the-
 - Read the notes column before the score. A run that could not start can still "pass" a case whose grader asks
   for silence.
 - Claude Code needs to be signed in (`claude` on your PATH); the runner uses your sign-in, not an API key. Copilot
-  CLI needs `copilot login` and Python 3.13 or later.
+  CLI needs `copilot login` and Python 3.12 or later.
 
 ### Choosing the model
 

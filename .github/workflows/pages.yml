@@ -34,7 +34,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
 
       # The same command as a local preview: python3 tools/build_site.py --out /tmp/site
       - name: Assemble the site

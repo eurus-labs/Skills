@@ -70,7 +70,7 @@ Use Problem → Design → Predict → Build → Validate → Learn.
   implementation. Never write session ids into committed files.
 - A skill's own runtime checkpoints (asking the user, approvals) are for the skill's users, not rules requiring approval for every edit you make here.
 - Preserve unrelated local changes. Avoid destructive replacements without explicit authorization.
-- Reuse verified capabilities before adding abstractions or dependencies. Bundled scripts are stdlib-only Python 3.13+, except a named file-format requirement (`scripts.instructions.md`); add no application toolchain unless asked.
+- Reuse verified capabilities before adding abstractions or dependencies. Bundled scripts are stdlib-only Python 3.12+, except a named file-format requirement (`scripts.instructions.md`); add no application toolchain unless asked.
 - If delegating, give the goal, inputs, output contract, allowed scope, and acceptance checks; review returned artifacts rather than trusting completion summaries.
 - Read-only work (searching, summarizing logs) may go to a subagent on `model: haiku`; ask for a fixed output shape and check its result against the source.
 - Never guess past a concern. A subagent stops and reports it to the planning session, which explains it from the plan and decisions already made; the planner asks the user at once about a concern it cannot answer that way, or one of its own.
@@ -79,7 +79,7 @@ Use Problem → Design → Predict → Build → Validate → Learn.
 
 ## Validate and Report
 
-- Run `python3 tools/validate.py` and the affected `tests/test_*.py`; run all of them (`for t in tests/test_*.py; do python3 "$t" || break; done`) before a PR. CI runs them on Python 3.13.
+- Run `python3 tools/validate.py` and the affected `tests/test_*.py`; run all of them (`for t in tests/test_*.py; do python3 "$t" || break; done`) before a PR. CI runs them on Python 3.12 and 3.13.
 - After editing `shared/`, run `python3 tools/materialize.py`; never hand-edit a generated copy.
 - For features and bug fixes, cover failure cases, not only happy paths. Run the skill's scripts against a real or `fixtures/` repository when feasible.
 - Do not claim commands, tests, or runs succeeded without observing them. State what was checked, what failed, and what remains unverified.
