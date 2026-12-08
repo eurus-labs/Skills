@@ -110,6 +110,32 @@ test('readInstalled reports ready, no marketplace, a missing program and a faili
   assert.strictEqual(garbled.state, 'error');
 });
 
+test('a plugin listing that fails while the marketplace listing works is state error, not ready with no plugins', async () => {
+  const run = async (exe, args) => {
+    if (args[1] === 'list') throw new Error('plugin list exploded');
+    return { stdout: JSON.stringify([{ name: 'eurus-labs', source: 'x' }]) };
+  };
+  const failed = await commands.readInstalled('claude', run);
+  assert.strictEqual(failed.state, 'error');
+  assert.match(failed.error, /plugin list exploded/);
+  assert.deepStrictEqual(failed.plugins, {});
+  assert.notStrictEqual(failed.state, 'ready');
+});
+
+test('parseInstalled keeps the scope and project folder of a Claude plugin, apart from plugins', () => {
+  const entry = commands.parseInstalled('claude', [
+    { id: 'docs@eurus-labs', version: '1', scope: 'user' },
+    { id: 'testing@eurus-labs', version: '1', scope: 'project', projectPath: '/work/app' },
+    { id: 'review@eurus-labs', version: '1', enabled: false, scope: 'local', projectPath: '/work/other' },
+    { id: 'planning@eurus-labs', version: '1' },
+    { id: 'x@other', version: '1', scope: 'project', projectPath: '/work/app' }], []);
+  assert.deepStrictEqual(entry.scoped, [{ name: 'testing', scope: 'project', projectPath: '/work/app' },
+    { name: 'review', scope: 'local', projectPath: '/work/other' }]);
+  assert.deepStrictEqual(Object.keys(entry.plugins), ['docs', 'testing', 'review', 'planning']);
+  assert.deepStrictEqual(entry.plugins.docs, { version: '1', enabled: true });
+  assert.deepStrictEqual(commands.parseInstalled('copilot', [{ name: 'docs', marketplace: 'eurus-labs', version: '1', scope: 'project' }], []).scoped, []);
+});
+
 test('readInstalled calls the program with an argument list, never a shell string', async () => {
   const seen = [];
   await commands.readInstalled('copilot', async (exe, args) => { seen.push([exe, args]); return { stdout: '[]' }; });

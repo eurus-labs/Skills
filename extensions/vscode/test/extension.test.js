@@ -122,7 +122,7 @@ for (const exe of ['claude', 'copilot']) {
     '#!/bin/sh',
     'case "$1" in -p) echo "unexpected agent call: $2"; exit 1;; esac',
     'case "$2 $3" in',
-    '  "list --json") cat "$(dirname "$0")/$(basename "$0").list.json" 2>/dev/null || echo "[]";;',
+    '  "list --json") if [ -f "$0.listfail" ]; then echo "plugin list exploded" >&2; exit 1; fi; cat "$(dirname "$0")/$(basename "$0").list.json" 2>/dev/null || echo "[]";;',
     '  "marketplace list") cat "$(dirname "$0")/$(basename "$0").market.json" 2>/dev/null || echo \'[{"name":"eurus-labs","source":"eurus-labs/Skills"}]\';;',
     '  *) echo "unexpected: $*";;',
     'esac',
@@ -406,6 +406,82 @@ test('the webview cannot name the steps: a plugin list sent with remove-marketpl
   assert.ok(dialog.includes('claude plugin uninstall planning@eurus-labs'));
   handlers.sidebar({ type: 'cancel' });
   writeList('claude', []);
+});
+
+test('the dialog of each bulk action lists exactly the commands that then run, in order', { skip }, async () => {
+  const run = (terminal) => terminal.options.shellPath + ' ' + terminal.options.shellArgs.join(' ');
+  settings.confirmInstalls = true;
+  writeList('claude', PLUGINS.filter((n) => n !== PLUGINS[1]).map((n) => entryOf(n, n !== PLUGINS[2])));
+  await refreshSidebar((main) => main.includes('2 plugins to install'));
+  for (const type of ['install-all', 'remove-marketplace']) {
+    const before = terminals.length;
+    handlers.sidebar({ type });
+    await until(() => (lastRegions('sidebar').dialog || '').includes('dlg'), 'the dialog of ' + type);
+    const dialog = lastRegions('sidebar').dialog;
+    const shown = dialog.match(/claude plugin (install|enable|uninstall|marketplace remove) [a-z@-]+/g);
+    assert.ok(shown.length >= 2, shown.join(' | '));
+    handlers.sidebar({ type: 'confirm', id: dialogId(), dontAsk: false });
+    const ran = [];
+    for (let i = 0; i < shown.length; i += 1) {
+      await until(() => terminals.length === before + i + 1, 'step ' + (i + 1) + ' of ' + type);
+      ran.push(run(terminals[before + i]));
+      closeTerminal(terminals[before + i], 0);
+    }
+    await later(50);
+    assert.strictEqual(terminals.length, before + shown.length, 'no step beyond the ones shown');
+    assert.deepStrictEqual(ran, shown, type);
+  }
+  writeList('claude', []);
+});
+
+test('Remove marketplace is refused, with the command to run in each project folder, while Claude lists a plugin at project or local scope', { skip }, async () => {
+  const scoped = (name, scope, projectPath) => ({ id: name + '@eurus-labs', version: '9.9.9', enabled: true, scope, projectPath });
+  writeList('claude', [{ id: 'planning@eurus-labs', version: '9.9.9', enabled: true, scope: 'user' },
+    scoped('testing', 'project', '/work/app'), scoped('docs', 'local', '/work/other')]);
+  settings.confirmInstalls = true;
+  await refreshSidebar((main) => main.includes('data-act="remove-marketplace"') && main.includes('6 plugins to install'));
+  const before = terminals.length;
+  warnings.length = 0;
+  handlers.sidebar({ type: 'remove-marketplace' });
+  await later(100);
+  assert.strictEqual(warnings.length, 1, warnings.join(' | '));
+  assert.ok(warnings[0].includes('cd "/work/app" && claude plugin uninstall testing@eurus-labs --scope project'), warnings[0]);
+  assert.ok(warnings[0].includes('cd "/work/other" && claude plugin uninstall docs@eurus-labs --scope local'), warnings[0]);
+  assert.ok(warnings[0].includes('testing (project scope, /work/app)') && warnings[0].includes('does not edit a project'), warnings[0]);
+  assert.ok(!warnings[0].includes('planning'), 'the user-scope plugin is not named');
+  assert.ok(!(lastRegions('sidebar').dialog || '').includes('dlg'), 'no dialog');
+  assert.strictEqual(terminals.length, before, 'nothing ran, not even the user-scope uninstall');
+  // Install all counts a plugin at any scope as listed, so it offers only what is missing.
+  handlers.sidebar({ type: 'install-all' });
+  await until(() => (lastRegions('sidebar').dialog || '').includes('dlg'), 'the Install all dialog');
+  assert.ok(!lastRegions('sidebar').dialog.includes('install testing@') && !lastRegions('sidebar').dialog.includes('install planning@'));
+  handlers.sidebar({ type: 'cancel' });
+  // User scope only: it works as before.
+  writeList('claude', [{ id: 'planning@eurus-labs', version: '9.9.9', enabled: true, scope: 'user' }]);
+  await refreshSidebar((main) => main.includes('8 plugins to install'));
+  handlers.sidebar({ type: 'remove-marketplace' });
+  await until(() => (lastRegions('sidebar').dialog || '').includes('dlg'), 'the dialog for user scope only');
+  assert.ok(lastRegions('sidebar').dialog.includes('claude plugin uninstall planning@eurus-labs'));
+  handlers.sidebar({ type: 'cancel' });
+  writeList('claude', []);
+});
+
+test('a failed plugin listing leaves the host in an error state and refuses both bulk actions', { skip }, async () => {
+  fs.writeFileSync(path.join(bin, 'claude.listfail'), '');
+  try {
+    await refreshSidebar((main) => !main.includes('data-act="install-all"') && !main.includes('data-act="remove-marketplace"') && main.includes('unknown'));
+    const before = terminals.length;
+    warnings.length = 0;
+    handlers.sidebar({ type: 'install-all' });
+    handlers.sidebar({ type: 'remove-marketplace' });
+    await later(100);
+    assert.strictEqual(warnings.filter((w) => /could not be read.*plugin list exploded.*Refresh/.test(w)).length, 2, warnings.join(' | '));
+    assert.ok(!(lastRegions('sidebar').dialog || '').includes('dlg'));
+    assert.strictEqual(terminals.length, before, 'nothing ran');
+  } finally {
+    fs.rmSync(path.join(bin, 'claude.listfail'));
+  }
+  await refreshSidebar((main) => main.includes('9 plugins to install'));
 });
 
 test('the plugin page shows the contributor surface in this repository', { skip }, async () => {

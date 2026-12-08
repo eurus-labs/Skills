@@ -14,6 +14,10 @@ For people who develop the skills in this repository. It serves one local page w
   marketplace that the checkout no longer lists (a renamed one) gets a row with Uninstall only.
   Install all installs the plugins the host lacks and enables the disabled ones. Remove marketplace uninstalls
   every plugin the host lists from the marketplace, then removes the marketplace, stopping at the first failure.
+  Both are refused when the host's plugin listing could not be read, and Remove marketplace is refused, with the
+  command to run in each project folder, while Claude Code lists a plugin at project or local scope. Before it
+  confirms, the page re-reads what is installed and sends the steps it showed as `expect`; the server computes the
+  steps itself and runs them only if they equal `expect`, so the confirmation is exactly what runs.
 - Review: the graders a person has to decide after a tools/run_eval.py run (the judge was unsure, a `top` risk case,
   Copilot's unverified tool events). A row opens the evidence (the rubric, the judge's explanation, the prompt, the
   reply, the tool calls, the diff, the transcript); the form records Correct, Incorrect or Unknown, an explanation
@@ -261,6 +265,41 @@ def install_all_steps(host, names, listed):
     return steps
 
 
+def scope_refusal(scoped):
+    """The message that refuses Remove marketplace while Claude Code lists plugins at project or local scope: each
+    plugin, its scope and project folder, and the command to run there. Nothing here is run."""
+    lines = ["Remove marketplace runs nothing: these plugins are installed outside your user scope, and `claude plugin "
+             "uninstall` defaults to the user scope and fails for them. The runner does not edit a project's settings, "
+             "which may be shared with a team. Run each command in its project folder, then try again."]
+    for item in scoped:
+        where = item["projectPath"] or "<the project folder>"
+        lines.append('%s (%s scope, %s): cd "%s" && claude plugin uninstall %s@%s --scope %s'
+                     % (item["name"], item["scope"], where, where, item["name"], MARKETPLACE, item["scope"]))
+    return "\n".join(lines)
+
+
+def bulk_steps(host, action, entry, names):
+    """The (action, plugin) steps of install-all or marketplace-remove for one host entry from installed(), computed
+    here and never taken from the page. Refuses what must not run; the last remove step is ("marketplace-remove", None)."""
+    if entry.get("error"):
+        raise ValueError("the install state of %s could not be read (%s). Refresh and try again." % (host, entry["error"]))
+    if not entry["marketplace"]:
+        raise ValueError("register the marketplace in %s first" % host)
+    listed = entry["plugins"]
+    if action == "install-all":
+        return install_all_steps(host, names, listed)
+    bad = [p for p in listed if not PLUGIN_NAME.fullmatch(p)]
+    if bad:
+        raise ValueError("unknown plugin: %s" % bad[0])
+    scoped = entry.get("scoped") or []
+    if scoped:
+        if any(not PLUGIN_NAME.fullmatch(i["name"]) for i in scoped):
+            raise ValueError("unknown plugin: %s" % scoped[0]["name"])
+        raise ValueError(scope_refusal(scoped))
+    # Uninstall first, so a failed uninstall stops the run (run_commands) and the marketplace stays.
+    return [("uninstall", p) for p in listed] + [("marketplace-remove", None)]
+
+
 def run_commands(job, commands, items=None):
     for index, command in enumerate(commands):
         if job.stopping.is_set():
@@ -292,7 +331,7 @@ def installed():
     found = {}
     for host, exe_name in HOSTS.items():
         exe = shutil.which(exe_name)
-        entry = {"available": bool(exe), "marketplace": None, "plugins": {}, "error": None}
+        entry = {"available": bool(exe), "marketplace": None, "plugins": {}, "error": None, "scoped": []}
         if exe:
             plugins, error = list_json([exe, "plugin", "list", "--json"])
             markets, error2 = list_json([exe, "plugin", "marketplace", "list", "--json"])
@@ -311,6 +350,11 @@ def installed():
                     name, _, market = (item.get("id") or "").partition("@")
                 if market == MARKETPLACE and name:
                     entry["plugins"][name] = {"version": item.get("version"), "enabled": item.get("enabled") is not False}
+                    # Claude Code lists a plugin per scope. One installed for a project (or locally) is not touched by
+                    # `uninstall`, which defaults to the user scope, so the scope and project folder are kept apart.
+                    if host == "claude" and item.get("scope") in ("project", "local"):
+                        entry["scoped"].append({"name": name, "scope": item["scope"],
+                                                "projectPath": item.get("projectPath") if isinstance(item.get("projectPath"), str) else None})
         found[host] = entry
     return found
 
@@ -796,28 +840,23 @@ class Manager:
             items = None
             title = "update the marketplace"
         elif action in ("install-all", "marketplace-remove"):
-            # The page sends only {host, action}: the steps come from what the host lists now, and a `plugins`
-            # field is ignored.
-            entry = installed()[host]
-            if not entry["marketplace"]:
-                raise ValueError("register the marketplace in %s first" % host)
-            listed = entry["plugins"]
+            # The page sends {host, action, expect}: `expect` is the list it showed for confirmation. The steps come
+            # from what the host lists now, and run only if they are exactly that list. A `plugins` field is ignored.
+            expect = body.get("expect")
+            if not isinstance(expect, list):
+                raise ValueError("the page must send the steps it showed (expect); reload the page")
+            steps = bulk_steps(host, action, installed()[host], names)
+            if [[a, p] for a, p in steps] != expect:
+                raise ValueError("the installed plugins changed since this page showed them; "
+                                 "review the new list and confirm again")
             if action == "install-all":
-                steps = install_all_steps(host, names, listed)
                 if not steps:
                     raise ValueError("every plugin is already installed and enabled")
-                commands = [plugin_command(host, a, p) for a, p in steps]
-                items = [p for _, p in steps]
-                title = "install all: %d plugins" % len(steps)
+                title = "install all: %d plugin%s" % (len(steps), "" if len(steps) == 1 else "s")
             else:
-                bad = [p for p in listed if not PLUGIN_NAME.fullmatch(p)]
-                if bad:
-                    raise ValueError("unknown plugin: %s" % bad[0])
-                # Uninstall first, so a failed uninstall stops the run (run_commands) and the marketplace stays.
-                commands = [plugin_command(host, "uninstall", p) for p in listed]
-                commands.append(plugin_command(host, "marketplace-remove"))
-                items = list(listed) + [None]
                 title = "remove the marketplace"
+            commands = [plugin_command(host, a, p) for a, p in steps]
+            items = [p for _, p in steps]
         else:
             raise ValueError("unknown action")
         spec = {"kind": "install", "title": title, "host": host}

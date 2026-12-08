@@ -703,8 +703,10 @@ const T = {
   installTitle:"Install plugins", installLede:"Choose a platform, then install, update or remove this marketplace's plugins in it. Every action shows its command and runs only after you confirm.",
   marketplace:"Marketplace", notRegistered:"not registered", registerFirst:"Register the marketplace first: the plugin actions need it.",
   fromCheckout:"Register from this checkout", fromGithub:"Register from GitHub", updateMarket:"Update marketplace", removeMarket:"Remove marketplace",
-  confirmInstallAll:"Install all: {n} plugins in {host}?", confirmRemove:"Remove the eurus-labs marketplace from {host}?",
+  confirmInstallAll:"Install all: {n} plugins in {host}?", confirmInstallOne:"Install all: 1 plugin in {host}?", confirmRemove:"Remove the eurus-labs marketplace from {host}?",
   removeNote:"The installed plugins are uninstalled first, one after another, and the run stops at the first failure so the marketplace stays.",
+  unreadable:"The install state of {host} could not be read ({err}). Refresh and try again.",
+  scopedRemove:"Remove marketplace runs nothing: Claude Code lists plugins at project or local scope, and `uninstall` fails for them. The runner does not edit a project's settings, which may be shared with a team. Run each command in its project folder, then Refresh:",
   colPlugin:"Plugin", colHere:"In this checkout", colIn:"In {host}", install:"Install", update:"Update", uninstall:"Uninstall", installAll:"Install all", updateAll:"Update all", enable:"Enable", uninstallAll:"Uninstall all", staleNote:"no longer in this marketplace",
   willRun:"This runs:", older:"older", refresh:"Refresh", disabled:"disabled", nInstalled:"{k} of {n} installed",
   fixPath:"{label} was not found on PATH. Install it, open a new terminal so that `{exe}` runs, start this manager again from there, then Refresh.",
@@ -755,8 +757,10 @@ const T = {
   installTitle:"Cài plugin", installLede:"Chọn một nền tảng, rồi cài, cập nhật hoặc gỡ các plugin của marketplace này trên đó. Mỗi thao tác hiện lệnh sẽ chạy và chỉ chạy sau khi bạn xác nhận.",
   marketplace:"Marketplace", notRegistered:"chưa đăng ký", registerFirst:"Hãy đăng ký marketplace trước: các thao tác với plugin cần nó.",
   fromCheckout:"Đăng ký từ bản checkout này", fromGithub:"Đăng ký từ GitHub", updateMarket:"Cập nhật marketplace", removeMarket:"Gỡ marketplace",
-  confirmInstallAll:"Cài tất cả: {n} plugin vào {host}?", confirmRemove:"Gỡ marketplace eurus-labs khỏi {host}?",
+  confirmInstallAll:"Cài tất cả: {n} plugin vào {host}?", confirmInstallOne:"Cài tất cả: 1 plugin vào {host}?", confirmRemove:"Gỡ marketplace eurus-labs khỏi {host}?",
   removeNote:"Các plugin đã cài được gỡ trước, lần lượt từng cái, và dừng ở lần lỗi đầu tiên để marketplace vẫn còn.",
+  unreadable:"Không đọc được trạng thái cài của {host} ({err}). Hãy tải lại rồi thử lại.",
+  scopedRemove:"Gỡ marketplace không chạy gì: Claude Code liệt kê plugin ở phạm vi project hoặc local, và `uninstall` thất bại với chúng. Trình chạy không sửa cấu hình của project, vốn có thể được chia sẻ với nhóm. Hãy chạy từng lệnh trong thư mục project của nó, rồi bấm Tải lại:",
   colPlugin:"Plugin", colHere:"Trong checkout này", colIn:"Trong {host}", install:"Cài", update:"Cập nhật", uninstall:"Gỡ", installAll:"Cài tất cả", updateAll:"Cập nhật tất cả", enable:"Bật", uninstallAll:"Gỡ tất cả", staleNote:"không còn trong marketplace",
   willRun:"Sẽ chạy:", older:"cũ hơn", refresh:"Tải lại", disabled:"đang tắt", nInstalled:"đã cài {k}/{n}",
   fixPath:"Không tìm thấy {label} trong PATH. Hãy cài nó, mở terminal mới để lệnh `{exe}` chạy được, khởi động lại trình quản lý này từ terminal đó, rồi bấm Tải lại.",
@@ -1143,20 +1147,41 @@ async function loadInstalled(){
   if (!SERVER) return;
   try { INSTALLED = await api("/api/installed"); } catch (err) { INSTALLED = {error: err.message}; }
 }
-/* What Install all would run on this host, read from the same listing the server reads: missing plugins are installed
-   and disabled ones enabled. The server computes the real list when the request arrives. */
+/* What Install all and Remove marketplace would run on this host, as [action, plugin] pairs read from the listing in
+   INSTALLED. The page shows them and sends them as `expect`; the server computes its own list from a fresh read and
+   runs it only if it is equal, so what was confirmed is what runs. */
 function installAllSteps(host){
   const h = INSTALLED && INSTALLED[host] ? INSTALLED[host] : {plugins: {}};
   return DATA.plugins.filter(p => !h.plugins[p.name] || !h.plugins[p.name].enabled)
     .map(p => [h.plugins[p.name] ? "enable" : "install", p.name]);
 }
+function removeSteps(host){
+  const own = INSTALLED && INSTALLED[host] ? Object.keys(INSTALLED[host].plugins) : [];
+  return own.map(p => ["uninstall", p]).concat([["marketplace-remove", null]]);
+}
+function stepsText(host, steps){
+  return steps.map(([a, p]) => a === "marketplace-remove" ? `${hostOf(host).exe} plugin marketplace remove eurus-labs` : commandText(host, a, p)).join("\n");
+}
+/* Why a bulk action must not be offered for this host: its listing could not be read, or (Remove marketplace only)
+   Claude Code lists a plugin at project or local scope, which the runner does not edit. "" when it may go on. */
+function bulkProblem(host, action){
+  const h = INSTALLED && INSTALLED[host];
+  if (!h || INSTALLED.error || h.error) return fill(t("unreadable"), {host: hostOf(host).label, err: (h && h.error) || (INSTALLED && INSTALLED.error) || ""});
+  if (action !== "marketplace-remove" || !(h.scoped || []).length) return "";
+  return [t("scopedRemove")].concat(h.scoped.map(i => `${i.name} (${i.scope}): cd "${i.projectPath || "<project folder>"}" && ${hostOf(host).exe} plugin uninstall ${i.name}@eurus-labs --scope ${i.scope}`)).join("\n");
+}
+/* Re-read what is installed, then open the confirmation with the steps that read gives. */
+async function openBulk(host, action){
+  await loadInstalled();
+  const problem = bulkProblem(host, action), steps = action === "install-all" ? installAllSteps(host) : removeSteps(host);
+  if (problem || !steps.length) { state.installing = null; installTab(); if (problem) alertRun(problem); return; }
+  state.installing = {host, action, plugins: null, expect: steps}; installTab();
+  window.scrollTo({top: $("installconfirm").offsetTop - 80, behavior: "smooth"});
+}
 function commandText(host, action, plugin, source){
   const exe = hostOf(host).exe;
-  if (action === "install-all") return installAllSteps(host).map(([a, p]) => commandText(host, a, p)).join("\n");
-  if (action === "marketplace-remove") {
-    const own = INSTALLED && INSTALLED[host] ? Object.keys(INSTALLED[host].plugins) : [];
-    return own.map(p => commandText(host, "uninstall", p)).concat(`${exe} plugin marketplace remove eurus-labs`).join("\n");
-  }
+  if (action === "install-all") return stepsText(host, installAllSteps(host));
+  if (action === "marketplace-remove") return stepsText(host, removeSteps(host));
   if (action === "marketplace-add") return `${exe} plugin marketplace add ${source === "checkout" ? "<this checkout>" : "eurus-labs/Skills"}`;
   if (action === "marketplace-update") return `${exe} plugin marketplace update eurus-labs`;
   /* Copilot enables a plugin by its bare name; every other command names the marketplace. */
@@ -1183,9 +1208,9 @@ function installTab(){
   $("platforms").innerHTML = HOSTS.map(h => { const s = hostStatus(h.id);
     return `<button type="button" class="platform" data-platform="${esc(h.id)}" aria-pressed="${state.platform === h.id}"><b><span class="dot ${s.dot}"></span>${esc(h.label)}</b><span>${esc(s.text)}</span></button>`; }).join("");
   const c = state.installing, j = JOB.last;
-  const intent = !c ? "" : c.action === "install-all" ? `<b>${esc(fill(t("confirmInstallAll"), {n: installAllSteps(c.host).length, host: hostOf(c.host).label}))}</b> `
+  const intent = !c ? "" : c.action === "install-all" ? `<b>${esc(fill(t(c.expect.length === 1 ? "confirmInstallOne" : "confirmInstallAll"), {n: c.expect.length, host: hostOf(c.host).label}))}</b> `
     : c.action === "marketplace-remove" ? `<b>${esc(fill(t("confirmRemove"), {host: hostOf(c.host).label}))}</b> <span>${esc(t("removeNote"))}</span> ` : "";
-  $("installconfirm").innerHTML = c ? `<div class="confirm">${intent}<span>${t("willRun")}</span><span class="cmd">${esc(commandText(c.host, c.action, c.plugins, c.source))}</span>
+  $("installconfirm").innerHTML = c ? `<div class="confirm">${intent}<span>${t("willRun")}</span><span class="cmd">${esc(c.expect ? stepsText(c.host, c.expect) : commandText(c.host, c.action, c.plugins, c.source))}</span>
       <button type="button" class="btn" data-installgo="1"${JOB.active ? " disabled" : ""}>${t("confirm")}</button><button type="button" class="btn ghost" data-installno="1">${t("cancel")}</button></div>`
     : j && j.kind === "install" && (j.status === "running" || !JOB.seen)
       ? `<div class="${j.status === "failed" ? "confirm" : "notice"}"><span>${esc(j.status === "running" ? fill(t("installRunning"), {t: j.title}) + "…" : j.title + ": " + statusLabel(j))}</span><button type="button" class="btn ghost small" data-showrun="1">${t("showOutput")}</button></div>` : "";
@@ -1419,6 +1444,7 @@ document.addEventListener("click", async e => {
   const ins = el("[data-install]");
   if (ins) {
     const host = ins.dataset.host, action = ins.dataset.install;
+    if (action === "install-all" || action === "marketplace-remove") { await openBulk(host, action); return; }
     const own = INSTALLED && INSTALLED[host] ? Object.keys(INSTALLED[host].plugins) : [];
     const plugins = ins.dataset.all ? DATA.plugins.map(p => p.name) : ins.dataset.allinstalled ? own : ins.dataset.iplugin ? [ins.dataset.iplugin] : null;
     state.installing = {host, action, plugins, source: ins.dataset.source}; installTab();
@@ -1427,9 +1453,15 @@ document.addEventListener("click", async e => {
   if (el("[data-installno]")) { state.installing = null; installTab(); return; }
   if (el("[data-installgo]")) {
     const c = state.installing; state.installing = null;
-    try { await api("/api/install", c.plugins ? {host: c.host, action: c.action, plugins: c.plugins} : {host: c.host, action: c.action, source: c.source});
+    const bulk = !!c.expect;
+    try { await api("/api/install", bulk ? {host: c.host, action: c.action, expect: c.expect}
+        : c.plugins ? {host: c.host, action: c.action, plugins: c.plugins} : {host: c.host, action: c.action, source: c.source});
       JOB.refresh = "install"; JOB.seen = false; poll(); }
-    catch (err) { alertRun(err.message); }
+    catch (err) {
+      /* The host changed since the list was shown (or was refused): read it again and show the new list to confirm. */
+      if (bulk) await openBulk(c.host, c.action);
+      alertRun(err.message);
+    }
     installTab(); return;
   }
   if (el("[data-refresh]")) { INSTALLED = null; renderAll(); await loadInstalled(); renderAll(); }

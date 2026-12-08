@@ -444,6 +444,15 @@ function askInstall(origin, requests, bulk) {
   renderAll(false);
 }
 
+// The refusal shown instead of a Remove marketplace dialog while Claude Code lists a plugin at project or local scope.
+function scopeRefusal(scoped) {
+  return 'Eurus Skills: Remove marketplace ran nothing. These plugins are installed outside your user scope, where uninstall fails, and Eurus Skills does not edit a project\'s settings, which may be shared with a team. Run each command in its project folder, then try again. ' +
+    scoped.map((item) => {
+      const where = item.projectPath || '<the project folder>';
+      return item.name + ' (' + item.scope + ' scope, ' + where + '): cd "' + where + '" && claude plugin uninstall ' + item.name + '@' + commands.MARKETPLACE + ' --scope ' + item.scope;
+    }).join(' ; ');
+}
+
 // The steps of Install all and Remove marketplace for the selected host, built here from what the host lists and
 // never from the webview. An empty list means a warning was shown (or, for Install all, there is nothing to do).
 function bulkRequests(kind) {
@@ -456,7 +465,9 @@ function bulkRequests(kind) {
   if (info.kind !== 'ready') {
     const label = catalogs.hostLabel(S.catalog, host);
     vscode.window.showWarningMessage('Eurus Skills: ' + (info.kind === 'no-marketplace'
-      ? 'register the eurus-labs marketplace in ' + label + ' first.' : 'the install state of ' + label + ' is not known yet. Refresh and try again.'));
+      ? 'register the eurus-labs marketplace in ' + label + ' first.'
+      : info.kind === 'error' ? 'the install state of ' + label + ' could not be read' + (info.error ? ' (' + info.error.replace(/\s+/g, ' ').trim() + ')' : '') + '. Refresh and try again.'
+      : 'the install state of ' + label + ' is not known yet. Refresh and try again.'));
     return [];
   }
   if (kind === 'install-all') {
@@ -468,6 +479,12 @@ function bulkRequests(kind) {
     });
     if (!steps.length) vscode.window.showInformationMessage('Eurus Skills: every plugin is already installed and enabled.');
     return steps;
+  }
+  // `claude plugin uninstall` defaults to the user scope and fails for a plugin installed for a project, and the
+  // runner does not edit a project's settings, which a team may share: refuse and show the command for each one.
+  if (info.scoped.length) {
+    vscode.window.showWarningMessage(scopeRefusal(info.scoped));
+    return [];
   }
   // Uninstalls first: a failed one stops the run, so the marketplace stays until every plugin is gone.
   return Object.keys(info.plugins).map((name) => ({ host, action: 'uninstall', plugin: name }))

@@ -256,7 +256,7 @@ function hostLabel(catalog, id) {
 function hostInfo(installed, host) {
   const entry = installed && installed[host];
   if (!entry) return { kind: 'loading', plugins: {} };
-  return { kind: entry.state, plugins: entry.plugins || {}, error: entry.error || null };
+  return { kind: entry.state, plugins: entry.plugins || {}, scoped: entry.scoped || [], error: entry.error || null };
 }
 
 // A plugin's status in one host. key: ok, update, off, none (not installed), unknown (state not known).

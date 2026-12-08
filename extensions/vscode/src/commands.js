@@ -75,7 +75,7 @@ function validate(request, catalog, listed) {
 
 // What one host has, read as tools/skill_manager.py installed() reads it.
 function parseInstalled(host, pluginList, marketList) {
-  const entry = { marketplace: null, plugins: {} };
+  const entry = { marketplace: null, plugins: {}, scoped: [] };
   (Array.isArray(marketList) ? marketList : []).forEach((market) => {
     if (market && typeof market === 'object' && market.name === MARKETPLACE) {
       entry.marketplace = typeof market.source === 'string' ? market.source : 'registered';
@@ -97,13 +97,19 @@ function parseInstalled(host, pluginList, marketList) {
     }
     if (market === MARKETPLACE && typeof name === 'string' && NAME.test(name)) {
       entry.plugins[name] = { version: item.version == null ? null : String(item.version), enabled: item.enabled !== false };
+      // Claude Code lists a plugin per scope. One installed for a project (or locally) is not removed by `uninstall`,
+      // which defaults to the user scope, so its scope and project folder are kept apart from `plugins`.
+      if (host === 'claude' && (item.scope === 'project' || item.scope === 'local')) {
+        entry.scoped.push({ name, scope: item.scope, projectPath: typeof item.projectPath === 'string' ? item.projectPath : null });
+      }
     }
   });
   return entry;
 }
 
 // Read one host's state. `run(exe, args)` resolves {stdout} or rejects with an error that may have code 'ENOENT'.
-// Result: {state: 'ready' | 'no-marketplace' | 'missing-exe' | 'error', ...parsed, error}.
+// Result: {state: 'ready' | 'no-marketplace' | 'missing-exe' | 'error', ...parsed, error}. A listing that fails (either
+// command) is state 'error', never 'ready' with fewer plugins.
 async function readInstalled(host, run) {
   const exe = EXE[host];
   let plugins;
@@ -112,8 +118,8 @@ async function readInstalled(host, run) {
     plugins = JSON.parse((await run(exe, ['plugin', 'list', '--json'])).stdout);
     markets = JSON.parse((await run(exe, ['plugin', 'marketplace', 'list', '--json'])).stdout);
   } catch (error) {
-    if (error && error.code === 'ENOENT') return { state: 'missing-exe', marketplace: null, plugins: {}, error: null };
-    return { state: 'error', marketplace: null, plugins: {}, error: String((error && error.message) || error).slice(-300) };
+    if (error && error.code === 'ENOENT') return { state: 'missing-exe', marketplace: null, plugins: {}, scoped: [], error: null };
+    return { state: 'error', marketplace: null, plugins: {}, scoped: [], error: String((error && error.message) || error).slice(-300) };
   }
   const parsed = parseInstalled(host, plugins, markets);
   return Object.assign({ state: parsed.marketplace ? 'ready' : 'no-marketplace', error: null }, parsed);
