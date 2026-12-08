@@ -1,6 +1,6 @@
 # Plan 38 — Port external code and external skills without their traces
 
-Status: approved
+Status: implemented
 Date: 2026-12-08
 Branch: `feat/skills-port-repository-and-skill`
 Baseline: `main` at `76286b7`
