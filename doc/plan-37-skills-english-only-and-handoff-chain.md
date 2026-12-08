@@ -10,7 +10,7 @@ Target: the skills, plugin READMEs and eval definitions under `plugins/`
 
 Two outcomes, both asked for by the user on 2026-12-08.
 
-1. **No Vietnamese under `plugins/`** except the archived eval results. Seven skills carry Vietnamese trigger
+1. **No Vietnamese under `plugins/`** except the archived eval results. Six skills carry Vietnamese trigger
    phrases (in their descriptions and bodies), three plugin READMEs repeat them, and six eval cases are written
    in Vietnamese. After this plan they are all in English.
 2. **Each skill that ends where another one should start names that next step.** A planner review found four
