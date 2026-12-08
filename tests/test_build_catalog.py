@@ -311,9 +311,9 @@ class Snapshot(Fixture):
 
 
 class Repository(unittest.TestCase):
-    def test_this_repository_has_nine_plugins_and_eighteen_skills(self):
+    def test_this_repository_has_nine_plugins_and_twenty_skills(self):
         catalog = bc.build()
-        self.assertEqual((len(catalog["plugins"]), sum(len(p["skills"]) for p in catalog["plugins"])), (9, 18))
+        self.assertEqual((len(catalog["plugins"]), sum(len(p["skills"]) for p in catalog["plugins"])), (9, 20))
 
     def test_the_committed_catalog_is_current(self):
         out = io.StringIO()

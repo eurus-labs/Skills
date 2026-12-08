@@ -1,5 +1,11 @@
 {
   "skills": {
+    "development/port-repository": [
+      {
+        "source": "shared/scripts/port_scan.py",
+        "destination": "scripts/port_scan.py"
+      }
+    ],
     "docs/document-codebase": [
       {
         "source": "shared/scripts/analyze/derive_claims.py",
@@ -234,6 +240,12 @@
       {
         "source": "shared/scripts/detect_stack.py",
         "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "skill-authoring/port-skill": [
+      {
+        "source": "shared/scripts/port_scan.py",
+        "destination": "scripts/port_scan.py"
       }
     ],
     "testing/debug-failing-test": [

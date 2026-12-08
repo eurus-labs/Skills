@@ -1,0 +1,16 @@
+{
+  "name": "helpers",
+  "description": "Small helpers for everyday repository chores: commit titles and similar.",
+  "version": "0.1.0",
+  "keywords": [
+    "helpers",
+    "commits"
+  ],
+  "author": {
+    "name": "team-skills"
+  },
+  "license": "MIT",
+  "skills": [
+    "./skills/commit-title/"
+  ]
+}

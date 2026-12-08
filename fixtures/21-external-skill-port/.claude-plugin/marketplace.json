@@ -1,0 +1,18 @@
+{
+  "name": "team-skills",
+  "metadata": {
+    "description": "Agent Skills for our team, grouped into installable plugins.",
+    "version": "1.0.0"
+  },
+  "owner": {
+    "name": "team-skills"
+  },
+  "plugins": [
+    {
+      "name": "helpers",
+      "source": "./plugins/helpers",
+      "description": "Small helpers for everyday repository chores: commit titles and similar.",
+      "version": "0.1.0"
+    }
+  ]
+}

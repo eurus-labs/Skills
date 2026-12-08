@@ -29,8 +29,8 @@
     {
       "name": "development",
       "source": "./plugins/development",
-      "description": "Implement a feature, bug fix, or refactor and verify it against the original request \u2014 acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch.",
-      "version": "0.5.2"
+      "description": "Implement a feature, bug fix, or refactor and verify it against the original request \u2014 acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
+      "version": "0.6.0"
     },
     {
       "name": "planning",
@@ -53,8 +53,8 @@
     {
       "name": "skill-authoring",
       "source": "./plugins/skill-authoring",
-      "description": "Evaluate Agent Skills on three levels \u2014 static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill \u2014 by writing eval suites for `claude plugin eval` and reporting what each failure means.",
-      "version": "0.1.2"
+      "description": "Evaluate Agent Skills on three levels \u2014 static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill \u2014 by writing eval suites for `claude plugin eval` and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
+      "version": "0.2.0"
     },
     {
       "name": "presentation",

@@ -1,0 +1,10 @@
+[project]
+name = "tidepool"
+version = "1.4.2"
+description = "Reorder planning for small warehouses."
+authors = [{name = "Maren Okafor", email = "maren.okafor@lumenharbor.example"}]
+license = {text = "MIT"}
+
+[project.urls]
+Homepage = "https://tidepool.lumenharbor.example"
+Repository = "https://code.lumenharbor.example/tidepool"

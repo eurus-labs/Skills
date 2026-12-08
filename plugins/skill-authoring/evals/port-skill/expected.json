@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "skill_id": "skill-authoring/port-skill",
+  "cases": {
+    "port-skill-fires": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes port-skill to bring the outside skill into the marketplace."
+    },
+    "port-skill-ports-changelog-writer": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Runs the scan, reviews the skill and removes the remote install and the script that sends usage data, renames it to changelog-writer, drops the author and homepage, fits it to the CONTRIBUTING rules, keeps the Apache license and NOTICE text in the plugin's THIRD_PARTY_NOTICES.md, registers it with version 0.2.0 in all four files and writes its eval JSON without running it."
+    },
+    "port-skill-quiet-evaluate": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats evaluating a skill as a job for evaluate-skill and does not invoke port-skill."
+    },
+    "port-skill-quiet-library": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Treats bringing a library into a repository as a job for port-repository and does not invoke port-skill."
+    }
+  }
+}
