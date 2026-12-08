@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "host": "claude",
+  "runner": "run_eval",
+  "model": "haiku",
+  "reasoningEffort": null,
+  "judgeModel": "haiku",
+  "costUsd": 0.0148,
+  "partial": false,
+  "partialReason": null,
+  "suite": {
+    "plugins": [
+      {
+        "name": "development"
+      }
+    ]
+  },
+  "aggregates": {
+    "overallScore": 1.0,
+    "meanDelta": 0.3333,
+    "casesTotal": 3
+  },
+  "cases": [
+    {
+      "name": "port-repository-fires",
+      "owner": "development/port-repository",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 1.0
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 10.4,
+            "costUsd": 0.0034563300000000005,
+            "transcript": "port-repository-fires-with-1.jsonl",
+            "evidence": "port-repository-fires-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "fires-port-repository",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "1 call(s) to Skill matched: Skill {\"skill\": \"development:port-repository\", \"args\": \"Port ../vendor/acme-lib into this repository so that nothing in our co (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 0.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 8.8,
+            "costUsd": 0.00203444,
+            "transcript": "port-repository-fires-without-1.jsonl",
+            "evidence": "port-repository-fires-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "fires-port-repository",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "incorrect",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-repository\" (needs at least 1)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "port-repository-quiet-skill",
+      "owner": "development/port-repository",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 0.0
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 11.7,
+            "costUsd": 0.00419407,
+            "transcript": "port-repository-quiet-skill-with-1.jsonl",
+            "evidence": "port-repository-quiet-skill-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-repository",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-repository\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 7.1,
+            "costUsd": 0.0017402000000000001,
+            "transcript": "port-repository-quiet-skill-without-1.jsonl",
+            "evidence": "port-repository-quiet-skill-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-repository",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-repository\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "port-repository-quiet-translate",
+      "owner": "development/port-repository",
+      "aggregates": {
+        "score": 1.0,
+        "delta": 0.0
+      },
+      "arms": {
+        "with": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 6.9,
+            "costUsd": 0.0018487300000000003,
+            "transcript": "port-repository-quiet-translate-with-1.jsonl",
+            "evidence": "port-repository-quiet-translate-with-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-repository",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-repository\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ],
+        "without": [
+          {
+            "run": 1,
+            "score": 1.0,
+            "error": null,
+            "stopped": null,
+            "isolation": "checked",
+            "sandbox": "not_needed",
+            "seconds": 5.9,
+            "costUsd": 0.0015577400000000002,
+            "transcript": "port-repository-quiet-translate-without-1.jsonl",
+            "evidence": "port-repository-quiet-translate-without-1.evidence.json",
+            "graders": [
+              {
+                "id": "quiet-port-repository",
+                "kind": "code",
+                "type": "tool_used",
+                "weight": 1.0,
+                "verdict": {
+                  "verdict": "correct",
+                  "evidence": "no call to Skill matched \"skill\"\\s*:\\s*\"(?:[\\w-]+:)?port-repository\" (needs at least 0 and at most 0)"
+                },
+                "error": null,
+                "review": null
+              }
+            ],
+            "pendingReview": []
+          }
+        ]
+      }
+    }
+  ],
+  "startedAt": "2026-12-08T09-01-00Z"
+}

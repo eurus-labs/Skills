@@ -1,0 +1,8 @@
+[project]
+name = "stockroom"
+version = "0.3.0"
+description = "Stock levels and shelf counts for the warehouse team."
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
