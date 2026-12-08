@@ -1,6 +1,6 @@
 # Plan 40 — Internal export with config-driven identity
 
-Status: approved
+Status: implemented
 Date: 2026-12-08
 Branch: `feat/tools-internal-export`
 Baseline: `main` at `57656c6`. Implementation starts after `eurus-labs/Skills#116` (port skills) and
