@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill_id": "reasoning/coder-handoff",
   "cases": {
-    "coder-handoff-approved-giao-coder": {
+    "coder-handoff-approved-hand-to-coder": {
       "code": [
         {
           "id": "fires-coder-handoff",

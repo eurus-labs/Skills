@@ -1,6 +1,6 @@
 ---
 name: coder-handoff
-description: After the user approves a plan written by write-plan, dispatch it to a coder subagent on a lower-tier model than the planner, review the branch it returns against the plan's acceptance criteria, and open the pull request — when the user says "approved, hand it to the coder", "giao plan này cho coder", "giao cho Sonnet implement", "the coder pushed", "the coder is done, review the branch", "open the PR for plan 6". Sets Status approved and pushes, runs the plan in a subagent on that lower-tier model (for example the Agent tool with model sonnet and isolation worktree), reviews at Status implemented, and merges only when asked. To write or save a plan that does not exist yet, use write-plan instead; for advice or a comparison in the conversation, use design-solution; to build the plan yourself, use implement from the development plugin.
+description: After the user approves a plan written by write-plan, dispatch it to a coder subagent on a lower-tier model than the planner, review the branch it returns against the plan's acceptance criteria, and open the pull request — when the user says "approved, hand it to the coder", "hand this plan to the coder", "hand it to Sonnet to implement", "the coder pushed", "the coder is done, review the branch", "open the PR for plan 6". Sets Status approved and pushes, runs the plan in a subagent on that lower-tier model (for example the Agent tool with model sonnet and isolation worktree), reviews at Status implemented, and merges only when asked. To write or save a plan that does not exist yet, use write-plan instead; for advice or a comparison in the conversation, use design-solution; to build the plan yourself, use implement from the development plugin.
 ---
 
 # Coder handoff
@@ -18,8 +18,8 @@ The subagent's final report returns to the planner directly, so nothing else wak
 
 ## When to use this skill
 
-- The user approves a plan and wants it implemented: "approved, hand it to the coder", "giao plan này cho
-  coder / Sonnet".
+- The user approves a plan and wants it implemented: "approved, hand it to the coder", "hand this plan to the
+  coder", "hand it to Sonnet to implement".
 - The coder subagent has returned, or the user says it is done: "review the branch".
 - The user asks to open the pull request for a plan: "open the PR for plan 6".
 
@@ -106,6 +106,8 @@ Start only if Status is approved. Work and commit on that branch, follow the num
 and stop and report on a conflict with a Decision or the Scope. Make your last commit change only the Status
 line to implemented, then push. Do not open or merge a pull request. Report the head sha and your
 verification results.
+Build it with the `implement` skill (development plugin) when it is installed; it verifies its own work and
+uses the repository's verify skill if there is one.
 Commit identity: author and committer for every commit are <name> <no-reply address>, taken from the
 repository's rules or from the user. Set it on every command that writes a commit (the four GIT_AUTHOR_* and
 GIT_COMMITTER_* variables inline), and never change git config. Before every push, list the author and
@@ -155,12 +157,18 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
 3. **Dispatch.** Choose the coder model by rule 11 and pass it to the subagent tool, for example the Agent tool
    with `model: sonnet` and `isolation: worktree` in Claude Code, with the prompt from the Output format. If
    the host cannot start a subagent or cannot run the chosen model, stop (rules 3 and 11). Do not touch the
-   branch while it runs (rule 6).
+   branch while it runs (rule 6). The prompt tells the coder to build the plan with the `implement` skill
+   (development plugin) when it is installed; it verifies its own work and uses the repository's verify skill
+   if there is one. If that plugin is not installed, say which plugin provides it.
 4. **Read the report and the branch.** Fetch the branch and read `Status` at its head (rule 4). If it is
    `approved`, do not review; report it to the user.
 5. **Review at `implemented`.** Check the branch against each acceptance criterion with the checks the plan
    names, and against its Decisions and Scope. Confirm the plan file differs from its approved version only in
    the `Status` line, so no Decision was edited. Report each criterion as met or not met, with evidence.
+   When `verify-change` (verification plugin) is installed, use it to check the branch against the plan's
+   acceptance criteria and keep its evidence for each criterion. Otherwise check each criterion yourself, as
+   now. A criterion it reports as not met is a gap (step 6). If that plugin is not installed, say which plugin
+   provides it.
    Also list the author and committer of only the commits unique to the plan's branch, with
    `git log origin/<default>..HEAD --format='%an <%ae> | %cn <%ce>'` (the same range as the pre-push check, so
    a rebase onto a newer default branch does not pull in other contributors' commits); a commit that is not
@@ -174,7 +182,10 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    commit is dispatched only after the user confirmed the rewrite (step 5), and its prompt says so: it may
    recommit that commit and use `git push --force-with-lease` on this unmerged branch only.
 7. **If every criterion is met,** open the pull request from the plan's branch to the default branch, with
-   the repository's title and body rules (rule 7) and no session ids (rule 9). Report it to the user.
+   the repository's title and body rules (rule 7) and no session ids (rule 9). Report it to the user. When
+   `review-code` (review plugin) is installed, offer it by name for a code-quality pass; its findings go to
+   the user and do not by themselves block the pull request. If that plugin is not installed, say which
+   plugin provides it.
 8. **Merge only when the user asks.** Report what was done and what was not verified.
 
 ## Bundled resources

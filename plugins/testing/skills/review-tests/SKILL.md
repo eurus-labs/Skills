@@ -64,7 +64,9 @@ This skill does not rewrite the suite. It tells you what is wrong and what the f
 
 5. **Apply the audit checklist** below.
 
-6. **Report findings**, severity-ordered, each with a location and a concrete miss.
+6. **Report findings**, severity-ordered, each with a location and a concrete miss. When the findings include
+   missing cases and the user wants them written, name `write-tests` (same plugin) as the next step. Do not
+   write them in this skill.
 
 ## Audit checklist
 

@@ -1,6 +1,6 @@
 ---
 name: derive-software-requirements
-description: Derive software requirements (SWR-) from a final analysis, in the style of ASPICE system-to-software requirements. Each is one "The software shall …" statement with its rationale, its trace to SYS- IDs, its type, testable verification criteria that meet the DoD, and the code area, with a two-way traceability table. Writes software-requirements.md beside analysis.md. Use when the user says "derive software requirements from this analysis", "write the SWR for the final analysis", "turn the system requirements into software requirements", or "suy ra software requirements từ bản analysis". Stops and lists the blocking DoU points while the analysis is a draft. To analyze a requirement or update the analysis from a DoU, use analyze-requirements instead; to group software requirements into epics, use group-epics instead; to design how to build a change, use design-solution (reasoning plugin) instead.
+description: Derive software requirements (SWR-) from a final analysis, in the style of ASPICE system-to-software requirements. Each is one "The software shall …" statement with its rationale, its trace to SYS- IDs, its type, testable verification criteria that meet the DoD, and the code area, with a two-way traceability table. Writes software-requirements.md beside analysis.md. Use when the user says "derive software requirements from this analysis", "write the SWR for the final analysis", or "turn the system requirements into software requirements". Stops and lists the blocking DoU points while the analysis is a draft. To analyze a requirement or update the analysis from a DoU, use analyze-requirements instead; to group software requirements into epics, use group-epics instead; to design how to build a change, use design-solution (reasoning plugin) instead.
 ---
 
 # Derive software requirements
@@ -26,7 +26,7 @@ written by hand in the same format works.
 - `analysis.md` is `final` and the user wants software requirements.
 - The user asks for software requirements while the analysis is still a draft: the skill lists the blocking
   points, and writes a `Provisional` file only if the user then explicitly asks for one.
-- Phrasings such as "derive software requirements from this analysis", "suy ra software requirements".
+- Phrasings such as "derive software requirements from this analysis".
 
 ## When not to use this skill
 

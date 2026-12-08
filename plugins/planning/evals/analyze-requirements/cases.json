@@ -77,7 +77,7 @@
         "Grep",
         "Skill"
       ],
-      "prompt": "Cập nhật requirement analysis từ DoU với PO.",
+      "prompt": "Update the requirement analysis from the DoU with the PO.",
       "situation": {
         "type": "none"
       }

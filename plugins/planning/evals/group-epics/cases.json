@@ -64,7 +64,7 @@
         "type": "none"
       }
     },
-    "group-epics-tach-epic": {
+    "group-epics-split-into-epics": {
       "kind": "trigger",
       "description": "should fire group-epics",
       "tags": [
@@ -77,7 +77,7 @@
         "Grep",
         "Skill"
       ],
-      "prompt": "Tách epic từ software requirements này.",
+      "prompt": "Split these software requirements into epics.",
       "situation": {
         "type": "none"
       }

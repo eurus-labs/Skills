@@ -63,6 +63,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Skills, plugin READMEs and eval cases under `plugins/` are English only: the Vietnamese trigger phrases are gone
+  from six skills and three READMEs, and six eval cases are translated (four renamed). Archived eval results and the
+  Skill Manager's Vietnamese interface are unchanged. `planning` 0.1.1, `presentation` 0.1.3, `reasoning` 0.5.1.
+- The hand-off chain is connected: `coder-handoff` has the coder build with `implement`, checks the branch with
+  `verify-change` and offers `review-code`; `group-epics` names `design-solution`, `write-plan` and `coder-handoff`
+  as the road to code; `review-tests` names `write-tests` for missing cases. Each cross-plugin mention says what to
+  do when that plugin is not installed. `reasoning` 0.5.1, `planning` 0.1.1, `testing` 0.3.7.
+- `tools/check_eval_definitions.py` refuses a repeated JSON key in `cases.json`, `expected.json` and `graders.json`, naming the
+  file and the key; before, `json.load` silently kept only the last of two cases with the same name.
 - `tools/run_eval.py` now confines the agent: the file tools reach only the run's workspace and, on the with arm only, a
   throwaway copy of the plugin (without its `evals/`; the without arm gets none, so the baseline cannot read the skill),
   and a case that allows Bash runs in the host's OS sandbox with no network. The sandbox cannot read the home folder,

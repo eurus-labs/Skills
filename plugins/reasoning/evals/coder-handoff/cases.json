@@ -2,7 +2,7 @@
   "schema_version": 1,
   "skill_id": "reasoning/coder-handoff",
   "cases": {
-    "coder-handoff-approved-giao-coder": {
+    "coder-handoff-approved-hand-to-coder": {
       "kind": "trigger",
       "description": "should fire coder-handoff",
       "tags": [
@@ -15,7 +15,7 @@
         "Grep",
         "Skill"
       ],
-      "prompt": "Plan 6 đã ổn, tôi approve rồi. Giao cho coder implement đi, xong thì review branch.",
+      "prompt": "Plan 6 looks good and I approve it. Hand it to the coder to implement, then review the branch.",
       "situation": {
         "type": "none"
       }

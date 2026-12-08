@@ -235,6 +235,17 @@ def is_migrated(plugin_dir):
         if os.path.isdir(os.path.join(evals_dir, n)))
 
 
+def _no_repeated_keys(pairs):
+    """json `object_pairs_hook`: a JSON object that repeats a key is refused, because `json.load` would
+    silently keep only the last value and drop a case or a grader."""
+    seen = set()
+    for key, _ in pairs:
+        if key in seen:
+            raise ValueError("repeated key %r" % key)
+        seen.add(key)
+    return dict(pairs)
+
+
 def load_plugin_evals(plugin_dir):
     """Every case of a migrated plugin, sorted by name.
 
@@ -253,7 +264,7 @@ def load_plugin_evals(plugin_dir):
             path = os.path.join(folder_dir, f + ".json")
             try:
                 with open(path, encoding="utf-8") as fh:
-                    docs[f] = json.load(fh)
+                    docs[f] = json.load(fh, object_pairs_hook=_no_repeated_keys)
             except (OSError, ValueError) as exc:
                 raise ValueError("%s cannot be read (%s)" % (path, exc))
         for name, case in docs["cases"].get("cases", {}).items():
@@ -285,7 +296,7 @@ class Report:
 def _load_json(path, rel, report):
     try:
         with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+            return json.load(fh, object_pairs_hook=_no_repeated_keys)
     except OSError as exc:
         report.error(rel, None, None, "cannot be read (%s)" % exc)
     except ValueError as exc:

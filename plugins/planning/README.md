@@ -21,8 +21,7 @@ copilot plugin install planning@eurus-labs
   code with `path:line`; and `dou.md`, the one file of points for the PO, `DOU-001…`. Each pass adds points;
   after each discussion it records only what the PO said, closes the points answered and applies them. It never
   answers for the PO. `analysis.md` is `Status: final` only when no blocking point is open. Fires on "analyze
-  this requirement", "compare this requirement with the previous version", "update the analysis from the DoU",
-  "cập nhật requirement analysis từ DoU với PO".
+  this requirement", "compare this requirement with the previous version", "update the analysis from the DoU".
 - **`derive-software-requirements`** — step 2, in the style of ASPICE SYS to SWE. Derives `SWR-001…` from a final
   `analysis.md`: one "The software shall …" statement each, with its rationale, its trace to `SYS-` IDs, its type,
   verification criteria that meet the DoD, and the code area. A two-way traceability table closes the file. It
@@ -31,7 +30,7 @@ copilot plugin install planning@eurus-labs
 - **`group-epics`** — step 3. Groups `software-requirements.md` into epics `E-01…`, each with a goal, its `SWR-`
   IDs, acceptance criteria with a negative case, dependencies, risks and code areas, and a traceability table
   `SYS-` to `SWR-` to `E-`. It edits nothing before it. Fires on "split these software requirements into
-  epics", "tách epic".
+  epics".
 
 | You ask for | Skill |
 | ----------- | ----- |

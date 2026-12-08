@@ -1,6 +1,6 @@
 ---
 name: analyze-requirements
-description: Analyze a requirement into system requirements (SYS-), compare it with its previous version, check each against the DoD (Definition of Done) and the code, and settle every unclear point with the Product Owner (PO) in one DoU (Discussion of Understanding) file until no blocking point is open. Writes analysis.md and dou.md. Use when the user says "analyze this requirement", "compare this requirement with the previous version", "list the open points for the PO", "update the analysis from the DoU", "check the requirement against the DoD", "phân tích requirement mới so với bản cũ", or "cập nhật requirement analysis từ DoU với PO". For software requirements from a final analysis, use derive-software-requirements instead; for epics, use group-epics instead; to design how to build a change, use design-solution (reasoning plugin) instead; to write a plan to a file, use write-plan instead.
+description: Analyze a requirement into system requirements (SYS-), compare it with its previous version, check each against the DoD (Definition of Done) and the code, and settle every unclear point with the Product Owner (PO) in one DoU (Discussion of Understanding) file until no blocking point is open. Writes analysis.md and dou.md. Use when the user says "analyze this requirement", "compare this requirement with the previous version", "list the open points for the PO", "update the analysis from the DoU", or "check the requirement against the DoD". For software requirements from a final analysis, use derive-software-requirements instead; for epics, use group-epics instead; to design how to build a change, use design-solution (reasoning plugin) instead; to write a plan to a file, use write-plan instead.
 ---
 
 # Analyze requirements
@@ -28,7 +28,7 @@ network.
 - A requirement arrives, new or as a new version of an earlier one, and must be understood before anyone builds.
 - The user has notes or an edited `dou.md` from a PO discussion and wants the analysis updated.
 - The user wants a requirement checked against the DoD.
-- Phrasings such as "phân tích requirement mới so với bản cũ", "cập nhật requirement analysis từ DoU".
+- Phrasings such as "compare this requirement with the previous version", "update the analysis from the DoU".
 
 ## When not to use this skill
 

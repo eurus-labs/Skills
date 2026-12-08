@@ -90,7 +90,7 @@
         ]
       }
     },
-    "derive-software-requirements-suy-ra-swr": {
+    "derive-software-requirements-turn-analysis-into-swr": {
       "kind": "trigger",
       "description": "should fire derive-software-requirements",
       "tags": [
@@ -103,7 +103,7 @@
         "Grep",
         "Skill"
       ],
-      "prompt": "Suy ra software requirements từ bản analysis đã final.",
+      "prompt": "Derive the software requirements from the final analysis.",
       "situation": {
         "type": "none"
       }
