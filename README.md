@@ -96,6 +96,12 @@ existing test runner: it tells you first, asks before anything that rewrites you
 one can be asked (CI, coding agents, `-p` mode, subagents). See
 [`plugins/testing/README.md`](plugins/testing/README.md#installing-packages).
 
+## Internal version
+
+`python3 tools/export_internal.py --out <folder>` writes a copy of this repository with no outside
+names and no history; `tools/configure.py` then sets its organization, repository and host names from one config
+file. See [`doc/internal-export.md`](doc/internal-export.md).
+
 ## Contributing
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md); AI agents read [`AGENTS.md`](AGENTS.md) first. A new plugin needs an

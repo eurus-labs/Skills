@@ -19,9 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         # This repository ships standard-library-only Python that runs on a
-        # stranger's machine with no install step. 3.13 is both the supported
-        # floor and the version tested; raise it here and in the docs together.
-        python-version: ["3.13"]
+        # stranger's machine with no install step. 3.12 is the supported floor and
+        # 3.13 the current release; both are tested. Move the floor here and in the
+        # docs together.
+        python-version: ["3.12", "3.13"]
 
     steps:
       - uses: actions/checkout@v4
@@ -120,6 +121,8 @@ jobs:
 
   # The one check the branch ruleset requires. Its name stays fixed when the matrix
   # above changes, so adding or dropping a Python version never strands the ruleset.
+  # `needs: validate` waits for every matrix leg, and its result is success only when
+  # every leg succeeded.
   # always(): without it a failed validate makes this job "skipped", and GitHub
   # counts a skipped required check as passing.
   verify:

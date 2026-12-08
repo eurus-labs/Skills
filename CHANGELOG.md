@@ -9,6 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Internal export** (`tools/export_internal.py`, `tools/configure.py`, `doc/internal-export.md`): writes an internal
+  version of this repository from `HEAD`, with no `.git` folder, no history and no outside organization, person or
+  host name. Each outside value becomes a working neutral default (`your-org-skills`, `your-org/skills`,
+  `https://git.example.internal/...`, `Your Name`) set by one config key; `tools/internal_export.json` lists every
+  replacement, removal and allowed outside host, and an entry that matches nothing stops the export. A scan of the
+  whole export for the forbidden terms and outside hosts deletes it on any hit. The export carries `configure.py`,
+  which applies `internal.config.json` only to the files its state file lists, refuses a hand-edited or ambiguous
+  value, rebuilds `catalog.json` and can be run again, and `INTERNAL.md`, the guideline for the people and agents who
+  keep the copy. The export is repeatable: the same commit gives the same bytes.
 - **`port-repository`** (`development` 0.6.0) brings code from an outside repository into an internal one so that it
   fits the internal system and nothing in it points back at the outside project except the notices its license
   requires. It reads the license first (MIT, BSD, ISC, Apache-2.0, Zlib, 0BSD, BSL-1.0, Unlicense and CC0-1.0 go
@@ -63,6 +72,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The supported Python floor is 3.12** (it was 3.13), because the internal version runs on 3.12. The `validate` CI
+  job runs on 3.12 and 3.13 and the required `verify` job waits for both; `pages.yml` builds on 3.12.
+  `AGENTS.md`, `CONTRIBUTING.md`, `scripts.instructions.md`, `doc/running-evals.md` and `presentation` 0.1.4 say
+  "Python 3.12+".
 - Skills, plugin READMEs and eval cases under `plugins/` are English only: the Vietnamese trigger phrases are gone
   from six skills and three READMEs, and six eval cases are translated (four renamed). Archived eval results and the
   Skill Manager's Vietnamese interface are unchanged. `planning` 0.1.1, `presentation` 0.1.3, `reasoning` 0.5.1.

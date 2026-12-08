@@ -43,7 +43,7 @@ Principles, in priority order:
 
 ## Requirements
 
-- **Required:** Python 3.13+ with `python-pptx`, `lxml` (installed with it) and `Pillow`. Check with
+- **Required:** Python 3.12+ with `python-pptx`, `lxml` (installed with it) and `Pillow`. Check with
   `python3 scripts/wfslides.py --check-deps`. If any is missing, stop and give the user the command
   `python3 -m pip install python-pptx Pillow`; **this skill never installs anything.**
 - **Optional:** LibreOffice (`soffice`) and Poppler (`pdftoppm`) to render the slide and look at it. Without
