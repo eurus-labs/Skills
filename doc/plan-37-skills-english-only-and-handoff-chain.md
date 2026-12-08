@@ -31,7 +31,7 @@ Two outcomes, both asked for by the user on 2026-12-08.
    | Plugin / skill | Old case | New case |
    | --- | --- | --- |
    | planning / analyze-requirements | `analyze-requirements-update-from-dou` | same name (only the prompt is Vietnamese) |
-   | planning / derive-software-requirements | `derive-software-requirements-suy-ra-swr` | `derive-software-requirements-from-final-analysis` |
+   | planning / derive-software-requirements | `derive-software-requirements-suy-ra-swr` | `derive-software-requirements-turn-analysis-into-swr` |
    | planning / group-epics | `group-epics-tach-epic` | `group-epics-split-into-epics` |
    | presentation / workflow-slides-blocks | `fires-vietnamese-template` | `fires-redraw-with-team-template` |
    | reasoning / coder-handoff | `coder-handoff-approved-giao-coder` | `coder-handoff-approved-hand-to-coder` |
@@ -40,6 +40,9 @@ Two outcomes, both asked for by the user on 2026-12-08.
    These six are every eval case with Vietnamese anywhere in it. The planner's review said seven; that was a
    miscount. Text such as "the request is in Vietnamese" in `expected.json` or grader descriptions is reworded.
    - Rejected: deleting them, because five planning and reasoning skills would lose their trigger checks.
+   - Changed by the user on 2026-12-08 after hand-off: the new name for the derive-software-requirements case was
+     `derive-software-requirements-from-final-analysis`, which an existing behavior case already uses. It is now
+     `derive-software-requirements-turn-analysis-into-swr`; the existing behavior case keeps its name.
 2. **Archived eval results stay as they are.** `plugins/*/evals/archive/` holds 64 files whose old prompts are
    in Vietnamese. They are records of past runs, and rewriting them would falsify those records.
    `tools/archive_eval_results.py --check` must still pass.
@@ -94,6 +97,11 @@ Two outcomes, both asked for by the user on 2026-12-08.
    are planning, presentation, reasoning and testing.
    - Generated files are rebuilt, never hand-edited: `catalog.json` and `extensions/vscode/media/catalog.json`
      with `tools/build_catalog.py`.
+10. **The eval checker refuses a repeated JSON key** (added by the user on 2026-12-08 after hand-off). A
+    repeated case key made `json.load` keep only the last case and drop the other without any error, which
+    `tools/check_eval_definitions.py` did not see. It now loads `cases.json`, `expected.json` and `graders.json`
+    with `object_pairs_hook` and refuses any JSON object that repeats a key, naming the file and the key, and
+    exits non-zero. `tests/test_check_eval_definitions.py` gets a test for the refusal in each of the three files.
 
 ## Scope
 
@@ -108,6 +116,7 @@ In:
   `plugins/reasoning/README.md`, including the presentation README's "one of them in Vietnamese".
 - **Eval files:** `cases.json`, `graders.json` and `expected.json` of the affected skills.
 - **Versions:** the files in Decision 9, the two generated catalogs, and the root `README.md` only if needed.
+- `tools/check_eval_definitions.py` and `tests/test_check_eval_definitions.py` (Decision 10, added after hand-off).
 - `CHANGELOG.md`.
 
 Out:
@@ -155,6 +164,9 @@ Default. Coders make no real model calls.
 - [ ] **Failure case: a renamed case left half done.** If one of its three files keeps the old name, or a grader
   points at a missing case, `tools/check_eval_definitions.py` must fail.
   - The coder shows this once, on a scratch copy, before fixing it.
+- [ ] **A repeated key is refused.** A repeated key in `cases.json`, `expected.json` or `graders.json` makes the
+  checker fail, naming the file and the key; the existing tests still pass.
+  - Checked by `python3 tests/test_check_eval_definitions.py` and `python3 tools/check_eval_definitions.py`.
 - [ ] **Real run (planner, during review).** The six translated trigger cases are run with Haiku on
   Claude Code, under a ceiling the user sets at approval (proposed: 0.50 USD). Each must fire its skill on the
   with arm.
