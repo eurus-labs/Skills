@@ -11,8 +11,9 @@ files, then rebuilds `catalog.json`. It can be run again any number of times.
 
 It refuses, and writes nothing, when
 - a value is invalid (kebab-case names, `owner/name`, `https://` URLs, no quotes, backslashes, angle brackets, `&`
-  or control characters in a value);
+  in a value, and no control character in any value, a URL included);
 - the config and the state file do not list the same keys, or two keys share a value;
+- the state file lists a path that is absolute, has a `..` part or a backslash, or resolves outside the repository;
 - a current value is missing from a file the state file lists for it (someone edited it by hand);
 - a new value already occurs in a file being rewritten (a file the state file lists for a key that changes), so the
   replacement could not tell it from the real thing. The same text in a file the state file does not list is
@@ -44,6 +45,7 @@ MAX_BYTES = 8 * 1024 * 1024
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 OWNER_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 # Values land in JSON strings, JavaScript string literals, HTML and Markdown, so these never go in one.
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 UNSAFE = re.compile(r"[\x00-\x1f\x7f\"'`\\<>&]")
 
 
@@ -59,6 +61,8 @@ def check_value(key, rule, value):
     """Return a problem with `value` for `key` under `rule`, or None."""
     if not isinstance(value, str) or not value.strip():
         return "%s must be a non-empty string" % key
+    if CONTROL.search(value):
+        return "%s must not contain control characters" % key
     if value != value.strip():
         return "%s must not start or end with a space" % key
     if rule != "https" and UNSAFE.search(value):
@@ -153,8 +157,26 @@ def tree_files(root):
             yield rel, text
 
 
+def safe_path(root, rel):
+    """The full path of a state-file entry, or ConfigureError when it could leave the root.
+
+    The entry is input: it must be a plain relative path with `/` separators, and what it resolves to (through any
+    symlink) must stay inside the root."""
+    plain = (isinstance(rel, str) and rel and not rel.startswith("/") and "\\" not in rel and "\0" not in rel
+             and not re.match(r"^[A-Za-z]:", rel) and all(part not in ("", ".", "..") for part in rel.split("/")))
+    full = os.path.join(root, *rel.split("/")) if plain else None
+    if full is not None:
+        real_root, real = os.path.realpath(root), os.path.realpath(full)
+        plain = os.path.commonpath([real_root, real]) == real_root
+    if not plain:
+        raise ConfigureError("refusing the path %r from %s: it is not a plain relative path that stays inside the "
+                             "repository (it is absolute, has an empty, `.` or `..` part or a backslash, or resolves "
+                             "outside)" % (rel, STATE))
+    return full
+
+
 def read_text(root, rel):
-    path = os.path.join(root, *rel.split("/"))
+    path = safe_path(root, rel)
     try:
         with open(path, "rb") as fh:
             return fh.read().decode("utf-8")
@@ -165,7 +187,7 @@ def read_text(root, rel):
 
 
 def write_text(root, rel, text):
-    path = os.path.join(root, *rel.split("/"))
+    path = safe_path(root, rel)
     tmp = path + ".configure-tmp"
     with open(tmp, "wb") as fh:
         fh.write(text.encode("utf-8"))

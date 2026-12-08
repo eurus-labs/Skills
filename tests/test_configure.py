@@ -214,6 +214,12 @@ class Refusals(Case):
             ("display_name", "Acme\nSkills", "control"),
             ("display_name", " Acme", "start or end"),
             ("owner", 7, "non-empty string"),
+            ("repository_url", "https://git.acme.dev/a\x00b", "control characters"),
+            ("repository_url", "https://git.acme.dev/a\x7fb", "control characters"),
+            ("repository_url", "https://git.acme.dev/a\x1fb", "control characters"),
+            ("marketplace", "acme\x7f", "control characters"),
+            ("repository", "acme/skills\x00", "control characters"),
+            ("display_name", "Acme\x7f", "control characters"),
         ]
         for key, value, words in bad:
             with self.subTest(key=key, value=value):
@@ -302,6 +308,58 @@ class UnrecordedFiles(Case):
         self.assertEqual(code, 0, err)
         self.assertEqual(read(self.root, ".gitignore"), "platform\nplatform-specific\n")
         self.assertIn('"name": "platform"', read(self.root, "manifest.json"))
+
+
+class Containment(Case):
+    """A path in the state file is input, so it must stay inside the root."""
+
+    def outside(self, content):
+        """A sibling of the root that a traversal would reach; returns its path and the folder to clean."""
+        path = os.path.join(os.path.dirname(self.root), "outside-" + os.path.basename(self.root) + ".txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def list_in_state(self, rel, key="marketplace"):
+        state = json.loads(read(self.root, configure.STATE))
+        state["keys"][key]["files"][rel] = 1
+        write(self.root, configure.STATE, json.dumps(state, indent=2, sort_keys=True) + "\n")
+
+    def test_a_dotdot_path_in_the_state_file_is_refused_and_the_sibling_is_untouched(self):
+        sibling = self.outside("sample-org-skills lives outside\n")
+        self.list_in_state("../" + os.path.basename(sibling))
+        set_config(self.root, marketplace="acme-skills")
+        self.refused(mention="outside")
+        with open(sibling, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "sample-org-skills lives outside\n")
+
+    def test_other_escaping_paths_are_refused(self):
+        for rel in ("/etc/hostname", "docs/../../x.txt", "docs\\guide.md", "./docs/guide.md", "docs//guide.md", "", "a\0b"):
+            with self.subTest(path=rel):
+                self.list_in_state(rel)
+                set_config(self.root, marketplace="acme-skills")
+                self.refused(mention="refusing")
+                self.assertEqual(run(self.root, "--check")[0], 1)
+                state = json.loads(read(self.root, configure.STATE))
+                del state["keys"]["marketplace"]["files"][rel]
+                write(self.root, configure.STATE, json.dumps(state, indent=2, sort_keys=True) + "\n")
+
+    def test_a_symlink_that_leaves_the_root_is_refused(self):
+        sibling = self.outside("sample-org-skills lives outside\n")
+        os.symlink(sibling, os.path.join(self.root, "link.txt"))
+        self.list_in_state("link.txt")
+        set_config(self.root, marketplace="acme-skills")
+        self.refused(mention="outside")
+        with open(sibling, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "sample-org-skills lives outside\n")
+
+    def test_a_symlink_that_stays_inside_the_root_is_allowed(self):
+        os.symlink(os.path.join(self.root, "docs", "guide.md"), os.path.join(self.root, "alias.md"))
+        self.list_in_state("alias.md")
+        set_config(self.root, marketplace="acme-skills")
+        code, _out, err = run(self.root)
+        self.assertEqual(code, 0, err)
 
 
 class Check(Case):
