@@ -128,6 +128,17 @@ internal copy configured. The export can be run again whenever this repository c
    it lets a team see which version it has.
 8. **The scripts use the standard library only, on Python 3.13+.** No network. They write only under `--out`, or, for
    `configure.py`, inside the repository it runs in.
+9. **The Python floor is 3.12 for the whole repository** (changed by the user on 2026-12-08 after hand-off). The
+   internal version runs on Python 3.12. This replaces the "3.13+" floor in Decision 8 and everywhere else.
+   - Every statement of the floor says "Python 3.12+": `AGENTS.md`, `CONTRIBUTING.md`,
+     `.github/instructions/domain/scripts.instructions.md`, and any README, skill or doc that states it. Only floor
+     statements change; history (`CHANGELOG.md` entries, other plans, recorded runs) is left as written.
+   - The CI `validate` job in `.github/workflows/validate.yml` runs on the matrix `["3.12", "3.13"]`. The required
+     `verify` job keeps its name and depends on every leg. `pages.yml` builds on 3.12.
+   - The exporter's self-check (Decision 5) runs the export's `tools/validate.py` and tests with the lowest supported
+     Python it can find. It prefers `python3.12` on `PATH`, prints which interpreter ran, and says so when 3.12 is
+     not found.
+   - A construct that exists only in Python 3.13 is replaced with a 3.12-compatible one.
 
 ## Scope
 
@@ -139,6 +150,9 @@ In:
 - New `tests/test_export_internal.py` and `tests/test_configure.py`.
 - `README.md`, a short "Internal version" note linking `doc/internal-export.md`, and an `AGENTS.md` line naming the
   tools. `CHANGELOG.md` gets an entry.
+- Decision 9: the floor statements in `AGENTS.md`, `CONTRIBUTING.md`, `.github/instructions/domain/scripts.instructions.md`,
+  `.github/workflows/validate.yml` and `pages.yml`, and any README, skill or doc that states the floor (found with
+  `git grep -n "3\.13"`).
 
 Out:
 
@@ -162,7 +176,7 @@ Out:
 
 ## Tech stack and constraints
 
-Default: stdlib-only Python 3.13+, no network, JSON config, writes only where Decision 8 says.
+Default: stdlib-only Python 3.12+ (Decision 9), no network, JSON config, writes only where Decision 8 says.
 
 ## Acceptance criteria
 
@@ -189,6 +203,12 @@ Default: stdlib-only Python 3.13+, no network, JSON config, writes only where De
   Checked by `tests/test_configure.py`.
 - [ ] **The guideline matches the mapping.** `INTERNAL.md` lists exactly the config keys in the mapping. Checked by a
   test.
+- [ ] **The floor is Python 3.12** (Decision 9, changed by the user on 2026-12-08 after hand-off).
+  - No floor statement says 3.13 (`git grep -n "3\.13"` shows only history and the CI matrix leg).
+  - `validate.yml` runs `validate` on `["3.12", "3.13"]`, and `verify` depends on `validate` and `site`, so on every leg.
+  - The exporter's self-check names the interpreter it used and prefers `python3.12`; a test covers the "3.12 not
+    found" message.
+  - Every required check below passes under `python3.12` and under `python3.13`.
 - [ ] **The repository's required checks pass.** Checked by:
   - `python3 tools/validate.py`
   - `python3 tools/materialize.py --check`
