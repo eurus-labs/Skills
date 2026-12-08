@@ -1,12 +1,12 @@
 'use strict';
 // What the public page shows, as plain data: routes, the plugin list, the stats, the skill and case rows and the
 // install commands. No DOM, so `node --test site/test/` loads it; app.js draws it. The rules (install commands,
-// score colors and text, search) come from the extension's own modules, which load here through `require` and in a
-// browser through the globals the three vendor/ scripts set, so the page and the extension cannot drift.
+// score colors and text, search) come from the page's own src/ modules, which load here through `require` and in a
+// browser through the globals the three vendor/ scripts set, so the page and its tests cannot drift.
 (function () {
-const theme = typeof require === 'function' ? require('../extensions/vscode/src/theme') : EurusTheme;
-const commands = typeof require === 'function' ? require('../extensions/vscode/src/commands') : EurusCommands;
-const catalogs = typeof require === 'function' ? require('../extensions/vscode/src/catalog') : EurusCatalog;
+const theme = typeof require === 'function' ? require('./src/theme') : EurusTheme;
+const commands = typeof require === 'function' ? require('./src/commands') : EurusCommands;
+const catalogs = typeof require === 'function' ? require('./src/catalog') : EurusCatalog;
 
 const ROUTE_PREFIX = '#/plugin/';
 

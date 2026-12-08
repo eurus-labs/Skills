@@ -1,7 +1,7 @@
 """A guard for the tests that start tools/run_eval.py, and a throwaway checkout for them to run in.
 
 `tools/run_eval.py` writes every run to `plugins/<plugin>/evals/results/<host>-<time>/` of the checkout it runs from,
-and that folder shows on the eval board, in the catalog built with `include_local` and in the VS Code extension as a
+and that folder shows on the eval board, in the catalog built with `include_local` as a
 developer's latest runs. A test must therefore never run it against the real checkout:
 
 - `temp_checkout(root)` builds a small checkout under `root`: a copy of `plugins/` without any `results/` folder, the

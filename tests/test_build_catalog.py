@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """catalog.json must be complete, reproducible, and score only what the eval board trusts.
 
-The extension and a later web page read catalog.json, so a stale file or a score that counts an unfinished run
+The public web page reads catalog.json, so a stale file or a score that counts an unfinished run
 would mislead every reader. The first classes build a small repository of known scores in a temporary folder;
 the last runs `--check` on this repository, so a forgotten rebuild fails here and in CI.
 
@@ -239,7 +239,6 @@ class Output(Fixture):
         self.assertEqual(code, 1)
         self.assertIn("python3 tools/build_catalog.py", out)
         self.assertFalse(os.path.exists(os.path.join(self.root, "catalog.json")))
-        self.assertFalse(os.path.exists(os.path.join(self.root, "extensions")))
 
     def test_check_fails_after_a_skill_description_changes_and_names_the_fix(self):
         self.run_main()
@@ -255,8 +254,8 @@ class Output(Fixture):
         self.assertEqual(self.run_main("--check")[0], 1)
 
 
-class Snapshot(Fixture):
-    """The extension carries the same bytes as catalog.json, so a packaged .vsix shows the catalog of its commit."""
+class RootFile(Fixture):
+    """catalog.json is the only file the build writes, and --check names it."""
 
     def run_main(self, *argv):
         out = io.StringIO()
@@ -271,43 +270,12 @@ class Snapshot(Fixture):
         with open(self.path(name), "rb") as fh:
             return fh.read()
 
-    def test_writing_makes_both_files_with_the_same_bytes(self):
-        self.assertEqual(self.run_main()[0], 0)
-        self.assertEqual(self.read("catalog.json"), self.read("extensions/vscode/media/catalog.json"))
-
-    def test_check_fails_naming_the_snapshot_when_it_differs_by_one_byte(self):
-        self.run_main()
-        snapshot = self.path("extensions/vscode/media/catalog.json")
-        data = self.read("extensions/vscode/media/catalog.json")
-        with open(snapshot, "wb") as fh:
-            fh.write(data[:-2] + b" \n")
-        code, out = self.run_main("--check")
-        self.assertEqual(code, 1)
-        self.assertIn("extensions/vscode/media/catalog.json is out of date", out)
-        self.assertEqual(self.run_main()[0], 0)
-        self.assertEqual(self.run_main("--check")[0], 0)
-
-    def test_check_fails_naming_the_snapshot_when_it_is_missing(self):
-        self.run_main()
-        os.remove(self.path("extensions/vscode/media/catalog.json"))
-        code, out = self.run_main("--check")
-        self.assertEqual(code, 1)
-        self.assertIn("extensions/vscode/media/catalog.json is missing", out)
-        self.assertIn("python3 tools/build_catalog.py", out)
-        self.assertFalse(os.path.exists(self.path("extensions/vscode/media/catalog.json")), "--check writes nothing")
-
     def test_check_names_the_root_file_when_only_it_is_stale(self):
         self.run_main()
         os.remove(self.path("catalog.json"))
         code, out = self.run_main("--check")
         self.assertEqual(code, 1)
         self.assertIn("catalog.json is missing", out)
-        self.assertNotIn("media/catalog.json is", out)
-
-    def test_this_repository_snapshot_is_the_root_catalog(self):
-        with open(os.path.join(bc.REPO, "catalog.json"), "rb") as root:
-            with open(os.path.join(bc.REPO, "extensions", "vscode", "media", "catalog.json"), "rb") as snap:
-                self.assertEqual(root.read(), snap.read())
 
 
 class Repository(unittest.TestCase):

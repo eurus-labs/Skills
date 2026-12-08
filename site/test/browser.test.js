@@ -10,7 +10,7 @@ const path = require('path');
 const vm = require('vm');
 
 const REPO = path.join(__dirname, '..', '..');
-const SRC = path.join(REPO, 'extensions', 'vscode', 'src');
+const SRC = path.join(REPO, 'site', 'src');
 const MODULES = [['theme.js', 'EurusTheme', path.join(SRC, 'theme')], ['commands.js', 'EurusCommands', path.join(SRC, 'commands')],
   ['catalog.js', 'EurusCatalog', path.join(SRC, 'catalog')], ['model.js', 'EurusSite', path.join(REPO, 'site', 'model')]];
 

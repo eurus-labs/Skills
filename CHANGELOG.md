@@ -93,6 +93,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- The VS Code extension (`extensions/vscode/`). It was never published to the VS Code Marketplace or attached to a
+  release. Install plugins with the Copilot CLI or Claude Code commands, or with the Skill Manager
+  (`python3 tools/skill_manager.py`), which stay as they are. The public catalog page `site/` stays; its `theme.js`,
+  `commands.js` and `catalog.js` moved to `site/src/`, and `build_catalog.py` no longer writes
+  `extensions/vscode/media/catalog.json`. The `extension` CI job is now the `site` job. A `.vsix` built earlier keeps
+  working but gets no updates.
 - `testing`'s native eval files: `evals/trigger/` and `evals/behavior/` (15 case folders with their `prompt.md`,
   `case.yaml`, `scaffold.sh` and `graders/*.md`). The JSON is the only source, and `tools/check_eval_definitions.py` now
   fails on a native case folder in a migrated plugin. Use `tools/run_eval.py` for `testing`; `claude plugin eval

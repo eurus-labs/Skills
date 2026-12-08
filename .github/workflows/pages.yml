@@ -13,18 +13,12 @@ on:
       - "site/**"
       - "catalog.json"
       - "tools/build_site.py"
-      - "extensions/vscode/src/theme.js"
-      - "extensions/vscode/src/commands.js"
-      - "extensions/vscode/src/catalog.js"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "site/**"
       - "catalog.json"
       - "tools/build_site.py"
-      - "extensions/vscode/src/theme.js"
-      - "extensions/vscode/src/commands.js"
-      - "extensions/vscode/src/catalog.js"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

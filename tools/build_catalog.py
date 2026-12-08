@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build catalog.json: every plugin, its skills, its eval cases and its archived eval scores, as one JSON file.
 
-The VS Code extension (extensions/vscode/) and the public web page (site/) read this file. It is built from the
+The public web page (site/) reads this file. It is built from the
 marketplace manifest, each plugin's manifest and eval cases, and the tracked `plugins/*/evals/archive/` runs, so
 a clean checkout gives the same bytes on every machine. It holds no generation time.
 
-    python3 tools/build_catalog.py           # write catalog.json and the extension's snapshot of it
-    python3 tools/build_catalog.py --check   # write nothing; exit 1 when either file is missing or out of date
+    python3 tools/build_catalog.py           # write catalog.json
+    python3 tools/build_catalog.py --check   # write nothing; exit 1 when the file is missing or out of date
 
 The scoring is the eval board's (`build_eval_board.catalog`, `load_results`, `trusted`), not a second copy:
 this file only reshapes what the board already knows. `tools/skill_manager.py` serves the same schema from
@@ -15,10 +15,7 @@ this file only reshapes what the board already knows. `tools/skill_manager.py` s
 `tools/featured.json` ({"plugin", "note", "text"}) names the plugin the store's featured card shows. A name that
 is not in the marketplace fails the build.
 
-The same bytes are also written to extensions/vscode/media/catalog.json, the snapshot the packaged extension shows
-when GitHub cannot be reached. Both are committed, so a `.vsix` carries the catalog of its commit.
-
-Standard library only. No network call. Writes only those two files.
+Standard library only. No network call. Writes only catalog.json.
 """
 
 import argparse
@@ -34,8 +31,6 @@ REPO = board.REPO
 SCHEMA_VERSION = 1
 SOURCE = "eurus-labs/Skills"
 OUTPUT = "catalog.json"
-SNAPSHOT = os.path.join("extensions", "vscode", "media", "catalog.json")
-OUTPUTS = (OUTPUT, SNAPSHOT)
 FEATURED = os.path.join("tools", "featured.json")
 MARKETPLACE_FILE = os.path.join(".github", "plugin", "marketplace.json")
 FEATURED_KEYS = ("plugin", "note", "text")
@@ -171,7 +166,7 @@ def main(argv=None, repo=REPO):
         return 1
     if args.check:
         stale = []
-        for name in OUTPUTS:
+        for name in (OUTPUT,):
             try:
                 with open(os.path.join(repo, name), encoding="utf-8", newline="") as fh:
                     current = fh.read()
@@ -180,17 +175,16 @@ def main(argv=None, repo=REPO):
             if current != text:
                 stale.append("%s is %s" % (name.replace(os.sep, "/"), "missing" if current is None else "out of date"))
         if not stale:
-            print("catalog.json and its extension snapshot are up to date")
+            print("catalog.json is up to date")
             return 0
         print("%s. Run: python3 tools/build_catalog.py" % "; ".join(stale))
         return 1
-    for name in OUTPUTS:
+    for name in (OUTPUT,):
         path = os.path.join(repo, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
-    print("wrote %s and %s: %d plugin(s), %d bytes" % (OUTPUT, SNAPSHOT.replace(os.sep, "/"), len(json.loads(text)["plugins"]),
-                                                      len(text.encode("utf-8"))))
+    print("wrote %s: %d plugin(s), %d bytes" % (OUTPUT, len(json.loads(text)["plugins"]), len(text.encode("utf-8"))))
     return 0
 
 

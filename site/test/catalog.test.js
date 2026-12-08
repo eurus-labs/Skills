@@ -21,7 +21,7 @@ function state(overrides) {
 // --- validation ---
 
 test('the committed catalog.json passes validation', () => {
-  const text = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'catalog.json'), 'utf8');
+  const text = fs.readFileSync(path.join(__dirname, '..', '..', 'catalog.json'), 'utf8');
   const result = cat.parseCatalog(text);
   assert.strictEqual(result.ok, true, result.error);
   assert.strictEqual(result.catalog.plugins.length, 9);

@@ -7,8 +7,8 @@ const fs = require('fs');
 const path = require('path');
 
 const site = require('../model');
-const catalogs = require('../../extensions/vscode/src/catalog');
-const { sample } = require('../../extensions/vscode/test/fixture');
+const catalogs = require('../src/catalog');
+const { sample } = require('./fixture');
 
 const catalog = catalogs.validateCatalog(sample()).catalog;
 
@@ -116,7 +116,7 @@ test('install commands: the marketplace add, then the plugin install, for each h
 });
 
 test('the install commands are the extension\'s commands, pinned by its commands.json', () => {
-  const pins = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'extensions', 'vscode', 'test', 'commands.json'), 'utf8'));
+  const pins = JSON.parse(fs.readFileSync(path.join(__dirname, 'commands.json'), 'utf8'));
   const steps = site.installSteps(catalog, { name: pins.plugin });
   for (const host of steps) {
     const pinned = pins.cases.find((c) => c.host === host.id && c.action === 'install');
