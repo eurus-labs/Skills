@@ -1,6 +1,6 @@
 # Plan 39 — Remove the VS Code extension
 
-Status: approved
+Status: implemented
 Date: 2026-12-08
 Branch: `chore/repo-remove-vscode-extension`
 Baseline: `main` at `57656c6`
