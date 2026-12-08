@@ -4,7 +4,8 @@
     python3 tools/export_internal.py --out <empty folder>
 
 The export holds the tracked files at `HEAD` (read from git, never from the working tree), no `.git` folder and
-no history. `tools/internal_export.json` says what changes:
+no history. `tools/internal_export.json`, read from the same HEAD snapshot unless `--mapping` names a file on disk,
+says what changes:
 
 - `remove`, `remove_text`: files and exact blocks of text that are logs of this repository's own work;
 - `rename`: a file whose name carries an outside term;
@@ -41,7 +42,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import configure  # noqa: E402
 
-MAPPING = os.path.join("tools", "internal_export.json")
+MAPPING_PATH = "tools/internal_export.json"
 MIN_PYTHON = (3, 12)
 CHECK_PYTHONS = ("python3.12", "python3.13", "python3.14")
 COMMAND_TIMEOUT = 900
@@ -113,12 +114,18 @@ def head_files(repo):
     return sha, files
 
 
-def load_mapping(path):
+def load_mapping(path, data=None):
+    """Read the mapping from `path`, or parse `data` (bytes from the HEAD snapshot) when it is given."""
     try:
-        with open(path, encoding="utf-8") as fh:
-            mapping = json.load(fh)
+        if data is None:
+            with open(path, encoding="utf-8") as fh:
+                mapping = json.load(fh)
+        else:
+            mapping = json.loads(data.decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise ExportError("the mapping %s is not readable JSON: %s" % (path, exc))
+    if not isinstance(mapping, dict):
+        raise ExportError("the mapping %s must hold a JSON object" % path)
     keys = mapping.get("keys")
     if not isinstance(keys, dict) or not keys:
         raise ExportError("the mapping has no `keys`")
@@ -216,11 +223,31 @@ def apply_mapping(files, mapping):
     return inserted
 
 
+def inside(root, full):
+    """True when `full` resolves, through symlinks, to `root` or something under it."""
+    root, full = os.path.realpath(root), os.path.realpath(full)
+    return os.path.commonpath([root, full]) == root
+
+
+def check_export_path(path):
+    """Refuse a path that is empty, absolute, has an empty, `.` or `..` part, or holds a backslash or NUL."""
+    parts = path.split("/")
+    if not path or "\\" in path or "\0" in path or any(p in ("", ".", "..") for p in parts):
+        raise ExportError("refusing to write the path %r: it is empty, absolute, or has an empty, `.` or `..` part, "
+                          "or a backslash" % path)
+
+
 def write_tree(root, files):
+    for path in files:
+        check_export_path(path)
     for path in sorted(files):
         mode, data = files[path]
         full = os.path.join(root, *path.split("/"))
+        if not inside(root, os.path.dirname(full)) or os.path.islink(full):
+            raise ExportError("refusing to write %r: it resolves outside the export folder" % path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
+        if not inside(root, os.path.dirname(full)):
+            raise ExportError("refusing to write %r: it resolves outside the export folder" % path)
         with open(full, "wb") as fh:
             fh.write(data)
         os.chmod(full, 0o755 if mode == "100755" else 0o644)
@@ -363,8 +390,15 @@ def build(repo, mapping_path, out, no_self_check, no_tests, keep, say):
         raise ExportError("--out lies inside the repository: %s" % out)
     if os.path.exists(out) and (not os.path.isdir(out) or os.listdir(out)):
         raise ExportError("--out exists and is not an empty folder: %s" % out)
-    mapping = load_mapping(mapping_path)
     sha, files = head_files(repo)
+    if mapping_path is None:
+        # The default mapping is part of the snapshot being exported, so an uncommitted edit cannot change the export
+        # or weaken the final scan. Only an explicit --mapping is read from disk.
+        if MAPPING_PATH not in files:
+            raise ExportError("HEAD does not hold %s; commit it or pass --mapping" % MAPPING_PATH)
+        mapping = load_mapping(MAPPING_PATH + " at HEAD", files[MAPPING_PATH][1])
+    else:
+        mapping = load_mapping(mapping_path)
     dirty = git(repo, "status", "--porcelain", "-uno").decode().strip()
     if dirty:
         say("warning: uncommitted changes are not exported; the export is HEAD (%s)" % sha[:12])
@@ -444,12 +478,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Write the internal version of this repository.")
     parser.add_argument("--out", required=True, help="an empty or missing folder outside the repository")
     parser.add_argument("--repo", default=ROOT, help="the git repository to export (default: this one)")
-    parser.add_argument("--mapping", help="the mapping file (default: tools/internal_export.json in --repo)")
+    parser.add_argument("--mapping", help="a mapping file read from disk (default: tools/internal_export.json as committed at HEAD)")
     parser.add_argument("--no-self-check", action="store_true", help="skip the checks run inside the export")
     parser.add_argument("--no-tests", action="store_true", help="in the self-check, skip tests/test_*.py")
     parser.add_argument("--keep-on-failure", action="store_true", help="keep the incomplete export for inspection")
     args = parser.parse_args(argv)
-    mapping_path = args.mapping or os.path.join(args.repo, MAPPING)
+    mapping_path = args.mapping
 
     def say(text):
         print(text, flush=True)

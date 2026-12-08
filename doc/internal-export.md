@@ -14,7 +14,11 @@ python3 tools/export_internal.py --out /path/to/new-empty-folder
 
 - `--out` must be missing or empty, and outside this repository. The exporter never writes anywhere else, and a failed
   run leaves nothing at `--out`.
-- It exports `HEAD`. Uncommitted changes are not in the export; it warns when there are some.
+- It exports `HEAD`, and reads `tools/internal_export.json` from the same snapshot, so an uncommitted edit to the
+  mapping changes nothing. Only an explicit `--mapping <file>` is read from disk. Uncommitted changes are not in the
+  export; it warns when there are some.
+- A path that is empty, absolute, has a `.` or `..` part or a backslash, or resolves outside the export folder is
+  refused, and nothing is left at `--out`.
 - The same commit and mapping give the same files. The source commit sha is recorded in
   `.internal-config.state.json` and nowhere else.
 - After the scan (below) it checks the export in a scratch copy with the lowest supported Python it finds, preferring

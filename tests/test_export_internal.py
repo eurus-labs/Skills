@@ -465,6 +465,109 @@ class Mini(unittest.TestCase):
         self.assertEqual(os.stat(os.path.join(out, "README.md")).st_mode & 0o777, 0o644)
 
 
+class DefaultMapping(unittest.TestCase):
+    """Without --mapping the mapping comes from the same HEAD snapshot as the files, never from the working tree."""
+
+    def repo_with_committed_mapping(self, mapping, extra_files=None):
+        files = dict(FILES, **{"tools/internal_export.json": json.dumps(mapping)})
+        files.update(extra_files or {})
+        repo, _unused, base = make_repo(files, mapping)
+        self.addCleanup(shutil.rmtree, base, True)
+        return repo, base
+
+    def edit_working_mapping(self, repo, mapping):
+        with open(os.path.join(repo, "tools", "internal_export.json"), "w", encoding="utf-8") as fh:
+            json.dump(mapping, fh)
+
+    def test_a_weakened_uncommitted_mapping_cannot_hide_a_forbidden_term(self):
+        committed = base_mapping(remove=[{"paths": ["notes/*.md", "tools/internal_export.json"]}])
+        repo, base = self.repo_with_committed_mapping(committed, {"src/code.txt": "Joe stays here\n"})
+        self.edit_working_mapping(repo, dict(committed, forbidden_terms=[]))
+        out = os.path.join(base, "out")
+        code, stdout, stderr = export(out, "--no-self-check", repo=repo)
+        self.assertEqual(code, 1, stdout)
+        self.assertIn("src/code.txt:1: forbidden term 'joe'", stderr)
+        self.assertFalse(os.path.exists(out))
+
+    def test_an_uncommitted_edit_to_the_default_mapping_does_not_change_the_export(self):
+        committed = base_mapping(remove=[{"paths": ["notes/*.md", "tools/internal_export.json"]}])
+        repo, base = self.repo_with_committed_mapping(committed)
+        clean = os.path.join(base, "clean")
+        self.assertEqual(export(clean, "--no-self-check", repo=repo)[0], 0)
+        edited = dict(committed, write={"CHANGELOG.md": "# Changed by an uncommitted edit\n"},
+                      replace=committed["replace"] + [{"paths": ["README.md"], "old": "Hello", "new": "Howdy"}])
+        self.edit_working_mapping(repo, edited)
+        dirty = os.path.join(base, "dirty")
+        code, stdout, stderr = export(dirty, "--no-self-check", repo=repo)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(tree_hashes(clean), tree_hashes(dirty))
+
+    def test_an_explicit_mapping_is_still_read_from_disk(self):
+        committed = base_mapping(remove=[{"paths": ["notes/*.md", "tools/internal_export.json"]}])
+        repo, base = self.repo_with_committed_mapping(committed)
+        other = os.path.join(base, "other.json")
+        with open(other, "w", encoding="utf-8") as fh:
+            json.dump(dict(committed, write={"CHANGELOG.md": "# From the explicit mapping\n"}), fh)
+        out = os.path.join(base, "out")
+        code, stdout, stderr = export(out, "--no-self-check", repo=repo, mapping=other)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(slurp(os.path.join(out, "CHANGELOG.md")), "# From the explicit mapping\n")
+
+    def test_a_head_without_the_default_mapping_is_an_error(self):
+        repo, _m, base = make_repo(FILES, base_mapping())
+        self.addCleanup(shutil.rmtree, base, True)
+        out = os.path.join(base, "out")
+        code, stdout, stderr = export(out, "--no-self-check", repo=repo)
+        self.assertEqual(code, 1)
+        self.assertIn("tools/internal_export.json", stderr)
+        self.assertFalse(os.path.exists(out))
+
+
+class WritePaths(unittest.TestCase):
+    """write_tree never writes outside the folder it is given."""
+
+    BAD = ["../x", "a/../../x", "..\\..\\x", "a\\b", "/abs/x", "a//b", "./x", "a/./b", "", "a/", "x\0y"]
+
+    def test_a_path_that_could_leave_the_folder_is_refused_and_nothing_is_written(self):
+        for bad in self.BAD:
+            with self.subTest(path=bad):
+                base = scratch()
+                self.addCleanup(shutil.rmtree, base, True)
+                root = os.path.join(base, "root")
+                os.makedirs(root)
+                with self.assertRaises(exporter.ExportError):
+                    exporter.write_tree(root, {"fine.txt": ("100644", b"ok"), bad: ("100644", b"owned")})
+                self.assertEqual(sorted(os.listdir(base)), ["root"], "nothing beside the root")
+                self.assertEqual(os.listdir(root), [], "and nothing before the bad path was reached")
+
+    def test_a_symlink_in_the_way_cannot_carry_a_write_out(self):
+        base = scratch()
+        self.addCleanup(shutil.rmtree, base, True)
+        root, outside = os.path.join(base, "root"), os.path.join(base, "outside")
+        os.makedirs(root)
+        os.makedirs(outside)
+        os.symlink(outside, os.path.join(root, "link"))
+        with self.assertRaises(exporter.ExportError):
+            exporter.write_tree(root, {"link/x.txt": ("100644", b"owned")})
+        self.assertEqual(os.listdir(outside), [])
+
+    def test_ordinary_nested_paths_are_written(self):
+        base = scratch()
+        self.addCleanup(shutil.rmtree, base, True)
+        exporter.write_tree(base, {"a/b/c.txt": ("100644", b"1"), ".hidden/x": ("100755", b"2"), "..dots/ok": ("100644", b"3")})
+        self.assertEqual(slurp(os.path.join(base, "a", "b", "c.txt")), "1")
+        self.assertEqual(os.stat(os.path.join(base, ".hidden", "x")).st_mode & 0o777, 0o755)
+
+    def test_a_rename_that_leaves_the_folder_fails_the_run_and_leaves_nothing(self):
+        repo, mapping_path, base = make_repo(FILES, base_mapping(rename=[{"from": "old-name.txt", "to": "a/../../escaped.txt"}]))
+        self.addCleanup(shutil.rmtree, base, True)
+        out = os.path.join(base, "out")
+        code, stdout, stderr = export(out, "--no-self-check", repo=repo, mapping=mapping_path)
+        self.assertEqual(code, 1)
+        self.assertIn("a/../../escaped.txt", stderr)
+        self.assertEqual(sorted(os.listdir(base)), ["mapping.json", "repo"])
+
+
 class SelfCheckInterpreter(unittest.TestCase):
     """Which Python the self-check runs with, found through fakes so every branch is reached."""
 
