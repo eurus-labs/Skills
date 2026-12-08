@@ -1,6 +1,6 @@
 # Plan 37 — English-only skills, and a connected hand-off chain
 
-Status: approved
+Status: implemented
 Date: 2026-12-08
 Branch: `docs/skills-english-only-and-handoff-chain`
 Baseline: `main` at `76286b7`
