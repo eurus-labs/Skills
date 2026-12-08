@@ -245,21 +245,63 @@ class Refusals(Case):
         set_config(self.root, **ACME)
         self.refused(mention="docs/guide.md")
 
-    def test_a_new_value_that_already_occurs_elsewhere_is_refused(self):
-        write(self.root, "unrelated.txt", "the word acme-skills is already here\n")
-        set_config(self.root, marketplace="acme-skills")
-        err = self.refused(mention="already occurs")
-        self.assertIn("unrelated.txt", err)
-
-    def test_a_new_value_that_occurs_inside_a_listed_file_is_refused(self):
+    def test_a_new_value_that_already_occurs_in_a_recorded_file_is_refused(self):
         write(self.root, "docs/guide.md", FILES["docs/guide.md"] + "acme-skills\n")
         set_config(self.root, marketplace="acme-skills")
-        self.refused(mention="already occurs")
+        err = self.refused(mention="already occurs")
+        self.assertIn("docs/guide.md", err)
+
+    def test_a_new_value_in_a_file_another_changing_key_rewrites_is_refused(self):
+        # README.md is recorded for marketplace, not owner; changing both rewrites it, so "acme" there would be mistaken.
+        write(self.root, "README.md", FILES["README.md"] + "The word acme is already here.\n")
+        set_config(self.root, owner="acme", marketplace="acme-skills")
+        err = self.refused(mention="already occurs")
+        self.assertIn("owner", err)
+        self.assertIn("README.md", err)
 
     def test_unconfigured_keys_are_left_alone_when_others_change(self):
         set_config(self.root, display_name="Acme Skills")
         self.assertEqual(run(self.root)[0], 0)
         self.assertIn("sample-org-skills", read(self.root, "manifest.json"))
+
+
+class UnrecordedFiles(Case):
+    """A file the state file does not list is never touched, so what it holds cannot block a value."""
+
+    def test_a_value_that_occurs_only_in_an_unrecorded_file_is_accepted_and_that_file_is_left_alone(self):
+        text = "acme-skills and acme/skills, Acme Skills of acme, see https://git.acme.dev/acme/skills\n"
+        write(self.root, "unrelated.txt", text)
+        write(self.root, "notes/platform.txt", "platform platform\n")
+        before = snapshot(self.root)
+        set_config(self.root, **ACME)
+        code, _out, err = run(self.root)
+        self.assertEqual(code, 0, err)
+        after = snapshot(self.root)
+        for rel in ("unrelated.txt", "notes/platform.txt"):
+            self.assertEqual(after[rel], before[rel], rel + " must be byte-identical")
+        self.assertIn("acme-skills", read(self.root, "manifest.json"))
+        state = json.loads(read(self.root, configure.STATE))
+        for key, info in state["keys"].items():
+            self.assertNotIn("unrelated.txt", info["files"], key)
+
+    def test_such_a_file_is_still_left_alone_by_a_second_config_and_check_passes(self):
+        write(self.root, "unrelated.txt", "acme-skills here, and beta-tools too\n")
+        set_config(self.root, **ACME)
+        self.assertEqual(run(self.root)[0], 0)
+        set_config(self.root, **OTHER)
+        code, _out, err = run(self.root)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(read(self.root, "unrelated.txt"), "acme-skills here, and beta-tools too\n")
+        self.assertNotIn("acme-skills", read(self.root, "manifest.json"))
+        self.assertEqual(run(self.root, "--check")[0], 0)
+
+    def test_a_common_word_as_the_owner_is_accepted_when_it_only_occurs_in_unrecorded_files(self):
+        write(self.root, ".gitignore", "platform\nplatform-specific\n")
+        set_config(self.root, owner="platform")
+        code, _out, err = run(self.root)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(read(self.root, ".gitignore"), "platform\nplatform-specific\n")
+        self.assertIn('"name": "platform"', read(self.root, "manifest.json"))
 
 
 class Check(Case):

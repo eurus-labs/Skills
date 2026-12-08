@@ -69,5 +69,7 @@ and `tools/configure.py` rules in the same change.
 ## `configure.py`
 
 `tools/configure.py` lives in this repository too, so it is tested here, and the export carries it. Its behavior is
-in its docstring and in `INTERNAL.md`. `python3 tests/test_configure.py` covers it on throwaway trees, and
+in its docstring and in `INTERNAL.md`. It replaces a key only in the files the state file lists for it, and refuses a
+new value only when that value already occurs in a file it is about to rewrite; the same text in an unlisted file is
+ignored, because that file is never touched. `python3 tests/test_configure.py` covers it on throwaway trees, and
 `python3 tests/test_export_internal.py` runs it on a real export.

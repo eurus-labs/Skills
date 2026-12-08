@@ -14,7 +14,9 @@ It refuses, and writes nothing, when
   or control characters in a value);
 - the config and the state file do not list the same keys, or two keys share a value;
 - a current value is missing from a file the state file lists for it (someone edited it by hand);
-- a new value already occurs somewhere else in the tree, so the replacement could not tell it from the real thing.
+- a new value already occurs in a file being rewritten (a file the state file lists for a key that changes), so the
+  replacement could not tell it from the real thing. The same text in a file the state file does not list is
+  harmless: that file is never touched, so it does not block a name such as `platform`.
 
 `--check` also fails while a default placeholder remains in a tree whose config sets a real value.
 
@@ -237,20 +239,24 @@ def plan(root, config, state):
         if replaced != text:
             new_text[rel] = replaced
 
-    # A new value that already occurs somewhere else could not be told from a real use of it later.
+    # A new value that already occurs in a file being rewritten could not be told from a real use of it later.
+    # Files the state file does not list for a changed key are never touched, so what they hold cannot matter.
     after = {k: config[k] if k in changed else cur[k] for k in keys}
     after_pattern = pattern_for(after.values())
     after_owners = {v: k for k, v in after.items()}
     extra = {}
-    for rel, text in tree_files(root):
-        text = new_text.get(rel, text)
+    for rel in files:
+        text = new_text.get(rel)
+        if text is None:
+            text = read_text(root, rel)
         for key, count in tokens(text, after_pattern, after_owners).items():
             if key in changed and count > put.get((key, rel), 0):
                 extra.setdefault(key, {})[rel] = count - put.get((key, rel), 0)
     problems = []
     for key in changed:
         if key in extra:
-            problems.append("%s: the new value %r already occurs %d time(s) outside the places being replaced (in %s)"
+            problems.append("%s: the new value %r already occurs %d time(s) in a file being rewritten, outside the "
+                            "places being replaced (in %s)"
                             % (key, config[key], sum(extra[key].values()), ", ".join(sorted(extra[key])[:3])))
     if problems:
         raise ConfigureError("\n".join(problems))
@@ -283,10 +289,13 @@ def apply(root):
     values = {k: config[k] if k in changed else cur[k] for k in state["keys"]}
     pattern = pattern_for(values.values())
     owners = {v: k for k, v in values.items()}
-    found = count_tree(root, pattern, owners)
+    # Recount only in the files already listed, so an unlisted file that happens to hold a value never joins a list.
+    counts = {rel: tokens(read_text(root, rel), pattern, owners)
+              for rel in {r for info in state["keys"].values() for r in info.get("files", {})}}
     for key, info in state["keys"].items():
+        listed = info.get("files", {})
         info["value"] = values[key]
-        info["files"] = dict(sorted(found.get(key, {}).items()))
+        info["files"] = {rel: counts[rel][key] for rel in sorted(listed) if counts[rel].get(key, 0)}
     with open(os.path.join(root, STATE), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(state, fh, indent=2, sort_keys=True)
         fh.write("\n")

@@ -21,7 +21,9 @@ The values that ship are working placeholders, so the copy passes its checks bef
 
 - a value is invalid;
 - a current value is missing from a file the state file lists for it, because someone edited it by hand;
-- a new value already occurs somewhere else in the tree, so it could not be told apart from a real use.
+- a new value already occurs in a file it is about to rewrite (a file the state file lists for a key that changes), so
+  it could not be told apart from a real use. The same text in any other file does not matter: `configure.py` never
+  touches a file the state file does not list for a key, so a common name such as `platform` is fine.
 
 ## The config keys
 

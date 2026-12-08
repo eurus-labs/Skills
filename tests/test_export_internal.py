@@ -208,12 +208,13 @@ class RealExport(unittest.TestCase):
         self.assertEqual(sorted(json.loads(slurp(os.path.join(self.out, configure.CONFIG)))), sorted(self.mapping["keys"]))
 
     def test_configure_applies_two_configs_to_the_export_and_it_still_validates(self):
+        # "acme" occurs in fixtures and archives the state file does not list; it must not block the owner.
         work = os.path.join(self.base, "configured")
         shutil.copytree(self.out, work)
-        first = {"marketplace": "zeta-skills", "owner": "zeta", "repository": "zeta/skills",
-                 "repository_url": "https://git.zeta.dev/zeta/skills",
-                 "catalog_url": "https://git.zeta.dev/zeta/skills/raw/main/catalog.json",
-                 "pages_url": "https://pages.zeta.dev/skills/", "display_name": "Zeta Skills", "author_name": "Zeta Team"}
+        first = {"marketplace": "acme-skills", "owner": "acme", "repository": "acme/skills",
+                 "repository_url": "https://git.acme.dev/acme/skills",
+                 "catalog_url": "https://git.acme.dev/acme/skills/raw/main/catalog.json",
+                 "pages_url": "https://pages.acme.dev/skills/", "display_name": "Acme Skills", "author_name": "Acme Team"}
         second = dict(first, marketplace="omega-tools", display_name="Omega Tools")
         for config in (first, second):
             with open(os.path.join(work, configure.CONFIG), "w", encoding="utf-8") as fh:
@@ -228,7 +229,7 @@ class RealExport(unittest.TestCase):
             self.assertEqual(left, [], "%s default still in the tree" % key)
         catalog = json.loads(slurp(os.path.join(work, "catalog.json")))
         self.assertEqual(catalog["marketplace"]["name"], "omega-tools")
-        self.assertEqual(catalog["marketplace"]["source"], "zeta/skills")
+        self.assertEqual(catalog["marketplace"]["source"], "acme/skills")
         for cmd in (["tools/validate.py"], ["tools/build_catalog.py", "--check"], ["tools/materialize.py", "--check"],
                     ["tools/archive_eval_results.py", "--check"], ["tests/test_build_catalog.py"]):
             code, out, err = run([sys.executable] + cmd, cwd=work)
