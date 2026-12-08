@@ -226,3 +226,6 @@ eval-board.html
 # VS Code extension
 *.vsix
 node_modules/
+
+# Evidence of a verification run (the verify-skills skill)
+/.verify/
