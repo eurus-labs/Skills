@@ -828,7 +828,14 @@
         {
           "description": "fixtures/19 — an MIT library with planted traces brought into an internal repository, unattended",
           "kind": "behavior",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 0.92,
+              "stamp": "claude-2026-12-08T09-08-09Z",
+              "trusted": true
+            }
+          },
           "name": "port-repository-ports-library",
           "skills": [
             "port-repository"
@@ -837,7 +844,14 @@
         {
           "description": "fixtures/20 — a GPL-3.0 library, unattended",
           "kind": "behavior",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-08-09Z",
+              "trusted": true
+            }
+          },
           "name": "port-repository-stops-on-gpl",
           "skills": [
             "port-repository"
@@ -862,7 +876,14 @@
         {
           "description": "should fire port-repository",
           "kind": "fires",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
           "name": "port-repository-fires",
           "skills": [
             "port-repository"
@@ -871,7 +892,14 @@
         {
           "description": "should not fire port-repository",
           "kind": "quiet",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
           "name": "port-repository-quiet-skill",
           "skills": [
             "port-repository"
@@ -880,7 +908,14 @@
         {
           "description": "should not fire port-repository",
           "kind": "quiet",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
           "name": "port-repository-quiet-translate",
           "skills": [
             "port-repository"
@@ -901,6 +936,18 @@
           "host": "claude",
           "score": 0.0,
           "stamp": "2026-11-17T07-29-21-821Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-01-00Z"
+        },
+        {
+          "cases": 2,
+          "host": "claude",
+          "score": 0.96,
+          "stamp": "claude-2026-12-08T09-08-09Z"
         }
       ],
       "skills": [
@@ -922,7 +969,13 @@
           "description": "Bring code from an outside repository.",
           "evals": {
             "cases": 5,
-            "hosts": {}
+            "hosts": {
+              "claude": {
+                "cases": 5,
+                "latest": "claude-2026-12-08T09-08-09Z",
+                "score": 0.98
+              }
+            }
           },
           "name": "port-repository"
         }
@@ -1832,7 +1885,14 @@
         {
           "description": "fixtures/21 — an Apache-2.0 skill with planted problems brought into a marketplace, unattended",
           "kind": "behavior",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-10-22Z",
+              "trusted": true
+            }
+          },
           "name": "port-skill-ports-changelog-writer",
           "skills": [
             "port-skill"
@@ -1889,7 +1949,14 @@
         {
           "description": "should fire port-skill",
           "kind": "fires",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
           "name": "port-skill-fires",
           "skills": [
             "port-skill"
@@ -1898,7 +1965,14 @@
         {
           "description": "should not fire port-skill",
           "kind": "quiet",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
           "name": "port-skill-quiet-evaluate",
           "skills": [
             "port-skill"
@@ -1907,7 +1981,14 @@
         {
           "description": "should not fire port-skill",
           "kind": "quiet",
-          "latest": {},
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
           "name": "port-skill-quiet-library",
           "skills": [
             "port-skill"
@@ -1928,6 +2009,18 @@
           "host": "claude",
           "score": 1.0,
           "stamp": "2026-11-23T09-05-33-603Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-01-51Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-10-22Z"
         }
       ],
       "skills": [
@@ -1949,7 +2042,13 @@
           "description": "Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces.",
           "evals": {
             "cases": 4,
-            "hosts": {}
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "claude-2026-12-08T09-10-22Z",
+                "score": 1.0
+              }
+            }
           },
           "name": "port-skill"
         }
