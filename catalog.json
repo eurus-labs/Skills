@@ -832,7 +832,7 @@
             "claude": {
               "runs": 1,
               "score": 0.92,
-              "stamp": "claude-2026-12-08T09-08-09Z",
+              "stamp": "claude-2026-12-08T15-32-21Z",
               "trusted": true
             }
           },
@@ -948,6 +948,12 @@
           "host": "claude",
           "score": 0.96,
           "stamp": "claude-2026-12-08T09-08-09Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.92,
+          "stamp": "claude-2026-12-08T15-32-21Z"
         }
       ],
       "skills": [
@@ -972,7 +978,7 @@
             "hosts": {
               "claude": {
                 "cases": 5,
-                "latest": "claude-2026-12-08T09-08-09Z",
+                "latest": "claude-2026-12-08T15-32-21Z",
                 "score": 0.98
               }
             }
