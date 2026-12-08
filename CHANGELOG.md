@@ -43,6 +43,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `tools/run_eval.py` now confines the agent: the file tools reach only the run's workspace and, on the with arm only, a
+  throwaway copy of the plugin (without its `evals/`; the without arm gets none, so the baseline cannot read the skill),
+  and a case that allows Bash runs in the host's OS sandbox with no network. The sandbox cannot read the home folder,
+  the system temp folder or the mounted drives (`/mnt`, `/media`, `/Volumes`); each run gets its own temp folder. A
+  Copilot case without Bash gets `--deny-tool shell`. A Bash case is refused where the sandbox cannot start, unless
+  `--no-sandbox` is given; each run records `sandbox` as `on`, `off` or `not_needed`. A plugin with a symlink that
+  leaves its folder is refused before any call, because the copy would carry the file it points to. On Claude the
+  sandboxed Bash cannot write to the plugin copy (`denyWrite`). For Copilot the run's own temp folder is allowed
+  (`--add-dir`), and a sandboxed run writes `.github/copilot/settings.json` in its workspace to turn the sandbox's
+  network off (unverified: whether Copilot honours it). No plugin version changes.
 - Every Python test program moved from `tools/` to `tests/` (`tests/test_*.py`, with the helpers `component_scripts.py`
   and `scope_fixture.py`); CI runs that folder, and `tools/validate.py` fails when a `tools/test_*.py` appears.
 - Every shared file a skill bundles is now listed in one map, `shared/materialization.json`, replacing the four

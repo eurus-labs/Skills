@@ -129,6 +129,7 @@ python3 tools/run_eval.py plugins/verification --host copilot --case 'verify-cha
 | `--judge-model` | the LLM judge, default `haiku` |
 | `--max-cost-usd` | one ceiling for the whole run, default 2, at most 50 |
 | `--keep` | keep the scratch workspaces |
+| `--no-sandbox` | run cases that allow Bash without the OS sandbox, as you; see [What the agent can reach](#what-the-agent-can-reach) |
 
 It refuses a plugin with no eval JSON ("no eval cases"), and it runs `check_eval_definitions` on the plugin first and
 refuses to start on any error. It asks nothing while it runs: every question goes to the Review screen afterwards.
@@ -139,15 +140,17 @@ files minus `exclude` for `fixture`; for `git`, the `base` committed on `main`, 
 committed on `branch` (or on `main` when `branch` is null), as the fixture identity with signing off. It needs no bash.
 `file_exists` counts only files created during the run.
 
-**Starting the host.** Both arms get the same flags, except `--plugin-dir`.
+**Starting the host.** Both arms get the same flags, except `--plugin-dir` and the plugin copy, which only the with arm has.
 
 - Claude Code: `claude -p <prompt> --output-format stream-json --verbose --no-session-persistence --setting-sources
-  project,local --strict-mcp-config --tools <allowed_tools> --allowed-tools <allowed_tools> --permission-mode dontAsk`,
-  plus `--max-turns <max_turns>`, `--plugin-dir` for the with arm, `--model`, and `--max-budget-usd` set to what is left
-  of the ceiling.
+  project,local --strict-mcp-config --settings <confinement json> --tools <allowed_tools> --allowed-tools <allowed_tools> --permission-mode dontAsk`,
+  plus `--max-turns <max_turns>`, `--plugin-dir <plugin copy>` for the with arm, `--model`, and `--max-budget-usd` set to what is left
+  of the ceiling. The agent process gets its own temp folder (`TMPDIR`, `TMP`, `TEMP` and `CLAUDE_CODE_TMPDIR`).
   `--setting-sources project,local` leaves out user settings, which is where installed plugins are enabled.
 - Copilot CLI: `copilot -p <prompt> -C <workspace> --allow-all-tools --no-ask-user --output-format json --share <file>`
-  with `COPILOT_PLUGIN_DIR_ONLY=true`, `--plugin-dir` for the with arm and the pinned model flags, after a one-prompt
+  with `COPILOT_PLUGIN_DIR_ONLY=true` and its own temp folder (`TMPDIR`, `TMP`, `TEMP`), `--disallow-temp-dir`, `--add-dir <run temp folder>`, `--sandbox`
+  (a case that allows Bash) or `--deny-tool shell` (a case that does not), `--plugin-dir <plugin
+  copy>` and `--add-dir <plugin copy>` for the with arm, and the pinned model flags, after a one-prompt
   check with the same flags, so a model your plan does not offer, a reasoning effort the model lacks, or a missing
   sign-in fails once, with Copilot's own message, and not once per case.
 
@@ -219,6 +222,79 @@ remembers the name), and save. The server stores the verdict in the run, recompu
 a grader can be answered once, and two Skill Manager processes cannot lose each other's verdict (a lock file in the
 results folder, waited for about 5 seconds, taken over after 60). Grade before you open `fixtures/EXPECTED.md`: the screen never shows it. A rubric in the old `correct` and
 `incorrect` shape, in a result file from before this change, still shows as two texts.
+
+### What the agent can reach
+
+Every run is confined to its scratch workspace, on both hosts, because the agent runs on
+your own machine and what it reads lands in the saved transcript.
+
+- **The plugin is a throwaway copy, on the with arm only.** Before each with-arm run the runner copies
+  `plugins/<plugin>/` beside the workspace, without its `evals/` folder, and `--plugin-dir` names the copy. Whatever the
+  agent does to plugin files touches the copy, and the answer keys and earlier results stay out of reach. **The without
+  arm gets no copy at all**: no folder is made, and its settings and flags name none, so the baseline cannot find or read
+  the skill.
+- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace and, on the with arm, that copy.
+  - Claude Code: `--settings` carries `permissions.blockReadsOutsideWorkingDirectories: true` and, on the with arm, the
+    copy as an additional directory (read only). Edit and Write outside the workspace are refused by
+    `--permission-mode dontAsk`.
+  - Copilot CLI: `--disallow-temp-dir` drops the system temp folder, `--add-dir <run temp folder>` gives the agent its
+    own temp folder back (both arms), `--add-dir <copy>` adds the copy (with arm), and `--allow-all-paths` is never
+    passed.
+- **Bash runs in the operating system's sandbox** (a case whose `allowed_tools` include `Bash`). It reads only the
+  workspace, the copy (with arm), the run's own temp folder, system locations and your Python user site-packages
+  (`site.getusersitepackages()`, when it exists, because skills such as `workflow-slides-blocks` import `python-pptx`
+  from there). It cannot read the rest of your home folder, the system temp folder (where other runs' workspaces and
+  other apps' files live), or the drives mounted under `/mnt` and `/media` (Linux, where WSL mounts the Windows drives)
+  or `/Volumes` (macOS). It writes only to the workspace and its temp folder, and has no network. For Claude Code the
+  `sandbox` block of `--settings` sets `enabled`, `failIfUnavailable`, `allowUnsandboxedCommands: false`,
+  `filesystem.denyRead` (`~/`, the real path of `tempfile.gettempdir()`, and the mount folders above that exist on this
+  machine; a missing path is left out because it is not known whether the sandbox tolerates one) with an `allowRead`
+  list (workspace, copy on the with arm, the run's temp folder, user site-packages), and `network.allowedDomains: []`.
+  Each run gets its own temp folder, `<scratch>/<run>-tmp` beside the workspace, and the agent's `TMPDIR`, `TMP`,
+  `TEMP` and (Claude Code) `CLAUDE_CODE_TMPDIR` name it, so the sandbox's own temp files and the agent's scratch work
+  land in a place that is re-opened. `CLAUDE_CODE_TMPDIR` is not listed in `claude --help`; it is unverified here that
+  Claude honors it, and that the sandbox starts with the system temp folder denied. For Copilot the flag is `--sandbox`,
+  and what Copilot's sandbox can read outside the workspace is unverified: it has no settings object, and the runner
+  invents no flag for it.
+- **The plugin copy is read-only for Bash on Claude.** The copy is an additional directory, which Claude's sandbox
+  also counts as writable, so the with arm's `sandbox.filesystem` carries `denyWrite: [<copy>]`. The without arm has
+  no copy and no entry.
+- **A plugin with a symlink that leaves its folder is refused before any call.** The copy follows links, so a link to
+  `~/.ssh/id_rsa` would put that file into the agent-readable copy. The runner resolves every link under the plugin
+  (except `evals/`, which is never copied) and refuses the run, naming each link, when its real target is missing,
+  outside the plugin folder or inside its `evals/`. Links that stay inside the plugin are fine. Plugins install
+  standalone, so such a link is also a packaging bug.
+- **Network is off by default on both hosts.** Claude: `network.allowedDomains: []`. Copilot has no flag for it, so
+  for every Copilot run with `--sandbox` the runner writes `<workspace>/.github/copilot/settings.json`
+  (`{"sandbox": {"enabled": true, "userPolicy": {"network": {"allowOutbound": false, "allowLocalNetwork": false}}}}`)
+  before the workspace snapshot, so the grading diff never counts it, and adds `.github/copilot/` to
+  `.git/info/exclude` in a git workspace. A fixture that already has that file is refused, never overwritten. Nothing
+  is written for Claude, for `--no-sandbox` or for a case without Bash. **Unverified:** that Copilot honours repository
+  settings for the sandbox policy. If it ignores the file on a host with `slirp4netns`, sandboxed commands would have
+  network; on a host without it they fail closed. Check it on a real Copilot run before relying on it.
+- **No `slirp4netns` check.** `copilot help sandbox` says `slirp4netns` is needed only when the sandbox policy allows
+  network, and the runner's policy denies it, so a Linux host with `bwrap` but without `slirp4netns` is not refused.
+- **A Copilot case without Bash runs with `--deny-tool shell`.** Under `--allow-all-tools` it could otherwise still run
+  shell commands, unsandboxed. The form comes from `copilot --help` (`--deny-tool [<tools>...]`, "Deny rules win over
+  every allow") and is checked against `--help` only, not a real run.
+- **Platform requirements.** Claude Code's sandbox needs macOS, Linux with `bwrap` and `socat` on `PATH`, or WSL2; native
+  Windows has none. Copilot's needs `bwrap` on Linux; on macOS and Windows the runner leaves the check to Copilot.
+  Where the sandbox cannot start, the runner refuses the whole invocation before any call, naming each selected case
+  that allows Bash. A case without Bash needs no OS sandbox and runs on every host.
+- **`--no-sandbox`** runs the Bash cases anyway, unsandboxed, as you: the agent can read your whole home folder
+  (`~/.ssh`, cloud credentials, other projects), and what it reads is saved in the transcript. The file-tool
+  confinement stays. Use it only on a machine and a case you trust. The Skill Manager and the VS Code extension never
+  pass it. A refused run there shows the runner's message.
+- **Each run records `sandbox`** in `aggregate-result.json` and its evidence file: `on` (Bash allowed, sandbox
+  requested), `off` (Bash allowed, `--no-sandbox`) or `not_needed` (no Bash). An `off` run is still scored and trusted.
+  If Claude exits because it could not start the sandbox (`failIfUnavailable`), the run is an error, never a pass.
+- **A case that needs the network or a path outside its workspace fails under the sandbox.** Redesign the case; do not
+  open the sandbox up.
+- **The judge is not changed.** It runs with `--safe-mode --tools ""` in an empty folder.
+
+The Claude settings and the Copilot flags are documented for those tools but have not been run end to end here: the
+Copilot flags (`--deny-tool shell` included) are checked against `copilot --help` of version 1.0.121 only, and no real
+Copilot run has verified them.
 
 ### Not yet verified
 

@@ -399,6 +399,13 @@ an author from a subject, so any rule placed there contaminates the measurement 
   Review tab of Skill Manager. Grade before you open `fixtures/EXPECTED.md`. Results are marked with their host, and the
   eval board shows each host's score apart. Results that `claude plugin eval` or the removed Copilot script wrote
   earlier still show.
+- **The runner confines the agent** to its workspace and, on the with arm, a throwaway copy of the plugin (the without
+  arm gets none), and runs Bash in the host's OS sandbox with no network, with the home folder and the shared temp
+  and mount folders unreadable (see [What the agent can reach](doc/running-evals.md#what-the-agent-can-reach)). A case that
+  needs the network or a path outside its workspace fails under it: redesign the case, do not open the sandbox up.
+  A plugin must not contain a symlink that leaves its folder (or dangles, or points into its `evals/`): the runner
+  copies the plugin for the agent, follows links, and refuses such a plugin before any call. Plugins install
+  standalone, so the link is also a packaging bug.
 - **Step by step, with troubleshooting:** [`doc/running-evals.md`](doc/running-evals.md) covers the runner, how a run is
   graded, and what each error means.
 - `fixtures/04-security/app.py` is genuinely exploitable. Never copy from it, never run it against real data,
