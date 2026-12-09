@@ -10,6 +10,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - check: runs the rows of the checks table and prints one line per row with required, result and detail.
 - capture-report: saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`; `report` lists the captures; `--screenshot` uses Playwright where it is present, else a Chrome or Chromium binary on `PATH`, else is `not run`.
 - clean: lists old runs and deletes them only with `--yes`; an `explore-<seed>` folder is always listed and never counts toward `--keep`.
+- tlc: the `tlc` row of the checks table model-checks `specs/HandoffProtocol.tla`, a TLA+ model of the plan hand-off protocol, with a `tla2tools.jar` the user already has; its mutant config must violate `PullRequestOnlyAfterReviewPassed`.
 - explore: a seeded random walk over an area's `## States`: `Setup:`, then a `Drive` and a `Check` per step through `capture`, always `Teardown:`; it stops at the first failed `Check` and prints the seed, the steps taken and the command that replays the walk.
 
 ## How to get to it (user POV)
@@ -43,6 +44,9 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - `explore` writes only `.verify/explore-<seed>/`: the current-run pointer, the other runs, the checkout and its worktree list are unchanged afterwards. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_the_current_run_and_the_checkout_are_unchanged]
 - The real `verification-kit` lifecycle walks to the end in a temporary worktree and leaves no worktree behind. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_the_kits_own_lifecycle_walks_in_a_temporary_worktree]
 - Every `[confirmed: test ...]` in a `## States` table names a test that exists. [confirmed: test tests/test_verification_kit.py::FeatureMapTests.test_every_confirmed_state_transition_cites_a_test_that_exists]
+- The `tlc` row is `not run`, with the reason, without `java` or without `TLA2TOOLS_JAR` naming a file with the pinned SHA-256 of tla2tools.jar v1.7.4; the CLI never downloads. [confirmed: test tests/test_handoff_spec.py::PinnedJarTests.test_a_file_with_another_hash_is_not_accepted]
+- The `Status` values in the TLA+ model equal those in `coder-handoff`, the plan template and `AGENTS.md`, and every invariant has a row in `specs/README.md`. [confirmed: test tests/test_handoff_spec.py::StatusTests.test_the_spec_and_the_hand_off_text_use_the_same_status_values]
+- The CI job `handoff_spec` runs the commands of the `tlc` row with the pinned jar, and the `verify` job needs it. [confirmed: test tests/test_handoff_spec.py::CiJobTests.test_the_ci_job_downloads_the_pinned_jar_and_runs_the_commands_of_the_tlc_row]
 - A package CI installs needs a presence row that checks it, and a presence row for a package CI no longer installs fails the mirror; the `sphinx` row checks Sphinx, MyST and the PlantUML extension. [confirmed: test tests/test_verification_kit.py::RealMirrorTests.test_the_sphinx_row_checks_all_three_packages_ci_installs]
 - `clean` deletes nothing without `--yes`, and refuses while a run it would delete has a recorded live process. [confirmed: test tests/test_verification_kit.py::CleanAndStopTests.test_clean_refuses_while_a_run_it_would_delete_has_a_live_process]
 - `stop` ends only a process whose command line is the recorded one. [confirmed: test tests/test_verification_kit.py::CleanAndStopTests.test_a_pid_that_is_not_the_recorded_process_is_neither_live_nor_killed]
@@ -83,6 +87,7 @@ Teardown: `cd "$EXPLORE_DIR/wt" && $V stop; git worktree remove --force "$EXPLOR
 - `$V check` takes about 8 minutes on the machine of the first trial run because both `tests-*` rows run every test file (3.7 minutes each). Is a faster default wanted, for example `--affected` skipping tests whose area was not touched? CI does not do that, so the table does not.
 
 ## Gotchas
+- `check tlc` and `tests/test_handoff_spec.py`'s TLC tests need `java` and `TLA2TOOLS_JAR=/path/to/tla2tools.jar` (v1.7.4); without them the row is `not run`, which a required row turns into a non-zero `check` exit, as for `sphinx` and `ssh-keygen`.
 - `explore` drives the `HEAD` copy of the CLI in its worktree, so commit a change to the CLI before exploring it. In `Setup:`, `Drive`, `Check` and `Teardown:`, `$V` is this script's path from the repository root and `$EXPLORE_DIR` is `.verify/explore-<seed>/`.
 - Always run `$V` from the repository root of the checkout under test; it acts on the git repository of the current directory, and reads this skill's table and map from the copy next to the script it runs.
 - `{url:site}` in a capture command is filled in by the CLI at run time. The saved command keeps the placeholder.

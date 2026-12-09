@@ -9,7 +9,10 @@ This kit holds the repository's checks, feature map and CLI. It gives no verdict
 checks, fixes the criteria, compares with the base and gives the verdict.
 
 What the CLI does, so nothing here surprises you: it runs the commands of the checks table, `git`, for `start`
-`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It writes only
+`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for `explore` a temporary
+`git worktree` of `HEAD` under `.verify/explore-<seed>/` and the commands of the area's `## States`, for the `tlc` row `java`
+with a `tla2tools.jar` you name in `TLA2TOOLS_JAR`, and for `capture --screenshot` Playwright or a Chrome or Chromium binary
+already on `PATH`. It writes only
 `.verify/<run-id>/` at the repository root (git-ignored) and the build output of the commands it runs. It starts
 servers bound to 127.0.0.1 on a free port. It reaches no network and installs nothing. It never runs an eval and
 never calls a Skill Manager POST endpoint. The Skill Manager's token is held in the CLI's memory only: it is never
@@ -45,7 +48,9 @@ A row is read as follows. The `Required` cell cites its source: `CI <job>: <step
 A missing tool (a Python version, Node, PlantUML, Sphinx, `ssh-keygen`, a browser) makes a row `not run`, never
 `passed`. A row whose command calls `python3.12` is `not run` where that interpreter is missing; a row named `...-node18`
 needs Node 18. A `presence` row checks that a tool CI installs is there, and is `not run` without it, so a machine
-without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folder.
+without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folder. The `tlc` row model-checks `specs/HandoffProtocol.tla` with a
+`tla2tools.jar` you already have: set `TLA2TOOLS_JAR` to it. The CLI never downloads it, and the row is `not run`
+without `java` or with a jar whose SHA-256 is not the pinned one (the one CI checks).
 
 | Check | Kind | Command | Applies when | Required | Passes when |
 | ----- | ---- | ------- | ------------ | -------- | ----------- |
@@ -69,6 +74,7 @@ without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folde
 | site-tests-node18 | tests | `node --test site/test/` | always | yes (CI site: Site tests) | exit 0, at least one test ran |
 | site-tests-node22 | tests | `node --test site/test/` | always | yes (CI site: Site tests) | exit 0, at least one test ran |
 | pages-site | build | `python3.12 tools/build_site.py --out "$VERIFY_RUN/pages-site-$$"` | `site/**`, `catalog.json`, `tools/build_site.py`, `.github/workflows/pages.yml` | no (CI build: Assemble the site) | exit 0; a separate workflow, not part of the `verify` gate |
+| tlc | static analysis | `cd .github/skills/skills-verification-kit/specs && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocol.cfg HandoffProtocol && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 \| grep "Invariant PullRequestOnlyAfterReviewPassed is violated"` | `.github/skills/skills-verification-kit/specs/**`, `plugins/reasoning/skills/coder-handoff/SKILL.md` | yes (CI handoff_spec: Model check the hand-off protocol) | exit 0: the model has no error and its mutant violates `PullRequestOnlyAfterReviewPassed`; `not run` without `java` or without `TLA2TOOLS_JAR` naming tla2tools.jar v1.7.4 (SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`) |
 | catalog-fresh | static analysis | `python3 tools/build_catalog.py --check` | always | yes (rule CONTRIBUTING.md: the catalog and the public page) | exit 0; `catalog.json` is up to date |
 | archive-check | static analysis | `python3 tools/archive_eval_results.py --check` | always | yes (rule CONTRIBUTING.md: keep a run in the repository) | exit 0 |
 
@@ -115,6 +121,7 @@ command acts on the git repository of the current directory, so the same CLI run
 | `$V start site`, `$V url site`, `$V stop` | Builds and serves the public page on a free port, prints its URL, ends only what this run started. |
 | `$V probe manager` | Starts the Skill Manager, makes the read-only requests, saves them without the token and stops it. |
 | `$V capture <label> -- <command>` | Saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`. |
+| `$V explore <area> [--steps N] [--seed S] [--include-observed]` | Walks the area's `## States` at random in a temporary worktree of `HEAD`: `Setup:`, then `Drive` and `Check` per step, always `Teardown:`. Stops at the first failed `Check`; prints the seed, the steps taken and the command that replays the walk. Exits non-zero when a `[confirmed: ...]` transition fails. Writes only `.verify/explore-<seed>/`. |
 | `$V report` | Prints the current run's captures. |
 | `$V clean [--keep <n>] [--yes]` | Lists old runs; deletes them only with `--yes`, after the user agrees to the list. |
 

@@ -119,6 +119,39 @@ jobs:
       - name: Site tests
         run: node --test site/test/
 
+  # The plan hand-off protocol is modelled in TLA+ and model-checked here (specs/README.md in the
+  # verification kit). Java and tla2tools.jar are installed in CI only; the jar is pinned by version
+  # and SHA-256, so a changed download fails the job instead of running unchecked code. The mutant
+  # config must fail with the named invariant, or the invariant would check nothing.
+  handoff_spec:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download tla2tools.jar, pinned by its SHA-256
+        env:
+          TLA2TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          TLA2TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tla2tools.jar" "$TLA2TOOLS_URL"
+          echo "$TLA2TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+          echo "TLA2TOOLS_JAR=$RUNNER_TEMP/tla2tools.jar" >> "$GITHUB_ENV"
+
+      - name: Model check the hand-off protocol
+        env:
+          VERIFY_RUN: ${{ runner.temp }}
+        run: |
+          cd .github/skills/skills-verification-kit/specs
+          java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocol.cfg HandoffProtocol
+          java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 | grep "Invariant PullRequestOnlyAfterReviewPassed is violated"
+
   # The one check the branch ruleset requires. Its name stays fixed when the matrix
   # above changes, so adding or dropping a Python version never strands the ruleset.
   # `needs: validate` waits for every matrix leg, and its result is success only when
@@ -127,15 +160,18 @@ jobs:
   # counts a skipped required check as passing.
   verify:
     if: always()
-    needs: [validate, site]
+    needs: [validate, site, handoff_spec]
     runs-on: ubuntu-latest
     steps:
-      - name: Every validate and site job passed
+      - name: Every validate, site and handoff_spec job passed
         env:
           VALIDATE: ${{ needs.validate.result }}
           SITE: ${{ needs.site.result }}
+          HANDOFF_SPEC: ${{ needs.handoff_spec.result }}
         run: |
           echo "validate: $VALIDATE"
           echo "site: $SITE"
+          echo "handoff_spec: $HANDOFF_SPEC"
           test "$VALIDATE" = success
           test "$SITE" = success
+          test "$HANDOFF_SPEC" = success

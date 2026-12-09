@@ -5,14 +5,15 @@ Run it from the repository root: `V=.github/skills/skills-verification-kit/scrip
 It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
 
 What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
-`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, and for `capture --screenshot` Playwright or a Chrome or Chromium
-binary already on PATH. It never runs an eval
+`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for `capture --screenshot` Playwright or a Chrome or Chromium
+binary already on PATH, and for the `tlc` row `java`. It never runs an eval
 and never calls a Skill Manager POST endpoint.
 What it writes: `.verify/<run-id>/` at the repository root (git-ignored), and the build output of the commands
 it runs. Nothing else. The Skill Manager's token is held in memory only: it is never written to a file or printed.
 Servers: `start` serves the built page, and `probe` runs the Skill Manager for a moment, on 127.0.0.1 on a port the
 system picks.
-Network: none beyond 127.0.0.1. It installs nothing.
+Network: none beyond 127.0.0.1. It installs nothing and downloads nothing: the `tlc` row uses a `tla2tools.jar`
+that `TLA2TOOLS_JAR` names, and is `not run` without one whose SHA-256 is the pinned one.
 Standard library only.
 """
 
@@ -39,8 +40,11 @@ EVIDENCE = ".verify"
 RESULTS = ("passed", "failed", "not applicable", "not run", "not requested")
 ROW_TIMEOUT = 3600
 # Tool names a check command can need. A tool that is not on PATH makes the row `not run`.
-TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen")
-TOOL_RE = re.compile(r"(?<![\w.-])(python3\.\d+|node|plantuml|sphinx-build|ssh-keygen)(?![\w.-])")
+TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen", "java")
+TOOL_RE = re.compile(r"(?<![\w.-])(python3\.\d+|node|plantuml|sphinx-build|ssh-keygen|java)(?![\w.-])")
+# A file a row needs that the CLI never downloads: the environment variable that names it, what it is and its
+# SHA-256. A row whose command names the variable is `not run` unless the variable names a file with this hash.
+PINNED_FILES = {"TLA2TOOLS_JAR": ("tla2tools.jar v1.7.4", "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88")}
 
 
 class Fail(Exception):
@@ -697,6 +701,23 @@ def node_major():
     return int(match.group(1)) if match else None
 
 
+def pinned_file_problem(row):
+    """Why a row that names a pinned file cannot run here, or None. The CLI never downloads the file."""
+    for variable, (what, digest) in PINNED_FILES.items():
+        if variable not in (row["command"] or ""):
+            continue
+        path = os.environ.get(variable)
+        if not path or not os.path.isfile(path):
+            return "%s does not name a file; set it to a %s you already have (the CLI never downloads it)" % (variable, what)
+        sha = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                sha.update(block)
+        if sha.hexdigest() != digest:
+            return "the file %s names is not %s (its SHA-256 is %s, expected %s)" % (variable, what, sha.hexdigest()[:12], digest[:12])
+    return None
+
+
 def execute_row(root, run_path, row):
     """(result, detail) for one table row; runs the row through `capture` when it can run."""
     if row["command"] is None:
@@ -705,6 +726,9 @@ def execute_row(root, run_path, row):
     for tool in tools:
         if not shutil.which(tool):
             return "not run", "%s is not installed" % tool
+    problem = pinned_file_problem(row)
+    if problem:
+        return "not run", problem
     if want_node is not None:
         have = node_major()
         if have != want_node:
