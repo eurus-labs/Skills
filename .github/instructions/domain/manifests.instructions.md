@@ -1,10 +1,11 @@
 ---
 applyTo: "**/plugin.json,**/marketplace.json,shared/materialization.json"
-priority: P3
 description: Rules for plugin.json, marketplace.json, and shared/materialization.json — manifest location, name and description parity between plugin and catalog, the four different description fields and their audiences, and version bumping.
 ---
 
-# Manifests — Domain Standard (P3)
+# Manifests
+
+Applies when you edit a `plugin.json`, a `marketplace.json` or `shared/materialization.json`, for example bumping a plugin's version.
 
 ## Where manifests live
 

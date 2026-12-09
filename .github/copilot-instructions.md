@@ -10,6 +10,7 @@ Read [`CONTRIBUTING.md`](../CONTRIBUTING.md) before writing or editing a skill o
 authoring standard.
 
 Path-scoped rules live in [`instructions/`](instructions/) and are applied automatically by `applyTo` glob —
-safety and conduct everywhere, plus rules specific to `SKILL.md` files, manifests, Python, and fixtures. Where
-an instruction file disagrees with `CONTRIBUTING.md`, `CONTRIBUTING.md` wins and the instruction file is the
-bug.
+safety, conduct, git and layout rules everywhere, plus rules specific to `SKILL.md` files, manifests, and Python.
+[`instructions/README.md`](instructions/README.md) says when each file applies, and why no rule is scoped to the
+evaluation projects. Where an instruction file disagrees with `CONTRIBUTING.md`, `CONTRIBUTING.md` wins and the
+instruction file is the bug. A contradiction between two instruction files is also a bug to fix, not ranked.
