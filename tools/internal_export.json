@@ -240,14 +240,6 @@
     },
     {
       "paths": [
-        "tools/build_eval_board.py"
-      ],
-      "old": "eurus-labs/Skills",
-      "within": "\"<this checkout>\" : \"eurus-labs/Skills\"}",
-      "key": "marketplace_source"
-    },
-    {
-      "paths": [
         "tests/test_skill_manager.py"
       ],
       "old": "eurus-labs/Skills",

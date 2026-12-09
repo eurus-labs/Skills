@@ -229,7 +229,7 @@ class RealExport(unittest.TestCase):
         self.assertIn("const GITHUB_SOURCE = '%s';" % default, slurp(os.path.join(self.out, "site/src/commands.js")))
         state = json.loads(slurp(os.path.join(self.out, configure.STATE)))
         listed = state["keys"]["marketplace_source"]["files"]
-        for rel in ("README.md", "tools/skill_manager.py", "tools/build_eval_board.py", "site/src/commands.js"):
+        for rel in ("README.md", "tools/skill_manager.py", "site/src/commands.js"):
             self.assertIn(rel, listed)
         self.assertEqual(state["keys"]["marketplace_source"]["rule"], "https")
 

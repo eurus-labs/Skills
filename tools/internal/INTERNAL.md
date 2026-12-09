@@ -81,7 +81,7 @@ The values that ship are working placeholders, so the copy passes its checks bef
 | `marketplace` | The marketplace name, in kebab-case. It is the part after `@` in `plugin install <plugin>@<marketplace>`. | `marketplace.json` (both copies), install commands in READMEs and docs, the site, `tools/skill_manager.py`, tests |
 | `owner` | The organization that owns the marketplace, in kebab-case. | `owner.name` in both `marketplace.json` files |
 | `repository` | The repository as `owner/name`, used in the catalog and in links. | `tools/build_catalog.py`, `tools/skill_manager.py`, `catalog.json`, the site, tests |
-| `marketplace_source` | The git URL that is the argument of `plugin marketplace add`: an `https://` URL, so it reaches a GitHub Enterprise host. | install commands in `README.md` and the plugin READMEs, `tools/skill_manager.py`, `tools/build_eval_board.py`, the site, tests |
+| `marketplace_source` | The git URL that is the argument of `plugin marketplace add`: an `https://` URL, so it reaches a GitHub Enterprise host. | install commands in `README.md` and the plugin READMEs, `tools/skill_manager.py`, `site/src/commands.js`, tests |
 | `repository_url` | The `https://` URL of the repository. | `repository` in every `plugin.json`, links from the site, `README.md` |
 | `catalog_url` | The `https://` URL of the raw `catalog.json` the public page reads. | the site's tests |
 | `pages_url` | The `https://` URL of the public page. | `README.md` |
