@@ -209,7 +209,9 @@ Run everything from the repository root, with `V=.github/skills/<app>-verificati
 | `$V check [<name>…] [--affected <base>]` | Runs the checks, each ending `passed`, `failed`, `not applicable` or `not run`. |
 | `$V start`, `$V url`, `$V stop` | Starts the app on a free port, prints its URL, stops only what this run started. |
 | `$V capture <label> -- <command>` | Saves a command's output, exit code and fingerprint under `.verify/<run-id>/`. |
-| `$V report`, `$V clean` | Lists the captures; lists old runs and deletes them only with `--yes`. |
+| `$V report` | Lists the current run's captures. |
+| `$V clean [--keep <n>] [--yes]` | Lists old runs; deletes them only with `--yes`, which you pass only after the user agrees to the list. |
+| `$V explore <area> [--seed S]` | Only where an area has `## States`: a seeded random walk over it; prints the seed and the replay command. |
 
 ## Driving it
 <per surface: the commands or tool calls an agent uses; preferred selectors or endpoints; how to wait on

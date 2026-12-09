@@ -63,8 +63,8 @@ def main():
     check("the generated skill hands verdicts to verify-change", "verify-change" in gen)
     check("the generated skill's description does not claim to verify a change",
           not re.search(r"after a change|after implementing|Use after", desc), desc)
-    check("the generated skill forbids stash and reset over the working tree",
-          re.search(r"[Nn]ever stash, reset", gen) is not None)
+    check("verify-change forbids stash and reset over the working tree, and the kit does not repeat it",
+          re.search(r"[Nn]ever stash, reset", vc) is not None and re.search(r"[Nn]ever stash, reset", gen) is None)
     check("required never depends on whether a check can run here",
           "never from whether it can run here" in vc and "never from whether it can run here" in sv)
     check("a known failure is a hint until confirmed on the base",
@@ -89,7 +89,7 @@ def main():
           "| `clean [--keep <n>] [--yes]` |" in sv and "nothing outside `.verify/`" in sv)
     check("cleaning deletes only after the user agrees to the list",
           "only with `--yes`" in sv and "only after the user agrees" in sv
-          and "`$V clean --yes` only after they agree" in gen)
+          and "only after the user agrees" in gen)
     check("a server never outlives its run",
           "also after a failed step" in gen and "also when a step failed" in vc
           and "even after a failed step" in im)
