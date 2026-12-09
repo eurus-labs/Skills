@@ -5,8 +5,9 @@ description: Rules for authoring a SKILL.md — the frontmatter contract, descri
 
 # Skill Authoring
 
-Applies when you create or edit any `SKILL.md`, in a plugin or in `.github/skills/`, for example a plugin's `write-tests` or the project-local `verify-skills`.
-The plugin-only rules below (the install boundary, manifests, the plugin README) do not bind `.github/skills/verify-skills/`, which is never installed.
+Applies when you create or edit any `SKILL.md`, in a plugin or in `.github/skills/`, for example a plugin's
+`write-tests` or the project-local `verify-skills`. The plugin-only rules below (the install boundary, manifests, the
+plugin README) do not bind `.github/skills/verify-skills/`, which is never installed.
 
 Full rationale lives in [`CONTRIBUTING.md`](../../../CONTRIBUTING.md). These are the operative rules.
 

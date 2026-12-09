@@ -5,7 +5,8 @@ description: What this repository is and how it is laid out — a plugin marketp
 
 # Repository Layout
 
-Applies when you add, move or generate a file, or decide where a rule or a check belongs, for example a new folder or a run of `materialize.py`.
+Applies when you add, move or generate a file, or decide where a rule or a check belongs, for example a new folder
+or a run of `materialize.py`.
 
 ## What this repository is
 

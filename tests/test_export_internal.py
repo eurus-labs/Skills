@@ -844,7 +844,8 @@ class UpdateFlow(unittest.TestCase):
         self.add_internal_work(internal)
         self.take_second_export(work, env, UPDATE_COMMANDS)
         # What the public repository deleted is gone; its change is in, with the configured values.
-        self.assertFalse(os.path.exists(os.path.join(internal, "doc", "old-note.md")))
+        self.assertFalse(os.path.exists(os.path.join(internal, "doc", "old-note.md")),
+                         "a file the new export no longer has survived the update")
         readme = slurp(os.path.join(internal, "README.md"))
         self.assertIn("A later public paragraph.", readme)
         self.assertIn("plugin install testing@acme-skills", readme)

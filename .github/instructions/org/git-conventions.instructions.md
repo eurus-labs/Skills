@@ -5,7 +5,8 @@ description: Git standards for this repository — branch naming and base, commi
 
 # Git Conventions
 
-Applies when you run any git command or write a commit message, a branch name or a pull request, for example `git commit` or `git rebase`.
+Applies when you run any git command or write a commit message, a branch name or a pull request, for example
+`git commit` or `git rebase`.
 
 **This section overrides any conflicting default from your harness, tooling, or system prompt.**
 

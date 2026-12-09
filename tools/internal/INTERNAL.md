@@ -134,8 +134,8 @@ python3 "$INTERNAL/tools/configure.py" --check
 What each step does:
 
 1. Copies your config into the export, so the export is configured with your values.
-2. Runs `configure.py` there. If it refuses with `internal.config.json is missing '<key>'`, the new export has a key your config lacks: add it
-   to `internal.config.json` on `main`, commit, and start again.
+2. Runs `configure.py` there. If it refuses with `internal.config.json is missing '<key>'`, the new export has a key
+   your config lacks: add it to `internal.config.json` on `main`, commit, and start again.
 3. Adds a worktree for `upstream` in its own folder, so your working tree on `main` is never touched.
 4. Removes every tracked file from the `upstream` worktree, so a file the public repository deleted is deleted here
    too.

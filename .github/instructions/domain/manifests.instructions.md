@@ -5,7 +5,8 @@ description: Rules for plugin.json, marketplace.json, and shared/materialization
 
 # Manifests
 
-Applies when you edit a `plugin.json`, a `marketplace.json` or `shared/materialization.json`, for example bumping a plugin's version.
+Applies when you edit a `plugin.json`, a `marketplace.json` or `shared/materialization.json`, for example bumping a
+plugin's version.
 
 ## Where manifests live
 
