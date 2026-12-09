@@ -7,14 +7,15 @@
     python3 scripts/read_feature_map.py --root . --out .docs-build/feature-map.json
 
 A repository set up with the `verification` plugin's `setup-verification` carries a
-project-local `verify-<app>` skill. Its `references/features/` lists the product by what a
+project-local `<app>-verification-kit` skill (older setups: `verify-<app>`). Its `references/features/` lists the product by what a
 user can do, one area per line of `README.md` (`- [checkout](checkout.md) -- owns: ...
 -- uses: ...`), with the paths each area `owns:` and `uses:` as globs. That is a second,
 independent list of the product's features, and the only one a documentation run can hold
 its own coverage against.
 
 It is looked for under `.github/skills/`, `.claude/skills/` and `.agents/skills/` of the
-repository being documented, as `verify-*/references/features/*.md`, and **never required**.
+repository being documented, as `*-verification-kit/references/features/*.md`, or, only where
+no such kit exists, the legacy `verify-*/references/features/*.md`, and **never required**.
 With none, this prints `no feature map found` and writes nothing, and the run goes on exactly
 as it did before.
 
@@ -102,14 +103,33 @@ def parse_area_file(text):
 def read_map(root):
     """The feature map under `root` as a dict, or None when the repository has none."""
     root_real = os.path.realpath(root)
-    areas, skills, sources = {}, [], []
+    # A `*-verification-kit` folder wins; a legacy `verify-*` folder is read only when no kit gave an area.
+    for kind in ("kit", "legacy"):
+        areas, skills, sources = {}, [], []
+        _read_skills(root, root_real, kind, areas, skills, sources)
+        if areas:
+            break
+    if not areas:
+        return None
+    return {"feature_map_version": FEATURE_MAP_VERSION, "skills": skills,
+            "sources": sorted(sources),
+            "areas": sorted(areas.values(), key=lambda a: a["name"])}
+
+
+def is_kit(skill, kind):
+    if kind == "kit":
+        return skill.endswith("-verification-kit")
+    return skill.startswith("verify-")
+
+
+def _read_skills(root, root_real, kind, areas, skills, sources):
     for skills_dir in SKILL_DIRS:
         base = os.path.join(root, *skills_dir.split("/"))
         if not os.path.isdir(base):
             continue
         for skill in sorted(os.listdir(base)):
             features = os.path.join(base, skill, "references", "features")
-            if not (skill.startswith("verify-") and os.path.isdir(features)
+            if not (is_kit(skill, kind) and os.path.isdir(features)
                     and contained(root_real, features)):
                 continue
             files = sorted(n for n in os.listdir(features) if n.endswith(".md")
@@ -144,11 +164,6 @@ def read_map(root):
                     area["owns"].extend(v for v in owns if v not in area["owns"])
                     area["uses"].extend(v for v in uses if v not in area["uses"])
                     sources.append("%s/references/features/%s" % (relative, name))
-    if not areas:
-        return None
-    return {"feature_map_version": FEATURE_MAP_VERSION, "skills": skills,
-            "sources": sorted(sources),
-            "areas": sorted(areas.values(), key=lambda a: a["name"])}
 
 
 def main():

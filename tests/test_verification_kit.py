@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The verify-skills CLI: its table parser, the CI mirror, affected, capture, clean, check and the feature map.
+"""The verification-kit CLI: its table parser, the CI mirror, affected, capture, clean, check and the feature map.
 
-The CLI lives in `.github/skills/verify-skills/scripts/verify`, so it is loaded by path. Tests that need a
+The CLI lives in `.github/skills/skills-verification-kit/scripts/verify`, so it is loaded by path. Tests that need a
 repository build a temporary git repository holding a copy of the script and a small synthetic skill, so no
 test touches `.verify/` of the real checkout. No network and no install; the start tests run the CLI's static-file
 server on 127.0.0.1 against a stub site builder, and stop it.
@@ -9,7 +9,7 @@ server on 127.0.0.1 against a stub site builder, and stop it.
 The checks table of the real SKILL.md is held to CI here: a `run:` step or matrix version of the workflows
 with no row, or a row whose command is gone from CI and from every written rule, fails.
 
-    python3 tests/test_verify_skills.py
+    python3 tests/test_verification_kit.py
 """
 
 import importlib.machinery
@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 
 REPO =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(REPO, ".github", "skills", "verify-skills")
+SKILL = os.path.join(REPO, ".github", "skills", "skills-verification-kit")
 SCRIPT = os.path.join(SKILL, "scripts", "verify")
 WORKFLOWS = os.path.join(REPO, ".github", "workflows")
 
@@ -884,6 +884,56 @@ class FeatureMapTests(unittest.TestCase):
             for line in body.splitlines():
                 if line.startswith("- "):
                     self.assertRegex(line, r"\[(observed|confirmed: (spec|user|test) [^\]]+)\]\s*$", "%s: %s" % (name, line[:70]))
+
+
+SETUP_SKILL = os.path.join(REPO, "plugins", "verification", "skills", "setup-verification", "SKILL.md")
+
+
+def generated_template():
+    """The markdown block under `### The generated SKILL.md` in setup-verification's SKILL.md."""
+    text = slurp(SETUP_SKILL)
+    part = text.split("### The generated `SKILL.md`", 1)[1]
+    return re.search(r"(?s)```markdown\n(.*?)\n```\n", part).group(1)
+
+
+class TemplateTests(unittest.TestCase):
+    """What setup-verification writes: only kit rules, a Commands reference, no trigger phrases."""
+
+    def test_the_generated_description_has_no_trigger_phrase(self):
+        template = generated_template()
+        description = re.search(r"(?ms)^description:(.*?)^---", template).group(1)
+        self.assertNotIn("verify this", description.lower())
+        self.assertIn("verify-change and implement read", " ".join(description.split()))
+
+    def test_the_generated_template_has_commands_and_no_verdict_procedure(self):
+        template = generated_template()
+        headings = re.findall(r"(?m)^## (.+?)\s*$", template)
+        self.assertIn("Commands", headings)
+        self.assertNotIn("Running the checks", headings)
+        self.assertNotIn("Verifying a change", headings)
+
+    def test_the_generated_rules_leave_out_what_verify_change_states(self):
+        rules = re.search(r"(?ms)^## Rules\n(.*?)^## ", generated_template()).group(1)
+        self.assertIn("$V stop", rules)
+        for gone in ("worktree", "not run", "pre-existing", "Change no code"):
+            self.assertNotIn(gone, rules)
+
+    def test_this_repositorys_kit_is_trimmed_the_same_way(self):
+        text = slurp(os.path.join(SKILL, "SKILL.md"))
+        headings = re.findall(r"(?m)^## (.+?)\s*$", text)
+        self.assertIn("Commands", headings)
+        self.assertNotIn("Running the checks", headings)
+        self.assertNotIn("Verifying a change", headings)
+        self.assertTrue(text.startswith("---\nname: skills-verification-kit\n"))
+        description = re.search(r"(?m)^description: (.*)$", text).group(1)
+        self.assertNotIn("verify this", description.lower())
+        rules = re.search(r"(?ms)^## Rules\n(.*?)^## ", text).group(1)
+        self.assertNotIn("git worktree", rules)
+        self.assertIn("$V stop", rules)
+
+    def test_the_kit_folder_is_named_for_the_kit(self):
+        self.assertEqual(os.path.basename(SKILL), "skills-verification-kit")
+        self.assertTrue(os.path.isfile(os.path.join(SKILL, "references", "features", "verification-kit.md")))
 
 
 class ScriptShapeTests(unittest.TestCase):

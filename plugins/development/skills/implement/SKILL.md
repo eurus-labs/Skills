@@ -164,8 +164,9 @@ tests prove every behavior correct.
    `package.json` scripts, `pyproject.toml`/`tox.ini`, or the ecosystem's standard runner.
 4. Read the code the request touches, its callers, the interfaces it implements, and its existing tests. Find
    the nearest precedent for this kind of change and use it as the template.
-5. Look for the project's own verification skill: a `verify-*` folder under `.github/skills/`,
-   `.claude/skills/`, or `.agents/skills/`, with its feature map at `verify-*/references/features/`.
+5. Look for the project's own verification kit: a `*-verification-kit` folder under `.github/skills/`,
+   `.claude/skills/`, or `.agents/skills/`, else a legacy `verify-*` folder, with its feature map at
+   `<kit>/references/features/`.
    - **It exists:** read its `SKILL.md` and the feature files for every area the change touches. Its proof bar
      and those files' entry points join the verification plan; their `Expected behavior` entries tagged
      `[confirmed: …]` are acceptance criteria the change must not break unless the request changes them.

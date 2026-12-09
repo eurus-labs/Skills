@@ -1,6 +1,6 @@
 # Plugin: verification
 
-The `verification` plugin: `setup-verification`, which writes a repository's own verification skill (this repository's is `verify-skills`), and `verify-change`, which verifies an existing change against its goal and gives one verdict. Both are text; the plugin has no script.
+The `verification` plugin: `setup-verification`, which writes a repository's own verification skill (this repository's is `skills-verification-kit`), and `verify-change`, which verifies an existing change against its goal and gives one verdict. Both are text; the plugin has no script.
 
 ## Sub-features
 - setup-verification: creates or updates a project-local `verify-<app>` skill: checks table, feature map, CLI.
@@ -13,7 +13,7 @@ The `verification` plugin: `setup-verification`, which writes a repository's own
 ## Driving it
 - `$V capture contract -- python3 tests/test_verification_contract.py` → expect every line `ok` and exit 0.
 - The plugin's own evals (`plugins/verification/evals/`) use fixtures 07, 08 and 10 to 15; they are never run here without the user's agreement and a named ceiling.
-- This repository's `verify-skills` skill is the first product of `setup-verification` that is checked in; compare its sections with the output format in `plugins/verification/skills/setup-verification/SKILL.md`.
+- This repository's `skills-verification-kit` skill is the first product of `setup-verification` that is checked in; compare its sections with the output format in `plugins/verification/skills/setup-verification/SKILL.md`.
 
 ## Expected behavior
 - The generated skill has no verdict of its own and hands verdicts to `verify-change`. [confirmed: test tests/test_verification_contract.py::the generated skill hands verdicts to verify-change]

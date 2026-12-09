@@ -68,7 +68,7 @@ invocation. Each component answers one kind of question and hands the next a fil
 | `survey` | `scan_repo.py` | Extracts the index: symbols, imports, classes, edges, a hash per file, the revision scanned |
 | | `validate_index.py` | Re-derives what can be re-derived and reports findings; catches an index gone stale |
 | | `annotate_import_usage.py` | Optional Ruff F401 pass, report-only, marking bindings nothing reads |
-| | `read_feature_map.py` | Reads a `verify-*` feature map when the repository has one, as a checklist and never as evidence |
+| | `read_feature_map.py` | Reads a `*-verification-kit` (or legacy `verify-*`) feature map when the repository has one, as a checklist and never as evidence |
 | | `build_scope.py` | Writes `scope.json`: every file as product, test, generated, vendor or asset, with the rule behind each exclusion |
 | | `select_units.py` | Orders the product files by how connected they are and sizes the next reading batch; says when the ranking is a bad way to order them |
 | `analyze` | `derive_claims.py` | Writes the structural claims the index already holds, so no model budget is spent copying a table |

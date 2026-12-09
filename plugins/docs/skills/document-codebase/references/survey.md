@@ -52,8 +52,8 @@ survive the rerun, P1 reopens on the narrower material, and the report records e
 other — standalone CLIs, scripts a scheduler runs — has no connections to rank, and the order it gets is
 arbitrary rather than considered; say so in the document.
 
-**A feature map is a checklist, never evidence.** When the repository has a `verify-*` skill with
-`references/features/` under `.github/skills/`, `.claude/skills/` or `.agents/skills/`,
+**A feature map is a checklist, never evidence.** When the repository has a `*-verification-kit` skill (or, in an older
+setup, `verify-*`) with `references/features/` under `.github/skills/`, `.claude/skills/` or `.agents/skills/`,
 `read_feature_map.py` records each area's name and its `owns:` and `uses:` globs in `feature-map.json`. Each
 area becomes a `feature:<area>` required topic, and the product files an area owns are one reading task.
 `quality_docs.py` lists any area no section cites a file of. No sentence cites the map: it cites source, and

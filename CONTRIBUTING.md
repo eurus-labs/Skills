@@ -107,7 +107,7 @@ sibling skill in the same plugin, or overlaps one.
 (the supported floor) and 3.13, together with: every `tests/test_*.py`, `python3 tools/materialize.py --check`,
 `python3 tools/check_eval_definitions.py`, and the site tests (`node --test site/test/`, Node 18 and 22). The full list
 of checks, with their commands and pass criteria, is the checks table in
-[`.github/skills/verify-skills/SKILL.md`](.github/skills/verify-skills/SKILL.md), which a contributor can run locally
+[`.github/skills/skills-verification-kit/SKILL.md`](.github/skills/skills-verification-kit/SKILL.md), which a contributor can run locally
 with its CLI. CI is the gate — a pull request that fails it does not merge. Running the checks locally first is still
 expected.
 
@@ -433,4 +433,4 @@ Before opening a PR:
 - [ ] `## Conventions` states rules specific to **this** skill, not generic boilerplate.
 - [ ] No links escape the plugin folder; no absolute paths; all JSON parses.
 - [ ] Safety rules above hold.
-- [ ] Every check in `.github/skills/verify-skills/SKILL.md` passes or is reported as not run.
+- [ ] Every check in `.github/skills/skills-verification-kit/SKILL.md` passes or is reported as not run.

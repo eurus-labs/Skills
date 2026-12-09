@@ -120,14 +120,15 @@ Pick exactly one verdict:
 2. **Fix the goal and the criteria** (hard rule 2). Write criteria as observable behavior, each with the check
    that would prove it. Include at least one criterion for behavior that must not change, and a negative case
    when the goal implies one. Show them before running checks.
-3. **Load the project's way of verifying.** If the repository has a verification skill — a `verify-*` folder
-   under `.github/skills/`, `.claude/skills/`, or `.agents/skills/` — use it: its `doctor`, `affected`, and
+3. **Load the project's way of verifying.** If the repository has a verification kit — a `*-verification-kit`
+   folder under `.github/skills/`, `.claude/skills/`, or `.agents/skills/`, else a legacy `verify-*` folder —
+   use it: its `doctor`, `affected`, and
    `check` commands (pass the change's own endpoints: `<a>..<b>` for a commit range, `<base>` for a branch
    or working tree checked out here), the feature files for the affected areas — including areas it lists
    `via` shared code the change touches — and their `[confirmed: …]` behavior as further criteria. A source
    path it reports as `unmapped:` has no feature criteria: cover it with a criterion from the goal, or list it
    under **Not verified**. The goal, the criteria, and the verdict stay this
-   skill's; a review procedure or verdict wording in that skill does not replace them. Otherwise find the checks the project requires from `AGENTS.md`,
+   skill's; a review procedure or verdict wording in the kit does not replace them. Otherwise find the checks the project requires from `AGENTS.md`,
    `CONTRIBUTING.md`, CI workflows, `Makefile`, and manifest scripts. Map each to build, lint, static analysis,
    or tests, and note any that does not exist.
 4. **Build fresh** (hard rule 5). Run the project's build first; nothing after it counts against a stale

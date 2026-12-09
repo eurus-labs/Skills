@@ -1,12 +1,12 @@
 ---
-name: verify-skills
-description: How to verify this repository, a marketplace of Agent Skills plugins plus its Python tools and public page. It lists every check CI requires with its command and pass criterion, a feature map of the repository's areas, and a CLI that maps a diff to the areas and checks it touches, runs the checks, starts the public page and the Skill Manager on free ports, and captures evidence. Read by verify-change and implement when they verify a change. Use it directly only to run the checks or a regression sweep; to verify a change against its goal, use verify-change.
+name: skills-verification-kit
+description: The verification kit of this repository, a marketplace of Agent Skills plugins plus its Python tools and public page. It lists every check CI requires with its command and pass criterion, holds a feature map of the repository's areas, and ships a CLI that maps a diff to the areas and checks it touches, runs the checks, starts the public page and the Skill Manager on free ports, and captures evidence. It gives no verdict; verify-change and implement read it when they verify a change.
 ---
 
-# Verify skills
+# Skills verification kit
 
-This skill holds the repository's checks, feature map and CLI. To verify a change against its goal, use
-`verify-change`: it runs these checks, then fixes the criteria, compares with the base and gives the verdict.
+This kit holds the repository's checks, feature map and CLI. It gives no verdict: `verify-change` runs these
+checks, fixes the criteria, compares with the base and gives the verdict.
 
 What the CLI does, so nothing here surprises you: it runs the commands of the checks table, `git`, for `start`
 `tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It writes only
@@ -19,16 +19,11 @@ written to a file and never printed. Run the CLI; you do not need to read it.
 
 - Judging a change against its goal or giving a verdict: use `verify-change`.
 - Writing unit tests: use `write-tests` from the `testing` plugin.
-- Rebuilding or updating this skill itself: use `setup-verification` from the `verification` plugin.
+- Rebuilding or updating this kit: use `setup-verification` from the `verification` plugin.
 - Running a real eval: only with the user's agreement, see Rules.
 
 ## Rules
 
-- Change no code, tests or configuration while verifying. Never stash, reset or check out over the working tree;
-  run the base in a temporary `git worktree` and remove it afterwards.
-- A missing tool (a Python version, Node, PlantUML, Sphinx, `ssh-keygen`, a browser) makes a check `not run`, never
-  `passed`. Required comes from CI or a written rule, not from what can run here.
-- A known failure is not pre-existing for a change until the same check fails the same way on that change's base.
 - Always run `$V stop`, also after a failed step, so no server outlives its run.
 - Run no real eval, and never without the user's agreement for that run and a cost ceiling they named. Pass the
   ceiling to the runner explicitly; its default is never relied on. `check` has no eval row and starts none.
@@ -36,18 +31,19 @@ written to a file and never printed. Run the CLI; you do not need to read it.
   they change host configuration, spend money or write results.
 - Never write the manager's token to a file or to output, and never ask for it. Drive the manager only with
   `$V probe manager`, which keeps the token in memory and removes it from everything it saves.
-- Do not fix a suspected bug while verifying. Report it.
+- Do not fix a suspected bug while using the kit. Report it.
 
 ## Checks
 
 CI is the gate: `.github/workflows/validate.yml` runs every `validate` step once per Python version of its matrix
 and every `site` step once per Node version, and the `verify` job passes only when both jobs do. The table mirrors
 those steps one row per version, then adds the checks `AGENTS.md` and `CONTRIBUTING.md` require that CI does not
-run itself. `tests/test_verify_skills.py` fails when a CI command or matrix version has no row, and when a row's
+run itself. `tests/test_verification_kit.py` fails when a CI command or matrix version has no row, and when a row's
 command is gone from CI and no written rule names it, so update this table in the same change as CI.
 
 A row is read as follows. The `Required` cell cites its source: `CI <job>: <step name>` or `rule <file>: <note>`.
-A row whose command calls `python3.12` is `not run` where that interpreter is missing; a row named `...-node18`
+A missing tool (a Python version, Node, PlantUML, Sphinx, `ssh-keygen`, a browser) makes a row `not run`, never
+`passed`. A row whose command calls `python3.12` is `not run` where that interpreter is missing; a row named `...-node18`
 needs Node 18. A `presence` row checks that a tool CI installs is there, and is `not run` without it, so a machine
 without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folder.
 
@@ -106,20 +102,21 @@ Fixed paths outside `.verify/`: `python3 tools/build_eval_board.py` without `--o
 checkout root, and `tools/run_eval.py` and `tools/archive_eval_results.py` write under `plugins/*/evals/`. The CLI
 uses none of them; a check that runs one of them must not overlap another run in that checkout.
 
-## Running the checks
+## Commands
 
-Run everything from the repository root, with `V=.github/skills/verify-skills/scripts/verify`.
-1. `$V doctor`; stop on any failure. It starts the run, records the tree fingerprint and prints the missing tools
-   and whether this table still matches CI.
-2. `$V affected <base>`; read every listed feature file, including areas marked `via` shared code. Report
-   `unmapped:` paths as a map gap: no feature file supplies criteria for them.
-3. `$V check --affected <base>`; every applicable check, each ending `passed`, `failed`, `not applicable` (with the
-   reason) or `not run` (with the blocker). Without arguments, `$V check` runs every row.
-4. `$V start site` for the public page; `$V probe manager` for the Skill Manager (it starts, probes and stops it).
-5. For each affected area, drive the entry points its feature file lists, wrapping each in
-   `$V capture <label> -- <command>`.
-6. `$V stop`, then `$V report`. To remove old runs, show the user what `$V clean` lists and run `$V clean --yes`
-   only after they agree.
+Run everything from the repository root, with `V=.github/skills/skills-verification-kit/scripts/verify`. Each
+command acts on the git repository of the current directory, so the same CLI runs in a temporary worktree.
+
+| Command | Does |
+| ------- | ---- |
+| `$V doctor` | Starts a run, records the tree fingerprint, prints the missing tools and whether this table still matches CI. |
+| `$V affected <base>` | Lists the feature files of the areas the change touches, including areas reached `via` shared code, then `unmapped:` paths, then the checks that apply. |
+| `$V check [<row>...] [--affected <base>]` | Runs the selected rows, or every row, each ending `passed`, `failed`, `not applicable` or `not run`. |
+| `$V start site`, `$V url site`, `$V stop` | Builds and serves the public page on a free port, prints its URL, ends only what this run started. |
+| `$V probe manager` | Starts the Skill Manager, makes the read-only requests, saves them without the token and stops it. |
+| `$V capture <label> -- <command>` | Saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`. |
+| `$V report` | Prints the current run's captures. |
+| `$V clean [--keep <n>] [--yes]` | Lists old runs; deletes them only with `--yes`, after the user agrees to the list. |
 
 ## Driving it
 
@@ -140,11 +137,6 @@ Run everything from the repository root, with `V=.github/skills/verify-skills/sc
   it prints does. A person who wants the page in a browser starts `python3 tools/skill_manager.py` themselves.
 - Wait with a loop on the readiness of the server, never a fixed sleep; `start` and `probe` already wait and exit
   non-zero when a server is not ready.
-
-## Verifying a change
-
-Use `verify-change`. It runs the steps above for the change's base, then adds the goal and its criteria, the
-`[confirmed: ...]` entries of the affected feature files, the comparison with the base and one verdict.
 
 ## Feature map
 

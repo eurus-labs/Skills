@@ -12,7 +12,7 @@ The workflows that gate a pull request and the written rules that say how to wor
 - A contributor opens a pull request; the `validate` and `site` jobs run, and the `verify` job is the one check a branch ruleset requires. A contributor reads `AGENTS.md` and `CONTRIBUTING.md` before changing anything.
 
 ## Driving it
-- The checks table in `SKILL.md` mirrors these workflows; `$V doctor` prints `ci mirror: table matches CI` or the drift, and `python3 tests/test_verify_skills.py` fails on drift.
+- The checks table in `SKILL.md` mirrors these workflows; `$V doctor` prints `ci mirror: table matches CI` or the drift, and `python3 tests/test_verification_kit.py` fails on drift.
 - `$V capture agents-lines -- wc -l AGENTS.md` → expect a count below 120.
 - `$V capture ignored -- git check-ignore -v .verify/x plugins/testing/evals/results/x eval-board.html` → expect all three listed.
 

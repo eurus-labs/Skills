@@ -23,7 +23,7 @@ Then verify any change, whoever made it:
 
 ## Skills
 
-- **`setup-verification`** — surveys the codebase and writes a project-local `verify-<app>` skill into it:
+- **`setup-verification`** — surveys the codebase and writes a project-local `<app>-verification-kit` skill into it:
   - **checks:** the build, lint, static analysis, and test checks that apply, each with its command, when it
     applies, whether it is required, and its pass criterion;
   - **a feature map:** one file per area, with the source paths it owns and the shared code it uses, so a
@@ -34,15 +34,15 @@ Then verify any change, whoever made it:
   - **known failures:** checks already failing on the base, recorded with the commit, never folded into
     what passes.
 
-  The generated skill holds what is specific to your repository and gives no verdict; `verify-change` and
+  The generated kit holds what is specific to your repository and gives no verdict; `verify-change` and
   `implement` use it. It asks you for the business rules the code cannot settle, then trial-runs every command. Generic itself;
-  what it writes adapts to each repository. Fires on "set up verification for this repo", "make a verify
-  skill", "create a feature map".
+  what it writes adapts to each repository. Fires on "set up verification for this repo", "make a verification
+  kit", "create a feature map".
 - **`verify-change`** — verifies a change that already exists: the working tree, a branch, a commit range, or
   a pull request. It fixes the goal and acceptance criteria first, runs every check that applies, attaches
   evidence to each criterion, separates this change's failures from pre-existing ones, and reports one
   verdict, also as a JSON block CI can gate a merge on. Changes no code. It is the one place a change is
-  judged, and uses the repository's `verify-<app>` skill when there is one. Fires on "verify this change", "does this PR do what the issue asks", "run all
+  judged, and reads the repository's `<app>-verification-kit` (or a legacy `verify-<app>`) when there is one. Fires on "verify this change", "does this PR do what the issue asks", "run all
   the checks on this".
 
 | You ask for | Skill |

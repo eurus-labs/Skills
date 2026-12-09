@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verification CLI for this repository: checks, feature areas and evidence.
 
-Run it from the repository root: `V=.github/skills/verify-skills/scripts/verify`, then `$V doctor`, `$V check`.
+Run it from the repository root: `V=.github/skills/skills-verification-kit/scripts/verify`, then `$V doctor`, `$V check`.
 It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
 
 What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
