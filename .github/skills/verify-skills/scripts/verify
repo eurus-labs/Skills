@@ -328,7 +328,7 @@ def pip_packages(run):
             continue
         for word in match.group(1).split():
             if not word.startswith("-") and word != "\\":
-                found.append(re.split(r"[<>=!~\[;]", word, 1)[0])
+                found.append(re.split(r"[<>=!~\[;]", word, maxsplit=1)[0])
     return found
 
 
