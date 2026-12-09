@@ -113,7 +113,7 @@ will not answer, record it as the first open question and stop without writing.
 ```text
 .github/skills/<app>-verification-kit/
 ├── SKILL.md                     # checks, known failures, commands, how to drive; no verdicts
-├── scripts/verify               # CLI: doctor, start, url, stop, affected, check, capture, report, clean
+├── scripts/verify               # CLI: doctor, start, url, stop, affected, check, capture, report, clean, explore
 └── references/features/
     ├── README.md                # index with owned paths, baseline preconditions, sweep order, entry contract
     └── <area>.md                # one file per feature area
@@ -140,6 +140,7 @@ current directory, not the one the script sits in, so the same CLI runs in a tem
 | `check [<name>…] [--affected <base>]` | Runs the named checks from `## Checks`, or with `--affected` every check whose `applies when` matches the changed paths, each through `capture`. Prints one line for **every row** of the table — rows it did not select as `not requested`, which is not a result, only a sign the row exists — with required, result (hard rule 9) and the reason for anything but `passed`, and the number of skipped tests beside a `passed`. A row it cannot read is an error, never skipped: a command containing `\|` must survive the table. Exits non-zero when a selected required check is not `passed` | the project's own build, lint, analysis, and test commands |
 | `capture <label> -- <command…>` | Runs the command; saves stdout, stderr, exit code, the tree fingerprint as `doctor` computes it, and timestamp to the current run's `.verify/<run-id>/<label>.*`, marking the capture stale when the fingerprint differs from the run's; `--screenshot <url>` and `--video` follow the screenshot and video contract below | the command itself |
 | `report` | Prints the current run's captures as a table: label, command, exit code, stale or not, file paths | — |
+| `explore <area> [--steps N] [--seed S] [--include-observed]` | Generated only when at least one area has `## States`. Runs the area's `Setup:`; then, from the start state, repeatedly picks with a seeded random choice a transition whose `From` is the current state and runs its `Drive`, then its `Check`, each through `capture`; stops at the first failed `Check` and prints the seed, the steps taken and the exact command that replays the walk; always runs `Teardown:` and stops what it started, also after a failure. Defaults: 20 steps, a seed taken from the clock that is always printed. It walks only `[confirmed: …]` transitions; with `--include-observed` a failed `[observed]` one is printed as `suspected` and does not change the exit code. It exits non-zero when a confirmed transition fails, refuses an area whose diagram and table list different transitions, and writes its evidence to `.verify/explore-<seed>/`, never changing the current run. In every command of the section `$V` is the CLI's path from the repository root and `$EXPLORE_DIR` is that folder | a seeded `random` choice over the table; no property-based testing library |
 | `clean [--keep <n>] [--yes]` | Lists the run folders under `.verify/` it would delete — all but the newest `<n>` (default 5) and the current run — and deletes them only with `--yes`, which an agent passes only after the user agrees to that list. Refuses while a run it would delete still has a process `start` recorded; deletes nothing outside `.verify/` | — |
 
 The screenshot and video contract uses only browser tools the repository or the machine already has; the kit
@@ -227,7 +228,7 @@ references/features/README.md is the index, the owned paths, and the full-sweep 
 
 ### Feature file
 
-Each feature file uses exactly these seven sections:
+Each feature file uses these seven sections, plus `## States` (below) where the area has user-visible state:
 
 ```markdown
 # Checkout
@@ -262,6 +263,34 @@ Each feature file uses exactly these seven sections:
 - The cart is cached for 30 s; reload with `?nocache=1` before asserting totals.
 ```
 
+### The optional `## States` section
+
+An area with a lifecycle — a session, an order, a run, a wizard — adds one section after `## Expected behavior`:
+
+````markdown
+## States
+```mermaid
+stateDiagram-v2
+    [*] --> Empty
+    Empty --> Priced: add item
+    Priced --> Discounted: apply code
+```
+
+Setup: `$V start`
+Teardown: `$V stop`
+
+| From | Event | To | Drive | Check | Source |
+| ---- | ----- | -- | ----- | ----- | ------ |
+| Empty | add item | Priced | `curl -sf -X POST "$($V url)/api/cart" -d '{"sku":"A1"}'` | `curl -sf "$($V url)/api/cart" \| grep -q '"total": 100'` | [confirmed: test tests/test_cart.py::test_add] |
+| Priced | apply code | Discounted | `curl -sf -X POST "$($V url)/api/cart/coupon" -d '{"code":"SAVE10"}'` | `curl -sf "$($V url)/api/cart" \| grep -q '"total": 90'` | [observed] |
+````
+
+- The diagram has exactly one `[*] --> <state>` start. `Setup:` and `Teardown:` are optional, one command each.
+- `Drive` is a command; `Check` is a command that exits 0 when the system is in `To`; `Source` is a tag as in
+  `## Expected behavior`. Only `[confirmed: …]` transitions are pass criteria.
+- The diagram and the table list exactly the same transitions. Any command that reads `## States` (`explore`,
+  `doctor`) refuses an area where they differ.
+
 ### Report to the user
 
 ```markdown
@@ -286,6 +315,7 @@ Skill: .github/skills/shop-verification-kit/ (new) — 6 feature files, CLI in P
 | affected | `git diff` | passed — 3 areas, 2 more via `src/money.py`; `unmapped: scripts/migrate.py` |
 | check | the five checks above | passed — lists all five rows; `--affected` picked build, ruff, mypy, unit for a `src/` change |
 | capture / report / clean | — | passed |
+| explore checkout | `## States` of checkout, in a temporary worktree | passed — seed 7, 20 steps; a broken `Check` made it exit non-zero and print the replay command |
 
 ## Feature map
 14 confirmed (5 by you, 9 by passing tests), 11 observed only, 2 suspected bugs, 3 open questions.
@@ -315,6 +345,10 @@ Not run: payment capture — needs a sandbox key the project does not document.
    Run each once on the unchanged code: a check that already fails goes under **Known failures** with the
    commit it failed on; it does not change the pass criterion. Required comes from the CI gate or the stated
    rule, never from whether the check can run here. A kind with no tool is recorded with the reason.
+   Also look for property-based and formal tools the repository already has, and record each under the kind
+   it belongs to, with its own command: property-based tests (Hypothesis, fast-check, proptest, QuickCheck,
+   jqwik) as `tests`; model checkers and provers (TLC, Apalache, Alloy, Lean, Coq, Dafny) as
+   `static analysis`. Never add one. The four kinds stay the only kinds.
 3. **Determine what an agent can drive and what evidence it can collect.** For each surface — CLI, API, UI,
    background job — decide how an agent reaches it with existing tools and which evidence it yields: exit code
    and output, response body, DOM assertion or screenshot, log line, file or row contents. Start the app once
@@ -328,7 +362,9 @@ Not run: payment capture — needs a sandbox key the project does not document.
 5. **Check behavior against its target.** For each public function, endpoint, command, or screen in an area,
    write down its target from the sources in hard rule 2, then compare what the code and its tests actually do.
    Sort each behavior into `Expected behavior`, `Suspected bugs`, or `Open questions`. Read an existing test
-   as a claim to check against the target, not as the target itself.
+   as a claim to check against the target, not as the target itself. For an area with a lifecycle — a session,
+   an order, a run, a wizard — also write its `## States`, and generate `explore` only when at least one area
+   has one.
 6. **Ask the user about what code cannot settle.** Collect the suspected bugs, the open questions, and the
    business invariants that matter most — money, permissions, data retention, irreversible actions — and ask
    them in one focused batch, grouped by feature area, with your current reading for each. Record answers as
@@ -345,7 +381,7 @@ Not run: payment capture — needs a sandbox key the project does not document.
    against a recent commit, `check` for every check — confirm it prints one line per row of `## Checks` —,
    `start` — and a second `start` from a temporary worktree while the first is up, unless `## Isolation`
    says runs must not overlap —, one feature flow with a success and a failure path under `capture`, `stop`, `report`,
-   and `clean`. Fix
+   and `clean`, and `explore` on every area that has `## States`. Fix
    the skill or CLI where it was wrong and run again.
 10. **Report** in the output format, including the proposals (hard rule 1).
 

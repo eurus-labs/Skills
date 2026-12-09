@@ -21,6 +21,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import random
 import re
 import secrets
 import shutil
@@ -480,6 +481,7 @@ def evidence_dir(root):
 
 
 RUN_ID = re.compile(r"^\d{8}T\d{6}\d{3}-[0-9a-f]{4}$")
+EXPLORE_DIR = re.compile(r"^explore-\d+$")
 
 
 def current_run(root):
@@ -791,6 +793,121 @@ def shown_path(root, path):
     return path if rel.startswith("..") else rel
 
 
+# ----------------------------------------------------------------------------- states
+
+STATE = r"[A-Za-z_][A-Za-z0-9_]*"
+ARROW = re.compile(r"^\s*(%s|\[\*\])\s*-->\s*(%s|\[\*\])\s*(?::\s*(.+?))?\s*$" % (STATE, STATE))
+DIAGRAM_NOISE = re.compile(r"^\s*(%%|classDef\b|class\b|state\b|note\b|end note\b|direction\b|\})")
+STATES_HEADER = ["from", "event", "to", "drive", "check", "source"]
+SOURCE_TAG = re.compile(r"^\[(observed|confirmed: [^\]]+)\]$")
+
+
+def parse_states(text, name):
+    """The `## States` section of a feature file, or None when it has none.
+
+    A section it cannot read, or whose Mermaid diagram and table do not list exactly the same transitions, raises
+    Fail with exit 2: a command that reads the states refuses such an area.
+    """
+    body = section(text, "States")
+    if not body.strip():
+        return None
+
+    def refuse(reason):
+        raise Fail("%s: `## States` is not usable: %s" % (name, reason), 2)
+
+    block = re.search(r"```mermaid\n(.*?)```", body, re.S)
+    if not block:
+        refuse("no mermaid block")
+    lines = [ln for ln in block.group(1).splitlines() if ln.strip()]
+    if not lines or lines[0].strip() != "stateDiagram-v2":
+        refuse("the diagram must start with `stateDiagram-v2`")
+    starts, drawn = [], []
+    for line in lines[1:]:
+        arrow = ARROW.match(line)
+        if arrow:
+            source, target, event = arrow.group(1), arrow.group(2), (arrow.group(3) or "").strip()
+            if source == "[*]":
+                starts.append(target)
+            elif target != "[*]":
+                if not event:
+                    refuse("the diagram arrow %s --> %s has no event label" % (source, target))
+                drawn.append((source, event, target))
+        elif not DIAGRAM_NOISE.match(line):
+            refuse("unreadable diagram line: %s" % line.strip()[:80])
+    if len(starts) != 1 or "[*]" in starts:
+        refuse("the diagram needs exactly one `[*] --> <state>` start, found %d" % len(starts))
+
+    commands = {}
+    for key in ("Setup", "Teardown"):
+        found = re.findall(r"(?m)^%s:(.*)$" % key, body)
+        if len(found) > 1:
+            refuse("more than one %s: line" % key)
+        if found:
+            ticks = re.fullmatch(r"\s*`([^`]+)`\s*", found[0])
+            if not ticks:
+                refuse("%s: is one command in backticks" % key)
+            commands[key] = ticks.group(1)
+
+    table_lines = [ln for ln in body.splitlines() if ln.strip().startswith("|")]
+    if len(table_lines) < 3:
+        refuse("no transitions table")
+    if [c.lower() for c in split_cells(table_lines[0])] != STATES_HEADER:
+        refuse("the table header must be | From | Event | To | Drive | Check | Source |")
+    transitions = []
+    for line in table_lines[2:]:
+        cells = split_cells(line)
+        if len(cells) != len(STATES_HEADER):
+            refuse("unreadable transition row (%d cells): %s" % (len(cells), line[:80]))
+        source, event, target, drive, check, tag = (c.strip() for c in cells)
+        commands_in_row = []
+        for cell in (drive, check):
+            ticks = re.fullmatch(r"`([^`]+)`", cell)
+            if not ticks:
+                refuse("Drive and Check are one command in backticks: %s" % line[:80])
+            commands_in_row.append(ticks.group(1))
+        if not SOURCE_TAG.match(tag):
+            refuse("Source is `[observed]` or `[confirmed: ...]`, not %r" % tag)
+        transitions.append({"from": source, "event": event, "to": target, "drive": commands_in_row[0],
+                            "check": commands_in_row[1], "source": tag, "confirmed": tag.startswith("[confirmed")})
+    in_table = sorted((t["from"], t["event"], t["to"]) for t in transitions)
+    if in_table != sorted(drawn):
+        only_drawn = [t for t in sorted(drawn) if t not in in_table]
+        only_table = [t for t in in_table if t not in sorted(drawn)]
+        refuse("the diagram and the table differ; only in the diagram: %s; only in the table: %s"
+               % (only_drawn or "none", only_table or "none"))
+    return {"start": starts[0], "setup": commands.get("Setup"), "teardown": commands.get("Teardown"),
+            "transitions": transitions}
+
+
+def read_states(area, missing_ok=False):
+    """`parse_states` of one indexed area's feature file; a missing file is an error unless `missing_ok`."""
+    path = os.path.join(FEATURES, area["file"])
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        if missing_ok:
+            return None
+        raise Fail("no feature file %s" % path)
+    return parse_states(text, area["name"])
+
+
+def states_report():
+    """(areas with a `## States` section, problems) over the whole feature map."""
+    try:
+        areas, _ = parse_index(FEATURES)
+    except Fail:
+        return [], []
+    found, problems = [], []
+    for area in areas:
+        try:
+            if read_states(area, missing_ok=True) is not None:
+                found.append(area["name"])
+        except Fail as exc:
+            problems.append(str(exc))
+    return found, problems
+
+
 # ----------------------------------------------------------------------------- commands
 
 def cmd_doctor(args):
@@ -807,6 +924,8 @@ def cmd_doctor(args):
         os.remove(probe)
     except OSError as exc:
         problems.append("%s is not writable: %s" % (EVIDENCE, exc))
+    with_states, state_problems = states_report()
+    problems.extend(state_problems)
     if problems:
         raise Fail("; ".join(problems))
     # Milliseconds keep ids in start order, which `clean` relies on to find the newest runs.
@@ -851,6 +970,8 @@ def cmd_doctor(args):
     print("ci mirror: %s" % ("table matches CI" if not drift else "DRIFT, the checks table no longer matches CI"))
     for line in drift:
         print("  " + line)
+    if with_states:
+        print("states: %s; the diagram and the table agree (`explore <area>` walks them)" % ", ".join(with_states))
     print("%d row(s) in the checks table; %d tool(s) missing here" % (len(rows), missing))
 
 
@@ -1228,9 +1349,12 @@ def cmd_clean(args):
         current = current_run(root)[0]
     except Fail:
         current = None
-    runs = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)) and not os.path.islink(os.path.join(base, n)))
+    found = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)) and not os.path.islink(os.path.join(base, n)))
+    # An `explore-<seed>` folder is evidence of one walk, not a run: it never counts toward --keep and is always listed.
+    walks = [n for n in found if EXPLORE_DIR.match(n)]
+    runs = [n for n in found if n not in walks]
     keep = set(runs[len(runs) - args.keep:]) if args.keep > 0 else set()
-    doomed = [n for n in runs if n not in keep and n != current]
+    doomed = [n for n in runs if n not in keep and n != current] + walks
     live = [n for n in doomed if live_servers(os.path.join(base, n))]
     for name in doomed:
         print("%s %s" % ("would delete" if not args.yes else "deleting", os.path.join(EVIDENCE, name)))
@@ -1244,6 +1368,82 @@ def cmd_clean(args):
         return
     for name in doomed:
         shutil.rmtree(os.path.join(base, name))
+
+
+# ----------------------------------------------------------------------------- explore
+
+def cmd_explore(args):
+    """A seeded random walk over one area's `## States`: Setup, then Drive and Check per step, always Teardown."""
+    root = repo_root()
+    areas, _ = parse_index(FEATURES)
+    area = next((a for a in areas if a["name"] == args.area), None)
+    if area is None:
+        raise Fail("no feature area %r; areas: %s" % (args.area, ", ".join(a["name"] for a in areas)), 2)
+    states = read_states(area)
+    if states is None:
+        raise Fail("area %r has no `## States` section" % args.area, 2)
+    if args.steps < 1:
+        raise Fail("--steps is at least 1", 2)
+    walkable = [t for t in states["transitions"] if t["confirmed"] or args.include_observed]
+    if not walkable:
+        raise Fail("area %r has no [confirmed: ...] transition to walk; --include-observed also walks [observed] ones" % args.area, 2)
+    seed = args.seed if args.seed is not None else int(time.time() * 1000) % 1000000
+    script = os.path.relpath(os.path.abspath(__file__), root)
+    script = os.path.abspath(__file__) if script.startswith("..") else script
+    replay = "%s explore %s --seed %d --steps %d%s" % (script, args.area, seed, args.steps,
+                                                      " --include-observed" if args.include_observed else "")
+    # Its own folder: the current run, its pointer and its captures are not touched.
+    folder = os.path.join(evidence_dir(root), "explore-%d" % seed)
+    if os.path.isdir(folder):
+        shutil.rmtree(folder)
+    os.makedirs(folder)
+    with open(os.path.join(folder, "fingerprint"), "w", encoding="utf-8") as fh:
+        fh.write(fingerprint(root) + "\n")
+    env = {"V": script, "EXPLORE_DIR": folder}
+
+    def shell(label, command):
+        meta = save_capture(root, folder, label, command, lambda: run_command(["sh", "-c", command], root, folder, timeout=600, env_extra=env), [])
+        return meta["exit"]
+
+    print("explore %s: seed %d, up to %d step(s), start %s" % (args.area, seed, args.steps, states["start"]))
+    rng = random.Random(seed)
+    state, taken, outcome, failed = states["start"], [], "passed", None
+    try:
+        if states["setup"] and shell("setup", states["setup"]) != 0:
+            outcome, failed = "FAILED", "Setup exited non-zero"
+        while outcome == "passed" and len(taken) < args.steps:
+            options = [t for t in walkable if t["from"] == state]
+            if not options:
+                print("stop: no transition to walk from %s" % state)
+                break
+            step = rng.choice(options)
+            number = len(taken) + 1
+            drive = shell("step-%d-drive" % number, step["drive"])
+            check = shell("step-%d-check" % number, step["check"])
+            taken.append("%s --%s--> %s" % (step["from"], step["event"], step["to"]))
+            tag = "confirmed" if step["confirmed"] else "observed"
+            if check == 0:
+                print("step %d: %s [%s] drive %d, check passed" % (number, taken[-1], tag, drive))
+                state = step["to"]
+                continue
+            print("step %d: %s [%s] drive %d, check %s (exit %d)" % (
+                number, taken[-1], tag, drive, "FAILED" if step["confirmed"] else "suspected", check))
+            if step["confirmed"]:
+                outcome, failed = "FAILED", "step %d: %s" % (number, taken[-1])
+            else:
+                outcome = "suspected"
+            break
+    finally:
+        torn = shell("teardown", states["teardown"]) if states["teardown"] else 0
+    print("result: %s%s" % (outcome, " (%s)" % failed if failed else ""))
+    print("seed: %d" % seed)
+    print("steps taken: %d" % len(taken))
+    print("replay: %s" % replay)
+    print("evidence: %s" % shown_path(root, folder))
+    if torn != 0:
+        raise Fail("Teardown exited %d: look for leftovers under %s" % (torn, shown_path(root, folder)), 1)
+    if outcome == "FAILED":
+        raise Fail("a confirmed transition failed: %s" % failed, 1)
 
 
 # ----------------------------------------------------------------------------- entry point
@@ -1268,6 +1468,11 @@ def build_parser():
     capture.add_argument("label")
     capture.add_argument("--screenshot", metavar="URL")
     capture.add_argument("command", nargs="*")
+    explore = sub.add_parser("explore", help="walk an area's `## States` at random with a seed")
+    explore.add_argument("area")
+    explore.add_argument("--steps", type=int, default=20)
+    explore.add_argument("--seed", type=int)
+    explore.add_argument("--include-observed", action="store_true")
     sub.add_parser("report", help="print this run's captures")
     clean = sub.add_parser("clean", help="list old runs; delete them only with --yes")
     clean.add_argument("--keep", type=int, default=5)
@@ -1285,7 +1490,7 @@ def main(argv=None):
     if args.cmd == "capture":
         args.command = command_tail
     handlers = {"doctor": cmd_doctor, "start": cmd_start, "probe": cmd_probe, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
-                "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean}
+                "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean, "explore": cmd_explore}
     try:
         if args.cmd == "check" and args.affected == "":
             args.affected = default_base(repo_root())

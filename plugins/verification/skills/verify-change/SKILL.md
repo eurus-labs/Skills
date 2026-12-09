@@ -66,7 +66,7 @@ acceptance criterion, has passing evidence tied to the code under test.**
 
 ## Output format
 
-```markdown
+````markdown
 ## Verification report
 Change: `feature/coupon-expiry` vs `main` (3 commits, 5 files) — tree clean at `4f2a9c1`
 Goal (verbatim, issue #212): "Expired coupons must be rejected with a clear error instead of silently ignored."
@@ -121,7 +121,7 @@ them into the pull request by hand.
 
 ## Outside this change
 - `mypy` error at `src/legacy.py:40` exists on `main` too.
-```
+````
 
 End the report with the same result as one JSON block, so CI can gate a merge on it — merge only when
 `verdict` is `verified`. One entry per check and per criterion:

@@ -606,6 +606,194 @@ class ScreenshotTests(Sandbox):
         self.assertNotIn("screenshot .verify", proc.stdout)
 
 
+class RunLifecycleTests(Sandbox):
+    def test_doctor_starts_a_run_and_makes_it_the_current_one(self):
+        self.run_cli("doctor", ok=True)
+        first = self.run_path()
+        self.assertTrue(os.path.isfile(os.path.join(first, "fingerprint")))
+        self.run_cli("doctor", ok=True)
+        second = self.run_path()
+        self.assertNotEqual(first, second)
+        self.assertTrue(os.path.isfile(os.path.join(second, "fingerprint")))
+        self.assertNotEqual(self.run_cli("url", "site").returncode, 0, "a new run has no site")
+
+    def test_url_prints_the_started_site_and_fails_once_it_is_stopped(self):
+        self.run_cli("doctor", ok=True)
+        self.addCleanup(self.run_cli, "stop")
+        self.run_cli("start", "site", ok=True)
+        url = self.run_cli("url", "site", ok=True).stdout.strip()
+        self.assertRegex(url, r"^http://127\.0\.0\.1:\d+$")
+        self.assertEqual(self.run_cli("url", "site", ok=True).stdout.strip(), url)
+        self.run_cli("stop", ok=True)
+        self.assertNotEqual(self.run_cli("url", "site").returncode, 0)
+
+
+def feature_file(title, states):
+    """A feature file with the seven sections and, when given, a `## States` section after `Expected behavior`."""
+    return ("# %s\n\nThe %s area.\n\n## Sub-features\n- x: y.\n\n## How to get to it (user POV)\n- x.\n\n"
+            "## Driving it\n- x.\n\n## Expected behavior\n- x. [observed]\n\n%s## Suspected bugs\n- None.\n\n"
+            "## Open questions\n- None.\n\n## Gotchas\n- None.\n") % (title, title, states)
+
+
+TOY_DIAGRAM = """```mermaid
+stateDiagram-v2
+    [*] --> A
+    A --> B: go
+    A --> C: jump
+    B --> A: back
+    C --> A: back
+```
+"""
+
+
+def toy_states(check_go="true", source_go="[confirmed: spec doc/x.md]", diagram=TOY_DIAGRAM, back_source="[confirmed: spec doc/x.md]"):
+    return ("## States\n\n%s\nSetup: `touch \"$EXPLORE_DIR/setup-ran\"`\nTeardown: `touch \"$EXPLORE_DIR/teardown-ran\"`\n\n"
+            "| From | Event | To | Drive | Check | Source |\n| ---- | ----- | -- | ----- | ----- | ------ |\n"
+            "| A | go | B | `true` | `%s` | %s |\n"
+            "| A | jump | C | `true` | `true` | [confirmed: spec doc/x.md] |\n"
+            "| B | back | A | `true` | `true` | %s |\n"
+            "| C | back | A | `true` | `true` | [confirmed: spec doc/x.md] |\n\n") % (diagram, check_go, source_go, back_source)
+
+
+class ExploreTests(Sandbox):
+    """`explore`: a seeded walk over `## States`, replayable, in its own folder, with Teardown always run."""
+
+    def add_area(self, name, text, owns="src/c.py"):
+        features = ".github/skills/verify-demo/references/features/"
+        self.write(features + name + ".md", text)
+        index = slurp(os.path.join(self.repo, features + "README.md"))
+        line = "- [%s](%s.md) — owns: `%s` — the %s area.\n" % (name, name, owns, name)
+        index = index.replace("\n## Intentionally unmapped", line + "\n## Intentionally unmapped", 1) if line not in index else index
+        self.write(features + "README.md", index)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "add " + name)
+
+    def steps(self, out):
+        return [ln for ln in out.splitlines() if ln.startswith("step ")]
+
+    def test_the_same_seed_replays_the_same_steps(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        first = self.run_cli("explore", "toy", "--seed", "7", "--steps", "12", ok=True)
+        again = self.run_cli("explore", "toy", "--seed", "7", "--steps", "12", ok=True)
+        self.assertIn("seed 7", first.stdout)
+        self.assertIn("seed: 7", first.stdout)
+        self.assertEqual(len(self.steps(first.stdout)), 12)
+        self.assertEqual(self.steps(first.stdout), self.steps(again.stdout))
+        walks = {tuple(self.steps(self.run_cli("explore", "toy", "--seed", str(n), "--steps", "12", ok=True).stdout)) for n in range(1, 6)}
+        self.assertGreater(len(walks), 1, "different seeds should not all take the same walk")
+        self.assertIn("explore toy --seed 7 --steps 12", first.stdout)
+
+    def test_without_a_seed_the_seed_is_printed_and_replays(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        first = self.run_cli("explore", "toy", "--steps", "6", ok=True).stdout
+        seed = re.search(r"seed: (\d+)", first).group(1)
+        again = self.run_cli("explore", "toy", "--steps", "6", "--seed", seed, ok=True).stdout
+        self.assertEqual(self.steps(first), self.steps(again))
+
+    def test_a_diagram_and_a_table_that_differ_are_refused(self):
+        wrong = TOY_DIAGRAM.replace("    C --> A: back\n", "")
+        self.add_area("toy", feature_file("Toy", toy_states(diagram=wrong)))
+        proc = self.run_cli("explore", "toy", "--seed", "1")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("the diagram and the table differ", proc.stderr)
+        self.assertIn("C", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-1")), "nothing ran")
+        doctor = self.run_cli("doctor")
+        self.assertNotEqual(doctor.returncode, 0)
+        self.assertIn("the diagram and the table differ", doctor.stderr)
+
+    def test_an_area_without_states_or_with_no_confirmed_transition_is_refused(self):
+        self.add_area("plain", feature_file("Plain", ""))
+        proc = self.run_cli("explore", "plain")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("no `## States` section", proc.stderr)
+        self.assertEqual(self.run_cli("explore", "nothing").returncode, 2)
+        observed = toy_states(source_go="[observed]").replace("[confirmed: spec doc/x.md]", "[observed]")
+        self.add_area("obs", feature_file("Obs", observed))
+        proc = self.run_cli("explore", "obs")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--include-observed", proc.stderr)
+
+    def test_a_failed_check_exits_non_zero_prints_the_replay_command_and_tears_down(self):
+        self.add_area("toy", feature_file("Toy", toy_states(check_go="false")))
+        proc = None
+        for seed in range(1, 40):
+            proc = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "10")
+            if proc.returncode != 0:
+                break
+        self.assertNotEqual(proc.returncode, 0, "some seed must take the failing transition")
+        self.assertIn("result: FAILED", proc.stdout)
+        self.assertIn("A --go--> B [confirmed]", proc.stdout)
+        self.assertRegex(proc.stdout, r"seed: \d+")
+        self.assertRegex(proc.stdout, r"steps taken: \d+")
+        replay = re.search(r"replay: (.*)", proc.stdout).group(1)
+        self.assertIn("explore toy --seed %d --steps 10" % seed, replay)
+        again = self.run_cli(*replay.split(" ")[1:])
+        self.assertEqual(again.returncode, proc.returncode)
+        self.assertEqual(self.steps(again.stdout), self.steps(proc.stdout))
+        folder = os.path.join(self.repo, ".verify", "explore-%d" % seed)
+        self.assertTrue(os.path.isfile(os.path.join(folder, "setup-ran")))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "teardown-ran")), "Teardown runs after a failure")
+
+    def test_an_observed_failure_is_suspected_and_exits_zero(self):
+        states = toy_states(check_go="false", source_go="[observed]")
+        self.add_area("toy", feature_file("Toy", states))
+        by_default = self.run_cli("explore", "toy", "--seed", "3", "--steps", "10")
+        self.assertEqual(by_default.returncode, 0, by_default.stdout + by_default.stderr)
+        self.assertNotIn("A --go--> B", by_default.stdout, "an observed transition is not walked without the flag")
+        suspected = None
+        for seed in range(1, 40):
+            proc = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "10", "--include-observed")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            if "suspected" in proc.stdout:
+                suspected = proc
+                break
+        self.assertIsNotNone(suspected, "some seed must take the failing observed transition")
+        self.assertIn("A --go--> B [observed] drive 0, check suspected", suspected.stdout)
+        self.assertIn("result: suspected", suspected.stdout)
+
+    def test_the_current_run_and_the_checkout_are_unchanged(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.run_cli("doctor", ok=True)
+        status = ["status", "--porcelain", "--", ".", ":(exclude).verify"]
+        before = (git(self.repo, *status), git(self.repo, "rev-parse", "HEAD"), git(self.repo, "worktree", "list"),
+                  git(self.repo, "branch", "--list"), slurp(os.path.join(self.repo, ".verify", "CURRENT")),
+                  sorted(os.listdir(os.path.join(self.repo, ".verify"))))
+        self.run_cli("explore", "toy", "--seed", "5", "--steps", "6", ok=True)
+        after = (git(self.repo, *status), git(self.repo, "rev-parse", "HEAD"), git(self.repo, "worktree", "list"),
+                 git(self.repo, "branch", "--list"), slurp(os.path.join(self.repo, ".verify", "CURRENT")),
+                 sorted(os.listdir(os.path.join(self.repo, ".verify"))))
+        self.assertEqual(after[:5], before[:5])
+        self.assertEqual(after[5], sorted(before[5] + ["explore-5"]))
+        run_files = os.listdir(self.run_path())
+        self.assertEqual(run_files, ["fingerprint"], "no capture of the walk lands in the current run")
+
+    def test_the_kits_own_lifecycle_walks_in_a_temporary_worktree(self):
+        shutil.copy(os.path.join(SKILL, "references", "features", "verification-kit.md"),
+                    os.path.join(self.repo, ".github", "skills", "verify-demo", "references", "features", "verification-kit.md"))
+        self.add_area("verification-kit", slurp(os.path.join(SKILL, "references", "features", "verification-kit.md")))
+        self.addCleanup(subprocess.run, ["git", "-C", self.repo, "worktree", "prune"], capture_output=True)
+        before = git(self.repo, "worktree", "list")
+        proc = self.run_cli("explore", "verification-kit", "--seed", "7", "--steps", "10")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(len(self.steps(proc.stdout)), 10, proc.stdout)
+        self.assertIn("seed: 7", proc.stdout)
+        self.assertEqual(git(self.repo, "worktree", "list"), before, "the temporary worktree is removed")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-7", "wt")))
+        again = self.run_cli("explore", "verification-kit", "--seed", "7", "--steps", "10", ok=True)
+        self.assertEqual(self.steps(again.stdout), self.steps(proc.stdout))
+
+    def test_clean_lists_a_walk_folder_and_it_does_not_count_toward_keep(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.run_cli("doctor", ok=True)
+        self.run_cli("explore", "toy", "--seed", "2", "--steps", "2", ok=True)
+        out = self.run_cli("clean", "--keep", "5", ok=True).stdout
+        self.assertIn("would delete .verify/explore-2", out)
+        self.run_cli("clean", "--keep", "5", "--yes", ok=True)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-2")))
+        self.assertTrue(os.path.isdir(self.run_path()))
+
+
 class CleanAndStopTests(Sandbox):
     def make_runs(self):
         self.run_cli("doctor", ok=True)
@@ -920,13 +1108,14 @@ class CheckTests(Sandbox):
 class FeatureMapTests(unittest.TestCase):
     FEATURES = os.path.join(SKILL, "references", "features")
 
-    def test_every_feature_file_has_exactly_the_seven_sections(self):
+    def test_every_feature_file_has_the_seven_sections_and_at_most_one_states_section_after_expected_behavior(self):
         names = sorted(n for n in os.listdir(self.FEATURES) if n.endswith(".md") and n != "README.md")
         self.assertGreater(len(names), 10)
         for name in names:
             with open(os.path.join(self.FEATURES, name), encoding="utf-8") as fh:
                 headings = re.findall(r"(?m)^## (.+?)\s*$", fh.read())
-            self.assertEqual(headings, SECTIONS, name)
+            with_states = SECTIONS[:4] + ["States"] + SECTIONS[4:]
+            self.assertIn(headings, (SECTIONS, with_states), name)
 
     def test_the_index_lists_every_feature_file_and_nothing_else(self):
         areas, _ = verify.parse_index(self.FEATURES)
@@ -939,8 +1128,32 @@ class FeatureMapTests(unittest.TestCase):
     def test_the_entry_contract_in_the_index_names_the_same_sections(self):
         with open(os.path.join(self.FEATURES, "README.md"), encoding="utf-8") as fh:
             text = fh.read()
-        for name in SECTIONS:
+        for name in SECTIONS + ["States"]:
             self.assertIn("`%s`" % name, text)
+
+    def test_every_confirmed_state_transition_cites_a_test_that_exists(self):
+        cited = 0
+        for name in sorted(os.listdir(self.FEATURES)):
+            if not name.endswith(".md") or name == "README.md":
+                continue
+            states = verify.parse_states(slurp(os.path.join(self.FEATURES, name)), name)
+            for transition in (states or {"transitions": []})["transitions"]:
+                found = re.match(r"\[confirmed: test ([\w/.]+)::(\w+)\.(\w+)\]$", transition["source"])
+                if not transition["confirmed"]:
+                    continue
+                self.assertTrue(found, "%s: %s" % (name, transition["source"]))
+                cited += 1
+                path, klass, method = found.groups()
+                text = slurp(os.path.join(REPO, *path.split("/")))
+                self.assertRegex(text, r"(?ms)^class %s\b.*?^    def %s\(" % (klass, method), transition["source"])
+        self.assertGreater(cited, 0)
+
+    def test_the_real_verification_kit_area_has_states_with_one_start(self):
+        states = verify.parse_states(slurp(os.path.join(self.FEATURES, "verification-kit.md")), "verification-kit")
+        self.assertEqual(states["start"], "NoRun")
+        self.assertIn("git worktree add", states["setup"])
+        self.assertIn("git worktree remove", states["teardown"])
+        self.assertGreaterEqual(len(states["transitions"]), 5)
 
     @unittest.skipUnless(os.path.exists(os.path.join(REPO, ".git")), "the file list needs git history")
     def test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped(self):
