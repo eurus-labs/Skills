@@ -3,30 +3,30 @@
 Path-scoped instructions for agents working **in this repository**. Copilot applies a file automatically when
 the file being worked on matches its `applyTo` glob — no agent decision, no loading step.
 
-## Why these exist alongside `CONTRIBUTING.md`
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md) is the normative standard and explains *why* each rule exists, but it only
+helps if the agent reads it first. These files carry the operative rules and are applied **mechanically, by path**.
 
-`CONTRIBUTING.md` is the normative standard and explains *why* each rule exists. It only helps if the agent
-reads it first. These files carry the operative rules and are applied **mechanically, by path**. Where they
-disagree, `CONTRIBUTING.md` is authoritative and the instruction file is the bug — fix it.
+## When each file applies
 
-## Tiers
+One row per file. "Applies when" is the kind of work that should bring the file to mind; each file repeats it in its
+first paragraph. `tests/test_instructions.py` fails when a file is missing here, a row has no file, or an `applyTo`
+differs from this table.
 
-| Tier | Scope | Priority |
-| ---- | ----- | -------- |
-| `universal/` | Every file. Safety and conduct. | P1 |
-| `org/` | Every file. Cross-project standards. | P2 |
-| `domain/` | Scoped by path to a kind of work. | P3 |
-| `project/` | Every file. Facts about this repository. | P4 |
+| File | `applyTo` | Applies when | Does not apply to |
+| ---- | --------- | ------------ | ----------------- |
+| `universal/safety.instructions.md` | `**` | You write, edit or run anything here, for example a script, a skill or a test input. | Nothing is exempt; `fixtures/` is the one place its secret rule does not report a planted value. |
+| `universal/conduct.instructions.md` | `**` | You report on work or take an action here, for example saying a check passed or deleting a file. | Nothing is exempt. |
+| `org/git-conventions.instructions.md` | `**` | You run a git command or write a commit message, a branch name or a pull request, for example `git commit` or `git rebase`. | Work that touches no git state; it does not say how to write code. |
+| `domain/skill-authoring.instructions.md` | `**/SKILL.md` | You create or edit any `SKILL.md`, in a plugin or in `.github/skills/`, for example `write-tests` or `verify-skills`. | The plugin-only rules (manifests, links that must stay inside a plugin folder) do not bind the project-local `.github/skills/verify-skills/`, which is never installed. |
+| `domain/manifests.instructions.md` | `**/plugin.json`, `**/marketplace.json`, `shared/materialization.json` | You edit a manifest, for example bumping a plugin's version or adding a plugin to the marketplace. | A skill's frontmatter (that is `skill-authoring`), and the root `README.md` catalog row. |
+| `domain/scripts.instructions.md` | `tools/**/*.py`, `shared/**/*.py`, `plugins/**/*.py`, `.github/skills/**/scripts/**` | You write or edit Python that this repository ships or runs, for example `tools/validate.py` or the `verify-skills` CLI. | Tests under `tests/`, and anything under `fixtures/`. |
+| `project/repo-layout.instructions.md` | `**` | You add, move or generate a file, or decide where a rule or a check belongs, for example a new folder or a run of `materialize.py`. | The content of a skill or a script; it says where things live, not how to write them. |
 
-| File | `applyTo` |
-| ---- | --------- |
-| `universal/safety.instructions.md` | `**` |
-| `universal/conduct.instructions.md` | `**` |
-| `org/git-conventions.instructions.md` | `**` |
-| `domain/skill-authoring.instructions.md` | `**/SKILL.md` |
-| `domain/manifests.instructions.md` | `**/plugin.json`, `**/marketplace.json`, `shared/materialization.json` |
-| `domain/scripts.instructions.md` | `tools/**/*.py`, `shared/**/*.py`, `plugins/**/*.py` |
-| `project/repo-layout.instructions.md` | `**` |
+## Which rule wins
+
+No file here outranks another. `CONTRIBUTING.md` is the normative standard: where an instruction file disagrees with
+it, `CONTRIBUTING.md` wins and the instruction file is the bug. A contradiction between two instruction files is also
+a bug. Fix it by editing one of them; do not rank them, and do not rely on one file to cancel a contradictory one.
 
 ## Why there is no `fixtures/**` instruction
 
@@ -43,15 +43,6 @@ Two concrete failures follow, and both are self-defeating:
 
 Fixture rules therefore live in [`CONTRIBUTING.md`](../../CONTRIBUTING.md), which is read by authors and does
 not auto-inject.
-
-## On `priority`
-
-`priority` is **not a platform-enforced field.** As far as is documented, Copilot honours `applyTo` and
-`description`; `priority` is read as ordinary text. It records intent — which rule is meant to win when two
-conflict — and nothing mechanically enforces "P1 cannot be overridden."
-
-Write as though it is not enforced, because it is not. Do not rely on a P1 file to cancel a contradictory P3
-file; remove the contradiction instead.
 
 ## These do not ship
 

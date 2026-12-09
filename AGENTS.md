@@ -79,8 +79,8 @@ Use Problem → Design → Predict → Build → Validate → Learn.
 
 ## Validate and Report
 
-- Run `python3 tools/validate.py` and the affected `tests/test_*.py`; run all of them (`for t in tests/test_*.py; do python3 "$t" || break; done`) before a PR. CI runs them on Python 3.12 and 3.13.
-- Before reporting a change done, follow `.github/skills/verify-skills/SKILL.md`; it lists every required check.
+- Quick local run while you work: `python3 tools/validate.py` and the affected `tests/test_*.py`. It is not the full list.
+- Before a PR, and before reporting a change done, follow `.github/skills/verify-skills/SKILL.md`; it is the full list of required checks and mirrors CI (Python 3.12 and 3.13).
 - After editing `shared/`, run `python3 tools/materialize.py`; never hand-edit a generated copy.
 - For features and bug fixes, cover failure cases, not only happy paths. Run the skill's scripts against a real or `fixtures/` repository when feasible.
 - Do not claim commands, tests, or runs succeeded without observing them. State what was checked, what failed, and what remains unverified.

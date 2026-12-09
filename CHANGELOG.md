@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Internal copy kept in sync, and instruction files corrected** (plan 42): `INTERNAL.md` now guides first setup and each update through an `upstream` branch that git merges (a deleted file is deleted, the team's changes stay), installing from GitHub Enterprise with the new `marketplace_source` key, CI there, internal plugins and what an export does not carry. The instruction files lose `priority`, each says when it applies, and their layout, checks and script scope match the code.
 - **`verify-skills`** (`.github/skills/verify-skills/`): this repository's own verification skill, with a checks table that mirrors CI (a test fails on drift), a feature map and the `verify` CLI.
 - **Internal export** (`tools/export_internal.py`, `tools/configure.py`, `doc/internal-export.md`): writes an internal
   version of this repository from `HEAD`, with no `.git` folder, no history and no outside organization, person or

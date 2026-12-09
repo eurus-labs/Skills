@@ -283,13 +283,18 @@ HOSTS = [
 ]
 
 
+# The source of `plugin marketplace add` that the page shows. The page holds it in one place, `commandText`.
+GITHUB_SOURCE = "eurus-labs/Skills"
+
+
 def board(plugins, results, server=None):
     """The page. `server` is set only when tools/skill_manager.py serves it: {"token": ...}. A static
     file has no server, so it shows no Run controls."""
     data = {"plugins": plugins, "results": results, "hosts": HOSTS}
     payload = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     return (PAGE.replace("__MANAGER__", " data-manager" if server is not None else "")
-            .replace("__DATA__", payload).replace("__SERVER__", json.dumps(server)))
+            .replace("__DATA__", payload).replace("__SERVER__", json.dumps(server))
+            .replace("__SOURCE__", json.dumps(GITHUB_SOURCE)))
 
 
 def main(argv=None):
@@ -1182,7 +1187,7 @@ function commandText(host, action, plugin, source){
   const exe = hostOf(host).exe;
   if (action === "install-all") return stepsText(host, installAllSteps(host));
   if (action === "marketplace-remove") return stepsText(host, removeSteps(host));
-  if (action === "marketplace-add") return `${exe} plugin marketplace add ${source === "checkout" ? "<this checkout>" : "eurus-labs/Skills"}`;
+  if (action === "marketplace-add") return `${exe} plugin marketplace add ${source === "checkout" ? "<this checkout>" : __SOURCE__}`;
   if (action === "marketplace-update") return `${exe} plugin marketplace update eurus-labs`;
   /* Copilot enables a plugin by its bare name; every other command names the marketplace. */
   return (Array.isArray(plugin) ? plugin : [plugin]).map(p => `${exe} plugin ${action} ${action === "enable" && host === "copilot" ? p : p + "@eurus-labs"}`).join("\n");

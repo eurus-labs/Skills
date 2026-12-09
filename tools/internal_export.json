@@ -13,7 +13,12 @@
     "repository": {
       "default": "your-org/skills",
       "rule": "owner/name",
-      "meaning": "The repository as owner/name, the argument of `marketplace add`."
+      "meaning": "The repository as owner/name, used in the catalog and in links."
+    },
+    "marketplace_source": {
+      "default": "https://git.example.internal/your-org/skills.git",
+      "rule": "https",
+      "meaning": "The git URL that is the argument of `plugin marketplace add`; an https URL, so it reaches a GitHub Enterprise host."
     },
     "repository_url": {
       "default": "https://git.example.internal/your-org/skills",
@@ -187,10 +192,68 @@
     },
     {
       "paths": [
+        "README.md"
+      ],
+      "old": "https://github.com/eurus-labs/Skills.git",
+      "key": "marketplace_source"
+    },
+    {
+      "paths": [
         "**"
       ],
       "old": "https://github.com/eurus-labs/Skills",
       "key": "repository_url"
+    },
+    {
+      "paths": [
+        "README.md",
+        "plugins/*/README.md",
+        "site/test/model.test.js",
+        "site/test/catalog.test.js"
+      ],
+      "old": "eurus-labs/Skills",
+      "within": "marketplace add eurus-labs/Skills",
+      "key": "marketplace_source"
+    },
+    {
+      "paths": [
+        "README.md"
+      ],
+      "old": "`add` takes the repository;",
+      "new": "`add` takes the repository's git URL;"
+    },
+    {
+      "paths": [
+        "tools/skill_manager.py",
+        "tools/build_eval_board.py"
+      ],
+      "old": "eurus-labs/Skills",
+      "within": "GITHUB_SOURCE = \"eurus-labs/Skills\"",
+      "key": "marketplace_source"
+    },
+    {
+      "paths": [
+        "site/src/commands.js"
+      ],
+      "old": "eurus-labs/Skills",
+      "within": "const GITHUB_SOURCE = 'eurus-labs/Skills';",
+      "key": "marketplace_source"
+    },
+    {
+      "paths": [
+        "tests/test_skill_manager.py"
+      ],
+      "old": "eurus-labs/Skills",
+      "within": "source=\"github\")[-1], \"eurus-labs/Skills\")",
+      "key": "marketplace_source"
+    },
+    {
+      "paths": [
+        "site/test/commands.json"
+      ],
+      "old": "eurus-labs/Skills",
+      "within": "\"add\", \"eurus-labs/Skills\"]",
+      "key": "marketplace_source"
     },
     {
       "paths": [

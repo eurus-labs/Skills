@@ -1,12 +1,13 @@
 ---
-applyTo: "tools/**/*.py,shared/**/*.py,plugins/**/*.py"
-priority: P3
+applyTo: "tools/**/*.py,shared/**/*.py,plugins/**/*.py,.github/skills/**/scripts/**"
 description: Rules for Python in this repository — standard library by default with a named allowlist for optional accelerators, no network, no writes outside the working directory, JSON on stdout, meaningful exit codes, and the requirement to fail loudly rather than guess.
 ---
 
-# Scripts — Domain Standard (P3)
+# Scripts
 
-Applies to `tools/`, `shared/scripts/`, and every `plugins/**/scripts/`.
+Applies when you write or edit Python in `tools/`, `shared/`, a plugin's `scripts/`, or a project-local skill's
+`scripts/` such as `.github/skills/verify-skills/scripts/verify` (Python without a `.py` suffix), including its path
+containment. Tests under `tests/` are outside its scope.
 
 **`fixtures/` is excluded by the glob, deliberately.** Its Python is defective on purpose, and this file names
 specific defect classes — matching it against a fixture would prime an agent that is supposed to be *finding*
@@ -110,6 +111,9 @@ when the side effect is **declared in the `SKILL.md` that points at the script**
 - Package installation
 - Writes outside the working directory
 - An allowlisted third-party import — condition 3 of the section above is this rule, not a separate one
+
+A script under `tools/` has no `SKILL.md`. It declares its side effects in its module docstring, as `run_eval.py` and
+`skill_manager.py` already do.
 
 An undeclared side effect is the defect, not the side effect itself. A script that writes an output file the
 skill documents is fine; one that quietly reaches the network is not.

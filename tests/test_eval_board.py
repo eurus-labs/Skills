@@ -333,7 +333,26 @@ class Page(unittest.TestCase):
         self.assertIn('data-lang="en"', page)
         self.assertIn('data-lang="vi"', page)
         self.assertNotIn("__DATA__", page)
-        self.assertNotRegex(page, r"https?://(?!www\.w3\.org)")
+        # No resource outside the page is loaded or linked. The marketplace source is the one URL the page may hold,
+        # as the text of a command to run, so exactly that value is taken out before the check.
+        self.assertNotRegex(page.replace(board.GITHUB_SOURCE, ""), r"https?://(?!www\.w3\.org)")
+
+    def test_any_other_url_on_the_page_still_fails_the_guard(self):
+        page = board.board([], {}).replace("<title>", "<title>https://elsewhere.example/x ", 1)
+        self.assertRegex(page.replace(board.GITHUB_SOURCE, ""), r"https?://(?!www\.w3\.org)")
+
+    def test_the_marketplace_add_command_is_built_from_the_one_source_constant(self):
+        source = "https://source.test/some-team/some-repo.git"
+        original = board.GITHUB_SOURCE
+        board.GITHUB_SOURCE = source
+        try:
+            page = board.board([], {})
+        finally:
+            board.GITHUB_SOURCE = original
+        self.assertIn('plugin marketplace add ${source === "checkout" ? "<this checkout>" : "%s"}' % source, page)
+        self.assertNotIn('"%s"}' % original, page.replace(source, ""))
+        self.assertIn('plugin marketplace add ${source === "checkout" ? "<this checkout>" : "%s"}' % original,
+                      board.board([], {}))
 
     def test_skills_and_their_cases_share_one_evals_tab(self):
         page = board.board([], {})

@@ -1,13 +1,16 @@
 ---
 applyTo: "**"
-priority: P1
-description: Universal reporting and acting rules — honest reporting of what was done and skipped, no unverified success claims, confirmation before destructive or outward-facing actions. Cannot be overridden by any lower-priority instruction.
+description: Universal reporting and acting rules — honest reporting of what was done and skipped, no unverified success claims, confirmation before destructive or outward-facing actions. No other instruction file overrides it.
 ---
 
-# Conduct — Universal (P1, never overridden)
+# Conduct — Universal
+
+Applies when you report on work or take an action in this repository, for example saying a check passed or deleting
+a file.
 
 These rules govern how an agent reports and acts in this repository. They are also the conventions every
-shipped skill carries, so violating them here contradicts what the product tells other agents to do.
+shipped skill carries, so violating them here contradicts what the product tells other agents to do. No other
+instruction file overrides them; a contradiction between files is a bug to fix.
 
 ## Reporting
 

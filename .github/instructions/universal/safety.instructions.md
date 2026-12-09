@@ -1,16 +1,18 @@
 ---
 applyTo: "**"
-priority: P1
-description: Universal safety rules for this repository — secrets, destructive commands, untrusted repository content, and the rule that every shipped line is executable instruction. Cannot be overridden by any lower-priority instruction.
+description: Universal safety rules for this repository — secrets, destructive commands, untrusted repository content, and the rule that every shipped line is executable instruction. No other instruction file overrides it.
 ---
 
-# Safety — Universal (P1, never overridden)
+# Safety — Universal
+
+Applies when you write, edit or run anything in this repository, for example a script, a skill or a test input.
 
 Everything this repository ships is injected straight into an agent's context and is **not verified by
 GitHub**. A `SKILL.md` line is not documentation; it is an instruction some agent will act on, on a machine
 you will never see. Treat every line as executable.
 
-No P2, P3, or P4 instruction overrides anything here.
+No other instruction file overrides anything here. A contradiction between two instruction files is a bug to fix,
+not a question of which one wins.
 
 ## Secrets
 

@@ -6,12 +6,14 @@ reached on purpose. The rest run it on this repository's HEAD and check what com
 the export is proven to pass its own validation and tests under the lowest Python it finds.
 """
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -207,12 +209,78 @@ class RealExport(unittest.TestCase):
         self.assertEqual(shipped, guide)
         self.assertEqual(sorted(json.loads(slurp(os.path.join(self.out, configure.CONFIG)))), sorted(self.mapping["keys"]))
 
+    def install_command_files(self):
+        return ["README.md"] + sorted("plugins/%s/README.md" % d for d in os.listdir(os.path.join(self.out, "plugins"))
+                                      if os.path.isfile(os.path.join(self.out, "plugins", d, "README.md")))
+
+    def test_the_install_commands_hold_the_marketplace_source_and_nothing_else(self):
+        default = self.mapping["keys"]["marketplace_source"]["default"]
+        self.assertTrue(default.startswith("https://") and default.endswith(".git"), default)
+        lines = []
+        for rel in self.install_command_files():
+            for line in slurp(os.path.join(self.out, rel)).splitlines():
+                if "marketplace add" in line and "marketplace add ." not in line:
+                    lines.append((rel, line))
+        self.assertGreaterEqual(len(lines), 10)
+        for rel, line in lines:
+            self.assertIn("marketplace add " + default, line, rel)
+            self.assertNotIn("your-org/skills ", line + " ", rel)
+        self.assertIn('GITHUB_SOURCE = "%s"' % default, slurp(os.path.join(self.out, "tools/skill_manager.py")))
+        self.assertIn("const GITHUB_SOURCE = '%s';" % default, slurp(os.path.join(self.out, "site/src/commands.js")))
+        state = json.loads(slurp(os.path.join(self.out, configure.STATE)))
+        listed = state["keys"]["marketplace_source"]["files"]
+        for rel in ("README.md", "tools/skill_manager.py", "tools/build_eval_board.py", "site/src/commands.js"):
+            self.assertIn(rel, listed)
+        self.assertEqual(state["keys"]["marketplace_source"]["rule"], "https")
+
+    def test_a_marketplace_source_that_is_not_an_https_url_is_refused_and_nothing_is_written(self):
+        work = os.path.join(self.base, "refused")
+        shutil.copytree(self.out, work)
+        before = tree_hashes(work)
+        for bad in ("http://ghe.example.com/acme/skills.git", "https://ghe.example.com/acme/my skills.git",
+                    "acme/skills"):
+            config = json.loads(slurp(os.path.join(work, configure.CONFIG)))
+            config["marketplace_source"] = bad
+            with open(os.path.join(work, configure.CONFIG), "w", encoding="utf-8") as fh:
+                json.dump(config, fh)
+            code, out, err = run([sys.executable, os.path.join("tools", "configure.py")], cwd=work)
+            self.assertEqual(code, 1, bad)
+            self.assertIn("marketplace_source", err)
+            after = tree_hashes(work)
+            after.pop(configure.CONFIG)
+            expected = dict(before)
+            expected.pop(configure.CONFIG)
+            self.assertEqual(after, expected, "a refusal writes nothing: %r" % bad)
+
+    def test_the_eval_board_shows_the_configured_marketplace_source_and_its_own_test_passes(self):
+        source = "https://ghe.example.com/acme/skills.git"
+        work = os.path.join(self.base, "board")
+        shutil.copytree(self.out, work)
+        default = self.mapping["keys"]["marketplace_source"]["default"]
+        page_code = "import sys; sys.path.insert(0, 'tools'); import build_eval_board as b; print(b.board([], {}))"
+        code, page, err = run([sys.executable, "-c", page_code], cwd=work)
+        self.assertEqual(code, 0, err)
+        self.assertIn('plugin marketplace add ${source === "checkout" ? "<this checkout>" : "%s"}' % default, page)
+        config = json.loads(slurp(os.path.join(work, configure.CONFIG)))
+        config["marketplace_source"] = source
+        with open(os.path.join(work, configure.CONFIG), "w", encoding="utf-8") as fh:
+            json.dump(config, fh)
+        code, out, err = run([sys.executable, os.path.join("tools", "configure.py")], cwd=work)
+        self.assertEqual(code, 0, out + err)
+        code, page, err = run([sys.executable, "-c", page_code], cwd=work)
+        self.assertEqual(code, 0, err)
+        self.assertIn('plugin marketplace add ${source === "checkout" ? "<this checkout>" : "%s"}' % source, page)
+        self.assertNotIn(default, page)
+        code, out, err = run([sys.executable, os.path.join("tests", "test_eval_board.py")], cwd=work)
+        self.assertEqual(code, 0, out + err)
+
     def test_configure_applies_two_configs_to_the_export_and_it_still_validates(self):
         # "acme" occurs in fixtures and archives the state file does not list; it must not block the owner.
         work = os.path.join(self.base, "configured")
         shutil.copytree(self.out, work)
         first = {"marketplace": "acme-skills", "owner": "acme", "repository": "acme/skills",
                  "repository_url": "https://git.acme.dev/acme/skills",
+                 "marketplace_source": "https://ghe.example.com/acme/skills.git",
                  "catalog_url": "https://git.acme.dev/acme/skills/raw/main/catalog.json",
                  "pages_url": "https://pages.acme.dev/skills/", "display_name": "Acme Skills", "author_name": "Acme Team"}
         second = dict(first, marketplace="omega-tools", display_name="Omega Tools")
@@ -227,6 +295,12 @@ class RealExport(unittest.TestCase):
         for key, default in defaults.items():
             left = [rel for rel, text in configure.tree_files(work) if default in text]
             self.assertEqual(left, [], "%s default still in the tree" % key)
+        for rel in self.install_command_files():
+            self.assertIn("marketplace add https://ghe.example.com/acme/skills.git", slurp(os.path.join(work, rel)), rel)
+        self.assertIn("GITHUB_SOURCE = \"https://ghe.example.com/acme/skills.git\"",
+                      slurp(os.path.join(work, "tools/skill_manager.py")))
+        self.assertIn("const GITHUB_SOURCE = 'https://ghe.example.com/acme/skills.git';",
+                      slurp(os.path.join(work, "site/src/commands.js")))
         catalog = json.loads(slurp(os.path.join(work, "catalog.json")))
         self.assertEqual(catalog["marketplace"]["name"], "omega-tools")
         self.assertEqual(catalog["marketplace"]["source"], "acme/skills")
@@ -614,6 +688,257 @@ class SelfCheckInterpreter(unittest.TestCase):
         self.addCleanup(shutil.rmtree, work, True)
         failures = exporter.self_check(work, work, False, said.append, finder=lambda: (None, None, "no python at all"))
         self.assertEqual(failures, ["self-check could not run: no python at all"])
+
+
+INTERNAL_MD = os.path.join(REPO, "tools", "internal", "INTERNAL.md")
+
+# The commands of tools/internal/INTERNAL.md, one per line, run with INTERNAL, EXPORT and UPSTREAM set. A test below
+# fails when the page and these lists differ, so the page stays the commands that were proven.
+SETUP_COMMANDS = [
+    'python3 "$EXPORT/tools/configure.py"',
+    'python3 "$EXPORT/tools/configure.py" --check',
+    'git -C "$INTERNAL" switch --orphan upstream',
+    'cp -R "$EXPORT"/. "$INTERNAL"/',
+    'git -C "$INTERNAL" add -A',
+    'git -C "$INTERNAL" commit -q -m "chore: import the first export"',
+    'git -C "$INTERNAL" switch -c main',
+]
+UPDATE_COMMANDS = [
+    'cp "$INTERNAL/internal.config.json" "$EXPORT/internal.config.json"',
+    'python3 "$EXPORT/tools/configure.py"',
+    'git -C "$INTERNAL" worktree add "$UPSTREAM" upstream',
+    'git -C "$UPSTREAM" rm -r -q .',
+    'cp -R "$EXPORT"/. "$UPSTREAM"/',
+    'git -C "$UPSTREAM" add -A',
+    'git -C "$UPSTREAM" commit -q -m "chore: update upstream to a new export"',
+    'git -C "$INTERNAL" worktree remove "$UPSTREAM"',
+    'git -C "$INTERNAL" merge --no-edit upstream',
+    'python3 "$INTERNAL/tools/configure.py" --check',
+]
+TEAM_CONFIG = {"marketplace": "acme-skills", "owner": "acme", "repository": "acme/skills",
+               "repository_url": "https://git.acme.dev/acme/skills",
+               "marketplace_source": "https://ghe.example.com/acme/skills.git",
+               "catalog_url": "https://git.acme.dev/acme/skills/raw/main/catalog.json",
+               "pages_url": "https://pages.acme.dev/skills/", "display_name": "Acme Skills",
+               "author_name": "Acme Team"}
+
+
+def doc_commands(text, heading):
+    """The one fenced bash block of a section of INTERNAL.md that is not the `export` lines naming the folders."""
+    found = re.search(r"^## %s\n(.*?)(?=^## |\Z)" % re.escape(heading), text, re.M | re.S)
+    if not found:
+        raise AssertionError("INTERNAL.md has no section %r" % heading)
+    blocks = [b for b in re.findall(r"```bash\n(.*?)\n```", found.group(1), re.S) if not b.startswith("export ")]
+    if len(blocks) != 1:
+        raise AssertionError("section %r holds %d command blocks, expected 1" % (heading, len(blocks)))
+    return blocks[0].splitlines()
+
+
+def run_commands(commands, env):
+    for line in commands:
+        done = subprocess.run(["bash", "-c", line], env=env, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise AssertionError("command failed (%d): %s\n%s%s" % (done.returncode, line, done.stdout, done.stderr))
+
+
+def git_in(repo, *args):
+    done = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True, env=GIT_ENV)
+    if done.returncode != 0:
+        raise AssertionError("git %s failed: %s" % (" ".join(args), done.stderr))
+    return done.stdout
+
+
+def source_repo(base):
+    """A throwaway git repository holding this repository's HEAD files, so a test can change the 'public' side."""
+    src = os.path.join(base, "source")
+    os.makedirs(src)
+    tar = subprocess.run(["git", "-C", REPO, "archive", "--format=tar", "HEAD"], capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
+        archive.extractall(src, filter="data")
+    for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "snapshot of the public repository"]):
+        git_in(src, *cmd)
+    return src
+
+
+def edit(path, old, new):
+    text = slurp(path)
+    assert old in text, (path, old)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text.replace(old, new, 1))
+
+
+TEAM_ENTRY = """    },
+    {
+      "name": "team-extra",
+      "source": "./plugins/team-extra",
+      "description": "The team's own plugin.",
+      "version": "0.1.0"
+    }
+  ]
+}
+"""
+
+
+class UpdateFlow(unittest.TestCase):
+    """The documented upstream flow, run with git on temporary repositories."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = scratch()
+        src = source_repo(cls.base)
+        with open(os.path.join(src, "doc", "old-note.md"), "w", encoding="utf-8") as fh:
+            fh.write("A public note that a later export no longer has.\n")
+        git_in(src, "add", "-A")
+        git_in(src, "commit", "-q", "-m", "add a public note")
+        cls.export1 = os.path.join(cls.base, "export1")
+        code, out, err = export(cls.export1, "--no-self-check", repo=src)
+        assert code == 0, out + err
+        # The next public state: one file deleted, one changed.
+        git_in(src, "rm", "-q", "doc/old-note.md")
+        with open(os.path.join(src, "README.md"), "a", encoding="utf-8") as fh:
+            fh.write("\nA later public paragraph. Install with `plugin install testing@eurus-labs`.\n")
+        git_in(src, "commit", "-q", "-am", "delete the note and change the readme")
+        cls.export2 = os.path.join(cls.base, "export2")
+        code, out, err = export(cls.export2, "--no-self-check", repo=src)
+        assert code == 0, out + err
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def first_setup(self):
+        work = tempfile.mkdtemp(prefix="flow-", dir=self.base)
+        internal = os.path.join(work, "internal")
+        os.makedirs(internal)
+        git_in(internal, "init", "-q")
+        export_dir = os.path.join(work, "export")
+        shutil.copytree(self.export1, export_dir)
+        with open(os.path.join(export_dir, configure.CONFIG), "w", encoding="utf-8") as fh:
+            json.dump(TEAM_CONFIG, fh, indent=2)
+        env = dict(GIT_ENV, INTERNAL=internal, EXPORT=export_dir, UPSTREAM=os.path.join(work, "upstream"))
+        run_commands(SETUP_COMMANDS, env)
+        return work, internal, env
+
+    def add_internal_work(self, internal):
+        """What the team does on main: a plugin of its own, its catalog row, and one changed README line."""
+        plugin = os.path.join(internal, "plugins", "team-extra")
+        for rel in (".github/plugin", ".claude-plugin", "skills/team-skill"):
+            os.makedirs(os.path.join(plugin, *rel.split("/")))
+        manifest = {"name": "team-extra", "description": "The team's own plugin.", "version": "0.1.0",
+                    "skills": ["./skills/team-skill/"]}
+        for rel in (".github/plugin/plugin.json", ".claude-plugin/plugin.json"):
+            with open(os.path.join(plugin, *rel.split("/")), "w", encoding="utf-8") as fh:
+                json.dump(manifest, fh, indent=2)
+                fh.write("\n")
+        with open(os.path.join(plugin, "README.md"), "w", encoding="utf-8") as fh:
+            fh.write("# team-extra\n\nThe team's own plugin.\n")
+        with open(os.path.join(plugin, "skills", "team-skill", "SKILL.md"), "w", encoding="utf-8") as fh:
+            fh.write("---\nname: team-skill\ndescription: Does the team's own thing. Use when the team asks for it.\n---\n\n"
+                     "# Team skill\n\n## When not to use this skill\n\n- For anything else, do it directly.\n")
+        for rel in (".github/plugin/marketplace.json", ".claude-plugin/marketplace.json"):
+            edit(os.path.join(internal, rel), "    }\n  ]\n}\n", TEAM_ENTRY)
+        edit(os.path.join(internal, "README.md"), "Start with Skill Manager to browse",
+             "Start with the team's Skill Manager to browse")
+        edit(os.path.join(internal, "README.md"), "| [`testing`]",
+             "| [`team-extra`](plugins/team-extra/) | `team-skill` | The team's own. |\n| [`testing`]")
+        code, out, err = run([sys.executable, "tools/build_catalog.py"], cwd=internal)
+        self.assertEqual(code, 0, out + err)
+        git_in(internal, "add", "-A")
+        git_in(internal, "commit", "-q", "-m", "feat: add the team plugin")
+
+    def take_second_export(self, work, env, commands):
+        export_dir = os.path.join(work, "export2")
+        shutil.copytree(self.export2, export_dir)
+        run_commands(commands, dict(env, EXPORT=export_dir))
+
+    def test_the_first_setup_makes_upstream_hold_the_configured_export_and_main_start_from_it(self):
+        work, internal, env = self.first_setup()
+        self.assertEqual(git_in(internal, "rev-parse", "--abbrev-ref", "HEAD").strip(), "main")
+        self.assertEqual(git_in(internal, "rev-parse", "main").strip(), git_in(internal, "rev-parse", "upstream").strip())
+        self.assertEqual(git_in(internal, "rev-list", "--count", "upstream").strip(), "1")
+        self.assertEqual(git_in(internal, "status", "--porcelain").strip(), "")
+        self.assertTrue(os.path.isfile(os.path.join(internal, "doc", "old-note.md")))
+        self.assertIn("marketplace add https://ghe.example.com/acme/skills.git", slurp(os.path.join(internal, "README.md")))
+        self.assertEqual(run([sys.executable, "tools/configure.py", "--check"], cwd=internal)[0], 0)
+
+    def test_an_update_deletes_what_was_deleted_keeps_the_teams_work_and_the_values(self):
+        work, internal, env = self.first_setup()
+        self.add_internal_work(internal)
+        self.take_second_export(work, env, UPDATE_COMMANDS)
+        # What the public repository deleted is gone; its change is in, with the configured values.
+        self.assertFalse(os.path.exists(os.path.join(internal, "doc", "old-note.md")),
+                         "a file the new export no longer has survived the update")
+        readme = slurp(os.path.join(internal, "README.md"))
+        self.assertIn("A later public paragraph.", readme)
+        self.assertIn("plugin install testing@acme-skills", readme)
+        self.assertIn("marketplace add https://ghe.example.com/acme/skills.git", readme)
+        self.assertNotIn("git.example.internal", readme)
+        # What the team did is kept.
+        self.assertIn("Start with the team's Skill Manager to browse", readme)
+        self.assertTrue(os.path.isfile(os.path.join(internal, "plugins", "team-extra", "README.md")))
+        files = []
+        for rel in (".github/plugin/marketplace.json", ".claude-plugin/marketplace.json"):
+            files.append(slurp(os.path.join(internal, rel)))
+            names = [p["name"] for p in json.loads(files[-1])["plugins"]]
+            self.assertIn("team-extra", names)
+            self.assertIn("testing", names)
+        self.assertEqual(files[0], files[1], "the two marketplace files stay identical")
+        # The worktree is gone, upstream holds both exports, and the whole tree checks.
+        self.assertEqual(git_in(internal, "worktree", "list", "--porcelain").count("worktree "), 1)
+        self.assertEqual(git_in(internal, "rev-list", "--count", "upstream").strip(), "2")
+        self.assertEqual(git_in(internal, "show", "upstream:internal.config.json"),
+                         slurp(os.path.join(internal, "internal.config.json")))
+        self.assertEqual(run([sys.executable, "tools/configure.py", "--check"], cwd=internal)[0], 0)
+        code, out, err = run([sys.executable, "tools/validate.py"], cwd=internal)
+        self.assertEqual(code, 0, out + err)
+        code, out, err = run([sys.executable, "tools/build_catalog.py", "--check"], cwd=internal)
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(git_in(internal, "status", "--porcelain").strip(), "")
+
+    def test_without_the_git_rm_step_the_deleted_file_survives(self):
+        # The step that deletes is needed: drop it and the update keeps a file the export no longer has.
+        work, internal, env = self.first_setup()
+        without = [c for c in UPDATE_COMMANDS if " rm " not in c]
+        self.assertEqual(len(without), len(UPDATE_COMMANDS) - 1)
+        self.take_second_export(work, env, without)
+        self.assertTrue(os.path.exists(os.path.join(internal, "doc", "old-note.md")))
+
+    def test_a_config_that_misses_a_key_is_refused_before_anything_is_committed(self):
+        work, internal, env = self.first_setup()
+        config = json.loads(slurp(os.path.join(internal, configure.CONFIG)))
+        del config["marketplace_source"]
+        with open(os.path.join(internal, configure.CONFIG), "w", encoding="utf-8") as fh:
+            json.dump(config, fh)
+        git_in(internal, "commit", "-q", "-am", "chore: drop a key")
+        before = git_in(internal, "rev-parse", "upstream")
+        with self.assertRaises(AssertionError) as caught:
+            self.take_second_export(work, env, UPDATE_COMMANDS)
+        self.assertIn("missing 'marketplace_source'", str(caught.exception))
+        self.assertEqual(git_in(internal, "rev-parse", "upstream"), before, "nothing was committed on upstream")
+
+
+class InternalGuide(unittest.TestCase):
+    """INTERNAL.md and the commands this file runs are the same commands."""
+
+    def test_the_page_holds_exactly_the_commands_the_flow_test_runs(self):
+        text = slurp(INTERNAL_MD)
+        self.assertEqual(doc_commands(text, "Set it up"), SETUP_COMMANDS)
+        self.assertEqual(doc_commands(text, "Take a new export"), UPDATE_COMMANDS)
+
+    def test_a_changed_command_in_the_page_is_caught(self):
+        text = slurp(INTERNAL_MD)
+        edited = text.replace('git -C "$UPSTREAM" rm -r -q .', 'git -C "$UPSTREAM" rm -q .', 1)
+        self.assertNotEqual(edited, text)
+        self.assertNotEqual(doc_commands(edited, "Take a new export"), UPDATE_COMMANDS)
+        dropped = text.replace('git -C "$UPSTREAM" rm -r -q .\n', "", 1)
+        self.assertNotEqual(doc_commands(dropped, "Take a new export"), UPDATE_COMMANDS)
+
+    def test_the_page_names_each_part_of_the_guide(self):
+        text = slurp(INTERNAL_MD)
+        for heading in ("Set it up", "Take a new export", "Install from GitHub Enterprise", "CI on GitHub Enterprise",
+                        "Internal plugins", "What an export does not carry"):
+            self.assertRegex(text, r"(?m)^## %s$" % re.escape(heading))
+        self.assertIn("not verified", text.lower())
 
 
 class Globs(unittest.TestCase):
