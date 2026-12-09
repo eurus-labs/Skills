@@ -12,7 +12,8 @@ files, then rebuilds `catalog.json`. It can be run again any number of times.
 It refuses, and writes nothing, when
 - a value is invalid (kebab-case names, `owner/name`, `https://` URLs, no quotes, backslashes, angle brackets, `&`
   in a value, and no control character in any value, a URL included);
-- the config and the state file do not list the same keys, or two keys share a value;
+- the config and the state file do not list the same keys, or two keys share a value (`marketplace_source`, the git
+  URL of `plugin marketplace add`, follows the `https` rule: an `http://` URL or one with a space is refused);
 - the state file lists a path that is absolute, has a `..` part or a backslash, or resolves outside the repository;
 - a current value is missing from a file the state file lists for it (someone edited it by hand);
 - a new value already occurs in a file being rewritten (a file the state file lists for a key that changes), so the

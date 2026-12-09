@@ -22,12 +22,14 @@ DEFAULTS = {
     "owner": ("sample-org", "kebab"),
     "repository": ("sample-org/skills", "owner/name"),
     "repository_url": ("https://git.sample.test/sample-org/skills", "https"),
+    "marketplace_source": ("https://git.sample.test/sample-org/skills.git", "https"),
     "display_name": ("Sample Org Skills", "text"),
 }
 
 FILES = {
     "README.md": "# Sample Org Skills\n\nInstall with `plugin install testing@sample-org-skills`.\n"
-                 "Clone https://git.sample.test/sample-org/skills or add sample-org/skills.\n",
+                 "Clone https://git.sample.test/sample-org/skills or add sample-org/skills.\n"
+                 "Then run: plugin marketplace add https://git.sample.test/sample-org/skills.git\n",
     "manifest.json": '{\n  "name": "sample-org-skills",\n  "owner": {\n    "name": "sample-org"\n  }\n}\n',
     "docs/guide.md": "Use sample-org-skills from sample-org/skills. Sample Org Skills help.\n",
     "unrelated.txt": "nothing configurable here\n",
@@ -88,9 +90,11 @@ def set_config(root, **changes):
 
 
 ACME = {"marketplace": "acme-skills", "owner": "acme", "repository": "acme/skills",
-        "repository_url": "https://git.acme.dev/acme/skills", "display_name": "Acme Skills"}
+        "repository_url": "https://git.acme.dev/acme/skills",
+        "marketplace_source": "https://ghe.acme.dev/acme/skills.git", "display_name": "Acme Skills"}
 OTHER = {"marketplace": "beta-tools", "owner": "beta", "repository": "beta/tools",
-         "repository_url": "https://code.beta.dev/beta/tools", "display_name": "Beta Tools"}
+         "repository_url": "https://code.beta.dev/beta/tools",
+         "marketplace_source": "https://code.beta.dev/beta/tools.git", "display_name": "Beta Tools"}
 
 
 def run(root, *args):
@@ -132,6 +136,21 @@ class Apply(Case):
         self.assertEqual(state["keys"]["owner"]["value"], "acme")
         self.assertEqual(state["keys"]["owner"]["files"], {"manifest.json": 1})
         self.assertEqual(state["source_commit"], "0" * 40, "the source commit is not touched")
+
+    def test_the_marketplace_source_changes_only_where_the_command_is(self):
+        # The repository URL is the beginning of the marketplace source; each is replaced on its own.
+        set_config(self.root, **ACME)
+        self.assertEqual(run(self.root)[0], 0)
+        text = read(self.root, "README.md")
+        self.assertIn("plugin marketplace add https://ghe.acme.dev/acme/skills.git\n", text)
+        self.assertIn("Clone https://git.acme.dev/acme/skills or add acme/skills.", text)
+        self.assertNotIn("sample-org", text)
+        set_config(self.root, repository_url="https://git.other.dev/acme/skills")
+        self.assertEqual(run(self.root)[0], 0)
+        text = read(self.root, "README.md")
+        self.assertIn("marketplace add https://ghe.acme.dev/acme/skills.git\n", text)
+        self.assertIn("Clone https://git.other.dev/acme/skills or", text)
+        self.assertEqual(run(self.root, "--check")[0], 0)
 
     def test_a_value_inside_a_longer_one_is_not_mistaken_for_it(self):
         # owner "sample-org" sits inside "sample-org-skills", "sample-org/skills" and the URL.
@@ -207,6 +226,9 @@ class Refusals(Case):
             ("repository_url", "git.acme.dev/acme/skills", "https://"),
             ("repository_url", "https://git.acme.dev/a b", "spaces"),
             ("repository_url", "https://", "https://"),
+            ("marketplace_source", "http://ghe.acme.dev/acme/skills.git", "https://"),
+            ("marketplace_source", "acme/skills", "https://"),
+            ("marketplace_source", "https://ghe.acme.dev/acme/my skills.git", "spaces"),
             ("display_name", "", "non-empty"),
             ("display_name", "   ", "non-empty"),
             ("display_name", 'Acme "Skills"', "quotes"),

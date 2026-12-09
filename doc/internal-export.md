@@ -36,7 +36,7 @@ python3 tools/export_internal.py --out /path/to/new-empty-folder
 
 | Section | What it does |
 | --- | --- |
-| `keys` | The config keys: each has a neutral working `default`, a validation `rule` and a `meaning`. `INTERNAL.md` lists exactly these keys; `tests/test_export_internal.py` checks it. |
+| `keys` | The config keys: each has a neutral working `default`, a validation `rule` and a `meaning`. `INTERNAL.md` lists exactly these keys; `tests/test_export_internal.py` checks it. `marketplace_source` is the git URL in the `marketplace add` commands (and `GITHUB_SOURCE` in `tools/skill_manager.py` and `site/src/commands.js`); `repository` keeps `owner/name` for the catalog and links. |
 | `remove` | Files left out: every `doc/plan-*.md`, `doc/e2e-evaluation.md`, `doc/eval-results.md`, `doc/skill-manager-redesign.md`, this page, and the exporter, its mapping and its test. |
 | `remove_text` | An exact block of text removed from a file. |
 | `rename` | A file whose name carries an outside term. |
@@ -69,6 +69,17 @@ The mapping describes the source as it was. When the source changes, the exporte
 A pull request that adds an outside value, such as a new repository link, must add the mapping entry in the same pull
 request. Add a key to `keys` only for a value an internal team would set differently; update `tools/internal/INTERNAL.md`
 and `tools/configure.py` rules in the same change.
+
+## How a team takes the export
+
+A team keeps its internal copy on two branches: `upstream` holds only exports, each configured with the team's
+`internal.config.json`, and `main` holds the team's own work. Each export is committed on `upstream` after the whole
+worktree is replaced (so a file deleted here is deleted there), and `main` then merges `upstream`. Configuring before
+the commit makes both branches carry the same values, so a merge shows only what changed in this repository. The
+exact commands are in `tools/internal/INTERNAL.md`; `tests/test_export_internal.py` runs them on temporary git
+repositories and fails when the page and the test differ. Hand the team a folder from `--out`; do not copy it over
+their checkout. A new config key needs the team to add it to their config before they take the export that carries
+it, so say so when you add one.
 
 ## `configure.py`
 
