@@ -224,7 +224,8 @@
     },
     {
       "paths": [
-        "tools/skill_manager.py"
+        "tools/skill_manager.py",
+        "tools/build_eval_board.py"
       ],
       "old": "eurus-labs/Skills",
       "within": "GITHUB_SOURCE = \"eurus-labs/Skills\"",

@@ -81,7 +81,7 @@ The values that ship are working placeholders, so the copy passes its checks bef
 | `marketplace` | The marketplace name, in kebab-case. It is the part after `@` in `plugin install <plugin>@<marketplace>`. | `marketplace.json` (both copies), install commands in READMEs and docs, the site, `tools/skill_manager.py`, tests |
 | `owner` | The organization that owns the marketplace, in kebab-case. | `owner.name` in both `marketplace.json` files |
 | `repository` | The repository as `owner/name`, used in the catalog and in links. | `tools/build_catalog.py`, `tools/skill_manager.py`, `catalog.json`, the site, tests |
-| `marketplace_source` | The git URL that is the argument of `plugin marketplace add`: an `https://` URL, so it reaches a GitHub Enterprise host. | install commands in `README.md` and the plugin READMEs, `tools/skill_manager.py`, `site/src/commands.js`, tests |
+| `marketplace_source` | The git URL that is the argument of `plugin marketplace add`: an `https://` URL, so it reaches a GitHub Enterprise host. | install commands in `README.md` and the plugin READMEs, `tools/skill_manager.py`, `tools/build_eval_board.py`, `site/src/commands.js`, tests |
 | `repository_url` | The `https://` URL of the repository. | `repository` in every `plugin.json`, links from the site, `README.md` |
 | `catalog_url` | The `https://` URL of the raw `catalog.json` the public page reads. | the site's tests |
 | `pages_url` | The `https://` URL of the public page. | `README.md` |
@@ -172,17 +172,22 @@ cannot reach a GitHub Enterprise host.
 
 Claude Code: `claude plugin marketplace add --help` says it accepts "a URL, path, or GitHub repo".
 
-Not verified: that the GitHub Copilot CLI accepts a full git URL for a GitHub Enterprise host, and what its form is
-for a branch (the shorthand is `owner/name#branch`, and the README shows the URL with `#branch` appended). The CLI was
-not available where this page was written. Try once, with the URL of your repository:
+GitHub's documentation for the Copilot CLI
+(https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-finding-installing) says: "For a Git
+repository hosted elsewhere, use its Git URL", with the example
+`copilot plugin marketplace add https://gitlab.com/OWNER/REPO.git`. A full git URL is therefore the documented form
+for a host other than github.com. That page does not name GitHub Enterprise, so try it once with the URL of your
+repository:
 
 ```bash
-copilot plugin marketplace add https://ghe.example.com/acme/skills.git
+copilot plugin marketplace add <marketplace_source>
 copilot plugin marketplace list
 ```
 
-If it fails, check the CLI's own help (`copilot plugin marketplace add --help`) for the form it documents, and use a
-local checkout instead: `copilot plugin marketplace add <path to your clone>`. Record the result here.
+Not verified: a branch for a git URL. The page does not document a branch or ref for one, and the `#branch` form in the
+README (`...skills.git#some-branch`) is the `owner/name#branch` shorthand with the URL put in its place. If the URL
+form fails, check `copilot plugin marketplace add --help`, or use a local checkout:
+`copilot plugin marketplace add <path to your clone>`. Record the result here.
 
 ## CI on GitHub Enterprise
 

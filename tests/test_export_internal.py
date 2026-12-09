@@ -229,7 +229,7 @@ class RealExport(unittest.TestCase):
         self.assertIn("const GITHUB_SOURCE = '%s';" % default, slurp(os.path.join(self.out, "site/src/commands.js")))
         state = json.loads(slurp(os.path.join(self.out, configure.STATE)))
         listed = state["keys"]["marketplace_source"]["files"]
-        for rel in ("README.md", "tools/skill_manager.py", "site/src/commands.js"):
+        for rel in ("README.md", "tools/skill_manager.py", "tools/build_eval_board.py", "site/src/commands.js"):
             self.assertIn(rel, listed)
         self.assertEqual(state["keys"]["marketplace_source"]["rule"], "https")
 
@@ -251,6 +251,28 @@ class RealExport(unittest.TestCase):
             expected = dict(before)
             expected.pop(configure.CONFIG)
             self.assertEqual(after, expected, "a refusal writes nothing: %r" % bad)
+
+    def test_the_eval_board_shows_the_configured_marketplace_source_and_its_own_test_passes(self):
+        source = "https://ghe.example.com/acme/skills.git"
+        work = os.path.join(self.base, "board")
+        shutil.copytree(self.out, work)
+        default = self.mapping["keys"]["marketplace_source"]["default"]
+        page_code = "import sys; sys.path.insert(0, 'tools'); import build_eval_board as b; print(b.board([], {}))"
+        code, page, err = run([sys.executable, "-c", page_code], cwd=work)
+        self.assertEqual(code, 0, err)
+        self.assertIn('plugin marketplace add ${source === "checkout" ? "<this checkout>" : "%s"}' % default, page)
+        config = json.loads(slurp(os.path.join(work, configure.CONFIG)))
+        config["marketplace_source"] = source
+        with open(os.path.join(work, configure.CONFIG), "w", encoding="utf-8") as fh:
+            json.dump(config, fh)
+        code, out, err = run([sys.executable, os.path.join("tools", "configure.py")], cwd=work)
+        self.assertEqual(code, 0, out + err)
+        code, page, err = run([sys.executable, "-c", page_code], cwd=work)
+        self.assertEqual(code, 0, err)
+        self.assertIn('plugin marketplace add ${source === "checkout" ? "<this checkout>" : "%s"}' % source, page)
+        self.assertNotIn(default, page)
+        code, out, err = run([sys.executable, os.path.join("tests", "test_eval_board.py")], cwd=work)
+        self.assertEqual(code, 0, out + err)
 
     def test_configure_applies_two_configs_to_the_export_and_it_still_validates(self):
         # "acme" occurs in fixtures and archives the state file does not list; it must not block the owner.
