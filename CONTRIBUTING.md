@@ -105,7 +105,9 @@ sibling skill in the same plugin, or overlaps one.
 `validate.py` is the quickest check, not the only one. CI
 ([`.github/workflows/validate.yml`](.github/workflows/validate.yml)) runs it on every pull request, against Python 3.12
 (the supported floor) and 3.13, together with: every `tests/test_*.py`, `python3 tools/materialize.py --check`,
-`python3 tools/check_eval_definitions.py`, and the site tests (`node --test site/test/`, Node 18 and 22). The full list
+`python3 tools/check_eval_definitions.py`, the site tests (`node --test site/test/`, Node 18 and 22), and the
+`handoff_spec` job, which model-checks the plan hand-off protocol with TLC (Java and a pinned `tla2tools.jar`, installed
+in CI only; the scripts stay standard-library Python). The full list
 of checks, with their commands and pass criteria, is the checks table in
 [`.github/skills/skills-verification-kit/SKILL.md`](.github/skills/skills-verification-kit/SKILL.md), which a contributor can run locally
 with its CLI. CI is the gate — a pull request that fails it does not merge. Running the checks locally first is still
