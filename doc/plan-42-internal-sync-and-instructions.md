@@ -1,6 +1,6 @@
 # Plan 42 — Internal copy kept in sync on GitHub Enterprise, and instruction files corrected
 
-Status: draft
+Status: approved
 Date: 2026-12-09
 Branch: `docs/repo-internal-sync-and-instructions`
 Baseline: `main` at `8095a0dd49b2f485f34dcc9cc7aee8cdfb5f01fe`
