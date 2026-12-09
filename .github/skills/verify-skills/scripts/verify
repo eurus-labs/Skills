@@ -4,12 +4,13 @@
 Run it from the repository root: `V=.github/skills/verify-skills/scripts/verify`, then `$V doctor`, `$V check`.
 It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
 
-What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, and, for `start`,
-`tools/build_site.py`, `python3 -m http.server` and `tools/skill_manager.py`. It never runs an eval and
-never calls a Skill Manager POST endpoint.
+What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
+`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It never runs an eval
+and never calls a Skill Manager POST endpoint.
 What it writes: `.verify/<run-id>/` at the repository root (git-ignored), and the build output of the commands
-it runs. Nothing else.
-Servers: `start` launches local servers bound to 127.0.0.1 on a port the system picks.
+it runs. Nothing else. The Skill Manager's token is held in memory only: it is never written to a file or printed.
+Servers: `start` serves the built page, and `probe` runs the Skill Manager for a moment, on 127.0.0.1 on a port the
+system picks.
 Network: none beyond 127.0.0.1. It installs nothing.
 Standard library only.
 """
@@ -25,6 +26,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -292,7 +294,10 @@ def normalize(text):
 
 
 def significant_lines(run):
-    """The lines of a CI script that run a tool this table checks, comments and installs left out."""
+    """The lines of a CI script that run a tool this table checks, comments and installs left out.
+
+    The packages an install line names are read by `pip_packages` and held to the presence rows instead.
+    """
     found = []
     for line in run.split("\n"):
         line = line.strip()
@@ -304,6 +309,49 @@ def significant_lines(run):
 
 
 MIRRORED_JOBS = ("validate", "site", "build")
+
+# What a presence row names when it checks an installed package, where that is not the distribution name.
+CHECKED_AS = {"python-pptx": ("pptx",), "pillow": ("pil",), "sphinx": ("sphinx-build",)}
+
+
+def canon(name):
+    """`sphinxcontrib.plantuml`, `sphinxcontrib-plantuml` and `Sphinxcontrib_PlantUML` are one name."""
+    return re.sub(r"[-_.]+", "_", name.strip().strip("\"'")).lower()
+
+
+def pip_packages(run):
+    """The package names of every `pip install` line of a CI script, options and version pins left out."""
+    found = []
+    for line in run.split("\n"):
+        match = re.search(r"pip install\s+(.*)$", line)
+        if line.strip().startswith("#") or not match:
+            continue
+        for word in match.group(1).split():
+            if not word.startswith("-") and word != "\\":
+                found.append(re.split(r"[<>=!~\[;]", word, 1)[0])
+    return found
+
+
+def accepted_names(package):
+    return {canon(n) for n in CHECKED_AS.get(package.lower(), (package,))}
+
+
+def words_of(command):
+    """The names a row's command mentions: its words, and the modules of every `import a, b`."""
+    names = {canon(w) for w in re.findall(r"[\w.\-]+", command or "")}
+    for imported in re.findall(r"import ([\w., ]+)", command or ""):
+        names.update(canon(m) for m in imported.split(",") if m.strip())
+    return names
+
+
+def checked_names(command):
+    """What a presence row checks: the modules it imports, and `sphinx-build` when it runs it."""
+    names = set()
+    for imported in re.findall(r"import ([\w., ]+)", command or ""):
+        names.update(canon(m) for m in imported.split(",") if m.strip())
+    if re.search(r"(?<![\w.-])sphinx-build(?![\w.-])", command or ""):
+        names.add(canon("sphinx-build"))
+    return names
 
 
 def rule_names(row):
@@ -361,6 +409,7 @@ def step_problems(job_name, job, step, rows):
     if not rows:
         return ["%s has no row" % label]
     lines = significant_lines(step["run"])
+    packages = pip_packages(step["run"])
     problems = []
     python_lines = [ln for ln in lines if ln.startswith("python3")]
     installs_python = not lines and "pip install" in step["run"]
@@ -381,6 +430,29 @@ def step_problems(job_name, job, step, rows):
                 problems.append("%s runs `%s`, which no row%s has" % (label, line, " for " + version if version else ""))
         if not lines and not any(r["kind"] == "presence" for r in group):
             problems.append("%s only installs tools; it needs a `presence` row%s" % (label, " for " + version if version else ""))
+        problems.extend(package_problems(label, version, packages, group))
+    return problems
+
+
+def package_problems(label, version, packages, group):
+    """Each installed package is checked by a row of the group, and each package a row checks is installed."""
+    if not packages:
+        return []
+    where = " for " + version if version else ""
+    problems = []
+    mentioned = set()
+    for each in group:
+        mentioned |= words_of(each["command"])
+    for package in packages:
+        if not accepted_names(package) & mentioned:
+            problems.append("%s installs %s, and no row checks it%s" % (label, package, where))
+    allowed = set()
+    for package in packages:
+        allowed |= accepted_names(package)
+    for each in group:
+        if each["kind"] == "presence":
+            for name in sorted(checked_names(each["command"]) - allowed):
+                problems.append("row %r checks `%s`, which %s does not install" % (each["name"], name, label))
     return problems
 
 
@@ -406,6 +478,9 @@ def evidence_dir(root):
     return os.path.join(root, EVIDENCE)
 
 
+RUN_ID = re.compile(r"^\d{8}T\d{6}\d{3}-[0-9a-f]{4}$")
+
+
 def current_run(root):
     pointer = os.path.join(evidence_dir(root), "CURRENT")
     try:
@@ -413,9 +488,14 @@ def current_run(root):
             run_id = fh.read().strip()
     except OSError:
         raise Fail("no current run: run `verify doctor` first")
-    path = os.path.join(evidence_dir(root), run_id)
-    if not run_id or not os.path.isdir(path):
-        raise Fail("the current run %r is gone: run `verify doctor` first" % run_id)
+    # The pointer is data on disk, so it is held to the exact id `doctor` writes, and the folder it names must
+    # resolve to a real directory inside `.verify/` (a symlink out of it, or `../x`, is refused).
+    if not RUN_ID.match(run_id):
+        raise Fail("the current-run pointer holds %r, not a run id: run `verify doctor` first" % run_id[:60])
+    base = os.path.realpath(evidence_dir(root))
+    path = os.path.realpath(os.path.join(base, run_id))
+    if os.path.dirname(path) != base or not os.path.isdir(path):
+        raise Fail("the current run %r is gone or outside %s: run `verify doctor` first" % (run_id, EVIDENCE))
     return run_id, path
 
 
@@ -455,43 +535,27 @@ def owns_process(info, run_path):
 
 def live_servers(run_path):
     found = {}
-    for name in ("site", "manager"):
-        info = read_json(os.path.join(run_path, name + ".json"), {})
-        if info.get("pid") and owns_process(info, run_path):
-            found[name] = info
+    info = read_json(os.path.join(run_path, "site.json"), {})
+    if info.get("pid") and owns_process(info, run_path):
+        found["site"] = info
     return found
 
 
-def secrets_of(run_path):
-    """The values that must never reach saved evidence."""
-    try:
-        with open(os.path.join(run_path, "manager.token"), encoding="utf-8") as fh:
-            token = fh.read().strip()
-    except OSError:
-        return []
-    return [token] if token else []
-
-
 def redact(data, values):
+    """Replace each secret value, and its `?token=<value>` form, in bytes. Used before anything is written."""
     for value in values:
         data = data.replace(b"?token=" + value.encode(), b"?<token-removed>").replace(value.encode(), b"<token>")
     return data
 
 
 def placeholders(run_path, text):
-    """Fill `{url:site}`, `{url:manager}`, `{token:manager}` and `{query:manager}` (`?token=...`, for the page) from the run folder."""
+    """Fill `{url:site}` from the run folder at the moment of the call; the filled text is never saved."""
     def fill(match):
-        what, name = match.group(1), match.group(2)
-        info = read_json(os.path.join(run_path, name + ".json"), {})
-        if not info.get("url") or not live_servers(run_path).get(name):
-            raise Fail("%s is not running in this run: `verify start %s`" % (name, name))
-        if what == "url":
-            return info["url"]
-        token = secrets_of(run_path)
-        if name != "manager" or not token:
-            raise Fail("no token recorded for %s" % name)
-        return token[0] if what == "token" else "?token=" + token[0]
-    return re.sub(r"\{(url|token|query):(site|manager)\}", fill, text)
+        info = read_json(os.path.join(run_path, "site.json"), {})
+        if not info.get("url") or not live_servers(run_path).get("site"):
+            raise Fail("the site is not running in this run: `verify start site`")
+        return info["url"]
+    return re.sub(r"\{url:site\}", fill, text)
 
 
 def label_ok(label):
@@ -645,7 +709,7 @@ def execute_row(root, run_path, row):
     label = label_ok(row["name"])
     meta = save_capture(root, run_path, label, row["command"],
                         lambda: run_command(["sh", "-c", row["command"]], root, run_path, merge=row["kind"] == "tests"),
-                        secrets_of(run_path))
+                        [])
     with open(os.path.join(run_path, label + ".stdout"), encoding="utf-8", errors="replace") as fh:
         stdout_text = fh.read()
     with open(os.path.join(run_path, label + ".stderr"), encoding="utf-8", errors="replace") as fh:
@@ -773,8 +837,8 @@ def cmd_doctor(args):
         else:
             missing += 1
             print("tool %-13s MISSING; these rows will be `not run`: %s" % (tool, ", ".join(needed[tool])))
-    for name in ("site", "manager"):
-        print("port %-9s chosen by the system when `start %s` runs; no fixed port" % (name, name))
+    print("port site      chosen by the system when `start site` runs; no fixed port")
+    print("port manager   chosen by the system when `probe manager` runs; no fixed port")
     workflows = []
     wf_dir = os.path.join(root, ".github", "workflows")
     if os.path.isdir(wf_dir):
@@ -792,11 +856,9 @@ def cmd_doctor(args):
 def cmd_start(args):
     root = repo_root()
     run_id, run_path = current_run(root)
-    names = [args.what] if args.what else ["site", "manager"]
-    for name in names:
-        if live_servers(run_path).get(name):
-            raise Fail("%s is already running in run %s" % (name, run_id))
-        (start_site if name == "site" else start_manager)(root, run_path)
+    if live_servers(run_path).get("site"):
+        raise Fail("the site is already running in run %s" % run_id)
+    start_site(root, run_path)
 
 
 def spawn(argv, root, run_path, log_name, env_extra=None):
@@ -841,10 +903,14 @@ def http_get(url, headers=None, timeout=10):
 
 
 def stop_process(proc):
+    """SIGTERM to the server's process group; SIGKILL if it does not go."""
     try:
         os.killpg(proc.pid, signal.SIGTERM)
         proc.wait(timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+    except OSError:
         pass
 
 
@@ -869,60 +935,98 @@ def start_site(root, run_path):
     print("site %s (pid %d)" % (url, proc.pid))
 
 
-def start_manager(root, run_path):
+# The Skill Manager is driven in one process, by `probe manager`. Its token is printed once on its stdout, which is a
+# pipe; the token is kept in this process's memory, every line is redacted before it is written, and every saved
+# response is redacted before it is written. The token is never in a file, a command line, or this command's output.
+PROBE_GETS = (("manager-page", "/", "page"), ("manager-state", "/api/state", "api"), ("manager-catalog", "/api/catalog", "api"),
+              ("manager-results", "/api/results", "api"), ("manager-reviews", "/api/reviews", "api"),
+              ("manager-installed", "/api/installed", "api"), ("manager-job", "/api/job", "api"))
+MANAGER_LINE = re.compile(rb"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)")
+
+
+def cmd_probe(args):
+    root = repo_root()
+    run_id, run_path = current_run(root)
+    wait = float(os.environ.get("VERIFY_PROBE_WAIT", "30"))
     home = os.path.join(run_path, "home")
     os.makedirs(home, exist_ok=True)
-    env = {"HOME": home, "XDG_CONFIG_HOME": os.path.join(home, ".config"), "XDG_DATA_HOME": os.path.join(home, ".local", "share"),
-           "XDG_CACHE_HOME": os.path.join(home, ".cache")}
-    proc, argv = spawn([sys.executable, os.path.join("tools", "skill_manager.py"), "--port", "0", "--no-open"], root,
-                       run_path, "manager.log", env)
-    match = wait_for(proc, run_path, "manager.log", r"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)")
-    port, token = int(match.group(1)), match.group(2)
-    # The token lives in its own file, mode 0600, and nowhere else: not in the log, not in the state, not in a capture.
-    fd = os.open(os.path.join(run_path, "manager.token"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as fh:
-        fh.write(token + "\n")
-    scrub_log(os.path.join(run_path, "manager.log"), token)
-    url = "http://127.0.0.1:%d" % port
-    status, _ = http_get(url + "/api/state", {"X-Board-Token": token, "Host": "127.0.0.1:%d" % port})
-    if status != 200:
+    env = dict(os.environ)
+    env.update({"PYTHONUNBUFFERED": "1", "HOME": home, "XDG_CONFIG_HOME": os.path.join(home, ".config"),
+                "XDG_DATA_HOME": os.path.join(home, ".local", "share"), "XDG_CACHE_HOME": os.path.join(home, ".cache")})
+    proc = subprocess.Popen([sys.executable, os.path.join("tools", "skill_manager.py"), "--port", "0", "--no-open"], cwd=root,
+                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                            start_new_session=True)
+    found = {}
+    ready = threading.Event()
+
+    def pump():
+        with open(os.path.join(run_path, "manager.log"), "wb") as log:
+            for line in proc.stdout:
+                match = None if "token" in found else MANAGER_LINE.search(line)
+                if match:
+                    found["port"], found["token"] = int(match.group(1)), match.group(2).decode()
+                    ready.set()
+                log.write(redact(line, [found["token"]] if "token" in found else []))
+                log.flush()
+        ready.set()
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    try:
+        if not ready.wait(wait) or "token" not in found:
+            raise Fail("the manager did not print its address within %g s (or exited); see manager.log" % wait)
+        results = probe_requests(root, run_path, found["port"], found["token"])
+    finally:
         stop_process(proc)
-        raise Fail("the manager answered %s for /api/state with its token" % status)
-    write_json(os.path.join(run_path, "manager.json"), {"pid": proc.pid, "argv": argv, "port": port, "url": url, "home": home,
-                                                "started": time.time()})
-    print("manager %s (pid %d), HOME=%s" % (url, proc.pid, os.path.relpath(home)))
+        reader.join(10)
+    for label, status, expected in results:
+        print("%-20s %s%s" % (label, status, "" if status == expected else " (expected %s)" % expected))
+    bad = [label for label, status, expected in results if status != expected]
+    if bad:
+        raise Fail("the probe of run %s failed: %s" % (run_id, ", ".join(bad)))
+    print("probe manager: %d requests, all as expected; the manager was stopped" % len(results))
 
 
-def scrub_log(path, token):
-    """Replace the token in a log the server still holds open (it appends, so rewriting in place is safe)."""
-    with open(path, "r+b") as fh:
-        data = fh.read()
-        fh.seek(0)
-        fh.truncate()
-        fh.write(data.replace(b"?token=" + token.encode(), b"").replace(token.encode(), b"<token>"))
+def probe_requests(root, run_path, port, token):
+    """The read-only GETs plus the request with no token, each saved as a capture with the token removed first."""
+    base = "http://127.0.0.1:%d" % port
+    plan = [(label, path, "GET " + path, base + (path + "?token=" + token if kind == "page" else path),
+             {"X-Board-Token": token} if kind == "api" else {}, 200) for label, path, kind in PROBE_GETS]
+    plan.append(("manager-no-token", "/api/state", "GET /api/state (no token)", base + "/api/state", {}, 403))
+    with open(os.path.join(run_path, "fingerprint"), encoding="utf-8") as fh:
+        run_fp = fh.read().strip()
+    results = []
+    for label, path, shown, url, headers, expected in plan:
+        before, started = fingerprint(root), time.time()
+        status, body = http_get(url, headers)
+        meta = {"label": label, "command": shown, "status": status, "expected": expected,
+                "exit": 0 if status == expected else 1, "fingerprint": before, "stale": before != run_fp, "started": started,
+                "finished": time.time()}
+        with open(os.path.join(run_path, label + ".stdout"), "wb") as fh:
+            fh.write(redact(body, [token]))
+        with open(os.path.join(run_path, label + ".stderr"), "wb"):
+            pass
+        with open(os.path.join(run_path, label + ".exit"), "w", encoding="utf-8") as fh:
+            fh.write("%d\n" % meta["exit"])
+        write_json(os.path.join(run_path, label + ".json"), meta)
+        results.append((label, status, expected))
+    return results
 
 
 def cmd_url(args):
     root = repo_root()
     _, run_path = current_run(root)
-    names = [args.what] if args.what else ["site", "manager"]
-    for name in names:
-        info = live_servers(run_path).get(name)
-        if not info:
-            raise Fail("%s is not running in this run: `verify start %s`" % (name, name))
-        if args.with_token:
-            if name != "manager":
-                raise Fail("only the manager has a token")
-            print("%s/?token=%s" % (info["url"], secrets_of(run_path)[0]))
-        else:
-            print(info["url"] if args.what else "%s %s" % (name, info["url"]))
+    info = live_servers(run_path).get("site")
+    if not info:
+        raise Fail("site is not running in this run: `verify start site`")
+    print(info["url"])
 
 
 def cmd_stop(args):
     root = repo_root()
     _, run_path = current_run(root)
     stopped = []
-    for name in ("site", "manager"):
+    for name in ("site",):
         path = os.path.join(run_path, name + ".json")
         info = read_json(path, {})
         if not info.get("pid"):
@@ -1018,14 +1122,12 @@ def cmd_capture(args):
     root = repo_root()
     _, run_path = current_run(root)
     label = label_ok(args.label)
-    secret_values = secrets_of(run_path)
+    secret_values = []
     if args.screenshot:
         return capture_screenshot(root, run_path, label, args.screenshot, secret_values)
     if not args.command:
         raise Fail("usage: verify capture <label> -- <command...>", 2)
     shown = " ".join(args.command)
-    if any(v in shown for v in secret_values):
-        raise Fail("the command line contains the manager token; use {token:manager} and let capture fill it in", 2)
     argv = [placeholders(run_path, part) for part in args.command]
     meta = save_capture(root, run_path, label, shown, lambda: run_command(argv, root, run_path, timeout=600), secret_values)
     with open(os.path.join(run_path, label + ".stdout"), "rb") as fh:
@@ -1068,7 +1170,7 @@ def cmd_report(args):
     now = fingerprint(root)
     rows = []
     for name in sorted(os.listdir(run_path)):
-        if not name.endswith(".json") or name in ("site.json", "manager.json"):
+        if not name.endswith(".json") or name == "site.json":
             continue
         meta = read_json(os.path.join(run_path, name), {})
         if "label" not in meta:
@@ -1117,11 +1219,12 @@ def build_parser():
     parser = argparse.ArgumentParser(prog="verify", description="Verification CLI; run it from the repository root.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor", help="start a new run and check the tools, the tree and the CI mirror")
-    start = sub.add_parser("start", help="start the site and/or the manager on free ports")
-    start.add_argument("what", nargs="?", choices=("site", "manager"))
-    url = sub.add_parser("url", help="print the base URL a started server recorded")
-    url.add_argument("what", nargs="?", choices=("site", "manager"))
-    url.add_argument("--with-token", action="store_true", help="manager only: include ?token= (for a person's browser)")
+    start = sub.add_parser("start", help="build the public page and serve it on a free port")
+    start.add_argument("what", nargs="?", choices=("site",))
+    url = sub.add_parser("url", help="print the base URL the started site recorded")
+    url.add_argument("what", nargs="?", choices=("site",))
+    probe = sub.add_parser("probe", help="start the Skill Manager, make its read-only GETs, save them and stop it")
+    probe.add_argument("what", choices=("manager",))
     sub.add_parser("stop", help="stop what this run started")
     affected = sub.add_parser("affected", help="map a diff to feature areas and checks")
     affected.add_argument("base", nargs="?")
@@ -1148,7 +1251,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "capture":
         args.command = command_tail
-    handlers = {"doctor": cmd_doctor, "start": cmd_start, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
+    handlers = {"doctor": cmd_doctor, "start": cmd_start, "probe": cmd_probe, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
                 "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean}
     try:
         if args.cmd == "check" and args.affected == "":

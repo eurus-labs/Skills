@@ -4,7 +4,8 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 
 ## Sub-features
 - doctor: starts a run, records the tree fingerprint, lists missing tools, and says whether the checks table still matches CI.
-- start-url-stop: `start [site|manager]` builds and serves the public page and runs the Skill Manager, each on a port the system picks, with its data under the run folder; `url` prints the recorded base URL; `stop` ends only what the run started.
+- start-url-stop: `start site` builds and serves the public page on a port the system picks, with its data under the run folder; `url` prints the recorded base URL; `stop` ends only what the run started.
+- probe: `probe manager` starts the Skill Manager, reads its address and token from its stdout pipe into memory, makes the read-only GETs and the refused request, saves each as a capture with the token removed, and stops it, all in one process.
 - affected: maps a diff, a branch or a commit range to feature areas (`owns`, or `via` shared code), `unmapped:` paths and the checks that apply.
 - check: runs the rows of the checks table and prints one line per row with required, result and detail.
 - capture-report: saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`; `report` lists the captures; `--screenshot` uses Playwright where it is present.
@@ -29,7 +30,10 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - `check` prints one line per row, exits non-zero when a selected required row is `not run` or `failed`, and leaves a `no` row out of the exit code. [confirmed: test tests/test_verify_skills.py::CheckTests.test_a_required_row_that_cannot_run_is_not_run_and_the_exit_is_non_zero]
 - A `tests` row reports the number of skipped tests and their reasons beside `passed`. [confirmed: test tests/test_verify_skills.py::CheckTests.test_a_tests_row_reports_the_skipped_tests_beside_passed]
 - A capture is marked stale when the tree changed after `doctor`; the evidence folder itself never makes a capture stale. [confirmed: test tests/test_verify_skills.py::CaptureTests.test_a_capture_is_fresh_until_the_tree_changes_and_stale_after]
-- The manager token is refused in a command line and removed from saved output. [confirmed: test tests/test_verify_skills.py::CaptureTests.test_the_manager_token_never_reaches_a_saved_command_or_output]
+- After `probe manager`, no file under the run folder and nothing printed contains the manager token; there is no token file, no `start manager` and no `--with-token`. [confirmed: test tests/test_verify_skills.py::ProbeTests.test_no_file_under_the_run_folder_and_nothing_printed_contains_the_token]
+- A server that does not refuse the request with no token fails the probe, and one that never prints its address fails it and leaves no process. [confirmed: test tests/test_verify_skills.py::ProbeTests.test_a_server_that_does_not_refuse_the_missing_token_fails_the_probe]
+- A `CURRENT` pointer that is an absolute path, `../x` or a symlink out of `.verify/` is refused. [confirmed: test tests/test_verify_skills.py::CaptureTests.test_a_current_pointer_that_leaves_the_evidence_folder_is_refused]
+- A package CI installs needs a presence row that checks it, and a presence row for a package CI no longer installs fails the mirror; the `sphinx` row checks Sphinx, MyST and the PlantUML extension. [confirmed: test tests/test_verify_skills.py::RealMirrorTests.test_the_sphinx_row_checks_all_three_packages_ci_installs]
 - `clean` deletes nothing without `--yes`, and refuses while a run it would delete has a recorded live process. [confirmed: test tests/test_verify_skills.py::CleanAndStopTests.test_clean_refuses_while_a_run_it_would_delete_has_a_live_process]
 - `stop` ends only a process whose command line is the recorded one. [confirmed: test tests/test_verify_skills.py::CleanAndStopTests.test_a_pid_that_is_not_the_recorded_process_is_neither_live_nor_killed]
 - Two `start site` runs from two checkouts at once get two ports and both serve `index.html`; `stop` in each leaves nothing listening. [confirmed: test tests/test_verify_skills.py::StartTests.test_two_runs_in_two_checkouts_overlap_on_two_ports_and_stop_cleanly]
@@ -44,7 +48,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 
 ## Gotchas
 - Always run `$V` from the repository root of the checkout under test; it acts on the git repository of the current directory, and reads this skill's table and map from the copy next to the script it runs.
-- `{url:site}`, `{url:manager}`, `{token:manager}` and `{query:manager}` in a capture command are filled in by the CLI at run time and never saved.
+- `{url:site}` in a capture command is filled in by the CLI at run time. The saved command keeps the placeholder.
 - A screenshot is `not run` (exit 3) without Playwright; with it, the PNG lands in the run folder.
-- `capture` of the manager page `GET /` must not save the body: it contains the text `token=` and `grep -r token= .verify/` must print nothing.
+- The saved manager page still contains the text `token=` from its own script, never the token's value; a search for the value, not for `token=`, is the check.
 - `.verify/` is git-ignored and excluded from the tree fingerprint, so writing evidence never makes evidence stale.

@@ -8,11 +8,12 @@ description: How to verify this repository, a marketplace of Agent Skills plugin
 This skill holds the repository's checks, feature map and CLI. To verify a change against its goal, use
 `verify-change`: it runs these checks, then fixes the criteria, compares with the base and gives the verdict.
 
-What the CLI does, so nothing here surprises you: it runs the commands of the checks table, `git`, and for `start`
-`tools/build_site.py`, `python3 -m http.server` and `tools/skill_manager.py`. It writes only `.verify/<run-id>/` at
-the repository root (git-ignored) and the build output of the commands it runs. It starts servers bound to
-127.0.0.1 on a free port. It reaches no network and installs nothing. It never runs an eval and never calls a
-Skill Manager POST endpoint. Run it; you do not need to read it.
+What the CLI does, so nothing here surprises you: it runs the commands of the checks table, `git`, for `start`
+`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It writes only
+`.verify/<run-id>/` at the repository root (git-ignored) and the build output of the commands it runs. It starts
+servers bound to 127.0.0.1 on a free port. It reaches no network and installs nothing. It never runs an eval and
+never calls a Skill Manager POST endpoint. The Skill Manager's token is held in the CLI's memory only: it is never
+written to a file and never printed. Run the CLI; you do not need to read it.
 
 ## When not to use this
 
@@ -33,8 +34,8 @@ Skill Manager POST endpoint. Run it; you do not need to read it.
   ceiling to the runner explicitly; its default is never relied on. `check` has no eval row and starts none.
 - Drive no Skill Manager POST endpoint (`/api/install`, `/api/run`, `/api/review`, `/api/answer`, `/api/stop`):
   they change host configuration, spend money or write results.
-- Never write the manager's token anywhere. Use `{token:manager}` in a capture; the CLI fills it in and removes
-  it from saved output.
+- Never write the manager's token to a file or to output, and never ask for it. Drive the manager only with
+  `$V probe manager`, which keeps the token in memory and removes it from everything it saves.
 - Do not fix a suspected bug while verifying. Report it.
 
 ## Checks
@@ -53,7 +54,7 @@ without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folde
 | Check | Kind | Command | Applies when | Required | Passes when |
 | ----- | ---- | ------- | ------------ | -------- | ----------- |
 | plantuml | presence | `plantuml -version` | always | yes (CI validate: PlantUML, so Diagram as Code rendering is exercised) | exit 0 |
-| sphinx | presence | `sphinx-build --version` | always | yes (CI validate: Sphinx and MyST, so the build harness is actually exercised) | exit 0 |
+| sphinx | presence | `sphinx-build --version && python3 -c "import myst_parser, sphinxcontrib.plantuml"` | always | yes (CI validate: Sphinx and MyST, so the build harness is actually exercised) | exit 0 |
 | pptx-py312 | presence | `python3.12 -c "import pptx, PIL"` | always | yes (CI validate: python-pptx and Pillow, the named file-format requirement) | exit 0 |
 | pptx-py313 | presence | `python3.13 -c "import pptx, PIL"` | always | yes (CI validate: python-pptx and Pillow, the named file-format requirement) | exit 0 |
 | ssh-keygen | presence | `command -v ssh-keygen` | always | yes (rule tests/test_approvals.py: it signs approvals with ssh-keygen) | exit 0 |
@@ -114,7 +115,7 @@ Run everything from the repository root, with `V=.github/skills/verify-skills/sc
    `unmapped:` paths as a map gap: no feature file supplies criteria for them.
 3. `$V check --affected <base>`; every applicable check, each ending `passed`, `failed`, `not applicable` (with the
    reason) or `not run` (with the blocker). Without arguments, `$V check` runs every row.
-4. `$V start` (both servers), or `$V start site` or `$V start manager`.
+4. `$V start site` for the public page; `$V probe manager` for the Skill Manager (it starts, probes and stops it).
 5. For each affected area, drive the entry points its feature file lists, wrapping each in
    `$V capture <label> -- <command>`.
 6. `$V stop`, then `$V report`. To remove old runs, show the user what `$V clean` lists and run `$V clean --yes`
@@ -127,14 +128,18 @@ Run everything from the repository root, with `V=.github/skills/verify-skills/sc
   `$V capture <label> -- curl -sf '{url:site}/index.html'`; the CLI fills `{url:site}` in. A screenshot,
   `$V capture <label> --screenshot '{url:site}/index.html'`, works only where `node -e "require('playwright')"`
   succeeds; otherwise it is `not run` with that reason (exit 3).
-- The Skill Manager: `$V start manager` runs `python3 tools/skill_manager.py --port 0 --no-open` with `HOME` and the
-  XDG folders under `.verify/<run-id>/home`, so it reads an empty host configuration. Its token is kept in the
-  run folder only. Drive it with
-  `$V capture <label> -- curl -s -H 'X-Board-Token: {token:manager}' '{url:manager}/api/state'`. Only the GET
-  requests of `references/features/skill-manager.md` are driven.
-- `$V url manager --with-token` prints the full URL for a person's browser; never pass its output to `capture`.
-- Wait with a loop on the readiness of the server, never a fixed sleep; `start` already waits and exits non-zero
-  when a server is not ready.
+- The Skill Manager: `$V probe manager` does everything in one process. It runs
+  `python3 tools/skill_manager.py --port 0 --no-open` with `HOME` and the XDG folders under `.verify/<run-id>/home`,
+  so it reads an empty host configuration; reads the address and token from the server's stdout pipe and keeps the
+  token in memory; makes the read-only GETs `/`, `/api/state`, `/api/catalog`, `/api/results`, `/api/reviews`,
+  `/api/installed` and `/api/job` plus a request with no token that must be refused with 403; saves each response's
+  status and body as the captures `manager-page`, `manager-state`, `manager-catalog`, `manager-results`,
+  `manager-reviews`, `manager-installed`, `manager-job` and `manager-no-token`, with the token replaced before
+  anything is written; writes the server's output to `manager.log` the same way; and stops the server with SIGTERM.
+  It exits non-zero when a status is not the expected one. No file under the run folder holds the token, and nothing
+  it prints does. A person who wants the page in a browser starts `python3 tools/skill_manager.py` themselves.
+- Wait with a loop on the readiness of the server, never a fixed sleep; `start` and `probe` already wait and exit
+  non-zero when a server is not ready.
 
 ## Verifying a change
 

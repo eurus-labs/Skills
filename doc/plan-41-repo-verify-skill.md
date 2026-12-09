@@ -1,6 +1,6 @@
 # Plan 41 — A verification skill for this repository
 
-Status: implemented
+Status: approved
 Date: 2026-12-08
 Branch: `feat/verification-repo-verify-skill`
 Baseline: `main` at `49cb391db785406979622aff170d287290ec8350`
@@ -49,7 +49,9 @@ asking whether the planning session runs verification before opening a PR.
    - The three tools CI installs for the tests get their own required rows: PlantUML, Sphinx with MyST, and
      python-pptx with Pillow. Each row checks that the tool is present (`plantuml -version`, `sphinx-build --version`,
      `python3 -c "import pptx, PIL"`). Without the tool, that row is `not run`, so a machine without Sphinx can never
-     report all-green.
+     report all-green. Changed after review (requested on 2026-12-09): the Sphinx row also runs
+     `python3 -c "import myst_parser, sphinxcontrib.plantuml"`, and the mirror test holds every package a CI `pip install`
+     line names to a presence row that checks it, and every package a presence row checks to a CI install.
    - The `tests` rows report the number of skipped tests and their reasons beside `passed`. On `main` at the
      Baseline, on this machine, 17 tests skip:
      - 9 for no `ssh-keygen`;
@@ -97,20 +99,26 @@ asking whether the planning session runs verification before opening a PR.
    - The repository adds no browser dependency and installs nothing.
    - Rejected: requiring a browser. CI has none for `site/`, and `node --test site/test/` already loads the page's
      scripts without one.
-6. **The Skill Manager is driven read-only, against an empty host configuration.**
-   - `verify start manager` starts `python3 tools/skill_manager.py --port 0 --no-open` with `HOME` set to
-     `.verify/<run-id>/home`. Any plugin listing it runs then reads an empty configuration, never the user's own.
-   - It records the URL and token the server prints (`Skill manager: http://127.0.0.1:<port>/?token=…`) in the run
-     folder only. The token is never written into the skill or a capture's command line. Captures read it from the
-     run folder through `verify url manager`.
-   - Feature files drive only these:
+6. **The Skill Manager is driven read-only, against an empty host configuration.** Changed by the user on 2026-12-09
+   after hand-off: the token never reaches a file or stdout, because `safety.instructions.md` forbids writing tokens
+   to any file. This replaces the earlier `start manager`, `url manager`, `manager.token` and `{token:manager}`.
+   - One command, `verify probe manager`, does everything in one process. It starts
+     `python3 tools/skill_manager.py --port 0 --no-open` with `HOME` set to `.verify/<run-id>/home`, so any plugin
+     listing it runs reads an empty configuration, never the user's own.
+   - It reads the URL and token the server prints (`Skill manager: http://127.0.0.1:<port>/?token=...`) from the
+     child's stdout through a pipe. The token stays in memory. The raw stdout is never written to a file: each line is
+     redacted before it is written to `manager.log`.
+   - It makes only these read-only GETs, and saves each response's status and body as a capture in the run folder,
+     with the token replaced before anything is written:
      - `GET /`;
-     - `GET /api/state`, `/api/catalog`, `/api/results`, `/api/reviews` and `/api/installed`, with the
+     - `GET /api/state`, `/api/catalog`, `/api/results`, `/api/reviews`, `/api/installed` and `/api/job`, with the
        `X-Board-Token` header;
-     - one failure path: a request without the token is refused.
+     - one failure path: a request without the token, which must be refused with 403.
+   - It stops the manager with SIGTERM, which the manager handles like Ctrl+C.
+   - There is no `manager.token` file, no `start manager`, no `url manager` and no `--with-token`. `start site`,
+     `url site` and `stop` remain for the site.
    - `POST /api/install`, `/api/run`, `/api/review`, `/api/answer` and `/api/stop` are documented as never driven by
      the verify skill, because they change host configuration, spend money or write results.
-   - `verify stop` sends SIGTERM. The manager handles that like Ctrl+C.
 7. **Real evals are documented, never run by the CLI or the coder.**
    - The evals feature file gives the command:
 
@@ -173,7 +181,7 @@ In:
 
 - `.github/skills/verify-skills/` holds:
   - `SKILL.md`;
-  - `scripts/verify`, with the subcommands `doctor`, `start [site|manager]`, `url [site|manager]`, `stop`,
+  - `scripts/verify`, with the subcommands `doctor`, `start [site]`, `url [site]`, `probe manager`, `stop`,
     `affected`, `check`, `capture`, `report` and `clean`;
   - `references/features/README.md` and one file per area.
 - `tests/test_verify_skills.py`.
@@ -194,7 +202,7 @@ Out:
 | `.github/workflows/validate.yml` (jobs `validate`, `site`, `verify`) | Keep; source of the checks table |
 | `.github/workflows/pages.yml` (job `build`) | Keep; source of the site build row |
 | `tools/build_site.py --out <dir>` | Keep; wrapped by `verify start site` |
-| `tools/skill_manager.py --port 0 --no-open`; prints `Skill manager: <url with token>`; handles SIGTERM | Keep; wrapped by `verify start manager` |
+| `tools/skill_manager.py --port 0 --no-open`; prints `Skill manager: <url with token>`; handles SIGTERM | Keep; wrapped by `verify probe manager` |
 | `tools/run_eval.py … --max-cost-usd` | Keep; documented only |
 | `tests/test_*.py` (78 files, 117 s on this machine; 17 skips at the Baseline as listed in Decision 3) | Keep; run by the `tests` rows |
 | `.gitignore` (already ignores `plugins/*/evals/results/`) | Add `/.verify/` |
@@ -223,9 +231,10 @@ Run from the repository root, with `V=.github/skills/verify-skills/scripts/verif
   - `$V start site` here, plus `$V start site` from a temporary worktree.
   - `$V url site` prints two different ports, and both serve `index.html` (`curl -sf`).
   - `$V stop` in each, then nothing is listening on either port.
-- [ ] The manager refuses a request with no token, and answers with the token — `$V start manager`, then one
-  `capture` each way, then `$V stop`.
-- [ ] Neither capture's saved command line contains the token: `grep -r token= .verify/` prints nothing.
+- [ ] The manager refuses a request with no token, and answers with the token — `$V probe manager`; the captures
+  `manager-no-token` (403) and `manager-state` (200) are in `$V report`.
+- [ ] After the probe, no file under the run folder contains the token and the probe printed nothing containing it
+  (a test asserts it).
 - [ ] `$V report` lists every capture of the run, and `$V clean` without `--yes` deletes nothing.
 - [ ] No outside names in the skill:
   `grep -rniE 'eurus|Eurus7895|56497078|codex|codeql' .github/skills/verify-skills` prints nothing.
@@ -249,7 +258,7 @@ Run from the repository root, with `V=.github/skills/verify-skills/scripts/verif
 | False green from missing Sphinx, PlantUML, ssh-keygen or a browser (user's prediction) | Presence rows are required and `not run` when the tool is missing. Skips are printed beside `passed`. `check` exits non-zero (Decision 3) |
 | Overlapping runs clash (user's prediction) | Port 0 and per-run folders, proven by the two-run trial. Fixed-path writers are named under `## Isolation` (Decision 9) |
 | The manager touches the user's real plugin configuration | `HOME` points at the run folder, and POST endpoints are never driven (Decision 6) |
-| The manager token leaks into evidence | It is kept only in the run folder's state, and an acceptance check greps for it |
+| The manager token leaks into evidence | It is held in memory only, redacted before any write, and a test searches the run folder for it (Decision 6) |
 | An eval run spends money unasked | No eval row in `check`. The command needs an explicit ceiling, and the skill's rules require the user's agreement (Decision 7) |
 | A conflict with plan 40 on `AGENTS.md` or `.gitignore` | Hand-off after plan 40 merges, with a rebase first (Decision 13) |
 | The full test suite takes about 2 minutes per Python version | `check --affected` still runs the `tests` rows, because CI runs all of them. The time is stated in `SKILL.md` |

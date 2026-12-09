@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -206,6 +207,34 @@ class MirrorTests(unittest.TestCase):
         found = self.problems(rows, workflow())
         self.assertTrue(any("Tool install" in p for p in found), found)
 
+    def test_a_package_ci_installs_needs_a_presence_row_that_checks_it(self):
+        text = workflow().replace("pip install thing", "pip install --quiet --disable-pip-version-check thing other-pkg")
+        found = self.problems(synthetic_rows(), text)
+        self.assertTrue(any("other-pkg" in p and "no row checks" in p for p in found), found)
+        self.assertEqual(self.problems(synthetic_rows(), workflow().replace("pip install thing", "pip install --quiet thing")), [])
+
+    def test_a_presence_row_for_a_package_ci_no_longer_installs_fails(self):
+        rows = synthetic_rows()
+        for each in rows:
+            if each["name"].startswith("thing"):
+                each["command"] = each["command"].replace("import thing", "import thing, ghost")
+        found = self.problems(rows, workflow())
+        self.assertTrue(any("ghost" in p and "does not install" in p for p in found), found)
+
+    def test_a_package_whose_import_name_differs_is_matched_through_the_alias_table(self):
+        text = workflow().replace("pip install thing", "pip install python-pptx Pillow")
+        rows = verify.parse_checks(table([
+            row("validate-py312", "python3.12 tools/validate.py", required="yes (CI validate: Structural validation)"),
+            row("validate-py313", "python3.13 tools/validate.py", required="yes (CI validate: Structural validation)"),
+            row("pptx-py312", 'python3.12 -c "import pptx, PIL"', kind="presence", required="yes (CI validate: Tool install)"),
+            row("pptx-py313", 'python3.13 -c "import pptx, PIL"', kind="presence", required="yes (CI validate: Tool install)"),
+            ("site-node18", "tests", "`node --test site/test/`", "always", "yes (CI site: Site tests)", "x"),
+            ("site-node22", "tests", "`node --test site/test/`", "always", "yes (CI site: Site tests)", "x"),
+        ]))
+        self.assertEqual(self.problems(rows, text), [])
+        weaker = [dict(r, command=r["command"].replace(", PIL", "")) for r in rows]
+        self.assertTrue(any("Pillow" in p for p in self.problems(weaker, text)))
+
     def test_a_row_that_cites_a_rule_the_file_does_not_state_fails(self):
         with open(os.path.join(self.root, "RULES.md"), "w") as fh:
             fh.write("Run `python3 tools/one.py --check` before a pull request.\n")
@@ -253,6 +282,26 @@ class RealMirrorTests(unittest.TestCase):
         found = verify.mirror_problems(thinned, self.workflows, REPO)
         self.assertTrue(any("python3.12" in p for p in found), found)
 
+    def test_a_package_added_to_the_real_workflow_fails_the_mirror(self):
+        edited = [text.replace("sphinx myst-parser sphinxcontrib-plantuml", "sphinx myst-parser sphinxcontrib-plantuml extra-pkg")
+                  for text in self.workflows]
+        self.assertNotEqual(edited, self.workflows)
+        found = verify.mirror_problems(self.rows, edited, REPO)
+        self.assertTrue(any("extra-pkg" in p for p in found), found)
+
+    def test_a_package_dropped_from_the_real_workflow_leaves_a_row_with_no_source(self):
+        edited = [text.replace("sphinx myst-parser sphinxcontrib-plantuml", "sphinx myst-parser") for text in self.workflows]
+        found = verify.mirror_problems(self.rows, edited, REPO)
+        self.assertTrue(any("sphinxcontrib" in p and "does not install" in p for p in found), found)
+
+    def test_the_sphinx_row_checks_all_three_packages_ci_installs(self):
+        command = next(r["command"] for r in self.rows if r["name"] == "sphinx")
+        for name in ("sphinx-build", "myst_parser", "sphinxcontrib.plantuml"):
+            self.assertIn(name, command)
+        weaker = [dict(r, command="sphinx-build --version") if r["name"] == "sphinx" else r for r in self.rows]
+        found = verify.mirror_problems(weaker, self.workflows, REPO)
+        self.assertTrue(any("myst-parser" in p for p in found), found)
+
     def test_a_matrix_version_added_to_the_real_workflow_fails_the_mirror(self):
         edited = [text.replace('python-version: ["3.12", "3.13"]', 'python-version: ["3.12", "3.13", "3.14"]') for text in self.workflows]
         self.assertNotEqual(edited, self.workflows)
@@ -267,6 +316,62 @@ SITE_STUB = ("import os, sys\n"
              "    sys.exit('build_site: %s is not empty' % out)\n"
              "os.makedirs(out, exist_ok=True)\n"
              "open(os.path.join(out, 'index.html'), 'w').write('<html>demo site</html>')\n")
+
+
+# A stand-in for tools/skill_manager.py. Like the real one it prints `Skill manager: <url>?token=<token>` on stdout,
+# needs the token (query for the page, X-Board-Token for /api/), puts the token in the page and in JSON bodies, and
+# on SIGTERM prints a last line (here with the token again). The token is also written to $STUB_TOKEN_OUT, a file
+# outside the repository, so a test can look for it. STUB_OPEN=1 makes it skip the check, as a broken server would.
+MANAGER_STUB = '''\
+import http.server, os, secrets, signal, sys, json
+token = secrets.token_hex(12)
+if os.environ.get("STUB_TOKEN_OUT"):
+    with open(os.environ["STUB_TOKEN_OUT"], "w") as fh:
+        fh.write(token)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, body, kind="application/json"):
+        data = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path, _, query = self.path.partition("?")
+        if path.startswith("/api/"):
+            allowed = self.headers.get("X-Board-Token") == token
+        else:
+            allowed = query == "token=" + token
+        if not allowed and not os.environ.get("STUB_OPEN"):
+            return self.reply(403, json.dumps({"error": "forbidden"}))
+        if path == "/":
+            return self.reply(200, "<html><title>Stub board</title><script>const T = '%s'; link = '?token=' + T;</script></html>" % token, "text/html")
+        if path in ("/api/state", "/api/catalog", "/api/results", "/api/reviews", "/api/installed", "/api/job"):
+            return self.reply(200, json.dumps({"path": path, "token": token, "home": os.environ.get("HOME")}))
+        self.reply(404, json.dumps({"error": "not found"}))
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+print("Skill manager: http://127.0.0.1:%d/?token=%s" % (server.server_address[1], token), flush=True)
+print("Only this machine can reach it. Press Ctrl+C to stop.", flush=True)
+
+
+def stop(signum, frame):
+    raise KeyboardInterrupt
+
+
+signal.signal(signal.SIGTERM, stop)
+try:
+    server.serve_forever()
+except KeyboardInterrupt:
+    print("\\nstopped (token %s)" % token, flush=True)
+'''
 
 
 class Sandbox(unittest.TestCase):
@@ -293,6 +398,7 @@ class Sandbox(unittest.TestCase):
         self.write(".github/skills/verify-demo/SKILL.md", self.SKILL_TEXT, repo)
         self.write(".github/skills/verify-demo/references/features/README.md", self.INDEX, repo)
         self.write("tools/build_site.py", SITE_STUB, repo)
+        self.write("tools/skill_manager.py", MANAGER_STUB, repo)
         for name in ("src/a.py", "src/b.py", "src/shared.py", "src/c.py", "docs/x.md", "docs/ignored.md"):
             self.write(name, "x = 1\n", repo)
         git(repo, "add", "-A")
@@ -308,9 +414,11 @@ class Sandbox(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
 
-    def run_cli(self, *args, ok=None, repo=None, cli=None):
+    def run_cli(self, *args, ok=None, repo=None, cli=None, env=None):
+        environment = dict(os.environ)
+        environment.update(env or {})
         proc = subprocess.run([sys.executable, cli or self.cli] + list(args), cwd=repo or self.repo,
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=environment)
         if ok is not None:
             self.assertEqual(proc.returncode == 0, ok, proc.stdout + proc.stderr)
         return proc
@@ -391,15 +499,35 @@ class CaptureTests(Sandbox):
         self.run_cli("doctor", ok=True)
         self.assertNotEqual(self.run_cli("capture", "../escape", "--", "true").returncode, 0)
 
-    def test_the_manager_token_never_reaches_a_saved_command_or_output(self):
+    def test_a_current_pointer_that_leaves_the_evidence_folder_is_refused(self):
         self.run_cli("doctor", ok=True)
-        run = self.run_path()
-        with open(os.path.join(run, "manager.token"), "w") as fh:
-            fh.write("s3cretvalue\n")
-        refused = self.run_cli("capture", "leak", "--", "echo", "s3cretvalue")
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertFalse(os.path.exists(os.path.join(run, "leak.json")))
-        self.assertEqual(verify.redact(b"a s3cretvalue b ?token=s3cretvalue", ["s3cretvalue"]), b"a <token> b ?<token-removed>")
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside, True)
+        os.makedirs(os.path.join(self.repo, "x"))
+        pointer = os.path.join(self.repo, ".verify", "CURRENT")
+        for value in (outside, "../x", "..", ".", "", "20261208T000000000-zzzz", os.path.join(outside, "..")):
+            with open(pointer, "w") as fh:
+                fh.write(value + "\n")
+            for command in (("report",), ("capture", "evil", "--", "echo", "hi"), ("stop",)):
+                proc = self.run_cli(*command)
+                self.assertNotEqual(proc.returncode, 0, "%r with %s" % (value, command))
+            self.assertEqual(os.listdir(outside), [], "wrote into " + outside)
+            self.assertEqual(os.listdir(os.path.join(self.repo, "x")), [])
+
+    def test_a_symlinked_run_folder_pointing_outside_is_refused(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside, True)
+        os.makedirs(os.path.join(self.repo, ".verify"))
+        run_id = "20261208T000000000-abcd"
+        os.symlink(outside, os.path.join(self.repo, ".verify", run_id))
+        with open(os.path.join(self.repo, ".verify", "CURRENT"), "w") as fh:
+            fh.write(run_id + "\n")
+        self.assertNotEqual(self.run_cli("capture", "evil", "--", "echo", "hi").returncode, 0)
+        self.assertEqual(os.listdir(outside), [])
+
+    def test_the_run_id_doctor_writes_is_accepted(self):
+        self.run_cli("doctor", ok=True)
+        self.run_cli("report", ok=True)
 
 
 class CleanAndStopTests(Sandbox):
@@ -524,6 +652,119 @@ class StartTests(Sandbox):
         self.assertFalse(os.path.exists(os.path.join(self.run_path(), "site.json")))
 
 
+PROBE_LABELS = ("manager-page", "manager-state", "manager-catalog", "manager-results", "manager-reviews",
+                "manager-installed", "manager-job")
+
+
+class ProbeTests(Sandbox):
+    """`probe manager`: the token lives in the CLI's memory only, never in a file and never on stdout."""
+
+    def probe(self, **env):
+        token_file = os.path.join(tempfile.mkdtemp(), "token")
+        self.addCleanup(shutil.rmtree, os.path.dirname(token_file), True)
+        self.run_cli("doctor", ok=True)
+        env["STUB_TOKEN_OUT"] = token_file
+        proc = self.run_cli("probe", "manager", env=env)
+        token = slurp(token_file) if os.path.exists(token_file) else None
+        return proc, token
+
+    def files_under(self, folder):
+        for root, _, names in os.walk(folder):
+            for name in names:
+                yield os.path.join(root, name)
+
+    def test_no_file_under_the_run_folder_and_nothing_printed_contains_the_token(self):
+        proc, token = self.probe()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(token and len(token) >= 16)
+        self.assertNotIn(token, proc.stdout)
+        self.assertNotIn(token, proc.stderr)
+        run = self.run_path()
+        files = list(self.files_under(run))
+        self.assertTrue(files)
+        for path in files:
+            with open(path, "rb") as fh:
+                self.assertNotIn(token.encode(), fh.read(), path)
+        self.assertEqual([p for p in files if os.path.basename(p) in ("manager.token", "manager.json")], [])
+
+    def test_it_saves_the_status_and_body_of_every_read_only_get_and_the_refusal(self):
+        proc, token = self.probe()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        run = self.run_path()
+        for label in PROBE_LABELS:
+            meta = json.loads(slurp(os.path.join(run, label + ".json")))
+            self.assertEqual(meta["status"], 200, label)
+            self.assertEqual(meta["exit"], 0, label)
+            self.assertTrue(meta["command"].startswith("GET /"), meta["command"])
+            self.assertTrue(slurp(os.path.join(run, label + ".stdout")), label)
+        self.assertIn("<token>", slurp(os.path.join(run, "manager-state.stdout")))
+        self.assertIn("Stub board", slurp(os.path.join(run, "manager-page.stdout")))
+        refused = json.loads(slurp(os.path.join(run, "manager-no-token.json")))
+        self.assertEqual((refused["status"], refused["exit"]), (403, 0))
+        report = self.run_cli("report", ok=True).stdout
+        for label in PROBE_LABELS + ("manager-no-token",):
+            self.assertIn(label, report)
+
+    def test_the_server_runs_with_the_run_folders_home_and_is_stopped_afterwards(self):
+        proc, token = self.probe()
+        run = self.run_path()
+        state = slurp(os.path.join(run, "manager-state.stdout"))
+        self.assertIn(os.path.join(run, "home"), state)
+        log = slurp(os.path.join(run, "manager.log"))
+        self.assertIn("stopped", log)
+        self.assertIn("Skill manager: http://127.0.0.1:", log)
+        self.assertNotIn(token, log)
+        self.assertNotIn("token=", log)
+        self.assertEqual(self.run_cli("stop", ok=True).stdout.strip(), "stopped: nothing was running")
+
+    def test_a_server_that_does_not_refuse_the_missing_token_fails_the_probe(self):
+        proc, token = self.probe(STUB_OPEN="1")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("manager-no-token", proc.stderr + proc.stdout)
+        run = self.run_path()
+        for path in self.files_under(run):
+            with open(path, "rb") as fh:
+                self.assertNotIn(token.encode(), fh.read(), path)
+
+    def test_a_manager_that_never_prints_its_url_fails_and_leaves_no_process(self):
+        pid_file = os.path.join(tempfile.mkdtemp(), "pid")
+        self.addCleanup(shutil.rmtree, os.path.dirname(pid_file), True)
+        self.write("tools/skill_manager.py", "import os, time\nopen(os.environ['STUB_PID_OUT'], 'w').write(str(os.getpid()))\n"
+                   "print('no url here', flush=True)\ntime.sleep(60)\n")
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("probe", "manager", env={"VERIFY_PROBE_WAIT": "2", "STUB_PID_OUT": pid_file})
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("did not print its address", proc.stderr)
+        pid = int(slurp(pid_file))
+        def alive():
+            try:
+                state = slurp("/proc/%d/stat" % pid).rsplit(")", 1)[1].split()[0]
+            except OSError:
+                return False
+            return state != "Z"  # a zombie has stopped running; nobody has collected it yet
+
+        for _ in range(50):
+            if not alive():
+                break
+            time.sleep(0.1)
+        else:
+            os.kill(pid, 9)
+            self.fail("the manager outlived the failed probe")
+
+    def test_the_token_commands_and_the_manager_start_are_gone(self):
+        self.run_cli("doctor", ok=True)
+        self.assertNotEqual(self.run_cli("start", "manager").returncode, 0)
+        self.assertNotEqual(self.run_cli("url", "manager", "--with-token").returncode, 0)
+        self.assertNotEqual(self.run_cli("url", "manager").returncode, 0)
+        with open(SCRIPT, encoding="utf-8") as fh:
+            text = fh.read()
+        for gone in ("manager.token", "--with-token", "{token:manager}", "{query:manager}", "scrub_log"):
+            self.assertNotIn(gone, text)
+
+    def test_redact_removes_the_token_and_its_query_form(self):
+        self.assertEqual(verify.redact(b"a s3cret b ?token=s3cret", ["s3cret"]), b"a <token> b ?<token-removed>")
+
+
 class CheckTests(Sandbox):
     def set_table(self, rows):
         self.write(".github/skills/verify-demo/SKILL.md", "---\nname: verify-demo\n---\n\n" + table(rows))
@@ -556,6 +797,14 @@ class CheckTests(Sandbox):
         proc = self.run_cli("check")
         self.assertNotEqual(proc.returncode, 0)
         self.assertRegex(proc.stdout, r"lib\s+yes\s+not run")
+
+    def test_a_row_whose_first_tool_is_there_but_second_package_is_missing_is_not_run(self):
+        # The shape of the sphinx row: the executable exists, a package it needs does not.
+        self.set_table([row("sphinx", 'true && python3 -c "import no_such_myst_parser_xyz"', kind="presence")])
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("check")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertRegex(proc.stdout, r"sphinx\s+yes\s+not run")
 
     def test_a_failing_required_row_is_failed_and_the_exit_is_non_zero(self):
         self.set_table([row("breaks", "echo nope >&2; exit 4")])
