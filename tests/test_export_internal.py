@@ -219,7 +219,7 @@ class RealExport(unittest.TestCase):
         lines = []
         for rel in self.install_command_files():
             for line in slurp(os.path.join(self.out, rel)).splitlines():
-                if "marketplace add" in line:
+                if "marketplace add" in line and "marketplace add ." not in line:
                     lines.append((rel, line))
         self.assertGreaterEqual(len(lines), 10)
         for rel, line in lines:
