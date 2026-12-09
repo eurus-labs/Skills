@@ -107,7 +107,7 @@ and stop and report on a conflict with a Decision or the Scope. Make your last c
 line to implemented, then push. Do not open or merge a pull request. Report the head sha and your
 verification results.
 Build it with the `implement` skill (development plugin) when it is installed; it verifies its own work and
-uses the repository's verify skill if there is one.
+uses the repository's verification kit if there is one.
 Commit identity: author and committer for every commit are <name> <no-reply address>, taken from the
 repository's rules or from the user. Set it on every command that writes a commit (the four GIT_AUTHOR_* and
 GIT_COMMITTER_* variables inline), and never change git config. Before every push, list the author and
@@ -158,7 +158,7 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    with `model: sonnet` and `isolation: worktree` in Claude Code, with the prompt from the Output format. If
    the host cannot start a subagent or cannot run the chosen model, stop (rules 3 and 11). Do not touch the
    branch while it runs (rule 6). The prompt tells the coder to build the plan with the `implement` skill
-   (development plugin) when it is installed; it verifies its own work and uses the repository's verify skill
+   (development plugin) when it is installed; it verifies its own work and uses the repository's verification kit
    if there is one. If that plugin is not installed, say which plugin provides it.
 4. **Read the report and the branch.** Fetch the branch and read `Status` at its head (rule 4). If it is
    `approved`, do not review; report it to the user.
@@ -166,8 +166,8 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    names, and against its Decisions and Scope. Confirm the plan file differs from its approved version only in
    the `Status` line, so no Decision was edited. Report each criterion as met or not met, with evidence.
    When `verify-change` (verification plugin) is installed, use it to check the branch against the plan's
-   acceptance criteria and keep its evidence for each criterion. Otherwise check each criterion yourself, as
-   now. A criterion it reports as not met is a gap (step 6). If that plugin is not installed, say which plugin
+   acceptance criteria and keep its evidence for each criterion and its report file (`verification-report.md`).
+   Otherwise check each criterion yourself, as now. A criterion it reports as not met is a gap (step 6). If that plugin is not installed, say which plugin
    provides it.
    Also list the author and committer of only the commits unique to the plan's branch, with
    `git log origin/<default>..HEAD --format='%an <%ae> | %cn <%ce>'` (the same range as the pre-push check, so
@@ -182,7 +182,17 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    commit is dispatched only after the user confirmed the rewrite (step 5), and its prompt says so: it may
    recommit that commit and use `git push --force-with-lease` on this unmerged branch only.
 7. **If every criterion is met,** open the pull request from the plan's branch to the default branch, with
-   the repository's title and body rules (rule 7) and no session ids (rule 9). Report it to the user. When
+   the repository's title and body rules (rule 7) and no session ids (rule 9). Put the verification under a
+   `## Verification` heading in the body:
+   - When `verify-change` ran in step 5, paste its report there, JSON block included: the verdict, the checks
+     table, the criteria table and the `## Evidence` section, so a reviewer sees the state diagrams without
+     reading the diff.
+   - If the body would pass GitHub's 65,536-character limit, keep the summary, the checks table, the criteria
+     table and the JSON block, and name the report file (its path) for the rest.
+   - When `verify-change` is not installed, write under `## Verification` that it was not installed and that
+     each criterion was checked by hand, with the evidence from step 5.
+
+   Report the pull request to the user. When
    `review-code` (review plugin) is installed, offer it by name for a code-quality pass; its findings go to
    the user and do not by themselves block the pull request. If that plugin is not installed, say which
    plugin provides it.
