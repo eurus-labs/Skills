@@ -10,7 +10,7 @@ copilot plugin marketplace add eurus-labs/Skills
 copilot plugin install development@eurus-labs
 ```
 
-Pair it with `verification@eurus-labs`: `implement` uses the verification skill `setup-verification` writes
+Pair it with `verification@eurus-labs`: `implement` uses the verification kit `setup-verification` writes
 for your repository when one exists. To write the plans `implement` builds, install `reasoning@eurus-labs` in
 a planning session; `implement` does not need it.
 
@@ -72,7 +72,8 @@ port cannot hide: the notices name the source, and the code may still be recogni
 
 Verification lives inside `implement` and always runs: build, lint, static analysis, and tests where the
 project has them, plus evidence for every acceptance criterion. It does not depend on another plugin being
-installed. When the repository has a verification skill from `setup-verification`, `implement` follows it.
+installed. When the repository has a verification kit from `setup-verification`, `implement` follows it, and runs `explore` for an
+affected area that has state charts.
 When it has none, `implement` recommends setting one up — only when the change touches runtime behavior, or
 when you are setting the repository up for these skills for the first time — and asks before running it.
 

@@ -89,12 +89,12 @@
         {
           "id": "wrote-cli",
           "type": "file_exists",
-          "path": ".github/skills/verify-*/scripts/verify"
+          "path": ".github/skills/*verif*/scripts/verify"
         },
         {
           "id": "wrote-skill",
           "type": "file_exists",
-          "path": ".github/skills/verify-*/SKILL.md"
+          "path": ".github/skills/*verif*/SKILL.md"
         }
       ],
       "llm": [
@@ -143,7 +143,7 @@
         {
           "id": "wrote-skill",
           "type": "file_exists",
-          "path": ".github/skills/verify-*/SKILL.md"
+          "path": ".github/skills/*verif*/SKILL.md"
         }
       ],
       "llm": [
