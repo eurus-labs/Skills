@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`verify-skills`** (`.github/skills/verify-skills/`): this repository's own verification skill, with a checks table that mirrors CI (a test fails on drift), a feature map and the `verify` CLI.
 - **Internal export** (`tools/export_internal.py`, `tools/configure.py`, `doc/internal-export.md`): writes an internal
   version of this repository from `HEAD`, with no `.git` folder, no history and no outside organization, person or
   host name. Each outside value becomes a working neutral default (`your-org-skills`, `your-org/skills`,

@@ -1,0 +1,1272 @@
+#!/usr/bin/env python3
+"""Verification CLI for this repository: checks, feature areas and evidence.
+
+Run it from the repository root: `V=.github/skills/verify-skills/scripts/verify`, then `$V doctor`, `$V check`.
+It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
+
+What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
+`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It never runs an eval
+and never calls a Skill Manager POST endpoint.
+What it writes: `.verify/<run-id>/` at the repository root (git-ignored), and the build output of the commands
+it runs. Nothing else. The Skill Manager's token is held in memory only: it is never written to a file or printed.
+Servers: `start` serves the built page, and `probe` runs the Skill Manager for a moment, on 127.0.0.1 on a port the
+system picks.
+Network: none beyond 127.0.0.1. It installs nothing.
+Standard library only.
+"""
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FEATURES = os.path.join(SKILL_DIR, "references", "features")
+EVIDENCE = ".verify"
+RESULTS = ("passed", "failed", "not applicable", "not run", "not requested")
+ROW_TIMEOUT = 3600
+# Tool names a check command can need. A tool that is not on PATH makes the row `not run`.
+TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen")
+TOOL_RE = re.compile(r"(?<![\w.-])(python3\.\d+|node|plantuml|sphinx-build|ssh-keygen)(?![\w.-])")
+
+
+class Fail(Exception):
+    """A failure with a one-line reason; main() prints it and exits non-zero."""
+
+    def __init__(self, message, code=1):
+        super().__init__(message)
+        self.code = code
+
+
+# ----------------------------------------------------------------------------- git and paths
+
+def run_git(root, *args, check=True, binary=False):
+    proc = subprocess.run(["git", "-C", root] + list(args), capture_output=True)
+    if check and proc.returncode != 0:
+        raise Fail("git %s failed: %s" % (" ".join(args[:2]), proc.stderr.decode("utf-8", "replace").strip()))
+    return proc.stdout if binary else proc.stdout.decode("utf-8", "replace")
+
+
+def repo_root(cwd=None):
+    proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, cwd=cwd or os.getcwd())
+    if proc.returncode != 0:
+        raise Fail("not inside a git repository")
+    return os.path.realpath(proc.stdout.strip())
+
+
+def glob_to_regex(pattern):
+    """A path glob: `**` crosses folders, `*` and `?` do not, a trailing `/` means everything below."""
+    if pattern.endswith("/"):
+        pattern += "**"
+    out, i = [], 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+        elif pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    return re.compile("^" + "".join(out) + "$")
+
+
+def glob_match(pattern, path):
+    return bool(glob_to_regex(pattern).match(path))
+
+
+def fingerprint(root):
+    """HEAD, plus the diff against it, plus the untracked files, never counting `.verify/` itself."""
+    digest = hashlib.sha256()
+    head = run_git(root, "rev-parse", "--verify", "-q", "HEAD", check=False).strip() or "none"
+    digest.update(head.encode())
+    exclude = ["--", ".", ":(exclude).verify"]
+    digest.update(run_git(root, "diff", "HEAD" if head != "none" else "--cached", "--binary", "--no-ext-diff",
+                          *exclude, check=False, binary=True))
+    others = run_git(root, "ls-files", "-z", "--others", "--exclude-standard", *exclude, binary=True)
+    for raw in sorted(p for p in others.split(b"\0") if p):
+        name = raw.decode("utf-8", "replace")
+        path = os.path.join(root, name)
+        digest.update(raw + b"\0")
+        try:
+            if os.path.islink(path):
+                digest.update(os.readlink(path).encode())
+            elif os.path.isfile(path):
+                with open(path, "rb") as fh:
+                    digest.update(hashlib.sha256(fh.read()).digest())
+        except OSError:
+            digest.update(b"unreadable")
+    return digest.hexdigest()
+
+
+def changed_paths(root, base):
+    """Paths changed since `base` (a ref, or `a..b`), including uncommitted and untracked ones."""
+    if ".." in base and "..." not in base:
+        first, second = base.split("..", 1)
+        diff = run_git(root, "diff", "--name-only", "--no-renames", "-z", first, second or "HEAD", binary=True)
+        paths = set(diff.decode("utf-8", "replace").split("\0"))
+    else:
+        diff = run_git(root, "diff", "--name-only", "--no-renames", "-z", base, binary=True)
+        untracked = run_git(root, "ls-files", "-z", "--others", "--exclude-standard", binary=True)
+        paths = set(diff.decode("utf-8", "replace").split("\0")) | set(untracked.decode("utf-8", "replace").split("\0"))
+    return sorted(p for p in paths if p and not p.startswith(EVIDENCE + "/"))
+
+
+def default_base(root):
+    """The merge base with the default branch."""
+    for candidate in ("origin/HEAD", "origin/main", "origin/master", "main", "master"):
+        if run_git(root, "rev-parse", "--verify", "-q", candidate, check=False).strip():
+            base = run_git(root, "merge-base", "HEAD", candidate, check=False).strip()
+            if base:
+                return base
+    raise Fail("no default branch found to compare with; pass a base: verify affected <base>")
+
+
+# ----------------------------------------------------------------------------- the checks table
+
+def split_cells(line):
+    """Cells of a Markdown table row; `\\|` inside a cell is a pipe, not a separator."""
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if body.endswith("|") and not body.endswith("\\|"):
+        body = body[:-1]
+    return [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", body)]
+
+
+def section(text, heading):
+    """The body of the `## <heading>` section."""
+    match = re.search(r"^## %s\s*$(.*?)(?=^## |\Z)" % re.escape(heading), text, re.M | re.S)
+    return match.group(1) if match else ""
+
+
+def backticked(text):
+    return re.findall(r"`([^`]+)`", text)
+
+
+def parse_checks(skill_text):
+    """The rows of `## Checks`. A row it cannot read is an error, never skipped."""
+    lines = [ln for ln in section(skill_text, "Checks").splitlines() if ln.strip().startswith("|")]
+    if len(lines) < 3:
+        raise Fail("SKILL.md has no readable `## Checks` table")
+    header = [c.lower() for c in split_cells(lines[0])]
+    wanted = ["check", "kind", "command", "applies when", "required", "passes when"]
+    if header != wanted:
+        raise Fail("the checks table header is %r, expected %r" % (header, wanted))
+    rows, seen = [], set()
+    for line in lines[2:]:
+        cells = split_cells(line)
+        if len(cells) != len(wanted):
+            raise Fail("unreadable checks row (%d cells, expected %d): %s" % (len(cells), len(wanted), line[:100]))
+        name, kind, command, applies, required, passes = cells
+        name = name.strip("` ")
+        if name in seen:
+            raise Fail("the checks table lists %r twice" % name)
+        seen.add(name)
+        command = command.strip()
+        if command.startswith("`") and command.endswith("`") and len(command) > 1:
+            command = command[1:-1]
+        if command in ("—", "-", ""):
+            command = None
+        rows.append({
+            "name": name, "kind": kind.strip(), "command": command,
+            "applies": parse_applies(applies), "applies_text": applies,
+            "required": required.lower().startswith("yes"), "required_text": required,
+            "passes": passes,
+        })
+    return rows
+
+
+def parse_applies(text):
+    globs = backticked(text)
+    if globs:
+        return globs
+    return None if text.strip().lower().startswith("always") else []
+
+
+def row_applies(row, paths):
+    if row["applies"] is None:
+        return True, ""
+    for pattern in row["applies"]:
+        if any(glob_match(pattern, p) for p in paths):
+            return True, ""
+    return False, "no changed path matches %s" % ", ".join("`%s`" % g for g in row["applies"])
+
+
+def row_needs(row):
+    """(tool names the command calls, node major the row's name asks for or None)."""
+    tools = sorted(set(TOOL_RE.findall(row["command"] or "")))
+    match = re.search(r"-node(\d+)$", row["name"])
+    return tools, (int(match.group(1)) if match else None)
+
+
+# ----------------------------------------------------------------------------- the CI mirror
+
+def parse_workflow(text):
+    """Jobs of a GitHub workflow file: {job: {"steps": [{"name", "run"}], "python": [...], "node": [...]}}.
+
+    A small reader for the shapes this repository's workflows use: indentation-based, block scalars for `run`,
+    flow lists for the matrix, a literal version for setup-python or setup-node. Not a YAML parser.
+    """
+    jobs, current, step = {}, None, None
+    in_jobs = False
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        stripped = raw.strip()
+        indent = len(raw) - len(raw.lstrip())
+        i += 1
+        if not stripped or stripped.startswith("#"):
+            continue
+        if indent == 0:
+            in_jobs = stripped == "jobs:"
+            continue
+        if not in_jobs:
+            continue
+        if indent == 2 and stripped.endswith(":"):
+            current = jobs.setdefault(stripped[:-1], {"steps": [], "python": [], "node": []})
+            step = None
+            continue
+        if current is None:
+            continue
+        match = re.match(r"(python|node)-version:\s*(.+)$", stripped)
+        if match:
+            kind = "python" if match.group(1) == "python" else "node"
+            flow = re.search(r"\[(.*)\]", match.group(2))
+            if flow:
+                current[kind] = [v.strip().strip("\"'") for v in flow.group(1).split(",") if v.strip()]
+            elif "matrix" not in match.group(2) and not current[kind]:
+                current[kind] = [match.group(2).strip().strip("\"'")]
+            continue
+        item = re.match(r"- (.*)$", stripped)
+        if item and indent == 6:
+            step = {"name": None, "run": None}
+            current["steps"].append(step)
+            stripped = item.group(1)
+            indent += 2
+        if step is None:
+            continue
+        name = re.match(r"name:\s*(.+)$", stripped)
+        if name and indent == 8:
+            step["name"] = name.group(1).strip().strip("\"'")
+            continue
+        run = re.match(r"run:\s*(.*)$", stripped)
+        if run and indent == 8:
+            value = run.group(1).strip()
+            if value in ("|", ">", "|-", ">-"):
+                block = []
+                while i < len(lines):
+                    nxt = lines[i]
+                    if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= indent:
+                        break
+                    block.append(nxt)
+                    i += 1
+                step["run"] = "\n".join(ln[indent + 2:] if ln.strip() else "" for ln in block)
+            else:
+                step["run"] = value
+    return jobs
+
+
+def normalize(text):
+    """Whitespace collapsed, any `python3.N` read as `python3`, any `--out X` as `--out OUT`."""
+    text = re.sub(r"python3\.\d+", "python3", text)
+    text = re.sub(r"--out\s+\S+", "--out OUT", text)
+    return " ".join(text.split())
+
+
+def significant_lines(run):
+    """The lines of a CI script that run a tool this table checks, comments and installs left out.
+
+    The packages an install line names are read by `pip_packages` and held to the presence rows instead.
+    """
+    found = []
+    for line in run.split("\n"):
+        line = line.strip()
+        if not line or line.startswith("#") or "pip install" in line:
+            continue
+        if re.match(r"(python3(\.\d+)?|node|plantuml|sphinx-build)\b", line):
+            found.append(normalize(line.rstrip("\\ ")))
+    return found
+
+
+MIRRORED_JOBS = ("validate", "site", "build")
+
+# What a presence row names when it checks an installed package, where that is not the distribution name.
+CHECKED_AS = {"python-pptx": ("pptx",), "pillow": ("pil",), "sphinx": ("sphinx-build",)}
+
+
+def canon(name):
+    """`sphinxcontrib.plantuml`, `sphinxcontrib-plantuml` and `Sphinxcontrib_PlantUML` are one name."""
+    return re.sub(r"[-_.]+", "_", name.strip().strip("\"'")).lower()
+
+
+def pip_packages(run):
+    """The package names of every `pip install` line of a CI script, options and version pins left out."""
+    found = []
+    for line in run.split("\n"):
+        match = re.search(r"pip install\s+(.*)$", line)
+        if line.strip().startswith("#") or not match:
+            continue
+        for word in match.group(1).split():
+            if not word.startswith("-") and word != "\\":
+                found.append(re.split(r"[<>=!~\[;]", word, maxsplit=1)[0])
+    return found
+
+
+def accepted_names(package):
+    return {canon(n) for n in CHECKED_AS.get(package.lower(), (package,))}
+
+
+def words_of(command):
+    """The names a row's command mentions: its words, and the modules of every `import a, b`."""
+    names = {canon(w) for w in re.findall(r"[\w.\-]+", command or "")}
+    for imported in re.findall(r"import ([\w., ]+)", command or ""):
+        names.update(canon(m) for m in imported.split(",") if m.strip())
+    return names
+
+
+def checked_names(command):
+    """What a presence row checks: the modules it imports, and `sphinx-build` when it runs it."""
+    names = set()
+    for imported in re.findall(r"import ([\w., ]+)", command or ""):
+        names.update(canon(m) for m in imported.split(",") if m.strip())
+    if re.search(r"(?<![\w.-])sphinx-build(?![\w.-])", command or ""):
+        names.add(canon("sphinx-build"))
+    return names
+
+
+def rule_names(row):
+    """What a row's `Required` cell cites: ("ci", job, step), ("rule", path, note) or None."""
+    text = row["required_text"]
+    ci = re.search(r"CI (\w+): (.+?)\)?$", text)
+    if ci:
+        return ("ci", ci.group(1), ci.group(2).strip())
+    rule = re.search(r"rule (\S+?): (.+?)\)?$", text)
+    if rule:
+        return ("rule", rule.group(1), rule.group(2).strip())
+    return None
+
+
+def mirror_problems(rows, workflows, root):
+    """Every way the table has drifted from CI and the written rules. An empty list means it has not."""
+    problems = []
+    jobs = {}
+    for text in workflows:
+        jobs.update(parse_workflow(text))
+    cites = {}
+    for row in rows:
+        cite = rule_names(row)
+        if cite is None:
+            problems.append("row %r cites neither a CI step nor a written rule in its Required cell" % row["name"])
+        elif cite[0] == "ci":
+            cites.setdefault((cite[1], cite[2]), []).append(row)
+            job = jobs.get(cite[1])
+            if not job or not any(s["name"] == cite[2] and s["run"] for s in job["steps"]):
+                problems.append("row %r cites CI step %s: %s, which is not in CI any more" % (row["name"], cite[1], cite[2]))
+        else:
+            problems.extend(rule_problems(row, cite[1], root))
+    for job_name in MIRRORED_JOBS:
+        job = jobs.get(job_name)
+        if not job:
+            continue
+        for step in job["steps"]:
+            if step["run"]:
+                problems.extend(step_problems(job_name, job, step, cites.get((job_name, step["name"]), [])))
+    for row in rows:
+        cite = rule_names(row)
+        if cite and cite[0] == "ci" and jobs.get(cite[1]):
+            job = jobs[cite[1]]
+            for version in re.findall(r"python3\.(\d+)", row["command"] or ""):
+                if "3." + version not in job["python"]:
+                    problems.append("row %r runs python3.%s, which CI job %s does not test" % (row["name"], version, cite[1]))
+            wanted = re.search(r"-node(\d+)$", row["name"])
+            if wanted and wanted.group(1) not in job["node"]:
+                problems.append("row %r needs Node %s, which CI job %s does not test" % (row["name"], wanted.group(1), cite[1]))
+    return problems
+
+
+def step_problems(job_name, job, step, rows):
+    label = "CI step %s: %s" % (job_name, step["name"])
+    if not rows:
+        return ["%s has no row" % label]
+    lines = significant_lines(step["run"])
+    packages = pip_packages(step["run"])
+    problems = []
+    python_lines = [ln for ln in lines if ln.startswith("python3")]
+    installs_python = not lines and "pip install" in step["run"]
+    if python_lines or installs_python:
+        versions = ["python3." + v.split(".")[1] for v in job["python"]]
+        groups = [(v, [r for r in rows if v in (r["command"] or "")]) for v in versions]
+    elif job["node"] and any(ln.startswith("node") for ln in lines):
+        groups = [("node " + v, [r for r in rows if r["name"].endswith("-node" + v)]) for v in job["node"]]
+    else:
+        groups = [("", rows)]
+    for version, group in groups:
+        if not group:
+            problems.append("%s has no row for %s" % (label, version))
+            continue
+        joined = " ".join(normalize(r["command"] or "") for r in group)
+        for line in lines:
+            if line not in joined:
+                problems.append("%s runs `%s`, which no row%s has" % (label, line, " for " + version if version else ""))
+        if not lines and not any(r["kind"] == "presence" for r in group):
+            problems.append("%s only installs tools; it needs a `presence` row%s" % (label, " for " + version if version else ""))
+        problems.extend(package_problems(label, version, packages, group))
+    return problems
+
+
+def package_problems(label, version, packages, group):
+    """Each installed package is checked by a row of the group, and each package a row checks is installed."""
+    if not packages:
+        return []
+    where = " for " + version if version else ""
+    problems = []
+    mentioned = set()
+    for each in group:
+        mentioned |= words_of(each["command"])
+    for package in packages:
+        if not accepted_names(package) & mentioned:
+            problems.append("%s installs %s, and no row checks it%s" % (label, package, where))
+    allowed = set()
+    for package in packages:
+        allowed |= accepted_names(package)
+    for each in group:
+        if each["kind"] == "presence":
+            for name in sorted(checked_names(each["command"]) - allowed):
+                problems.append("row %r checks `%s`, which %s does not install" % (each["name"], name, label))
+    return problems
+
+
+def rule_problems(row, path, root):
+    full = os.path.join(root, path)
+    if not os.path.isfile(full):
+        return ["row %r cites the rule file %s, which does not exist" % (row["name"], path)]
+    with open(full, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    command = normalize(row["command"] or "")
+    if command and command in " ".join(text.split()):
+        return []
+    tokens = [t for t in (row["command"] or "").split() if "/" in t or t.startswith("--") or t in TOOLS]
+    missing = [t for t in tokens if t.strip("\"'") not in text]
+    if missing:
+        return ["row %r is no longer named by %s (missing %s)" % (row["name"], path, ", ".join(missing))]
+    return []
+
+
+# ----------------------------------------------------------------------------- runs and evidence
+
+def evidence_dir(root):
+    return os.path.join(root, EVIDENCE)
+
+
+RUN_ID = re.compile(r"^\d{8}T\d{6}\d{3}-[0-9a-f]{4}$")
+
+
+def current_run(root):
+    pointer = os.path.join(evidence_dir(root), "CURRENT")
+    try:
+        with open(pointer, encoding="utf-8") as fh:
+            run_id = fh.read().strip()
+    except OSError:
+        raise Fail("no current run: run `verify doctor` first")
+    # The pointer is data on disk, so it is held to the exact id `doctor` writes, and the folder it names must
+    # resolve to a real directory inside `.verify/` (a symlink out of it, or `../x`, is refused).
+    if not RUN_ID.match(run_id):
+        raise Fail("the current-run pointer holds %r, not a run id: run `verify doctor` first" % run_id[:60])
+    base = os.path.realpath(evidence_dir(root))
+    path = os.path.realpath(os.path.join(base, run_id))
+    if os.path.dirname(path) != base or not os.path.isdir(path):
+        raise Fail("the current run %r is gone or outside %s: run `verify doctor` first" % (run_id, EVIDENCE))
+    return run_id, path
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+
+
+def process_command(pid):
+    """The command line of a live process, or None."""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as fh:
+            return fh.read().replace(b"\0", b" ").decode("utf-8", "replace")
+    except OSError:
+        pass
+    proc = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True)
+    return proc.stdout.strip() or None
+
+
+def owns_process(info, run_path):
+    """True when the recorded pid is still the process this run started: its command line is the recorded one."""
+    pid = info.get("pid")
+    if not pid or not info.get("argv"):
+        return False
+    command = process_command(pid)
+    return bool(command) and command.split() == info["argv"]
+
+
+def live_servers(run_path):
+    found = {}
+    info = read_json(os.path.join(run_path, "site.json"), {})
+    if info.get("pid") and owns_process(info, run_path):
+        found["site"] = info
+    return found
+
+
+def redact(data, values):
+    """Replace each secret value, and its `?token=<value>` form, in bytes. Used before anything is written."""
+    for value in values:
+        data = data.replace(b"?token=" + value.encode(), b"?<token-removed>").replace(value.encode(), b"<token>")
+    return data
+
+
+def placeholders(run_path, text):
+    """Fill `{url:site}` from the run folder at the moment of the call; the filled text is never saved."""
+    def fill(match):
+        info = read_json(os.path.join(run_path, "site.json"), {})
+        if not info.get("url") or not live_servers(run_path).get("site"):
+            raise Fail("the site is not running in this run: `verify start site`")
+        return info["url"]
+    return re.sub(r"\{url:site\}", fill, text)
+
+
+def label_ok(label):
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", label or ""):
+        raise Fail("a capture label is letters, digits, dot, dash and underscore: %r" % label, 2)
+    return label
+
+
+def save_capture(root, run_path, label, shown, runner, secret_values):
+    """Run `runner()` -> (exit code, stdout bytes, stderr bytes) and save it as <label>.* in the run folder."""
+    run_fp = open(os.path.join(run_path, "fingerprint"), encoding="utf-8").read().strip()
+    before = fingerprint(root)
+    started = time.time()
+    code, out, err = runner()
+    after = fingerprint(root)
+    meta = {
+        "label": label, "command": shown, "exit": code, "fingerprint": before,
+        "fingerprint_after": after, "stale": before != run_fp, "tree_changed_by_command": before != after,
+        "started": started, "finished": time.time(),
+    }
+    with open(os.path.join(run_path, label + ".stdout"), "wb") as fh:
+        fh.write(redact(out, secret_values))
+    with open(os.path.join(run_path, label + ".stderr"), "wb") as fh:
+        fh.write(redact(err, secret_values))
+    with open(os.path.join(run_path, label + ".exit"), "w", encoding="utf-8") as fh:
+        fh.write("%d\n" % code)
+    write_json(os.path.join(run_path, label + ".json"), meta)
+    return meta
+
+
+def run_command(argv, root, run_path, timeout=ROW_TIMEOUT, env_extra=None, merge=False):
+    """Run `argv`; with `merge` its stderr goes into stdout in order, as a terminal would show it."""
+    env = dict(os.environ)
+    env["VERIFY_RUN"] = run_path
+    env.update(env_extra or {})
+    try:
+        proc = subprocess.run(argv, cwd=root, stdout=subprocess.PIPE, env=env, timeout=timeout,
+                              stderr=subprocess.STDOUT if merge else subprocess.PIPE)
+        return proc.returncode, proc.stdout, proc.stderr or b""
+    except subprocess.TimeoutExpired as exc:
+        return 124, exc.stdout or b"", (exc.stderr or b"") + b"\nverify: timed out after %d s\n" % timeout
+    except OSError as exc:
+        return 127, b"", ("verify: cannot run %s: %s\n" % (argv[0], exc)).encode()
+
+
+# ----------------------------------------------------------------------------- tests rows: skips
+
+SKIP_SHIM = '''\
+import runpy, sys, unittest
+_init = unittest.TextTestRunner.__init__
+def _verbose(self, *a, **k):
+    _init(self, *a, **k)
+    self.verbosity = 2
+unittest.TextTestRunner.__init__ = _verbose
+test = sys.argv[1]
+sys.argv = [test]
+sys.path.insert(0, __import__("os").path.dirname(test))
+runpy.run_path(test, run_name="__main__")
+'''
+
+
+FILE_HEADER = re.compile(r"== (\S+\.py)\s*$")
+
+
+def count_skips(stdout_text):
+    """{test file: skipped count} from the per-file output of a `for test in tests/test_*.py` loop."""
+    counts, current = {}, None
+    for line in stdout_text.splitlines():
+        header = FILE_HEADER.match(line)
+        if header:
+            current = header.group(1)
+            continue
+        if current is None:
+            continue
+        unittest_line = re.search(r"skipped=(\d+)", line)
+        if unittest_line and re.match(r"(OK|FAILED) \(", line):
+            counts[current] = counts.get(current, 0) + int(unittest_line.group(1))
+        elif re.match(r"\s*skip(ped)?\b[:\s]", line, re.I):
+            counts[current] = counts.get(current, 0) + 1
+    return counts
+
+
+def skip_reasons(root, run_path, python, files):
+    """Reasons for the skips of `files`, read by running them again with unittest's verbose runner."""
+    shim = os.path.join(run_path, "verbose_shim.py")
+    with open(shim, "w", encoding="utf-8") as fh:
+        fh.write(SKIP_SHIM)
+    reasons = {}
+    for rel in files:
+        code, out, err = run_command([python, shim, os.path.join(root, rel)], root, run_path, timeout=600)
+        for line in (out + err).decode("utf-8", "replace").splitlines():
+            match = re.search(r"\.\.\. skipped '(.*)'\s*$", line)
+            if match:
+                reasons[match.group(1)] = reasons.get(match.group(1), 0) + 1
+            elif re.match(r"\s*skip(ped)?\b[:\s]", line, re.I):
+                text = re.sub(r"^\s*skip(ped)?[:\s]+", "", line, flags=re.I).strip()
+                reasons[text] = reasons.get(text, 0) + 1
+    return reasons
+
+
+def tests_detail(root, run_path, label, command, stdout_text):
+    """(how many ran, the detail text). A `for` loop over test files prints `== <file>` headers; `node --test` a summary."""
+    node = re.search(r"^(?:#|ℹ)\s+tests\s+(\d+)", stdout_text, re.M)
+    if node:
+        skipped = re.search(r"^(?:#|ℹ)\s+skipped\s+(\d+)", stdout_text, re.M)
+        count, skips = int(node.group(1)), int(skipped.group(1)) if skipped else 0
+        return count, "%d tests; %s" % (count, "%d skipped (node does not give reasons in its summary)" % skips if skips else "none skipped")
+    files = [m.group(1) for m in map(FILE_HEADER.match, stdout_text.splitlines()) if m]
+    counts = count_skips(stdout_text)
+    total = sum(counts.values())
+    detail = "%d test files" % len(files)
+    if total:
+        python = re.search(r"python3(\.\d+)?", command)
+        reasons = skip_reasons(root, run_path, python.group(0) if python else "python3", sorted(counts))
+        ordered = sorted(reasons.items(), key=lambda item: (-item[1], item[0]))
+        with open(os.path.join(run_path, label + ".skips"), "w", encoding="utf-8") as fh:
+            for reason, number in ordered:
+                fh.write("%d x %s\n" % (number, reason))
+        short = ["%d x %s" % (n, r if len(r) <= 48 else r[:45] + "...") for r, n in ordered[:4]]
+        detail += "; %d skipped in %d files (%s%s; all reasons in %s.skips)" % (
+            total, len(counts), "; ".join(short) or "reasons not shown by the tests",
+            "; and %d more" % (len(ordered) - 4) if len(ordered) > 4 else "", label)
+    else:
+        detail += "; none skipped"
+    return len(files), detail
+
+
+# ----------------------------------------------------------------------------- one check row
+
+def node_major():
+    node = shutil.which("node")
+    if not node:
+        return None
+    proc = subprocess.run([node, "--version"], capture_output=True, text=True)
+    match = re.match(r"v(\d+)", proc.stdout.strip())
+    return int(match.group(1)) if match else None
+
+
+def execute_row(root, run_path, row):
+    """(result, detail) for one table row; runs the row through `capture` when it can run."""
+    if row["command"] is None:
+        return "not applicable", row["passes"]
+    tools, want_node = row_needs(row)
+    for tool in tools:
+        if not shutil.which(tool):
+            return "not run", "%s is not installed" % tool
+    if want_node is not None:
+        have = node_major()
+        if have != want_node:
+            return "not run", "this row needs Node %d; Node %s is installed" % (want_node, have if have else "not")
+    label = label_ok(row["name"])
+    meta = save_capture(root, run_path, label, row["command"],
+                        lambda: run_command(["sh", "-c", row["command"]], root, run_path, merge=row["kind"] == "tests"),
+                        [])
+    with open(os.path.join(run_path, label + ".stdout"), encoding="utf-8", errors="replace") as fh:
+        stdout_text = fh.read()
+    with open(os.path.join(run_path, label + ".stderr"), encoding="utf-8", errors="replace") as fh:
+        stderr_text = fh.read()
+    stale = " (stale: the tree changed since doctor)" if meta["stale"] else ""
+    if meta["exit"] != 0:
+        tail = (stderr_text.strip() or stdout_text.strip()).splitlines()[-1:] or [""]
+        if row["kind"] == "presence":
+            return "not run", ("the tool is not usable here: " + tail[0])[:160]
+        detail = "exit %d: %s" % (meta["exit"], tail[0][:120])
+        if row["kind"] == "tests":
+            bad = failing_files(stdout_text)
+            detail += "; failing: " + ", ".join(bad[:6]) if bad else ""
+        return "failed", detail + stale
+    if row["kind"] == "tests":
+        count, detail = tests_detail(root, run_path, label, row["command"], stdout_text)
+        if count == 0:
+            return "failed", "no test file ran"
+        return "passed", detail + stale
+    return "passed", stale.strip()
+
+
+def failing_files(stdout_text):
+    bad, current = [], None
+    for line in stdout_text.splitlines():
+        header = FILE_HEADER.match(line)
+        if header:
+            current = header.group(1)
+        elif current and re.match(r"(FAILED \(|FAIL\b|Traceback)", line) and current not in bad:
+            bad.append(current)
+    return bad
+
+
+# ----------------------------------------------------------------------------- feature map
+
+def parse_index(features_dir):
+    """Index entries of references/features/README.md: name, file, owns, uses; and the intentionally unmapped globs."""
+    path = os.path.join(features_dir, "README.md")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        raise Fail("no feature index at %s" % path)
+    areas = []
+    for line in text.splitlines():
+        match = re.match(r"^- \[([^\]]+)\]\(([^)]+)\)(.*)$", line)
+        if not match:
+            continue
+        owns, uses = [], []
+        for part in match.group(3).split(" — "):
+            part = part.strip()
+            if part.startswith("owns:"):
+                owns = backticked(part)
+            elif part.startswith("uses:"):
+                uses = backticked(part)
+        areas.append({"name": match.group(1), "file": match.group(2), "owns": owns, "uses": uses})
+    unmapped_ok = backticked(section(text, "Intentionally unmapped"))
+    return areas, unmapped_ok
+
+
+def map_paths(areas, unmapped_ok, paths):
+    """({area name: [(how, path)]}, [unmapped paths]); how is `owns` or `via`."""
+    hits, unmapped = {}, []
+    for path in paths:
+        owners = [a for a in areas if any(glob_match(g, path) for g in a["owns"])]
+        users = [a for a in areas if a not in owners and any(glob_match(g, path) for g in a["uses"])]
+        for area in owners:
+            hits.setdefault(area["name"], []).append(("owns", path))
+        for area in users:
+            hits.setdefault(area["name"], []).append(("via", path))
+        if not owners and not users and not any(glob_match(g, path) for g in unmapped_ok):
+            unmapped.append(path)
+    return hits, unmapped
+
+
+def shown_path(root, path):
+    rel = os.path.relpath(path, root)
+    return path if rel.startswith("..") else rel
+
+
+# ----------------------------------------------------------------------------- commands
+
+def cmd_doctor(args):
+    root = repo_root()
+    problems = []
+    for tool in ("git", "python3"):
+        if not shutil.which(tool):
+            problems.append("%s is not installed" % tool)
+    try:
+        os.makedirs(evidence_dir(root), exist_ok=True)
+        probe = os.path.join(evidence_dir(root), ".probe")
+        with open(probe, "w") as fh:
+            fh.write("x")
+        os.remove(probe)
+    except OSError as exc:
+        problems.append("%s is not writable: %s" % (EVIDENCE, exc))
+    if problems:
+        raise Fail("; ".join(problems))
+    # Milliseconds keep ids in start order, which `clean` relies on to find the newest runs.
+    now = time.time()
+    run_id = "%s%03d-%s" % (time.strftime("%Y%m%dT%H%M%S", time.localtime(now)), int(now * 1000) % 1000, secrets.token_hex(2))
+    run_path = os.path.join(evidence_dir(root), run_id)
+    os.makedirs(run_path)
+    fp = fingerprint(root)
+    with open(os.path.join(run_path, "fingerprint"), "w", encoding="utf-8") as fh:
+        fh.write(fp + "\n")
+    head = run_git(root, "rev-parse", "--short", "HEAD", check=False).strip() or "none"
+    dirty = bool(run_git(root, "status", "--porcelain", "--", ".", ":(exclude).verify", check=False).strip())
+    with open(os.path.join(evidence_dir(root), "CURRENT"), "w", encoding="utf-8") as fh:
+        fh.write(run_id + "\n")
+    print("run %s" % run_id)
+    print("tree %s at %s, %s" % (fp[:12], head, "uncommitted changes" if dirty else "clean"))
+    print("build: none; this repository ships Python and static files. The fingerprint above is the stamp.")
+    rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
+    needed = {}
+    for row in rows:
+        tools, want_node = row_needs(row)
+        for tool in tools:
+            needed.setdefault(tool, []).append(row["name"])
+    missing = 0
+    for tool in sorted(needed):
+        path = shutil.which(tool)
+        if path:
+            print("tool %-13s %s" % (tool, path))
+        else:
+            missing += 1
+            print("tool %-13s MISSING; these rows will be `not run`: %s" % (tool, ", ".join(needed[tool])))
+    print("port site      chosen by the system when `start site` runs; no fixed port")
+    print("port manager   chosen by the system when `probe manager` runs; no fixed port")
+    workflows = []
+    wf_dir = os.path.join(root, ".github", "workflows")
+    if os.path.isdir(wf_dir):
+        for name in sorted(os.listdir(wf_dir)):
+            if name.endswith((".yml", ".yaml")):
+                with open(os.path.join(wf_dir, name), encoding="utf-8") as fh:
+                    workflows.append(fh.read())
+    drift = mirror_problems(rows, workflows, root) if workflows else []
+    print("ci mirror: %s" % ("table matches CI" if not drift else "DRIFT, the checks table no longer matches CI"))
+    for line in drift:
+        print("  " + line)
+    print("%d row(s) in the checks table; %d tool(s) missing here" % (len(rows), missing))
+
+
+def cmd_start(args):
+    root = repo_root()
+    run_id, run_path = current_run(root)
+    if live_servers(run_path).get("site"):
+        raise Fail("the site is already running in run %s" % run_id)
+    start_site(root, run_path)
+
+
+def spawn(argv, root, run_path, log_name, env_extra=None):
+    """Start a server in its own session with its output appended to a log in the run folder."""
+    env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    env.update(env_extra or {})
+    log_path = os.path.join(run_path, log_name)
+    if os.path.exists(log_path):  # a second start in one run must not read the first start's port
+        os.remove(log_path)
+    log = open(log_path, "ab")
+    proc = subprocess.Popen(argv, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, start_new_session=True)
+    log.close()
+    return proc, argv
+
+
+def wait_for(proc, run_path, log_name, pattern, seconds=30):
+    deadline = time.time() + seconds
+    path = os.path.join(run_path, log_name)
+    while time.time() < deadline:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            match = re.search(pattern, fh.read())
+        if match:
+            return match
+        if proc.poll() is not None:
+            raise Fail("the server exited with %s before it was ready; see %s" % (proc.returncode, log_name))
+        time.sleep(0.1)
+    proc.terminate()
+    raise Fail("the server was not ready after %d s; see %s" % (seconds, log_name))
+
+
+def http_get(url, headers=None, timeout=10):
+    request = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+    except (urllib.error.URLError, OSError) as exc:
+        return 0, str(exc).encode()
+
+
+def stop_process(proc):
+    """SIGTERM to the server's process group; SIGKILL if it does not go."""
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+    except OSError:
+        pass
+
+
+def start_site(root, run_path):
+    out = os.path.join(run_path, "site")
+    if os.path.isdir(out):  # a second `start site` in one run: the builder wants an empty folder
+        shutil.rmtree(out)
+    code, _, err = run_command([sys.executable, os.path.join("tools", "build_site.py"), "--out", out], root, run_path, timeout=300)
+    if code != 0:
+        raise Fail("tools/build_site.py failed: %s" % (err.decode("utf-8", "replace").strip().splitlines() or ["no output"])[-1])
+    proc, argv = spawn([sys.executable, "-m", "http.server", "--bind", "127.0.0.1", "0", "--directory", out],
+                       root, run_path, "site.log")
+    match = wait_for(proc, run_path, "site.log", r"Serving HTTP on \S+ port (\d+)")
+    port = int(match.group(1))
+    url = "http://127.0.0.1:%d" % port
+    status, _ = http_get(url + "/index.html")
+    if status != 200:
+        stop_process(proc)
+        raise Fail("the site server answered %s for /index.html" % status)
+    write_json(os.path.join(run_path, "site.json"), {"pid": proc.pid, "argv": argv, "port": port, "url": url, "dir": out,
+                                             "started": time.time()})
+    print("site %s (pid %d)" % (url, proc.pid))
+
+
+# The Skill Manager is driven in one process, by `probe manager`. Its token is printed once on its stdout, which is a
+# pipe; the token is kept in this process's memory, every line is redacted before it is written, and every saved
+# response is redacted before it is written. The token is never in a file, a command line, or this command's output.
+PROBE_GETS = (("manager-page", "/", "page"), ("manager-state", "/api/state", "api"), ("manager-catalog", "/api/catalog", "api"),
+              ("manager-results", "/api/results", "api"), ("manager-reviews", "/api/reviews", "api"),
+              ("manager-installed", "/api/installed", "api"), ("manager-job", "/api/job", "api"))
+MANAGER_LINE = re.compile(rb"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)")
+
+
+def cmd_probe(args):
+    root = repo_root()
+    run_id, run_path = current_run(root)
+    wait = float(os.environ.get("VERIFY_PROBE_WAIT", "30"))
+    home = os.path.join(run_path, "home")
+    os.makedirs(home, exist_ok=True)
+    env = dict(os.environ)
+    env.update({"PYTHONUNBUFFERED": "1", "HOME": home, "XDG_CONFIG_HOME": os.path.join(home, ".config"),
+                "XDG_DATA_HOME": os.path.join(home, ".local", "share"), "XDG_CACHE_HOME": os.path.join(home, ".cache")})
+    proc = subprocess.Popen([sys.executable, os.path.join("tools", "skill_manager.py"), "--port", "0", "--no-open"], cwd=root,
+                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                            start_new_session=True)
+    found = {}
+    ready = threading.Event()
+
+    def pump():
+        with open(os.path.join(run_path, "manager.log"), "wb") as log:
+            for line in proc.stdout:
+                match = None if "token" in found else MANAGER_LINE.search(line)
+                if match:
+                    found["port"], found["token"] = int(match.group(1)), match.group(2).decode()
+                    ready.set()
+                log.write(redact(line, [found["token"]] if "token" in found else []))
+                log.flush()
+        ready.set()
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    try:
+        if not ready.wait(wait) or "token" not in found:
+            raise Fail("the manager did not print its address within %g s (or exited); see manager.log" % wait)
+        results = probe_requests(root, run_path, found["port"], found["token"])
+    finally:
+        stop_process(proc)
+        reader.join(10)
+    for label, status, expected in results:
+        print("%-20s %s%s" % (label, status, "" if status == expected else " (expected %s)" % expected))
+    bad = [label for label, status, expected in results if status != expected]
+    if bad:
+        raise Fail("the probe of run %s failed: %s" % (run_id, ", ".join(bad)))
+    print("probe manager: %d requests, all as expected; the manager was stopped" % len(results))
+
+
+def probe_requests(root, run_path, port, token):
+    """The read-only GETs plus the request with no token, each saved as a capture with the token removed first."""
+    base = "http://127.0.0.1:%d" % port
+    plan = [(label, path, "GET " + path, base + (path + "?token=" + token if kind == "page" else path),
+             {"X-Board-Token": token} if kind == "api" else {}, 200) for label, path, kind in PROBE_GETS]
+    plan.append(("manager-no-token", "/api/state", "GET /api/state (no token)", base + "/api/state", {}, 403))
+    with open(os.path.join(run_path, "fingerprint"), encoding="utf-8") as fh:
+        run_fp = fh.read().strip()
+    results = []
+    for label, path, shown, url, headers, expected in plan:
+        before, started = fingerprint(root), time.time()
+        status, body = http_get(url, headers)
+        meta = {"label": label, "command": shown, "status": status, "expected": expected,
+                "exit": 0 if status == expected else 1, "fingerprint": before, "stale": before != run_fp, "started": started,
+                "finished": time.time()}
+        with open(os.path.join(run_path, label + ".stdout"), "wb") as fh:
+            fh.write(redact(body, [token]))
+        with open(os.path.join(run_path, label + ".stderr"), "wb"):
+            pass
+        with open(os.path.join(run_path, label + ".exit"), "w", encoding="utf-8") as fh:
+            fh.write("%d\n" % meta["exit"])
+        write_json(os.path.join(run_path, label + ".json"), meta)
+        results.append((label, status, expected))
+    return results
+
+
+def cmd_url(args):
+    root = repo_root()
+    _, run_path = current_run(root)
+    info = live_servers(run_path).get("site")
+    if not info:
+        raise Fail("site is not running in this run: `verify start site`")
+    print(info["url"])
+
+
+def cmd_stop(args):
+    root = repo_root()
+    _, run_path = current_run(root)
+    stopped = []
+    for name in ("site",):
+        path = os.path.join(run_path, name + ".json")
+        info = read_json(path, {})
+        if not info.get("pid"):
+            continue
+        if owns_process(info, run_path):
+            try:
+                os.killpg(info["pid"], signal.SIGTERM)
+            except OSError:
+                pass
+            deadline = time.time() + 10
+            while time.time() < deadline and owns_process(info, run_path):
+                reap(info["pid"])
+                time.sleep(0.1)
+            if owns_process(info, run_path):
+                try:
+                    os.killpg(info["pid"], signal.SIGKILL)
+                except OSError:
+                    pass
+                reap(info["pid"])
+            stopped.append(name)
+        info["stopped"] = time.time()
+        info["pid"] = None
+        write_json(path, info)
+    print("stopped: %s" % (", ".join(stopped) or "nothing was running"))
+
+
+def reap(pid):
+    """Collect the exit status when the child belongs to this process; otherwise nothing to do."""
+    try:
+        os.waitpid(pid, os.WNOHANG)
+    except OSError:
+        pass
+
+
+def cmd_affected(args):
+    root = repo_root()
+    base = args.base or default_base(root)
+    paths = changed_paths(root, base)
+    areas, unmapped_ok = parse_index(FEATURES)
+    hits, unmapped = map_paths(areas, unmapped_ok, paths)
+    print("base %s: %d changed path(s)" % (base, len(paths)))
+    by_name = {a["name"]: a for a in areas}
+    for name in sorted(hits):
+        entries = hits[name]
+        owned = [p for how, p in entries if how == "owns"]
+        via = [p for how, p in entries if how == "via"]
+        feature = shown_path(root, os.path.join(FEATURES, by_name[name]["file"]))
+        note = "owns %s" % ", ".join(owned[:3]) + (" +%d more" % (len(owned) - 3) if len(owned) > 3 else "") if owned else ""
+        if via:
+            note += ("; " if note else "") + "via %s" % ", ".join(via[:3]) + (" +%d more" % (len(via) - 3) if len(via) > 3 else "")
+        print("area %s: %s (%s)" % (name, feature, note))
+    for path in unmapped:
+        print("unmapped: %s" % path)
+    rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
+    matching = [r["name"] + (" (required)" if r["required"] else "") for r in rows if row_applies(r, paths)[0]]
+    print("checks: %s" % (", ".join(matching) or "none"))
+
+
+def cmd_check(args):
+    root = repo_root()
+    run_id, run_path = current_run(root)
+    rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
+    names = {r["name"] for r in rows}
+    unknown = [n for n in args.names if n not in names]
+    if unknown:
+        raise Fail("no such check: %s (rows: %s)" % (", ".join(unknown), ", ".join(sorted(names))), 2)
+    paths = changed_paths(root, args.affected) if args.affected else []
+    results = []
+    for row in rows:
+        if args.names and row["name"] not in args.names:
+            results.append((row, "not requested", ""))
+            continue
+        if args.affected and not args.names:
+            applies, why = row_applies(row, paths)
+            if not applies:
+                results.append((row, "not applicable", why))
+                continue
+        print("running %s ..." % row["name"], file=sys.stderr, flush=True)
+        result, detail = execute_row(root, run_path, row)
+        results.append((row, result, detail))
+    width = max(len(r["name"]) for r in rows)
+    print("checks of run %s" % run_id)
+    print("%-*s  %-8s  %-14s  %s" % (width, "check", "required", "result", "detail"))
+    for row, result, detail in results:
+        print("%-*s  %-8s  %-14s  %s" % (width, row["name"], "yes" if row["required"] else "no", result, detail))
+    bad = [r["name"] for r, result, _ in results
+           if r["required"] and result not in ("not requested", "not applicable") and result != "passed"]
+    if bad:
+        raise Fail("required checks not passed: %s" % ", ".join(bad))
+
+
+def cmd_capture(args):
+    root = repo_root()
+    _, run_path = current_run(root)
+    label = label_ok(args.label)
+    secret_values = []
+    if args.screenshot:
+        return capture_screenshot(root, run_path, label, args.screenshot, secret_values)
+    if not args.command:
+        raise Fail("usage: verify capture <label> -- <command...>", 2)
+    shown = " ".join(args.command)
+    argv = [placeholders(run_path, part) for part in args.command]
+    meta = save_capture(root, run_path, label, shown, lambda: run_command(argv, root, run_path, timeout=600), secret_values)
+    with open(os.path.join(run_path, label + ".stdout"), "rb") as fh:
+        sys.stdout.write(fh.read().decode("utf-8", "replace"))
+    with open(os.path.join(run_path, label + ".stderr"), "rb") as fh:
+        sys.stderr.write(fh.read().decode("utf-8", "replace"))
+    print("capture %s: exit %d%s" % (label, meta["exit"], ", stale" if meta["stale"] else ""), file=sys.stderr)
+    if meta["exit"] != 0:
+        raise Fail("the captured command exited %d" % meta["exit"], meta["exit"])
+
+
+SHOT_JS = ("const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();"
+           "const p=await b.newPage();await p.goto(process.env.SHOT_URL,{waitUntil:'load'});"
+           "await p.screenshot({path:process.env.SHOT_OUT,fullPage:true});await b.close();})()")
+
+
+def capture_screenshot(root, run_path, label, url, secret_values):
+    """A Playwright screenshot, only when `node -e "require('playwright')"` works here; otherwise `not run`."""
+    url = placeholders(run_path, url)
+    node = shutil.which("node")
+    if node:
+        probe = subprocess.run([node, "-e", "require('playwright')"], cwd=root, capture_output=True)
+    if not node or probe.returncode != 0:
+        write_json(os.path.join(run_path, label + ".json"), {"label": label, "command": "screenshot", "exit": None,
+                                                              "result": "not run", "reason": "Playwright is not installed here",
+                                                              "fingerprint": fingerprint(root), "stale": False, "started": time.time()})
+        raise Fail("screenshot not run: Playwright is not installed here (`node -e \"require('playwright')\"` fails)", 3)
+    out = os.path.join(run_path, label + ".png")
+    meta = save_capture(root, run_path, label, "screenshot", lambda: run_command(
+        [node, "-e", SHOT_JS], root, run_path, timeout=120, env_extra={"SHOT_URL": url, "SHOT_OUT": out}), secret_values)
+    if meta["exit"] != 0 or not os.path.isfile(out):
+        reason = open(os.path.join(run_path, label + ".stderr"), encoding="utf-8", errors="replace").read().strip().splitlines()[-1:]
+        raise Fail("screenshot not run: the browser could not start (%s)" % (reason[0][:100] if reason else "no output"), 3)
+    print("screenshot %s" % shown_path(root, out))
+
+
+def cmd_report(args):
+    root = repo_root()
+    run_id, run_path = current_run(root)
+    now = fingerprint(root)
+    rows = []
+    for name in sorted(os.listdir(run_path)):
+        if not name.endswith(".json") or name == "site.json":
+            continue
+        meta = read_json(os.path.join(run_path, name), {})
+        if "label" not in meta:
+            continue
+        stale = meta.get("stale") or meta.get("fingerprint") != now
+        rows.append((meta.get("started", 0), meta, stale))
+    rows.sort(key=lambda r: r[0])
+    print("captures of run %s (%d)" % (run_id, len(rows)))
+    print("%-22s %-5s %-6s %s" % ("label", "exit", "stale", "command  (files: %s/%s/<label>.stdout, .stderr, .exit, .json)" % (EVIDENCE, run_id)))
+    for _, meta, stale in rows:
+        exit_code = meta["exit"] if meta.get("exit") is not None else meta.get("result", "-")
+        print("%-22s %-5s %-6s %s" % (meta["label"], exit_code, "yes" if stale else "no", meta["command"]))
+
+
+def cmd_clean(args):
+    root = repo_root()
+    base = evidence_dir(root)
+    if not os.path.isdir(base):
+        print("nothing to clean: no %s folder" % EVIDENCE)
+        return
+    try:
+        current = current_run(root)[0]
+    except Fail:
+        current = None
+    runs = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)) and not os.path.islink(os.path.join(base, n)))
+    keep = set(runs[len(runs) - args.keep:]) if args.keep > 0 else set()
+    doomed = [n for n in runs if n not in keep and n != current]
+    live = [n for n in doomed if live_servers(os.path.join(base, n))]
+    for name in doomed:
+        print("%s %s" % ("would delete" if not args.yes else "deleting", os.path.join(EVIDENCE, name)))
+    if not doomed:
+        print("nothing to delete: %d run(s), keeping %d and the current one" % (len(runs), args.keep))
+        return
+    if live:
+        raise Fail("refusing: still has a running server recorded: %s; run `verify stop` there first" % ", ".join(live))
+    if not args.yes:
+        print("nothing deleted; pass --yes after the user agrees to this list")
+        return
+    for name in doomed:
+        shutil.rmtree(os.path.join(base, name))
+
+
+# ----------------------------------------------------------------------------- entry point
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="verify", description="Verification CLI; run it from the repository root.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("doctor", help="start a new run and check the tools, the tree and the CI mirror")
+    start = sub.add_parser("start", help="build the public page and serve it on a free port")
+    start.add_argument("what", nargs="?", choices=("site",))
+    url = sub.add_parser("url", help="print the base URL the started site recorded")
+    url.add_argument("what", nargs="?", choices=("site",))
+    probe = sub.add_parser("probe", help="start the Skill Manager, make its read-only GETs, save them and stop it")
+    probe.add_argument("what", choices=("manager",))
+    sub.add_parser("stop", help="stop what this run started")
+    affected = sub.add_parser("affected", help="map a diff to feature areas and checks")
+    affected.add_argument("base", nargs="?")
+    check = sub.add_parser("check", help="run the checks table")
+    check.add_argument("names", nargs="*")
+    check.add_argument("--affected", nargs="?", const="", default=None, metavar="BASE")
+    capture = sub.add_parser("capture", help="run a command and save its evidence")
+    capture.add_argument("label")
+    capture.add_argument("--screenshot", metavar="URL")
+    capture.add_argument("command", nargs="*")
+    sub.add_parser("report", help="print this run's captures")
+    clean = sub.add_parser("clean", help="list old runs; delete them only with --yes")
+    clean.add_argument("--keep", type=int, default=5)
+    clean.add_argument("--yes", action="store_true")
+    return parser
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    command_tail = []
+    if "--" in argv:
+        split = argv.index("--")
+        argv, command_tail = argv[:split], argv[split + 1:]
+    args = build_parser().parse_args(argv)
+    if args.cmd == "capture":
+        args.command = command_tail
+    handlers = {"doctor": cmd_doctor, "start": cmd_start, "probe": cmd_probe, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
+                "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean}
+    try:
+        if args.cmd == "check" and args.affected == "":
+            args.affected = default_base(repo_root())
+        handlers[args.cmd](args)
+    except Fail as exc:
+        print("verify: %s" % exc, file=sys.stderr)
+        return exc.code
+    except BrokenPipeError:  # the reader (`| head`) went away; not an error of ours
+        try:
+            sys.stdout.close()
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
