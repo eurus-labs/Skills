@@ -5,7 +5,8 @@ Run it from the repository root: `V=.github/skills/skills-verification-kit/scrip
 It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
 
 What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
-`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It never runs an eval
+`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, and for `capture --screenshot` Playwright or a Chrome or Chromium
+binary already on PATH. It never runs an eval
 and never calls a Skill Manager POST endpoint.
 What it writes: `.verify/<run-id>/` at the repository root (git-ignored), and the build output of the commands
 it runs. Nothing else. The Skill Manager's token is held in memory only: it is never written to a file or printed.
@@ -1144,24 +1145,56 @@ SHOT_JS = ("const {chromium}=require('playwright');(async()=>{const b=await chro
            "await p.screenshot({path:process.env.SHOT_OUT,fullPage:true});await b.close();})()")
 
 
+BROWSERS = ("google-chrome", "chromium", "chromium-browser")
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def not_run_screenshot(root, run_path, label, reason):
+    write_json(os.path.join(run_path, label + ".json"), {"label": label, "command": "screenshot", "exit": None,
+                                                          "result": "not run", "reason": reason,
+                                                          "fingerprint": fingerprint(root), "stale": False, "started": time.time()})
+    raise Fail("screenshot not run: %s" % reason, 3)
+
+
+def last_line(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().strip().splitlines()
+    return lines[-1][:100] if lines else "no output"
+
+
 def capture_screenshot(root, run_path, label, url, secret_values):
-    """A Playwright screenshot, only when `node -e "require('playwright')"` works here; otherwise `not run`."""
+    """A screenshot with a browser tool this machine already has, in order: Playwright (where
+    `node -e "require('playwright')"` works), then a Chrome or Chromium binary on PATH run headless; otherwise `not run`."""
     url = placeholders(run_path, url)
-    node = shutil.which("node")
-    if node:
-        probe = subprocess.run([node, "-e", "require('playwright')"], cwd=root, capture_output=True)
-    if not node or probe.returncode != 0:
-        write_json(os.path.join(run_path, label + ".json"), {"label": label, "command": "screenshot", "exit": None,
-                                                              "result": "not run", "reason": "Playwright is not installed here",
-                                                              "fingerprint": fingerprint(root), "stale": False, "started": time.time()})
-        raise Fail("screenshot not run: Playwright is not installed here (`node -e \"require('playwright')\"` fails)", 3)
     out = os.path.join(run_path, label + ".png")
-    meta = save_capture(root, run_path, label, "screenshot", lambda: run_command(
-        [node, "-e", SHOT_JS], root, run_path, timeout=120, env_extra={"SHOT_URL": url, "SHOT_OUT": out}), secret_values)
-    if meta["exit"] != 0 or not os.path.isfile(out):
-        reason = open(os.path.join(run_path, label + ".stderr"), encoding="utf-8", errors="replace").read().strip().splitlines()[-1:]
-        raise Fail("screenshot not run: the browser could not start (%s)" % (reason[0][:100] if reason else "no output"), 3)
-    print("screenshot %s" % shown_path(root, out))
+    node = shutil.which("node")
+    if node and subprocess.run([node, "-e", "require('playwright')"], cwd=root, capture_output=True).returncode == 0:
+        meta = save_capture(root, run_path, label, "screenshot", lambda: run_command(
+            [node, "-e", SHOT_JS], root, run_path, timeout=120, env_extra={"SHOT_URL": url, "SHOT_OUT": out}), secret_values)
+        if meta["exit"] != 0 or not os.path.isfile(out):
+            not_run_screenshot(root, run_path, label, "the browser could not start (%s)" % last_line(os.path.join(run_path, label + ".stderr")))
+        print("screenshot %s (playwright)" % shown_path(root, out))
+        return
+    browser = next((path for path in (shutil.which(name) for name in BROWSERS) if path), None)
+    if not browser:
+        not_run_screenshot(root, run_path, label, "no browser tool here: Playwright is not installed (`node -e \"require('playwright')\"` "
+                           "fails) and none of %s is on PATH" % ", ".join(BROWSERS))
+    profile = os.path.join(run_path, label + ".profile")
+    argv = [browser, "--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=1280,1024",
+            "--user-data-dir=" + profile, "--screenshot=" + out]
+    if os.geteuid() == 0:  # Chrome refuses to start as root without it; a container run is the usual case
+        argv.append("--no-sandbox")
+    meta = save_capture(root, run_path, label, "screenshot (%s)" % os.path.basename(browser),
+                        lambda: run_command(argv + [url], root, run_path, timeout=120), secret_values)
+    shutil.rmtree(profile, ignore_errors=True)
+    try:
+        with open(out, "rb") as fh:
+            is_png = fh.read(8) == PNG_MAGIC
+    except OSError:
+        is_png = False
+    if meta["exit"] != 0 or not is_png:
+        not_run_screenshot(root, run_path, label, "the browser could not take it (%s)" % last_line(os.path.join(run_path, label + ".stderr")))
+    print("screenshot %s (%s)" % (shown_path(root, out), os.path.basename(browser)))
 
 
 def cmd_report(args):

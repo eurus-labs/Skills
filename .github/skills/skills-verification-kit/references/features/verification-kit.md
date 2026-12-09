@@ -8,7 +8,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - probe: `probe manager` starts the Skill Manager, reads its address and token from its stdout pipe into memory, makes the read-only GETs and the refused request, saves each as a capture with the token removed, and stops it, all in one process.
 - affected: maps a diff, a branch or a commit range to feature areas (`owns`, or `via` shared code), `unmapped:` paths and the checks that apply.
 - check: runs the rows of the checks table and prints one line per row with required, result and detail.
-- capture-report: saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`; `report` lists the captures; `--screenshot` uses Playwright where it is present.
+- capture-report: saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`; `report` lists the captures; `--screenshot` uses Playwright where it is present, else a Chrome or Chromium binary on `PATH`, else is `not run`.
 - clean: lists old runs and deletes them only with `--yes`.
 
 ## How to get to it (user POV)
@@ -33,6 +33,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - After `probe manager`, no file under the run folder and nothing printed contains the manager token; there is no token file, no `start manager` and no `--with-token`. [confirmed: test tests/test_verification_kit.py::ProbeTests.test_no_file_under_the_run_folder_and_nothing_printed_contains_the_token]
 - A server that does not refuse the request with no token fails the probe, and one that never prints its address fails it and leaves no process. [confirmed: test tests/test_verification_kit.py::ProbeTests.test_a_server_that_does_not_refuse_the_missing_token_fails_the_probe]
 - A `CURRENT` pointer that is an absolute path, `../x` or a symlink out of `.verify/` is refused. [confirmed: test tests/test_verification_kit.py::CaptureTests.test_a_current_pointer_that_leaves_the_evidence_folder_is_refused]
+- `capture --screenshot` writes a PNG with a Chrome or Chromium binary on `PATH`, tries `google-chrome` before `chromium`, and with no browser tool is `not run` with the reason and exit 3, with no file; a browser that writes no image is not a screenshot. [confirmed: test tests/test_verification_kit.py::ScreenshotTests.test_with_no_browser_tool_it_is_not_run_with_the_reason_and_exit_3]
 - A package CI installs needs a presence row that checks it, and a presence row for a package CI no longer installs fails the mirror; the `sphinx` row checks Sphinx, MyST and the PlantUML extension. [confirmed: test tests/test_verification_kit.py::RealMirrorTests.test_the_sphinx_row_checks_all_three_packages_ci_installs]
 - `clean` deletes nothing without `--yes`, and refuses while a run it would delete has a recorded live process. [confirmed: test tests/test_verification_kit.py::CleanAndStopTests.test_clean_refuses_while_a_run_it_would_delete_has_a_live_process]
 - `stop` ends only a process whose command line is the recorded one. [confirmed: test tests/test_verification_kit.py::CleanAndStopTests.test_a_pid_that_is_not_the_recorded_process_is_neither_live_nor_killed]
@@ -49,6 +50,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 ## Gotchas
 - Always run `$V` from the repository root of the checkout under test; it acts on the git repository of the current directory, and reads this skill's table and map from the copy next to the script it runs.
 - `{url:site}` in a capture command is filled in by the CLI at run time. The saved command keeps the placeholder.
-- A screenshot is `not run` (exit 3) without Playwright; with it, the PNG lands in the run folder.
+- A screenshot is `not run` (exit 3) with no Playwright and no Chrome or Chromium binary on `PATH`; otherwise the PNG lands in the run folder. A headless browser that hangs (seen here with a Chrome for Testing build) is `not run` after 120 s, never a pass.
+- There is no video: this repository has no e2e tool that records it.
 - The saved manager page still contains the text `token=` from its own script, never the token's value; a search for the value, not for `token=`, is the check.
 - `.verify/` is git-ignored and excluded from the tree fingerprint, so writing evidence never makes evidence stale.

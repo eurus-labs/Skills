@@ -63,7 +63,7 @@ criterion.
    Only `[confirmed: …]` entries are pass criteria. Never fix a suspected bug here; report it.
 3. **The CLI wraps before it builds.** Each `<app>-verification-kit/scripts/verify` subcommand calls the repository's
    own commands and tools already in its manifests (`make` targets, package scripts, the test runner, `curl`,
-   Playwright or Cypress if present) wherever they cover the job, and implements only what is missing. Write it
+   Playwright, Puppeteer or Cypress if present) wherever they cover the job, and implements only what is missing. Write it
    in the standard library of the project's main language, or POSIX `sh`; never add a dependency or install
    anything.
    Keep it readable: no minified or generated code.
@@ -138,9 +138,18 @@ current directory, not the one the script sits in, so the same CLI runs in a tem
 | `stop` | Stops only what this run's `start` started | the run's PID file, `docker compose -p <run-id> down` |
 | `affected [<base> \| <a>..<b>]` | Maps the union of `git diff --name-only <base>` (default: the merge base with the default branch; includes uncommitted edits) and `git ls-files --others --exclude-standard` (new untracked files) — or, for a commit range `<a>..<b>`, the files changed between the two commits — through each area's `owns:` and `uses:` globs; prints the feature files — an area reached only through `uses:` marked `via <path>`, because a change to shared code can break every area that depends on it — then changed paths no area owns or uses as `unmapped:`, then the checks whose `applies when` the change matches | `git diff`, `git ls-files` |
 | `check [<name>…] [--affected <base>]` | Runs the named checks from `## Checks`, or with `--affected` every check whose `applies when` matches the changed paths, each through `capture`. Prints one line for **every row** of the table — rows it did not select as `not requested`, which is not a result, only a sign the row exists — with required, result (hard rule 9) and the reason for anything but `passed`, and the number of skipped tests beside a `passed`. A row it cannot read is an error, never skipped: a command containing `\|` must survive the table. Exits non-zero when a selected required check is not `passed` | the project's own build, lint, analysis, and test commands |
-| `capture <label> -- <command…>` | Runs the command; saves stdout, stderr, exit code, the tree fingerprint as `doctor` computes it, and timestamp to the current run's `.verify/<run-id>/<label>.*`, marking the capture stale when the fingerprint differs from the run's; `--screenshot <url>` uses the browser tool the repository already has | the command itself |
+| `capture <label> -- <command…>` | Runs the command; saves stdout, stderr, exit code, the tree fingerprint as `doctor` computes it, and timestamp to the current run's `.verify/<run-id>/<label>.*`, marking the capture stale when the fingerprint differs from the run's; `--screenshot <url>` and `--video` follow the screenshot and video contract below | the command itself |
 | `report` | Prints the current run's captures as a table: label, command, exit code, stale or not, file paths | — |
 | `clean [--keep <n>] [--yes]` | Lists the run folders under `.verify/` it would delete — all but the newest `<n>` (default 5) and the current run — and deletes them only with `--yes`, which an agent passes only after the user agrees to that list. Refuses while a run it would delete still has a process `start` recorded; deletes nothing outside `.verify/` | — |
+
+The screenshot and video contract uses only browser tools the repository or the machine already has; the kit
+adds no dependency and installs nothing:
+- `capture <label> --screenshot <url>` uses, in order: (1) the repository's own browser tool — Playwright,
+  Puppeteer or Cypress in its manifests; (2) a Chrome or Chromium binary on `PATH` (`google-chrome`,
+  `chromium`, `chromium-browser`), run headless with a screenshot flag; (3) otherwise the capture is `not run`
+  with the reason, exit `3`, and no file. A file the tool left that is not an image is also `not run`.
+- `capture <label> --video` exists only when the repository's e2e tool records video; it runs that tool's own
+  recording command. Otherwise the kit says `no video: <reason>` in its `## Driving it` and has no `--video`.
 
 ### The generated `SKILL.md`
 

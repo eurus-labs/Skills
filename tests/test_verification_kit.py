@@ -530,6 +530,82 @@ class CaptureTests(Sandbox):
         self.run_cli("report", ok=True)
 
 
+FAKE_BROWSER = """#!%(python)s
+import os, sys
+with open(os.environ["FAKE_BROWSER_LOG"], "a") as log:
+    log.write(os.path.basename(sys.argv[0]) + " " + " ".join(sys.argv[1:]) + "\\n")
+if os.environ.get("FAKE_BROWSER_MODE") == "empty":
+    sys.exit(0)
+for arg in sys.argv[1:]:
+    if arg.startswith("--screenshot="):
+        with open(arg.split("=", 1)[1], "wb") as out:
+            out.write(b"\\x89PNG\\r\\n\\x1a\\n" + b"fake")
+"""
+
+
+class ScreenshotTests(Sandbox):
+    """`capture --screenshot` with no Playwright: a Chrome or Chromium binary on PATH, else `not run` with exit 3."""
+
+    def bin_dir(self, *browsers):
+        """A PATH that holds git and the named fake browsers and nothing else, so no node and no real browser."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        os.symlink(shutil.which("git"), os.path.join(folder, "git"))
+        for name in browsers:
+            path = os.path.join(folder, name)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(FAKE_BROWSER % {"python": sys.executable})
+            os.chmod(path, 0o755)
+        return folder
+
+    def shoot(self, folder, mode=""):
+        log = os.path.join(folder, "browser.log")
+        proc = self.run_cli("capture", "shot", "--screenshot", "http://127.0.0.1:9/page",
+                            env={"PATH": folder, "FAKE_BROWSER_LOG": log, "FAKE_BROWSER_MODE": mode})
+        return proc, log
+
+    def test_a_chromium_binary_on_path_writes_a_png(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium")
+        proc, log = self.shoot(folder)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("screenshot", proc.stdout)
+        with open(os.path.join(self.run_path(), "shot.png"), "rb") as fh:
+            self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
+        with open(log, encoding="utf-8") as fh:
+            called = fh.read()
+        self.assertIn("--headless", called)
+        self.assertIn("--screenshot=", called)
+        self.assertIn("http://127.0.0.1:9/page", called)
+
+    def test_google_chrome_is_tried_before_chromium(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium", "google-chrome")
+        proc, log = self.shoot(folder)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        with open(log, encoding="utf-8") as fh:
+            self.assertTrue(fh.read().startswith("google-chrome "))
+
+    def test_with_no_browser_tool_it_is_not_run_with_the_reason_and_exit_3(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir()
+        proc, _ = self.shoot(folder)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("screenshot not run", proc.stderr)
+        self.assertIn("none of google-chrome, chromium, chromium-browser is on PATH", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "shot.png")))
+        with open(os.path.join(self.run_path(), "shot.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["result"], "not run")
+
+    def test_a_browser_that_writes_no_image_is_not_reported_as_a_screenshot(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium")
+        proc, _ = self.shoot(folder, mode="empty")
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("screenshot not run", proc.stderr)
+        self.assertNotIn("screenshot .verify", proc.stdout)
+
+
 class CleanAndStopTests(Sandbox):
     def make_runs(self):
         self.run_cli("doctor", ok=True)

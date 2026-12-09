@@ -123,8 +123,10 @@ command acts on the git repository of the current directory, so the same CLI run
 - The site: `$V start site` runs `python3 tools/build_site.py --out .verify/<run-id>/site` and serves that folder
   with `python3 -m http.server --bind 127.0.0.1 0`. `$V url site` prints the URL. Drive it with
   `$V capture <label> -- curl -sf '{url:site}/index.html'`; the CLI fills `{url:site}` in. A screenshot,
-  `$V capture <label> --screenshot '{url:site}/index.html'`, works only where `node -e "require('playwright')"`
-  succeeds; otherwise it is `not run` with that reason (exit 3).
+  `$V capture <label> --screenshot '{url:site}/index.html'`, uses Playwright where `node -e "require('playwright')"`
+  succeeds, otherwise a `google-chrome`, `chromium` or `chromium-browser` binary on `PATH` run headless; with
+  neither it is `not run` with that reason (exit 3). No video: `no video: this repository has no e2e tool that
+  records it`.
 - The Skill Manager: `$V probe manager` does everything in one process. It runs
   `python3 tools/skill_manager.py --port 0 --no-open` with `HOME` and the XDG folders under `.verify/<run-id>/home`,
   so it reads an empty host configuration; reads the address and token from the server's stdout pipe and keeps the
