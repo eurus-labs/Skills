@@ -10,6 +10,7 @@ as a pass would mislead more than no board.
 """
 
 import contextlib
+import glob
 import io
 import json
 import os
@@ -73,9 +74,17 @@ class Catalog(unittest.TestCase):
 
     def test_a_migrated_plugin_takes_its_cases_from_the_json(self):
         cases = self.plugins["testing"]["cases"]
-        self.assertEqual(len(cases), 15)
-        self.assertEqual([c["kind"] for c in cases], ["behavior"] * 3 + ["trigger"] * 12, "behavior first, then trigger")
-        self.assertEqual([c["name"] for c in cases[3:5]], ["debug-failing-test-ci-only", "debug-failing-test-intermittent"])
+        on_disk = 0
+        for path in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                           "plugins", "testing", "evals", "*", "cases.json")):
+            with open(path, encoding="utf-8") as fh:
+                on_disk += len(json.load(fh)["cases"])
+        self.assertEqual(len(cases), on_disk)
+        kinds = [c["kind"] for c in cases]
+        self.assertEqual(kinds, sorted(kinds, key=lambda k: k != "behavior"), "behavior first")
+        self.assertEqual(set(kinds), {"behavior", "trigger"})
+        names = [c["name"] for c in cases if c["kind"] == "trigger"]
+        self.assertEqual(names[:2], ["debug-failing-test-ci-only", "debug-failing-test-intermittent"])
         fires = [c for c in cases if c["name"] == "write-tests-no-tests-yet"][0]
         self.assertEqual((fires["fires"], fires["quiet"]), (["write-tests"], ["debug-failing-test", "review-tests"]))
         self.assertEqual(fires["prompt"], "This module has no tests at all. Can you write a test suite for it?")

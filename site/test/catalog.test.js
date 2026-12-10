@@ -20,12 +20,23 @@ function state(overrides) {
 
 // --- validation ---
 
-test('the committed catalog.json passes validation', () => {
+// Plugins and skills counted from the manifests, not through the code under test.
+function countsOnDisk() {
+  const root = path.join(__dirname, '..', '..');
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  const plugins = read('.github/plugin/marketplace.json').plugins;
+  const skills = fs.readdirSync(path.join(root, 'plugins')).filter((name) => name !== '_template')
+    .reduce((n, name) => n + read('plugins/' + name + '/.github/plugin/plugin.json').skills.length, 0);
+  return { plugins: plugins.length, skills };
+}
+
+test('the committed catalog.json passes validation and lists every plugin and skill on disk', () => {
   const text = fs.readFileSync(path.join(__dirname, '..', '..', 'catalog.json'), 'utf8');
   const result = cat.parseCatalog(text);
   assert.strictEqual(result.ok, true, result.error);
-  assert.strictEqual(result.catalog.plugins.length, 9);
-  assert.strictEqual(result.catalog.plugins.reduce((n, p) => n + p.skills.length, 0), 20);
+  const onDisk = countsOnDisk();
+  assert.strictEqual(result.catalog.plugins.length, onDisk.plugins);
+  assert.strictEqual(result.catalog.plugins.reduce((n, p) => n + p.skills.length, 0), onDisk.skills);
 });
 
 test('a catalog over 1 MB is rejected before it is parsed', () => {
