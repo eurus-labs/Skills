@@ -7,7 +7,7 @@ file. Start from `config.example.toml`.
 | Placeholder | Meaning | Example |
 | --- | --- | --- |
 | `{{ORG_NAME}}` | The organization that owns the marketplace. Lowercase words joined by `-`. | `acme-corp` |
-| `{{MARKETPLACE_NAME}}` | The marketplace name: the part after `@` in `plugin install <plugin>@<marketplace>`. Lowercase words joined by `-`. | `acme-skills` |
+| `{{MARKETPLACE_NAME}}` | The marketplace name: the part after `@` in `plugin install <plugin>@<marketplace>`. Lowercase words joined by `-`. | `dsd-skills` |
 | `{{AUTHOR_NAME}}` | The plugin author shown in each `plugin.json`. | `Acme Skills Team` |
 | `{{PRODUCT_NAME}}` | The product name on the web page. | `Acme Skills` |
 | `{{REPO_SLUG}}` | The repository as `owner/name`, used in `marketplace add` and in the catalog. | `acme-corp/skills` |

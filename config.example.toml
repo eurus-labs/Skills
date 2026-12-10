@@ -4,7 +4,7 @@
 # What each key means: doc/placeholders.md
 
 ORG_NAME         = "acme-corp"
-MARKETPLACE_NAME = "acme-skills"
+MARKETPLACE_NAME = "dsd-skills"
 AUTHOR_NAME      = "Acme Skills Team"
 PRODUCT_NAME     = "Acme Skills"
 REPO_SLUG        = "acme-corp/skills"
