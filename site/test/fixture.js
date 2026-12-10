@@ -31,10 +31,4 @@ function sample() {
   };
 }
 
-// {host: reading} as commands.readInstalled returns it.
-function installed(claude, copilot) {
-  const entry = (plugins) => ({ state: 'ready', marketplace: 'eurus-labs/Skills', plugins, error: null });
-  return { claude: claude === undefined ? entry({}) : claude, copilot: copilot === undefined ? entry({}) : copilot };
-}
-
-module.exports = { sample, installed };
+module.exports = { sample };
