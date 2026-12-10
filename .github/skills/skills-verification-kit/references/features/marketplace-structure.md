@@ -30,16 +30,18 @@ The manifests, the plugin and skill layout, and `tools/validate.py`, the structu
 - The two marketplace files must be identical and every `source` must start with `./`; a missing or drifted copy fails. [confirmed: test tests/test_claude_marketplace.py::ClaudeMarketplace.test_a_drifted_copy_fails]
 - An unresolved merge conflict in a reference fails; a setext heading, a lone separator and a fenced example do not. [confirmed: test tests/test_validate_merge_markers.py::MergeMarkerTests.test_diff3_conflict_is_rejected]
 - A skill that hands nothing off to a sibling in its plugin produces a warning, not a failure. [confirmed: test tests/test_validate_rules.py::HandOff.test_a_sibling_with_no_hand_off_warns]
+- `validate.py --help` prints usage, runs no check and exits 0; any other argument exits 2 before a check runs; no argument runs the whole validation. [confirmed: test tests/test_validate_cli.py::Arguments.test_an_unknown_argument_exits_2_before_any_check]
 - Drift between `shared/` and a materialized copy makes `validate.py` fail and print the fix, `python3 tools/materialize.py`. [observed]
 
 ## Suspected bugs
 - None found.
 
 ## Open questions
-- `tools/validate.py` has no argument parsing, so `python3 tools/validate.py --help` runs the whole validation instead of printing help. `scripts.instructions.md` asks gates to accept an optional target path and to fail loudly rather than guess; should an unknown flag be an error?
-- `tests/test_build_catalog.py::Repository.test_this_repository_has_nine_plugins_and_twenty_skills` and `tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_96_cases_and_242_graders` fix the counts of plugins, skills, cases and graders, so adding any skill or case fails them until the numbers are edited. Is that intended, or should the counts be derived?
+None.
 
 ## Gotchas
 - The README catalog check, the manifest `version` and `description` agreement and the skill list in `plugin.json` all fail only in `validate.py`; a skill folder missing from `skills[]` silently does not install.
 - `plugins/_template/` is validated like a plugin folder but is not in the marketplace.
 - Run `validate.py` under both `python3.12` and `python3.13`; the rows `validate-py312` and `validate-py313` do.
+- Decision, 2026-12-10: `validate.py` takes no target path: it validates the whole marketplace, so a path has no meaning there. It parses its arguments with `argparse`, so an unknown flag is an error. [confirmed: user, 2026-12-10]
+- Decision, 2026-12-10: tests derive the counts of plugins, skills, eval cases and graders from the files on disk with `json` and `glob`, never from a literal, so adding a skill or a case breaks none of them. A new test that needs a count reads it the same way. [confirmed: user, 2026-12-10]
