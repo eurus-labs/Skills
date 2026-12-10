@@ -38,7 +38,7 @@
 
 ## Open questions
 - `site/src/catalog.js` (569 lines) still holds code written for the removed editor extension: a Node `https` fetch with a request header naming that extension, a cache-versus-bundled choice, a local catalog path and texts such as "built into this extension" (`site/src/catalog.js:116`, `:210`, `:376`). The page itself loads `catalog.json` with `fetch` (`site/app.js:143`), and about 57 tests in `site/test/catalog.test.js` exercise the extension paths. Is the vendored module meant to stay whole, or should the unused paths and their tests go?
-- `tools/build_eval_board.py` reports `100 case(s) with a trusted score` while `check_eval_definitions.py` counts 96 cases. Are four scored cases ones that no longer exist in the definitions, and should the board count them?
+- `tools/build_eval_board.py` reports `100 case(s) with a trusted score` while `check_eval_definitions.py` counts 97 cases. Are four scored cases ones that no longer exist in the definitions, and should the board count them?
 
 ## Gotchas
 - `catalog.json` is generated: rebuild it, never edit it. `tests/test_build_catalog.py` runs `--check`, so a forgotten rebuild fails CI.

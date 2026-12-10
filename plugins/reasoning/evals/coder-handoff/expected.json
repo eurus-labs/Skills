@@ -16,6 +16,11 @@
       "risk": "standard",
       "related_skill_ids": [],
       "expected": "Invokes coder-handoff to review the coder's branch against plan 6's acceptance criteria and to open the pull request only if they pass."
+    },
+    "coder-handoff-hand-to-haiku": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes coder-handoff to hand the approved plan 9 to Haiku, the coder the user names, and review the branch afterwards."
     }
   }
 }

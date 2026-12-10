@@ -1283,6 +1283,15 @@
           ]
         },
         {
+          "description": "should fire coder-handoff",
+          "kind": "fires",
+          "latest": {},
+          "name": "coder-handoff-hand-to-haiku",
+          "skills": [
+            "coder-handoff"
+          ]
+        },
+        {
           "description": "should not fire coder-handoff",
           "kind": "quiet",
           "latest": {
@@ -1473,7 +1482,7 @@
         {
           "description": "After the user approves a plan written by write-plan, dispatch it to a coder subagent on a lower-tier model than the planner, review the branch it returns against the…",
           "evals": {
-            "cases": 3,
+            "cases": 4,
             "hosts": {
               "claude": {
                 "cases": 2,
@@ -1485,7 +1494,7 @@
           "name": "coder-handoff"
         }
       ],
-      "version": "0.6.0"
+      "version": "0.7.0"
     },
     {
       "cases": [

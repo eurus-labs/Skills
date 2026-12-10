@@ -14,7 +14,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 
 ## Driving it
 - `$V check eval-defs-py312 eval-defs-py313 archive-check` → expect `<plugin>: migrated, N cases each owned once across M files, K graders` for each of the 9 plugins, and `checked N archived file(s): clean`.
-- `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: 96 cases, ...` and exit 0.
+- `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: 97 cases, ...` and exit 0.
 - Real run, which the CLI and a verifying agent never start. Only with the user's agreement for that run and a ceiling they named:
 
   ```sh
@@ -25,7 +25,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
   `--max-cost-usd` is always given explicitly; the tool's default of 2.0 is never relied on.
 
 ## Expected behavior
-- With the 9 plugins migrated, `check_eval_definitions.py` prints one `migrated` line per plugin and exits 0; the repository has 96 cases and 242 graders. [confirmed: test tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_96_cases_and_242_graders]
+- With the 9 plugins migrated, `check_eval_definitions.py` prints one `migrated` line per plugin and exits 0; the repository has 97 cases and 243 graders. [confirmed: test tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_97_cases_and_243_graders]
 - A native case folder (`prompt.md`, `case.yaml`) in any plugin is refused and named, with exit 1. [confirmed: spec CONTRIBUTING.md#eval-definitions-as-json]
 - A rubric item that starts with `PASS if`, `FAIL if` or `- ` is refused. [confirmed: test tests/test_check_eval_definitions.py::RubricShape.test_an_item_that_starts_with_a_label_or_a_bullet_is_refused]
 - An empty `pass_all` is refused. [confirmed: test tests/test_check_eval_definitions.py::RubricShape.test_an_empty_pass_all_is_refused]
@@ -45,7 +45,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 - `python3 tools/run_eval.py --help` says the cost ceiling is "0 to 50 (default 2)" (`tools/run_eval.py:1353`), but the code refuses 0 with `--max-cost-usd must be greater than 0 and at most 50` (`tools/run_eval.py:1373`). `tests/test_run_eval.py:940` asserts that 0 is refused, matching the code and not the help text, so the test is evidence for the mismatch, not a confirmation of the help. Which is the target: a ceiling above zero, or zero allowed?
 
 ## Open questions
-- `build_eval_board.py` prints `100 case(s) with a trusted score` while the definitions hold 96 cases. See also the same question in `catalog-and-site.md`.
+- `build_eval_board.py` prints `100 case(s) with a trusted score` while the definitions hold 97 cases. See also the same question in `catalog-and-site.md`.
 - `fixtures/` has scenarios 01 to 05 and 07 to 21, with no 06. Is the gap intended?
 
 ## Gotchas

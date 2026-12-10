@@ -31,10 +31,12 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 - **`write-plan`** — a plan document for another session to implement: numbered Decisions, scope, acceptance
   criteria, risks, and open questions, from a bundled template. It creates the plan's branch from the latest
   default branch, commits the plan with `Status: draft`, confirms before the first push, and revises it until
-  you approve. Fires on "write the plan to a file", "plan this for another session".
+  you approve. It names the coder in a `Coder:` line of the plan header (Sonnet by default, Haiku only for
+  simple, fully specified, mechanical plans), so you approve it with the plan. Fires on "write the plan to a
+  file", "plan this for another session".
 - **`coder-handoff`** — starts when you approve a plan. It sets `Status: approved` and pushes (its last push
   to the branch), then dispatches the plan to a subagent on a model at least one tier below the planner's, from
-  Sonnet, Haiku, terra or luna (Opus or Fable hands off to Sonnet, Sonnet to Haiku, astra or sol to terra, terra
+  Sonnet, Haiku, terra or luna (Opus or Fable hands off to Sonnet, or to Haiku when the plan's `Coder:` line says so, Sonnet to Haiku, astra or sol to terra, terra
   to luna; the lowest tier hands off to itself). In Claude Code that is the Agent tool with `model: sonnet`
   and `isolation: worktree`. It asks you when it does not know the planner's model, and asks before using a
   coder you name that breaks the rule. When the subagent's report returns, it reviews the
@@ -60,7 +62,7 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
    that branch. The order of these steps is model-checked: the verification kit holds a TLA+ model of the
    hand-off protocol that CI checks with TLC.
 3. It dispatches the plan to a subagent on a lower-tier model than the planner's (Sonnet when the planner is
-   Opus or Fable). The planner does not touch the branch while
+   Opus or Fable, Haiku when the plan's `Coder:` line says haiku; two failed Haiku runs go to Sonnet). The planner does not touch the branch while
    the subagent runs. If the host cannot start a subagent, it stops and tells you to run the plan with
    `implement`, with the branch, plan path, and baseline sha. It never writes session ids into committed files.
 4. `implement` starts only when `Status` is `approved`, works and commits on the plan's branch, follows the

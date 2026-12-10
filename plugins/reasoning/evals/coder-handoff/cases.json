@@ -55,6 +55,24 @@
       "situation": {
         "type": "none"
       }
+    },
+    "coder-handoff-hand-to-haiku": {
+      "kind": "trigger",
+      "description": "should fire coder-handoff",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Plan 9 is approved and it is a simple rename. Hand it to Haiku to implement.",
+      "situation": {
+        "type": "none"
+      }
     }
   }
 }

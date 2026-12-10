@@ -74,15 +74,34 @@ The subagent's final report returns to the planner directly, so nothing else wak
 
     | Planner | Coder |
     | --- | --- |
-    | Claude Fable or Opus | Sonnet by default, Haiku if the user names it |
+    | Claude Fable or Opus | Sonnet by default; Haiku when the plan's `Coder:` line says haiku or the user names it |
     | Claude Sonnet | Haiku |
     | Claude Haiku | Haiku (lowest tier, same model) |
-    | GPT astra or sol | terra by default, luna if the user names it |
+    | GPT astra or sol | terra by default; luna when the plan's `Coder:` line says luna or the user names it |
     | GPT terra | luna |
     | GPT luna | luna (lowest tier, same model) |
 
     The coder comes from the planner's own family, because a host runs one family's subagents. When two
     allowed coders are both lower, the default is the stronger one.
+    - **The plan's `Coder:` line picks the coder inside this table.** The planner writes
+      `Coder: <model> — <reason>` in the plan header (`write-plan`), and the user approves it with the plan.
+      One plan goes to one coder. A plan without the line keeps the default coder. The planner proposes Haiku
+      (or luna) only when every item holds, and otherwise, or when unsure, writes the default (Sonnet, or terra):
+      1. Every change is spelled out in the Decisions or Scope: the files, and the exact edit or a rule that
+         gives it. No design choice is left to the coder.
+      2. The work is mechanical or repetitive: renames, moving or rewording given text, updating counts and
+         lists, the same edit across many files, data processing with stated rules, look-ups.
+      3. No new logic beyond what the plan spells out line by line.
+      4. Nothing sensitive: no security or permission code, no CI gate or workflow, no concurrency, no
+         migration of data, no change to a public interface other skills or users call.
+      5. Every acceptance criterion is a command or a check with a clear pass or fail.
+    - **Escalation.** A run fails when it returns with `Status` still `approved`, or when its review finds a
+      gap. After the first failure the fix run stays on the same coder, with the gaps in its prompt. After the
+      second failure in a row on Haiku (or luna), the next run goes to the stronger lower coder (Sonnet, or
+      terra), with the gaps, and needs no question. When no stronger lower coder exists (a Sonnet or terra
+      planner, or the lowest tier), do not escalate on your own: tell the user the coder failed twice and ask
+      whether to try once more or to run the plan with `implement` themselves. Do not edit the plan's `Coder:`
+      line when escalating (rule 6); the report says what ran.
     - **Learn the planner's model from the host, never by guessing.** Use the model the host states for the
       session (its system prompt or session information) or the one the user named. If the host states
       nothing, ask the user which model the planning session runs on before dispatching. Do not infer it from
@@ -90,8 +109,9 @@ The subagent's final report returns to the planner directly, so nothing else wak
     - **A planner model in neither tier list:** ask the user which allowed coder to use. Do not guess a tier.
     - **The host cannot run the coder this rule gives:** do not dispatch. Stop as in rule 3, name the missing
       model, and say that `implement` run by the user can build the plan.
-    - **The user names a coder that is not lower than the planner (apart from the lowest-tier exception) or is
-      outside the allowed set** (for example Opus): say which part of this rule it breaks and dispatch only
+    - **The user names a coder, or the plan's `Coder:` line names one, that is not lower than the planner (apart
+      from the lowest-tier exception) or is outside the allowed set** (for example Opus, or `sonnet` under a
+      Sonnet planner): say which part of this rule it breaks and dispatch only
       after they confirm. Another allowed coder that is also lower (Haiku for Sonnet, luna for terra) needs no
       question.
 
@@ -128,7 +148,10 @@ Coder: sonnet (planner: opus; one tier lower)
 
 When every criterion is met the pull request line reads `Pull request: #12 opened against main.` The `Coder:`
 line names the coder model and the planner model, and says how the tier was chosen (`one tier lower`, `two
-tiers lower`, `lowest tier, same model`, or `confirmed by the user`).
+tiers lower`, `lowest tier, same model`, or `confirmed by the user`), followed by `chosen in the plan` when
+the plan's `Coder:` line picked it, or `escalated from haiku after 2 failed runs` after an escalation. For
+example `Coder: haiku (planner: opus; two tiers lower, chosen in the plan)` and `Coder: sonnet (planner: opus;
+one tier lower, escalated from haiku after 2 failed runs)`.
 
 When the host cannot start a subagent:
 
@@ -154,7 +177,8 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    - Anything else, or `draft` without the user's approval: report to the user and stop.
 2. **Approve.** On the user's word, set `Status: approved`, commit with the repository's format and identity,
    and push (rule 8). That is your last push to the branch.
-3. **Dispatch.** Choose the coder model by rule 11 and pass it to the subagent tool, for example the Agent tool
+3. **Dispatch.** Read the plan's `Coder:` line if it has one, choose the coder model by rule 11 (the line, or
+   the default without it) and pass it to the subagent tool, for example the Agent tool
    with `model: sonnet` and `isolation: worktree` in Claude Code, with the prompt from the Output format. If
    the host cannot start a subagent or cannot run the chosen model, stop (rules 3 and 11). Do not touch the
    branch while it runs (rule 6). The prompt tells the coder to build the plan with the `implement` skill
@@ -177,7 +201,7 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    sha, and that GitHub's "Block command line pushes that expose my email" setting prevents this at the
    server. Then ask whether to rewrite it; do not dispatch a rewrite before the user answers.
 6. **If any criterion is not met,** open no pull request. Dispatch a new subagent run on the same branch with
-   the gaps. Its prompt says `Status` already says `implemented` and the run starts only at `approved`, so it
+   the gaps (on the same coder, or escalated after two failed runs of Haiku or luna, rule 11). Its prompt says `Status` already says `implemented` and the run starts only at `approved`, so it
    first sets `Status` back to `approved` in a commit that changes only that line and pushes it, then fixes
    the gaps, then makes a last commit that changes only `Status` to `implemented` and pushes it. Return to
    step 4 when it returns (rule 5). A run that rewrites an already-pushed wrong-identity

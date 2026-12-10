@@ -13,6 +13,7 @@ Date: YYYY-MM-DD
 Branch: `<branch name>` — *created from the latest default branch by the planning session; implement here*
 Baseline: `<default branch>` at `<sha>` — *if the default branch has moved, rebase and re-check the Baseline section*
 Target: `<path or component>` — *the plugin, module, script, or area this plan changes*
+Coder: <model> — <one-line reason> — *one coder per plan; default sonnet (GPT: terra). Write haiku (GPT: luna) only when every item holds: every change is spelled out (files and exact edit or rule, no design choice left); the work is mechanical or repetitive; no new logic beyond what the plan gives line by line; nothing sensitive (security or permission code, CI gate, concurrency, data migration, public interface); every acceptance criterion is a command or check with a clear pass or fail. When unsure, the default. The user approves this line with the plan*
 
 ## Goal
 

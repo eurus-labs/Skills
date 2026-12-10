@@ -37,7 +37,7 @@ The manifests, the plugin and skill layout, and `tools/validate.py`, the structu
 
 ## Open questions
 - `tools/validate.py` has no argument parsing, so `python3 tools/validate.py --help` runs the whole validation instead of printing help. `scripts.instructions.md` asks gates to accept an optional target path and to fail loudly rather than guess; should an unknown flag be an error?
-- `tests/test_build_catalog.py::Repository.test_this_repository_has_nine_plugins_and_twenty_skills` and `tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_96_cases_and_242_graders` fix the counts of plugins, skills, cases and graders, so adding any skill or case fails them until the numbers are edited. Is that intended, or should the counts be derived?
+- `tests/test_build_catalog.py::Repository.test_this_repository_has_nine_plugins_and_twenty_skills` and `tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_97_cases_and_243_graders` fix the counts of plugins, skills, cases and graders, so adding any skill or case fails them until the numbers are edited. Is that intended, or should the counts be derived?
 
 ## Gotchas
 - The README catalog check, the manifest `version` and `description` agreement and the skill list in `plugin.json` all fail only in `validate.py`; a skill folder missing from `skills[]` silently does not install.
