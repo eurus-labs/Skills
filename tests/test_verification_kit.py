@@ -543,14 +543,29 @@ for arg in sys.argv[1:]:
 """
 
 
+FAKE_NODE = """#!%(python)s
+import sys
+if sys.argv[1:] == ["-e", "require('playwright')"]:
+    sys.exit(0)
+sys.stderr.write("playwright: browser executable missing\\n")
+sys.exit(1)
+"""
+
+
 class ScreenshotTests(Sandbox):
     """`capture --screenshot` with no Playwright: a Chrome or Chromium binary on PATH, else `not run` with exit 3."""
 
-    def bin_dir(self, *browsers):
-        """A PATH that holds git and the named fake browsers and nothing else, so no node and no real browser."""
+    def bin_dir(self, *browsers, node=False):
+        """A PATH that holds git and the named fake browsers and nothing else, so no node and no real browser.
+        With `node` it also holds a fake node that loads `playwright` but fails to take the screenshot."""
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
         os.symlink(shutil.which("git"), os.path.join(folder, "git"))
+        if node:
+            path = os.path.join(folder, "node")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(FAKE_NODE % {"python": sys.executable})
+            os.chmod(path, 0o755)
         for name in browsers:
             path = os.path.join(folder, name)
             with open(path, "w", encoding="utf-8") as fh:
@@ -604,6 +619,33 @@ class ScreenshotTests(Sandbox):
         self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
         self.assertIn("screenshot not run", proc.stderr)
         self.assertNotIn("screenshot .verify", proc.stdout)
+
+    def test_playwright_that_loads_but_fails_falls_back_to_chromium_on_path(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium", node=True)
+        proc, log = self.shoot(folder)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("(chromium)", proc.stdout)
+        with open(os.path.join(self.run_path(), "shot.png"), "rb") as fh:
+            self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
+        with open(log, encoding="utf-8") as fh:
+            self.assertIn("--screenshot=", fh.read())
+
+    def test_playwright_that_fails_with_no_browser_on_path_is_not_run_and_says_both(self):
+        self.run_cli("doctor", ok=True)
+        proc, _ = self.shoot(self.bin_dir(node=True))
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("Playwright loaded but took no screenshot (playwright: browser executable missing)", proc.stderr)
+        self.assertIn("none of google-chrome, chromium, chromium-browser is on PATH", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "shot.png")))
+
+    def test_playwright_and_chromium_both_failing_is_not_run_and_says_both(self):
+        self.run_cli("doctor", ok=True)
+        proc, _ = self.shoot(self.bin_dir("chromium", node=True), mode="empty")
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("Playwright loaded but took no screenshot", proc.stderr)
+        self.assertIn("chromium took no screenshot", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "shot.png")))
 
 
 class RunLifecycleTests(Sandbox):

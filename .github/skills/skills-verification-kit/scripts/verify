@@ -1301,6 +1301,14 @@ def not_run_screenshot(root, run_path, label, reason):
     raise Fail("screenshot not run: %s" % reason, 3)
 
 
+def is_png(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(8) == PNG_MAGIC
+    except OSError:
+        return False
+
+
 def last_line(path):
     with open(path, encoding="utf-8", errors="replace") as fh:
         lines = fh.read().strip().splitlines()
@@ -1309,21 +1317,27 @@ def last_line(path):
 
 def capture_screenshot(root, run_path, label, url, secret_values):
     """A screenshot with a browser tool this machine already has, in order: Playwright (where
-    `node -e "require('playwright')"` works), then a Chrome or Chromium binary on PATH run headless; otherwise `not run`."""
+    `node -e "require('playwright')"` works), then a Chrome or Chromium binary on PATH run headless. A tool that loads
+    but does not produce a PNG hands over to the next one; it is `not run` only when none does, with every reason."""
     url = placeholders(run_path, url)
     out = os.path.join(run_path, label + ".png")
+    reasons = []
     node = shutil.which("node")
     if node and subprocess.run([node, "-e", "require('playwright')"], cwd=root, capture_output=True).returncode == 0:
         meta = save_capture(root, run_path, label, "screenshot", lambda: run_command(
             [node, "-e", SHOT_JS], root, run_path, timeout=120, env_extra={"SHOT_URL": url, "SHOT_OUT": out}), secret_values)
-        if meta["exit"] != 0 or not os.path.isfile(out):
-            not_run_screenshot(root, run_path, label, "the browser could not start (%s)" % last_line(os.path.join(run_path, label + ".stderr")))
-        print("screenshot %s (playwright)" % shown_path(root, out))
-        return
+        if meta["exit"] == 0 and is_png(out):
+            print("screenshot %s (playwright)" % shown_path(root, out))
+            return
+        reasons.append("Playwright loaded but took no screenshot (%s)" % last_line(os.path.join(run_path, label + ".stderr")))
+        if os.path.isfile(out):
+            os.remove(out)
+    else:
+        reasons.append("Playwright is not installed (`node -e \"require('playwright')\"` fails)")
     browser = next((path for path in (shutil.which(name) for name in BROWSERS) if path), None)
     if not browser:
-        not_run_screenshot(root, run_path, label, "no browser tool here: Playwright is not installed (`node -e \"require('playwright')\"` "
-                           "fails) and none of %s is on PATH" % ", ".join(BROWSERS))
+        reasons.append("none of %s is on PATH" % ", ".join(BROWSERS))
+        not_run_screenshot(root, run_path, label, "no browser tool here: " + "; ".join(reasons))
     profile = os.path.join(run_path, label + ".profile")
     argv = [browser, "--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=1280,1024",
             "--user-data-dir=" + profile, "--screenshot=" + out]
@@ -1332,13 +1346,9 @@ def capture_screenshot(root, run_path, label, url, secret_values):
     meta = save_capture(root, run_path, label, "screenshot (%s)" % os.path.basename(browser),
                         lambda: run_command(argv + [url], root, run_path, timeout=120), secret_values)
     shutil.rmtree(profile, ignore_errors=True)
-    try:
-        with open(out, "rb") as fh:
-            is_png = fh.read(8) == PNG_MAGIC
-    except OSError:
-        is_png = False
-    if meta["exit"] != 0 or not is_png:
-        not_run_screenshot(root, run_path, label, "the browser could not take it (%s)" % last_line(os.path.join(run_path, label + ".stderr")))
+    if meta["exit"] != 0 or not is_png(out):
+        reasons.append("%s took no screenshot (%s)" % (os.path.basename(browser), last_line(os.path.join(run_path, label + ".stderr"))))
+        not_run_screenshot(root, run_path, label, "the browser could not take it: " + "; ".join(reasons))
     print("screenshot %s (%s)" % (shown_path(root, out), os.path.basename(browser)))
 
 
