@@ -701,6 +701,43 @@ def toy_states(check_go="true", source_go="[confirmed: spec doc/x.md]", diagram=
             "| C | back | A | `true` | `true` | [confirmed: spec doc/x.md] |\n" + extra_rows + "\n") % (diagram, check_go, source_go, back_source)
 
 
+class TerminalEdgeTests(unittest.TestCase):
+    """A diagram edge to `[*]` is compared with the table like any other."""
+
+    ROWS = ("| From | Event | To | Drive | Check | Source |\n| ---- | ----- | -- | ----- | ----- | ------ |\n"
+            "| A | go | B | `true` | `true` | [observed] |\n")
+
+    def states(self, diagram_lines, rows=""):
+        return "## States\n\n```mermaid\nstateDiagram-v2\n    [*] --> A\n    A --> B: go\n%s```\n\n%s%s" % (diagram_lines, self.ROWS, rows)
+
+    def test_a_labelled_terminal_edge_with_a_matching_row_is_accepted(self):
+        text = self.states("    B --> [*]: done\n", "| B | done | [*] | `true` | `true` | [observed] |\n")
+        states = verify.parse_states(text, "toy")
+        self.assertIn(("B", "done", "[*]"), [(t["from"], t["event"], t["to"]) for t in states["transitions"]])
+
+    def test_a_terminal_edge_with_no_table_row_is_refused(self):
+        with self.assertRaises(verify.Fail) as caught:
+            verify.parse_states(self.states("    B --> [*]: done\n"), "toy")
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("the diagram and the table differ", str(caught.exception))
+        self.assertIn("('B', 'done', '[*]')", str(caught.exception))
+
+    def test_a_table_row_to_the_end_state_with_no_edge_is_refused(self):
+        with self.assertRaises(verify.Fail) as caught:
+            verify.parse_states(self.states("", "| B | done | [*] | `true` | `true` | [observed] |\n"), "toy")
+        self.assertIn("the diagram and the table differ", str(caught.exception))
+
+    def test_an_unlabelled_terminal_edge_is_refused_like_any_unlabelled_arrow(self):
+        with self.assertRaises(verify.Fail) as caught:
+            verify.parse_states(self.states("    B --> [*]\n"), "toy")
+        self.assertIn("has no event label", str(caught.exception))
+
+    def test_a_terminal_edge_with_a_different_label_than_the_row_is_refused(self):
+        text = self.states("    B --> [*]: done\n", "| B | finish | [*] | `true` | `true` | [observed] |\n")
+        with self.assertRaises(verify.Fail):
+            verify.parse_states(text, "toy")
+
+
 class ExploreTests(Sandbox):
     """`explore`: a seeded walk over `## States`, replayable, in its own folder, with Teardown always run."""
 
@@ -954,6 +991,21 @@ class ExploreTests(Sandbox):
         out = self.run_cli("explore", "toy", "--seed", "4", "--steps", "2", ok=True).stdout
         self.assertIn("--seed 4 --steps 2 --replace", re.search(r"replay: (.*)", out).group(1))
         self.assertIn("evidence: .verify/explore-toy-4", out)
+
+    # -- gap F: `[*]` ends the walk
+
+    def test_a_walk_that_reaches_the_end_state_stops(self):
+        diagram = TOY_DIAGRAM.replace("    C --> A: back\n", "    C --> A: back\n    C --> [*]: quit\n")
+        rows = "| C | quit | [*] | `true` | `true` | [confirmed: spec doc/x.md] |\n"
+        self.add_area("toy", feature_file("Toy", toy_states(diagram=diagram, extra_rows=rows)))
+        for seed in range(1, 60):
+            out = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "30", ok=True).stdout
+            if "C --quit--> [*]" in out:
+                self.assertIn("stop: reached the end state [*]", out)
+                self.assertLess(len(self.steps(out)), 30)
+                self.assertIn("result: passed", out)
+                return
+        self.fail("some seed must reach the end state")
 
 
 class CleanAndStopTests(Sandbox):

@@ -863,7 +863,8 @@ def parse_states(text, name):
             source, target, event = arrow.group(1), arrow.group(2), (arrow.group(3) or "").strip()
             if source == "[*]":
                 starts.append(target)
-            elif target != "[*]":
+            else:
+                # A terminal edge `X --> [*]` is compared like any other: its label must match a table row whose To is `[*]`.
                 if not event:
                     refuse("the diagram arrow %s --> %s has no event label" % (source, target))
                 drawn.append((source, event, target))
@@ -1507,6 +1508,9 @@ def cmd_explore(args):
         if states["setup"] and shell("setup", states["setup"]) != 0:
             outcome, failed = "FAILED", "Setup exited non-zero"
         while outcome == "passed" and len(taken) < args.steps:
+            if state == "[*]":
+                print("stop: reached the end state [*]")
+                break
             options = [t for t in walkable if t["from"] == state]
             if not options:
                 print("stop: no transition to walk from %s" % state)
