@@ -147,7 +147,9 @@ End the report with the same result as one JSON block, so CI can gate a merge on
 **Write the report to a file as well as to the chat**, with the same Markdown and JSON, and print the path.
 With a verification kit the file is `.verify/<run-id>/verification-report.md`, in the current run's evidence
 folder; without one, `verification-report.md` in a new directory in the system's temporary directory. The file
-is the only thing written for the reader; nothing is posted.
+is the only file this skill writes for the reader; this skill posts nothing. When a caller such as `coder-handoff`
+(reasoning plugin) opens a pull request with the report, that caller posts any part that does not fit in the
+body; this skill does not.
 
 Pick exactly one verdict:
 

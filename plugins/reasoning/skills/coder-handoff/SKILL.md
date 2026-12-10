@@ -190,7 +190,11 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
      table, the criteria table and the `## Evidence` section, so a reviewer sees the state diagrams without
      reading the diff.
    - If the body would pass GitHub's 65,536-character limit, keep the summary, the checks table, the criteria
-     table and the JSON block, and name the report file (its path) for the rest.
+     table and the JSON block in the body, and say in it that the full evidence is in the comment or comments
+     below. Right after opening the pull request, post the sections left out (`## Evidence`: the diagrams, the
+     screenshot list, and anything else cut) as one pull request comment, or as several only when one comment
+     would also pass 65,536 characters. The report file's local path may be named too, but never as the only
+     place the rest can be read.
    - When `verify-change` is not installed, write under `## Verification` that it was not installed and that
      each criterion was checked by hand, with the evidence from step 5.
 
