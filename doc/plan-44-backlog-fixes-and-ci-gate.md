@@ -1,6 +1,6 @@
 # Plan 44 — Fix four tool bugs, gate the page build, derive test counts, drop dead extension code, add a quick check
 
-Status: draft
+Status: approved
 Date: 2026-12-10
 Branch: `fix/tools-arguments-counts-and-ci-gate`
 Baseline: `main` at `c88ce3d69c81dc8e9e407fe895ff53efb3b1ce17`
