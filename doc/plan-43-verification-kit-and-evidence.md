@@ -1,6 +1,6 @@
 # Plan 43 — One way to verify: a verification kit, evidence for reviewers, state charts and a model-checked hand-off
 
-Status: implemented
+Status: approved
 Date: 2026-12-09
 Branch: `feat/verification-kit-and-evidence`
 Baseline: `main` at `dc989f3bb49d40e26f2e6617b6a68d76be0182b4`
