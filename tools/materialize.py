@@ -25,6 +25,7 @@ Usage:
     python3 tools/materialize.py --check    # report drift, write nothing, exit 1 if stale
 """
 
+import argparse
 import json
 import os
 import re
@@ -218,5 +219,16 @@ def run(check, root=REPO):
     return 0
 
 
+def main(argv=None):
+    # Parse before reading or writing anything: an unknown flag exits 2 and touches no file.
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("\n")[0],
+        epilog="Without --check the copies are written; with it, drift is reported and nothing is written.")
+    parser.add_argument("--check", action="store_true",
+                        help="report drift, write nothing, exit 1 if a copy is stale or missing")
+    args = parser.parse_args(argv)
+    return run(check=args.check)
+
+
 if __name__ == "__main__":
-    sys.exit(run(check="--check" in sys.argv[1:]))
+    sys.exit(main())
