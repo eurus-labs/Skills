@@ -1,6 +1,6 @@
 # Plan 45 — `coder-handoff` gives simple, mechanical plans to Haiku
 
-Status: approved
+Status: implemented
 Date: 2026-12-10
 Branch: `feat/reasoning-handoff-haiku-coder`
 Baseline: `main` at `c88ce3d69c81dc8e9e407fe895ff53efb3b1ce17`
