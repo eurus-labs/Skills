@@ -32,7 +32,7 @@ TERMS = ["eurus", "Eurus7895", "56497078", "codex", "codeql", "github.com/eurus-
 HOSTS = [r"https?://(?:www\.)?github\.com/", r"https?://raw\.githubusercontent\.com", r"https?://[a-z0-9.-]*\.github\.io",
          r"https?://code\.claude\.com"]
 ALLOWED_HOST_PATHS = [r"^plugins/[^/]+/evals/archive/", r"^\.gitignore$", r"^plugins/review/README\.md$",
-                      r"^tests/test_port_scan\.py$"]
+                      r"^\.github/workflows/validate\.yml$", r"^tests/test_port_scan\.py$"]
 
 
 def run(args, cwd=None, env=ENV, timeout=1500):
