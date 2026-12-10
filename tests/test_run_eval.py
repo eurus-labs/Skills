@@ -8,6 +8,7 @@ shape of plan 33, Decision 4. The canned Copilot lines are UNVERIFIED, like the 
     python3 tests/test_run_eval.py
 """
 
+import argparse
 import contextlib
 import io
 import json
@@ -942,9 +943,26 @@ class LimitsAndIsolation(Fake):
             code, _, message = self.run_tool(self.plugin, "--host", "claude", "--max-cost-usd", bad)
             self.assertEqual(code, 1, bad)
             self.assertIn("at most 50", message)
+            self.assertIn("greater than 0", message)
         code, _, message = self.run_tool(self.plugin, "--host", "claude", "--case", "nothing-*")
         self.assertIn("no eval case", message)
         self.assertEqual(self.calls(), [])
+
+    def test_the_help_of_the_cost_ceiling_says_what_the_refusal_says(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stop:
+            run_eval.main(["--help"])
+        self.assertEqual(stop.exception.code, 0)
+        text = " ".join(out.getvalue().split())
+        self.assertIn("greater than 0 and at most 50", text)
+        self.assertNotIn("0 to 50", text)
+
+    def test_a_cost_ceiling_of_zero_still_raises_refused(self):
+        args = argparse.Namespace(plugin_dir=".", max_cost_usd=0.0)
+        with mock.patch.object(run_eval, "check_plugin", return_value=("p", [])):
+            with self.assertRaises(run_eval.Refused) as refused:
+                run_eval.run(args)
+        self.assertIn("greater than 0 and at most 50", str(refused.exception))
 
     def test_case_globs_and_tags_choose_the_cases_and_runs_repeat_them(self):
         self.plugin = make_demo(self.repo, {"write-a": {"case": demo_case(tags=["x"]), "code": [USED_WRITE]},
