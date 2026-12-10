@@ -9,6 +9,8 @@ as a pass would mislead more than no board.
     python3 tests/test_eval_board.py
 """
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -241,6 +243,36 @@ def graded_run(pending=(), errors=(), done_unknown=False, runner="run_eval", wit
                       "arms": {"with": [run], "without": [{"run": 1, "score": 0.5, "error": without_error, "graders": [],
                                                            "pendingReview": []}]}}]}
     return doc
+
+
+class Summary(unittest.TestCase):
+    def summary(self, *extra):
+        out = tempfile.TemporaryDirectory()
+        self.addCleanup(out.cleanup)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            board.main(["--out", os.path.join(out.name, "board.html")] + list(extra))
+        return buffer.getvalue()
+
+    def test_a_result_for_a_case_that_does_not_exist_is_ignored_and_counted(self):
+        before = self.summary()
+        trusted_before = int(re.search(r"(\d+) case\(s\) with a trusted score", before).group(1))
+        ignored_before = re.search(r"(\d+) result\(s\) for cases that no longer exist were ignored", before)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, "aggregate-result.json")
+        with open(path, "w") as fh:
+            json.dump(result([case("no-such-case-anywhere", 0.9, 0.2)]), fh)
+        after = self.summary("--results", "testing=" + path)
+        self.assertEqual(int(re.search(r"(\d+) case\(s\) with a trusted score", after).group(1)), trusted_before)
+        ignored_after = re.search(r"(\d+) result\(s\) for cases that no longer exist were ignored", after)
+        self.assertEqual(int(ignored_after.group(1)), (int(ignored_before.group(1)) if ignored_before else 0) + 1)
+
+    def test_score_counts_counts_only_defined_cases(self):
+        plugins = [{"name": "p", "cases": [{"name": "a"}, {"name": "b"}]}]
+        good = {"stamp": "s", "score": 1.0, "partial": False, "errors": [], "skippedPaid": False}
+        results = {"p/a": [good], "p/b": [dict(good, score=None)], "p/gone": [good], "q/a": [good]}
+        self.assertEqual(board.score_counts(plugins, results), (1, 2))
 
 
 class OldResults(unittest.TestCase):
