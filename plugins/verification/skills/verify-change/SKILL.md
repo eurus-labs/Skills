@@ -187,7 +187,8 @@ Pick exactly one verdict:
    using the project's verification kit or its existing tools. Check side effects, not just output.
    Stop every server you started, also when a step failed. Where an affected area's feature file has
    `## States`, run the kit's `explore` command for it when the kit has one, and drive any transition the
-   change touches. Where the kit's `## Isolation` says runs must
+   change touches. When `explore` refuses commands that are new or changed against the base, show them to the
+   user and run it with `--trust` only after they agree; otherwise list `explore` as `not run`. Where the kit's `## Isolation` says runs must
    not overlap, state it in the report: evidence from a run that overlapped another proves nothing.
    Confirm a new test fails without the change when the base can be run (hard rule 6).
 7. **Classify every failure** as this change's or pre-existing, by evidence (hard rule 6). Anything outside

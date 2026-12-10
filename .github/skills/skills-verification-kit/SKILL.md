@@ -10,7 +10,7 @@ checks, fixes the criteria, compares with the base and gives the verdict.
 
 What the CLI does, so nothing here surprises you: it runs the commands of the checks table, `git`, for `start`
 `tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for `explore` a temporary
-`git worktree` of `HEAD` under `.verify/explore-<seed>/` and the commands of the area's `## States`, for the `tlc` row `java`
+`git worktree` of `HEAD` under `.verify/explore-<area>-<seed>/` and the commands of the area's `## States` (shown and refused first when they are new or changed against `origin/main`, unless you pass `--trust`; run with a scrubbed environment), for the `tlc` row `java`
 with a `tla2tools.jar` you name in `TLA2TOOLS_JAR`, and for `capture --screenshot` Playwright or a Chrome or Chromium binary
 already on `PATH`. It writes only
 `.verify/<run-id>/` at the repository root (git-ignored) and the build output of the commands it runs. It starts
@@ -121,7 +121,7 @@ command acts on the git repository of the current directory, so the same CLI run
 | `$V start site`, `$V url site`, `$V stop` | Builds and serves the public page on a free port, prints its URL, ends only what this run started. |
 | `$V probe manager` | Starts the Skill Manager, makes the read-only requests, saves them without the token and stops it. |
 | `$V capture <label> -- <command>` | Saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`. |
-| `$V explore <area> [--steps N] [--seed S] [--include-observed]` | Walks the area's `## States` at random in a temporary worktree of `HEAD`: `Setup:`, then `Drive` and `Check` per step, always `Teardown:`. Stops at the first failed `Check`; prints the seed, the steps taken and the command that replays the walk. Exits non-zero when a `[confirmed: ...]` transition fails. Writes only `.verify/explore-<seed>/`. |
+| `$V explore <area> [--steps N] [--seed S] [--include-observed] [--base REF] [--trust] [--replace]` | Before running anything, compares the area's `Setup:`, `Teardown:` and every `Drive` and `Check` with the same feature file on the base (`origin/main`, or `--base`; a base without that file or area makes every command new); prints each new or changed command and exits 2 without running anything unless `--trust` is given. Runs the commands with a scrubbed environment: only `PATH`, `HOME`, `LANG`, `LC_*`, `TERM`, `TMPDIR`, `V`, `EXPLORE_DIR` and the kit's own variables (`VERIFY_*`, `TLA2TOOLS_JAR`), never tokens or keys. A `[*]` end state stops the walk. Walks the area's `## States` at random in a temporary worktree of `HEAD`: `Setup:`, then `Drive` and `Check` per step, always `Teardown:`. Stops at the first failed `Check`; prints the seed, the steps taken and the command that replays the walk. Exits non-zero when a `[confirmed: ...]` transition fails. Writes only `.verify/explore-<area>-<seed>/`; if that folder exists it refuses and names it, unless `--replace` is given (the printed replay line carries `--replace`, never `--trust`). |
 | `$V report` | Prints the current run's captures. |
 | `$V clean [--keep <n>] [--yes]` | Lists old runs; deletes them only with `--yes`, after the user agrees to the list. |
 

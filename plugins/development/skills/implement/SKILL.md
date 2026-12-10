@@ -283,7 +283,8 @@ behavior that must not change, and a negative or failure case where the request 
    commands, drive the entry points of every affected feature file — areas listed `via` shared code
    included — under its `capture` command, run `explore <area>` for each affected area whose feature file has a
    `## States` section and the kit has `explore` (a failed confirmed transition is a failed check; the printed
-   replay command reproduces it), run its `stop` even after a failed step, and add a row to the
+   replay command reproduces it; if it refuses commands that are new or changed against the base, show them to
+   the user and pass `--trust` only after they agree), run its `stop` even after a failed step, and add a row to the
    **Verification** table for each `[confirmed: …]` entry in those files. An `unmapped:` path it reports has
    no feature criteria: cover it with a criterion of your own or list it under **Limitations**. Its known
    failures are hints:

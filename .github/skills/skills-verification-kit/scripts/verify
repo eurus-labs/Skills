@@ -485,7 +485,7 @@ def evidence_dir(root):
 
 
 RUN_ID = re.compile(r"^\d{8}T\d{6}\d{3}-[0-9a-f]{4}$")
-EXPLORE_DIR = re.compile(r"^explore-\d+$")
+EXPLORE_DIR = re.compile(r"^explore-(?:[A-Za-z0-9._-]+-)?\d+$")
 
 
 def current_run(root):
@@ -593,9 +593,20 @@ def save_capture(root, run_path, label, shown, runner, secret_values):
     return meta
 
 
-def run_command(argv, root, run_path, timeout=ROW_TIMEOUT, env_extra=None, merge=False):
-    """Run `argv`; with `merge` its stderr goes into stdout in order, as a terminal would show it."""
-    env = dict(os.environ)
+SCRUB_KEEP = ("PATH", "HOME", "LANG", "TERM", "TMPDIR")
+
+
+def scrubbed_environment():
+    """The parent environment cut to a small allowlist: PATH, HOME, LANG, LC_*, TERM, TMPDIR and the kit's own variables
+    (VERIFY_*, the pinned-file variables). Everything else, tokens, keys and secrets included, is dropped."""
+    return {k: v for k, v in os.environ.items()
+            if k in SCRUB_KEEP or k.startswith(("LC_", "VERIFY_")) or k in PINNED_FILES}
+
+
+def run_command(argv, root, run_path, timeout=ROW_TIMEOUT, env_extra=None, merge=False, scrub=False):
+    """Run `argv`; with `merge` its stderr goes into stdout in order, as a terminal would show it.
+    With `scrub` the child sees only `scrubbed_environment()` (and `env_extra`), not the whole parent environment."""
+    env = scrubbed_environment() if scrub else dict(os.environ)
     env["VERIFY_RUN"] = run_path
     env.update(env_extra or {})
     try:
@@ -1384,7 +1395,7 @@ def cmd_clean(args):
     except Fail:
         current = None
     found = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)) and not os.path.islink(os.path.join(base, n)))
-    # An `explore-<seed>` folder is evidence of one walk, not a run: it never counts toward --keep and is always listed.
+    # An `explore-<area>-<seed>` folder is evidence of one walk, not a run: it never counts toward --keep and is always listed.
     walks = [n for n in found if EXPLORE_DIR.match(n)]
     runs = [n for n in found if n not in walks]
     keep = set(runs[len(runs) - args.keep:]) if args.keep > 0 else set()
@@ -1406,6 +1417,39 @@ def cmd_clean(args):
 
 # ----------------------------------------------------------------------------- explore
 
+EXPLORE_BASE = "origin/main"
+
+
+def state_commands(states):
+    """Every command explore could run, keyed by its place: Setup, Teardown, and Drive and Check of each transition."""
+    found = {}
+    if states["setup"]:
+        found["Setup"] = states["setup"]
+    if states["teardown"]:
+        found["Teardown"] = states["teardown"]
+    for t in states["transitions"]:
+        where = "%s --%s--> %s" % (t["from"], t["event"], t["to"])
+        found["Drive of " + where] = t["drive"]
+        found["Check of " + where] = t["check"]
+    return found
+
+
+def new_commands(root, area, states, base):
+    """(place, command) for each command of the area that is new or changed against `base`. When the base has no such
+    feature file, no such `## States` section or one it cannot read, every command counts as new."""
+    rel = os.path.relpath(os.path.join(FEATURES, area["file"]), root).replace(os.sep, "/")
+    old = {}
+    text = run_git(root, "show", "%s:%s" % (base, rel), check=False)
+    if text:
+        try:
+            before = parse_states(text, area["name"])
+        except Fail:
+            before = None
+        if before is not None:
+            old = state_commands(before)
+    return [(where, command) for where, command in state_commands(states).items() if old.get(where) != command]
+
+
 def cmd_explore(args):
     """A seeded random walk over one area's `## States`: Setup, then Drive and Check per step, always Teardown."""
     root = repo_root()
@@ -1421,14 +1465,31 @@ def cmd_explore(args):
     walkable = [t for t in states["transitions"] if t["confirmed"] or args.include_observed]
     if not walkable:
         raise Fail("area %r has no [confirmed: ...] transition to walk; --include-observed also walks [observed] ones" % args.area, 2)
+    base = args.base or EXPLORE_BASE
+    if base.startswith("-"):
+        raise Fail("--base is a git ref, not an option: %s" % base, 2)
+    if not args.trust:
+        unreviewed = new_commands(root, area, states, base)
+        if unreviewed:
+            lines = ["  %s: %s" % (where, command) for where, command in unreviewed]
+            raise Fail("refusing to run, nothing was run: these commands are new or changed against %s and explore would run "
+                       "them in a shell:\n%s\nRead them, then pass --trust to run them, or --base <ref> to compare with another base."
+                       % (base, "\n".join(lines)), 2)
     seed = args.seed if args.seed is not None else int(time.time() * 1000) % 1000000
     script = os.path.relpath(os.path.abspath(__file__), root)
     script = os.path.abspath(__file__) if script.startswith("..") else script
-    replay = "%s explore %s --seed %d --steps %d%s" % (script, args.area, seed, args.steps,
-                                                      " --include-observed" if args.include_observed else "")
-    # Its own folder: the current run, its pointer and its captures are not touched.
-    folder = os.path.join(evidence_dir(root), "explore-%d" % seed)
+    # The replay line never carries --trust: new or changed commands are reviewed again on every run. It carries
+    # --replace, because it runs into the folder this walk is about to write.
+    replay = "%s explore %s --seed %d --steps %d%s%s --replace" % (script, args.area, seed, args.steps,
+                                                                  " --include-observed" if args.include_observed else "",
+                                                                  " --base " + args.base if args.base else "")
+    # Its own folder, keyed by area and seed: the current run, its pointer and its captures are not touched.
+    safe_area = re.sub(r"[^A-Za-z0-9._-]", "_", args.area)
+    folder = os.path.join(evidence_dir(root), "explore-%s-%d" % (safe_area, seed))
     if os.path.isdir(folder):
+        if not args.replace:
+            raise Fail("the evidence folder %s already exists: remove it (`rm -r %s`, or `verify clean --yes` for all old walks) "
+                       "or pass --replace to overwrite it" % (shown_path(root, folder), shown_path(root, folder)), 2)
         shutil.rmtree(folder)
     os.makedirs(folder)
     with open(os.path.join(folder, "fingerprint"), "w", encoding="utf-8") as fh:
@@ -1436,7 +1497,7 @@ def cmd_explore(args):
     env = {"V": script, "EXPLORE_DIR": folder}
 
     def shell(label, command):
-        meta = save_capture(root, folder, label, command, lambda: run_command(["sh", "-c", command], root, folder, timeout=600, env_extra=env), [])
+        meta = save_capture(root, folder, label, command, lambda: run_command(["sh", "-c", command], root, folder, timeout=600, env_extra=env, scrub=True), [])
         return meta["exit"]
 
     print("explore %s: seed %d, up to %d step(s), start %s" % (args.area, seed, args.steps, states["start"]))
@@ -1507,6 +1568,9 @@ def build_parser():
     explore.add_argument("--steps", type=int, default=20)
     explore.add_argument("--seed", type=int)
     explore.add_argument("--include-observed", action="store_true")
+    explore.add_argument("--base", metavar="REF", help="compare the area's commands with this ref (default %s)" % EXPLORE_BASE)
+    explore.add_argument("--trust", action="store_true", help="run commands that are new or changed against the base")
+    explore.add_argument("--replace", action="store_true", help="overwrite an existing evidence folder for this area and seed")
     sub.add_parser("report", help="print this run's captures")
     clean = sub.add_parser("clean", help="list old runs; delete them only with --yes")
     clean.add_argument("--keep", type=int, default=5)
