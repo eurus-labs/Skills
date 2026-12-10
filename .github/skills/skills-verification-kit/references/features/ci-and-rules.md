@@ -19,7 +19,7 @@ The workflows that gate a pull request and the written rules that say how to wor
 ## Expected behavior
 - The `verify` job passes only when the `validate`, `site` and `handoff_spec` results are all `success`, and runs `if: always()` so a failed job cannot leave it skipped. [confirmed: spec .github/workflows/validate.yml (comments above the `verify` job)]
 - `AGENTS.md` stays under 120 lines. [confirmed: spec AGENTS.md (first lines)]
-- The `handoff_spec` job downloads `tla2tools.jar` v1.7.4, fails unless its SHA-256 is `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`, and runs both TLC configs; the mutant must violate `PullRequestOnlyAfterReviewPassed`. [confirmed: test tests/test_handoff_spec.py::CiJobTests.test_the_ci_job_downloads_the_pinned_jar_and_runs_the_commands_of_the_tlc_row]
+- The `handoff_spec` job downloads `tla2tools.jar` v1.7.4, fails unless its SHA-256 is `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`, and runs all three TLC configs; the mutants must violate `PullRequestOnlyAfterReviewPassed` and `PlannerNeverPushesAfterApproval`. [confirmed: test tests/test_handoff_spec.py::CiJobTests.test_the_ci_job_downloads_the_pinned_jar_and_runs_the_commands_of_the_tlc_row]
 - The Python floor is 3.12 and the matrix is 3.12 and 3.13, in `validate.yml`, `AGENTS.md`, `CONTRIBUTING.md` and `scripts.instructions.md` alike. [observed]
 - The pages workflow deploys only on a push to `main` or a manual run; a pull request runs its build job only. [confirmed: spec .github/workflows/pages.yml (comment at the top)]
 - `.gitignore` ignores `plugins/*/evals/results/`, `eval-board.html`, `/_site` and `/.verify/`, and tracks `plugins/*/evals/archive/`. [observed]

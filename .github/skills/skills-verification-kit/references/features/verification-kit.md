@@ -10,7 +10,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - check: runs the rows of the checks table and prints one line per row with required, result and detail.
 - capture-report: saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`; `report` lists the captures; `--screenshot` uses Playwright where it is present, else a Chrome or Chromium binary on `PATH`, else is `not run`.
 - clean: lists old runs and deletes them only with `--yes`; an `explore-<area>-<seed>` folder is always listed and never counts toward `--keep`.
-- tlc: the `tlc` row of the checks table model-checks `specs/HandoffProtocol.tla`, a TLA+ model of the plan hand-off protocol, with a `tla2tools.jar` the user already has; its mutant config must violate `PullRequestOnlyAfterReviewPassed`.
+- tlc: the `tlc` row of the checks table model-checks `specs/HandoffProtocol.tla`, a TLA+ model of the plan hand-off protocol, with a `tla2tools.jar` the user already has; its two mutant configs must violate `PullRequestOnlyAfterReviewPassed` and `PlannerNeverPushesAfterApproval`.
 - explore: a seeded random walk over an area's `## States`: `Setup:`, then a `Drive` and a `Check` per step through `capture`, always `Teardown:`; it stops at the first failed `Check` and prints the seed, the steps taken and the command that replays the walk.
 
 ## How to get to it (user POV)
