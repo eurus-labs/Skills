@@ -9,14 +9,20 @@
 (* listed in README.md beside the rule it models. Check it with TLC:       *)
 (*   java -cp tla2tools.jar tlc2.TLC -config HandoffProtocol.cfg \         *)
 (*        HandoffProtocol                                                  *)
-(* HandoffProtocolMutant.cfg sets AllowEarlyPullRequest to TRUE and TLC    *)
-(* must then report that PullRequestOnlyAfterReviewPassed is violated.     *)
+(* Two mutant configs show that the invariants can fail. TLC must report  *)
+(* a violation for each: HandoffProtocolMutant.cfg sets                    *)
+(* AllowEarlyPullRequest to TRUE (PullRequestOnlyAfterReviewPassed), and   *)
+(* HandoffProtocolLatePushMutant.cfg sets AllowLatePlannerPush to TRUE     *)
+(* (PlannerNeverPushesAfterApproval).                                      *)
 (***************************************************************************)
 EXTENDS Naturals
 
 CONSTANTS
     AllowEarlyPullRequest,  \* FALSE is the protocol; TRUE is the mutant that opens a pull request any time
+    AllowLatePlannerPush,   \* FALSE is the protocol; TRUE is the mutant where the planner pushes after the approval push
     MaxRounds               \* the most review-fix rounds the planner dispatches before it tells the user
+
+ASSUME AllowEarlyPullRequest \in BOOLEAN /\ AllowLatePlannerPush \in BOOLEAN
 
 Statuses     == {"draft", "approved", "implemented"}
 CoderStates  == {"idle", "running", "returned"}
@@ -77,12 +83,22 @@ Init ==
     /\ merged = FALSE
     /\ latePlannerPush = FALSE
 
-(* The planner revises the draft and pushes it. Only a draft is revised; a push after the approval push is *)
-(* recorded in latePlannerPush, which no enabled action can set.                                          *)
+(* The planner revises the draft and pushes it. Only an unapproved draft is revised, so this is always a  *)
+(* push before the approval push.                                                                          *)
 PlannerRevisesDraft ==
     /\ status = "draft"
     /\ ~userApproved
-    /\ latePlannerPush' = (latePlannerPush \/ approvalPushed)
+    /\ lastCommit' = "work"
+    /\ UNCHANGED <<status, userApproved, approvalPushed, coder, hasWork, workedAt, reviewed, verdict,
+                   rounds, escalated, prOpen, mergeWord, merged, latePlannerPush>>
+
+(* The mutant: the planner pushes to the branch after the approval push. Enabled only when the constant *)
+(* AllowLatePlannerPush is TRUE, so the protocol itself never takes this step.                          *)
+PlannerPushesLate ==
+    /\ AllowLatePlannerPush
+    /\ approvalPushed
+    /\ ~latePlannerPush
+    /\ latePlannerPush' = TRUE
     /\ lastCommit' = "work"
     /\ UNCHANGED <<status, userApproved, approvalPushed, coder, hasWork, workedAt, reviewed, verdict,
                    rounds, escalated, prOpen, mergeWord, merged>>
@@ -235,6 +251,7 @@ Finished ==
 
 Next ==
     \/ PlannerRevisesDraft
+    \/ PlannerPushesLate
     \/ UserApproves
     \/ PlannerPushesApproval
     \/ Dispatch
@@ -260,7 +277,8 @@ Spec == Init /\ [][Next]_vars
 \* sets Status back to approved (CoderReopens); until then it does nothing.
 CoderStartsOnlyWhenApproved == workedAt \subseteq {"approved"}
 
-\* The planner's push after the approval push is the thing that must never happen.
+\* The planner's push after the approval push is the thing that must never happen. Only
+\* PlannerPushesLate can set it, and only when AllowLatePlannerPush is TRUE.
 PlannerNeverPushesAfterApproval == ~latePlannerPush
 
 \* The pull request is open only at implemented, with every criterion met.

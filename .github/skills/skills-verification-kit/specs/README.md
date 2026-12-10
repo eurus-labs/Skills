@@ -14,12 +14,18 @@ export TLA2TOOLS_JAR=/path/to/tla2tools.jar
 cd .github/skills/skills-verification-kit/specs
 java -cp "$TLA2TOOLS_JAR" tlc2.TLC -config HandoffProtocol.cfg HandoffProtocol        # No error has been found
 java -cp "$TLA2TOOLS_JAR" tlc2.TLC -config HandoffProtocolMutant.cfg HandoffProtocol   # Invariant ... is violated
+java -cp "$TLA2TOOLS_JAR" tlc2.TLC -config HandoffProtocolLatePushMutant.cfg HandoffProtocol   # Invariant ... is violated
 ```
 
-`HandoffProtocolMutant.cfg` differs only in `AllowEarlyPullRequest = TRUE`. TLC must report
-`PullRequestOnlyAfterReviewPassed` as violated for it; if it does not, the invariant checks nothing.
+Each mutant config differs from `HandoffProtocol.cfg` in one constant, and TLC must report the invariant that constant
+targets as violated; if it does not, that invariant checks nothing:
 
-CI runs both in the `handoff_spec` job, after downloading the jar and checking its SHA-256. The kit's CLI never
+| Config | Constant set to `TRUE` | TLC must report |
+| ------ | ---------------------- | --------------- |
+| `HandoffProtocolMutant.cfg` | `AllowEarlyPullRequest`: the planner may open the pull request at any time | `Invariant PullRequestOnlyAfterReviewPassed is violated` |
+| `HandoffProtocolLatePushMutant.cfg` | `AllowLatePlannerPush`: the planner may push after the approval push | `Invariant PlannerNeverPushesAfterApproval is violated` |
+
+CI runs all three in the `handoff_spec` job, after downloading the jar and checking its SHA-256. The kit's CLI never
 downloads: `check tlc` is `not run` unless `java` exists and `TLA2TOOLS_JAR` names a file with that hash.
 `tests/test_handoff_spec.py` holds the `Status` values and this table to the spec.
 

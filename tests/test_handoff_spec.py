@@ -3,9 +3,9 @@
 
 The model lives in `.github/skills/skills-verification-kit/specs/`. These tests do not run TLC (CI's `handoff_spec`
 job and the kit's `tlc` row do); they check that the `Status` values in the model equal the ones the hand-off
-text uses, that every invariant is documented beside its rule, that the mutant config differs only in the one
+text uses, that every invariant is documented beside its rule, that each mutant config differs only in its one
 constant, and that the CI job runs the commands of the kit's `tlc` row with the jar the CLI pins. When `java` and a
-`tla2tools.jar` with the pinned hash are present (`TLA2TOOLS_JAR`), one more test runs TLC on both configs.
+`tla2tools.jar` with the pinned hash are present (`TLA2TOOLS_JAR`), one more test runs TLC on all three configs.
 
     python3 tests/test_handoff_spec.py
 """
@@ -202,6 +202,7 @@ class InvariantTests(unittest.TestCase):
         self.tla = slurp(SPECS, "HandoffProtocol.tla")
         self.cfg = slurp(SPECS, "HandoffProtocol.cfg")
         self.mutant = slurp(SPECS, "HandoffProtocolMutant.cfg")
+        self.late_push = slurp(SPECS, "HandoffProtocolLatePushMutant.cfg")
         self.readme = slurp(SPECS, "README.md")
 
     def test_every_invariant_is_defined_and_has_a_row_beside_its_rule(self):
@@ -210,6 +211,7 @@ class InvariantTests(unittest.TestCase):
                          "MergeOnlyOnUserWord", "ImplementedOnlyByStatusOnlyCommit"):
             self.assertIn(required, names)
         self.assertEqual(invariant_problems(self.tla, self.cfg, self.mutant, self.readme), [])
+        self.assertEqual(invariant_problems(self.tla, self.cfg, self.late_push, self.readme), [])
 
     def test_an_invariant_with_no_row_makes_it_fail(self):
         changed = "\n".join(l for l in self.readme.splitlines() if not l.startswith("| `MergeOnlyOnUserWord`")) + "\n"
@@ -221,13 +223,27 @@ class InvariantTests(unittest.TestCase):
         problems = invariant_problems(self.tla, changed, changed, self.readme)
         self.assertIn("invariant NoSuchInvariant is not defined in the spec", problems)
 
-    def test_the_mutant_differs_from_the_main_config_only_in_the_one_constant(self):
-        main, mutant = constants(self.cfg), constants(self.mutant)
+    def test_each_mutant_differs_from_the_main_config_only_in_its_one_constant(self):
+        main = constants(self.cfg)
         self.assertEqual(main["AllowEarlyPullRequest"], "FALSE")
-        self.assertEqual(mutant["AllowEarlyPullRequest"], "TRUE")
-        self.assertEqual({k: v for k, v in main.items() if k != "AllowEarlyPullRequest"},
-                         {k: v for k, v in mutant.items() if k != "AllowEarlyPullRequest"})
-        self.assertEqual(self.cfg.replace("= FALSE", "= TRUE"), self.mutant)
+        self.assertEqual(main["AllowLatePlannerPush"], "FALSE")
+        for text, flipped in ((self.mutant, "AllowEarlyPullRequest"), (self.late_push, "AllowLatePlannerPush")):
+            mutant = constants(text)
+            self.assertEqual(mutant[flipped], "TRUE", flipped)
+            self.assertEqual({k: v for k, v in main.items() if k != flipped}, {k: v for k, v in mutant.items() if k != flipped})
+            self.assertEqual(self.cfg.replace("%s = FALSE" % flipped, "%s = TRUE" % flipped), text)
+
+    def test_the_late_push_constant_is_what_enables_the_planner_push_and_nothing_else_sets_the_flag(self):
+        """The invariant is not vacuous: an action sets `latePlannerPush`, and only the constant enables it."""
+        setters = re.findall(r"(?m)^(\w+) ==\n(?:(?!^\S).*\n)*?.*latePlannerPush' = ", self.tla)
+        self.assertEqual(setters, ["PlannerPushesLate"])
+        body = re.search(r"(?ms)^PlannerPushesLate ==\n(.*?)\n\n", self.tla).group(1)
+        self.assertIn("/\\ AllowLatePlannerPush", body)
+        self.assertIn("PlannerPushesLate", re.search(r"(?ms)^Next ==\n(.*?)\n\n", self.tla).group(1))
+
+    def test_a_spec_with_no_action_that_can_push_late_is_caught(self):
+        changed = self.tla.replace("    \\/ PlannerPushesLate\n", "")
+        self.assertNotIn("PlannerPushesLate", re.search(r"(?ms)^Next ==\n(.*?)\n\n", changed).group(1))
 
     def test_the_readme_says_where_the_model_and_the_text_differ(self):
         self.assertIn("Where the model and the text differ", self.readme)
@@ -344,6 +360,11 @@ class TlcTests(unittest.TestCase):
         proc = self.run_tlc("HandoffProtocolMutant.cfg")
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("Invariant PullRequestOnlyAfterReviewPassed is violated", proc.stdout)
+
+    def test_the_late_push_mutant_violates_the_planner_push_invariant(self):
+        proc = self.run_tlc("HandoffProtocolLatePushMutant.cfg")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("Invariant PlannerNeverPushesAfterApproval is violated", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -151,6 +151,7 @@ jobs:
           cd .github/skills/skills-verification-kit/specs
           java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocol.cfg HandoffProtocol
           java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 | grep "Invariant PullRequestOnlyAfterReviewPassed is violated"
+          java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolLatePushMutant.cfg HandoffProtocol 2>&1 | grep "Invariant PlannerNeverPushesAfterApproval is violated"
 
   # The one check the branch ruleset requires. Its name stays fixed when the matrix
   # above changes, so adding or dropping a Python version never strands the ruleset.
