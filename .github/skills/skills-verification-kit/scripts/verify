@@ -314,7 +314,7 @@ def significant_lines(run):
     return found
 
 
-MIRRORED_JOBS = ("validate", "site", "build")
+MIRRORED_JOBS = ("validate", "site", "pages_site")
 
 # What a presence row names when it checks an installed package, where that is not the distribution name.
 CHECKED_AS = {"python-pptx": ("pptx",), "pillow": ("pil",), "sphinx": ("sphinx-build",)}

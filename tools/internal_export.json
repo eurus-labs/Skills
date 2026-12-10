@@ -185,13 +185,6 @@
     },
     {
       "paths": [
-        "**"
-      ],
-      "old": "https://raw.githubusercontent.com/eurus-labs/Skills/main/catalog.json",
-      "key": "catalog_url"
-    },
-    {
-      "paths": [
         "README.md"
       ],
       "old": "https://github.com/eurus-labs/Skills.git",

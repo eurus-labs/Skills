@@ -286,6 +286,62 @@ class CiJobTests(unittest.TestCase):
         self.assertIn('test "$HANDOFF_SPEC" = success', self.workflow)
 
 
+def verify_needs(workflow):
+    """The job names in `needs: [...]` of the `verify` job."""
+    body = workflow.split("  verify:", 1)[1]
+    return [n.strip() for n in re.search(r"(?m)^    needs: \[([^\]]*)\]", body).group(1).split(",")]
+
+
+def verify_checks(workflow, job):
+    """True when the verify job reads `job`'s result into a variable and fails unless it is `success`."""
+    body = workflow.split("  verify:", 1)[1]
+    variable = job.upper()
+    return ("%s: ${{ needs.%s.result }}" % (variable, job)) in body and ('test "$%s" = success' % variable) in body
+
+
+class PagesSiteJobTests(unittest.TestCase):
+    """The page build is part of the `verify` gate through its own job, not through the path-filtered pages workflow."""
+
+    def setUp(self):
+        self.workflow = slurp(WORKFLOW)
+        self.jobs = verify.parse_workflow(self.workflow)
+        self.rows = verify.parse_checks(slurp(KIT, "SKILL.md"))
+        self.row = next(r for r in self.rows if r["name"] == "pages-site")
+
+    def test_the_job_assembles_the_site_on_python_3_12_with_no_path_filter(self):
+        job = self.jobs["pages_site"]
+        self.assertEqual(job["python"], ["3.12"])
+        steps = {s["name"]: s["run"] for s in job["steps"] if s["name"] and s["run"]}
+        self.assertEqual(steps["Assemble the site"], 'python3 tools/build_site.py --out "$RUNNER_TEMP/site"')
+        self.assertNotIn("paths:", self.workflow, "validate.yml runs on every pull request")
+
+    def test_verify_needs_the_job_and_fails_unless_it_succeeded(self):
+        self.assertIn("pages_site", verify_needs(self.workflow))
+        self.assertTrue(verify_checks(self.workflow, "pages_site"))
+        self.assertIn('test "$PAGES_SITE" = success', self.workflow)
+
+    def test_a_workflow_without_the_success_test_or_the_need_is_caught(self):
+        no_test = self.workflow.replace('          test "$PAGES_SITE" = success\n', "")
+        self.assertNotEqual(no_test, self.workflow)
+        self.assertFalse(verify_checks(no_test, "pages_site"))
+        no_need = self.workflow.replace("needs: [validate, site, pages_site, handoff_spec]", "needs: [validate, site, handoff_spec]")
+        self.assertNotEqual(no_need, self.workflow)
+        self.assertNotIn("pages_site", verify_needs(no_need))
+
+    def test_the_pages_site_row_is_required_always_and_cites_the_job(self):
+        self.assertTrue(self.row["required"])
+        self.assertIsNone(self.row["applies"], "always applies")
+        self.assertEqual(verify.rule_names(self.row), ("ci", "pages_site", "Assemble the site"))
+        workflows = [slurp(os.path.dirname(WORKFLOW), n) for n in sorted(os.listdir(os.path.dirname(WORKFLOW))) if n.endswith((".yml", ".yaml"))]
+        self.assertEqual(verify.mirror_problems(self.rows, workflows, REPO), [])
+
+    def test_the_mirror_fails_when_the_job_is_gone(self):
+        edited = self.workflow.replace("      - name: Assemble the site\n", "      - name: Build the site\n")
+        self.assertNotEqual(edited, self.workflow)
+        found = verify.mirror_problems(self.rows, [edited], REPO)
+        self.assertTrue(any("pages_site" in p for p in found), found)
+
+
 class PinnedJarTests(unittest.TestCase):
     """The `tlc` row is `not run` without java or without a jar of the pinned hash, and the CLI never downloads."""
 
