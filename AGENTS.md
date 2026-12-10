@@ -63,8 +63,8 @@ Use Problem → Design → Predict → Build → Validate → Learn.
   subagent on a lower-tier model than the planner (here `model: sonnet`, because planning runs on Opus or
   Fable; in Claude Code with `isolation: worktree`); where the host cannot start a subagent, it stops and tells the user to run the plan
   with `implement`. The subagent works and commits on the plan's branch, starts only when `Status` is
-  `approved`, never opens a pull request or merges, and makes its last commit change only `Status` to
-  `implemented`. Its final report returns to the planning session, which reviews the branch against the
+  `approved` (a review-fix run first sets it back to `approved` in a `Status`-only commit), never opens a pull
+  request or merges, and makes its last commit change only `Status` to `implemented`. Its final report returns to the planning session, which reviews the branch against the
   plan's acceptance criteria and opens the pull request only when all are met; it merges only when the user
   asks. Plan changes after hand-off go through the user. One pull request carries the plan and its
   implementation. Never write session ids into committed files.

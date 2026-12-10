@@ -159,6 +159,44 @@ class StatusTests(unittest.TestCase):
         self.assertTrue(status_problems(changed, self.skill, self.template, self.agents))
 
 
+def step_six(skill):
+    return skill.split("6. **If any criterion is not met,**", 1)[-1].split("7. **If every criterion is met,**", 1)[0]
+
+
+def step_six_problems(skill):
+    """Step 6 must send the review-fix run through `approved`, as the model does, and never tell it to leave Status alone."""
+    text = " ".join(step_six(skill).split())
+    problems = []
+    if re.search(r"leave `Status`\s+alone|leave `Status` untouched|do not (?:change|touch) `Status`", text):
+        problems.append("step 6 tells the run to leave Status alone")
+    if "back to `approved`" not in text:
+        problems.append("step 6 does not set Status back to approved first")
+    if "changes only `Status` to `implemented`" not in text:
+        problems.append("step 6 does not end with a Status-only implemented commit")
+    return problems
+
+
+class ReviewFixStepTests(unittest.TestCase):
+    def setUp(self):
+        self.skill = slurp(HANDOFF)
+
+    def test_step_6_sets_status_back_to_approved_before_fixing_and_to_implemented_last(self):
+        self.assertEqual(step_six_problems(self.skill), [])
+
+    def test_step_6_telling_the_run_to_leave_status_alone_makes_it_fail(self):
+        old = "first sets `Status` back to `approved`"
+        self.assertIn(old, self.skill)
+        changed = self.skill.replace(old, "should fix the gaps and leave `Status`\n   alone, never going back to `approved`")
+        self.assertIn("step 6 tells the run to leave Status alone", step_six_problems(changed))
+
+    def test_step_6_without_the_return_to_approved_makes_it_fail(self):
+        changed = self.skill.replace("back to `approved`", "to `approved`")
+        self.assertIn("step 6 does not set Status back to approved first", step_six_problems(changed))
+
+    def test_the_readme_no_longer_lists_step_6_as_a_difference(self):
+        self.assertNotIn("step 6", slurp(SPECS, "README.md"))
+
+
 class InvariantTests(unittest.TestCase):
     def setUp(self):
         self.tla = slurp(SPECS, "HandoffProtocol.tla")

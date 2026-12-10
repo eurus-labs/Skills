@@ -36,10 +36,5 @@ downloads: `check tlc` is `not run` unless `java` exists and `TLA2TOOLS_JAR` nam
 
 ## Where the model and the text differ
 
-- `coder-handoff` step 6 tells a run dispatched to close review gaps that `Status` already says `implemented` and to
-  leave it alone. The model follows plan 43, Decision 11: that run sets `Status` back to `approved` in a
-  `Status`-only commit, fixes the gaps, then makes the `Status`-only `implemented` commit. That is what keeps
-  `CoderStartsOnlyWhenApproved` true in the review-fix loop. If the text and the model should agree, one of them
-  changes in a plan of its own.
 - The model has no clock, no second plan and no failed push. It checks the order of the steps, not that a push
   succeeded.

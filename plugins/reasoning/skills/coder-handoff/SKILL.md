@@ -177,8 +177,10 @@ haiku, the coder for a sonnet planner. Run the plan with implement yourself.` an
    sha, and that GitHub's "Block command line pushes that expose my email" setting prevents this at the
    server. Then ask whether to rewrite it; do not dispatch a rewrite before the user answers.
 6. **If any criterion is not met,** open no pull request. Dispatch a new subagent run on the same branch with
-   the gaps, telling it `Status` already says `implemented` and it should fix the gaps and leave `Status`
-   alone. Return to step 4 when it returns (rule 5). A run that rewrites an already-pushed wrong-identity
+   the gaps. Its prompt says `Status` already says `implemented` and the run starts only at `approved`, so it
+   first sets `Status` back to `approved` in a commit that changes only that line and pushes it, then fixes
+   the gaps, then makes a last commit that changes only `Status` to `implemented` and pushes it. Return to
+   step 4 when it returns (rule 5). A run that rewrites an already-pushed wrong-identity
    commit is dispatched only after the user confirmed the rewrite (step 5), and its prompt says so: it may
    recommit that commit and use `git push --force-with-lease` on this unmerged branch only.
 7. **If every criterion is met,** open the pull request from the plan's branch to the default branch, with
