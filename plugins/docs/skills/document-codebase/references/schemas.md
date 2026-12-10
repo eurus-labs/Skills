@@ -686,14 +686,14 @@ ledger. A run with an `unread` product file reports `incomplete: N product files
 
 ## `feature-map.json` — feature_map_version 1
 
-Written by `read_feature_map.py` only when the repository has a feature map: `verify-*/references/features/`
-under `.github/skills/`, `.claude/skills/` or `.agents/skills/` (the layout `setup-verification` writes).
+Written by `read_feature_map.py` only when the repository has a feature map: `*-verification-kit/references/features/`
+(or, in an older setup, `verify-*/references/features/`) under `.github/skills/`, `.claude/skills/` or `.agents/skills/` (the layout `setup-verification` writes).
 With none, nothing is written and the survey prints `no feature map found`.
 
 ```json
-{"feature_map_version": 1, "skills": [".github/skills/verify-shop"],
- "sources": [".github/skills/verify-shop/references/features/README.md"],
- "areas": [{"name": "cart", "skill": ".github/skills/verify-shop", "file": "cart.md",
+{"feature_map_version": 1, "skills": [".github/skills/shop-verification-kit"],
+ "sources": [".github/skills/shop-verification-kit/references/features/README.md"],
+ "areas": [{"name": "cart", "skill": ".github/skills/shop-verification-kit", "file": "cart.md",
             "owns": ["src/shop/cart.py", "tests/test_cart.py"], "uses": ["src/shop/money.py"]}]}
 ```
 

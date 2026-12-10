@@ -893,6 +893,41 @@ class FeatureMapReading(unittest.TestCase):
                 found = read_feature_map.read_map(tmp)
                 self.assertEqual(found["areas"][0]["owns"], ["src/a/**"], skills)
 
+    def _write_map(self, tmp, skill, area, owns):
+        features = os.path.join(tmp, ".github", "skills", skill, "references", "features")
+        os.makedirs(features)
+        with open(os.path.join(features, "README.md"), "w", encoding="utf-8") as fh:
+            fh.write("- [%s](%s.md) — owns: `%s` — thing.\n" % (area, area, owns))
+
+    def test_a_verification_kit_map_is_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_map(tmp, "shop-verification-kit", "cart", "src/cart/**")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual(found["skills"], [".github/skills/shop-verification-kit"])
+            self.assertEqual(found["areas"][0]["owns"], ["src/cart/**"])
+
+    def test_a_legacy_verify_map_is_still_found(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_map(tmp, "verify-shop", "cart", "src/cart/**")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual(found["skills"], [".github/skills/verify-shop"])
+
+    def test_a_kit_wins_over_a_legacy_folder_in_the_same_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_map(tmp, "verify-shop", "old", "src/old/**")
+            self._write_map(tmp, "shop-verification-kit", "cart", "src/cart/**")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual(found["skills"], [".github/skills/shop-verification-kit"])
+            self.assertEqual([a["name"] for a in found["areas"]], ["cart"])
+
+    def test_a_folder_that_is_neither_a_kit_nor_legacy_is_ignored_next_to_a_kit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_map(tmp, "shop-checks", "other", "src/other/**")
+            self.assertIsNone(read_feature_map.read_map(tmp))
+            self._write_map(tmp, "shop-verification-kit", "cart", "src/cart/**")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual([a["name"] for a in found["areas"]], ["cart"])
+
     def test_a_skill_that_is_not_a_verify_skill_is_not_a_feature_map(self):
         with tempfile.TemporaryDirectory() as tmp:
             features = os.path.join(tmp, ".github", "skills", "release", "references",

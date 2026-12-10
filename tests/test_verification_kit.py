@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The verify-skills CLI: its table parser, the CI mirror, affected, capture, clean, check and the feature map.
+"""The verification-kit CLI: its table parser, the CI mirror, affected, capture, clean, check and the feature map.
 
-The CLI lives in `.github/skills/verify-skills/scripts/verify`, so it is loaded by path. Tests that need a
+The CLI lives in `.github/skills/skills-verification-kit/scripts/verify`, so it is loaded by path. Tests that need a
 repository build a temporary git repository holding a copy of the script and a small synthetic skill, so no
 test touches `.verify/` of the real checkout. No network and no install; the start tests run the CLI's static-file
 server on 127.0.0.1 against a stub site builder, and stop it.
@@ -9,7 +9,7 @@ server on 127.0.0.1 against a stub site builder, and stop it.
 The checks table of the real SKILL.md is held to CI here: a `run:` step or matrix version of the workflows
 with no row, or a row whose command is gone from CI and from every written rule, fails.
 
-    python3 tests/test_verify_skills.py
+    python3 tests/test_verification_kit.py
 """
 
 import importlib.machinery
@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 
 REPO =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(REPO, ".github", "skills", "verify-skills")
+SKILL = os.path.join(REPO, ".github", "skills", "skills-verification-kit")
 SCRIPT = os.path.join(SKILL, "scripts", "verify")
 WORKFLOWS = os.path.join(REPO, ".github", "workflows")
 
@@ -530,6 +530,484 @@ class CaptureTests(Sandbox):
         self.run_cli("report", ok=True)
 
 
+FAKE_BROWSER = """#!%(python)s
+import os, sys
+with open(os.environ["FAKE_BROWSER_LOG"], "a") as log:
+    log.write(os.path.basename(sys.argv[0]) + " " + " ".join(sys.argv[1:]) + "\\n")
+if os.environ.get("FAKE_BROWSER_MODE") == "empty":
+    sys.exit(0)
+for arg in sys.argv[1:]:
+    if arg.startswith("--screenshot="):
+        with open(arg.split("=", 1)[1], "wb") as out:
+            out.write(b"\\x89PNG\\r\\n\\x1a\\n" + b"fake")
+"""
+
+
+FAKE_NODE = """#!%(python)s
+import sys
+if sys.argv[1:] == ["-e", "require('playwright')"]:
+    sys.exit(0)
+sys.stderr.write("playwright: browser executable missing\\n")
+sys.exit(1)
+"""
+
+
+class ScreenshotTests(Sandbox):
+    """`capture --screenshot` with no Playwright: a Chrome or Chromium binary on PATH, else `not run` with exit 3."""
+
+    def bin_dir(self, *browsers, node=False):
+        """A PATH that holds git and the named fake browsers and nothing else, so no node and no real browser.
+        With `node` it also holds a fake node that loads `playwright` but fails to take the screenshot."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        os.symlink(shutil.which("git"), os.path.join(folder, "git"))
+        if node:
+            path = os.path.join(folder, "node")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(FAKE_NODE % {"python": sys.executable})
+            os.chmod(path, 0o755)
+        for name in browsers:
+            path = os.path.join(folder, name)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(FAKE_BROWSER % {"python": sys.executable})
+            os.chmod(path, 0o755)
+        return folder
+
+    def shoot(self, folder, mode=""):
+        log = os.path.join(folder, "browser.log")
+        proc = self.run_cli("capture", "shot", "--screenshot", "http://127.0.0.1:9/page",
+                            env={"PATH": folder, "FAKE_BROWSER_LOG": log, "FAKE_BROWSER_MODE": mode})
+        return proc, log
+
+    def test_a_chromium_binary_on_path_writes_a_png(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium")
+        proc, log = self.shoot(folder)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("screenshot", proc.stdout)
+        with open(os.path.join(self.run_path(), "shot.png"), "rb") as fh:
+            self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
+        with open(log, encoding="utf-8") as fh:
+            called = fh.read()
+        self.assertIn("--headless", called)
+        self.assertIn("--screenshot=", called)
+        self.assertIn("http://127.0.0.1:9/page", called)
+
+    def test_google_chrome_is_tried_before_chromium(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium", "google-chrome")
+        proc, log = self.shoot(folder)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        with open(log, encoding="utf-8") as fh:
+            self.assertTrue(fh.read().startswith("google-chrome "))
+
+    def test_with_no_browser_tool_it_is_not_run_with_the_reason_and_exit_3(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir()
+        proc, _ = self.shoot(folder)
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("screenshot not run", proc.stderr)
+        self.assertIn("none of google-chrome, chromium, chromium-browser is on PATH", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "shot.png")))
+        with open(os.path.join(self.run_path(), "shot.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["result"], "not run")
+
+    def test_a_browser_that_writes_no_image_is_not_reported_as_a_screenshot(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium")
+        proc, _ = self.shoot(folder, mode="empty")
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("screenshot not run", proc.stderr)
+        self.assertNotIn("screenshot .verify", proc.stdout)
+
+    def test_playwright_that_loads_but_fails_falls_back_to_chromium_on_path(self):
+        self.run_cli("doctor", ok=True)
+        folder = self.bin_dir("chromium", node=True)
+        proc, log = self.shoot(folder)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("(chromium)", proc.stdout)
+        with open(os.path.join(self.run_path(), "shot.png"), "rb") as fh:
+            self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
+        with open(log, encoding="utf-8") as fh:
+            self.assertIn("--screenshot=", fh.read())
+
+    def test_playwright_that_fails_with_no_browser_on_path_is_not_run_and_says_both(self):
+        self.run_cli("doctor", ok=True)
+        proc, _ = self.shoot(self.bin_dir(node=True))
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("Playwright loaded but took no screenshot (playwright: browser executable missing)", proc.stderr)
+        self.assertIn("none of google-chrome, chromium, chromium-browser is on PATH", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "shot.png")))
+
+    def test_playwright_and_chromium_both_failing_is_not_run_and_says_both(self):
+        self.run_cli("doctor", ok=True)
+        proc, _ = self.shoot(self.bin_dir("chromium", node=True), mode="empty")
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("Playwright loaded but took no screenshot", proc.stderr)
+        self.assertIn("chromium took no screenshot", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "shot.png")))
+
+
+class RunLifecycleTests(Sandbox):
+    def test_doctor_starts_a_run_and_makes_it_the_current_one(self):
+        self.run_cli("doctor", ok=True)
+        first = self.run_path()
+        self.assertTrue(os.path.isfile(os.path.join(first, "fingerprint")))
+        self.run_cli("doctor", ok=True)
+        second = self.run_path()
+        self.assertNotEqual(first, second)
+        self.assertTrue(os.path.isfile(os.path.join(second, "fingerprint")))
+        self.assertNotEqual(self.run_cli("url", "site").returncode, 0, "a new run has no site")
+
+    def test_url_prints_the_started_site_and_fails_once_it_is_stopped(self):
+        self.run_cli("doctor", ok=True)
+        self.addCleanup(self.run_cli, "stop")
+        self.run_cli("start", "site", ok=True)
+        url = self.run_cli("url", "site", ok=True).stdout.strip()
+        self.assertRegex(url, r"^http://127\.0\.0\.1:\d+$")
+        self.assertEqual(self.run_cli("url", "site", ok=True).stdout.strip(), url)
+        self.run_cli("stop", ok=True)
+        self.assertNotEqual(self.run_cli("url", "site").returncode, 0)
+
+
+def feature_file(title, states):
+    """A feature file with the seven sections and, when given, a `## States` section after `Expected behavior`."""
+    return ("# %s\n\nThe %s area.\n\n## Sub-features\n- x: y.\n\n## How to get to it (user POV)\n- x.\n\n"
+            "## Driving it\n- x.\n\n## Expected behavior\n- x. [observed]\n\n%s## Suspected bugs\n- None.\n\n"
+            "## Open questions\n- None.\n\n## Gotchas\n- None.\n") % (title, title, states)
+
+
+TOY_DIAGRAM = """```mermaid
+stateDiagram-v2
+    [*] --> A
+    A --> B: go
+    A --> C: jump
+    B --> A: back
+    C --> A: back
+```
+"""
+
+
+SETUP_RAN = 'touch "$EXPLORE_DIR/setup-ran"'
+
+
+def toy_states(check_go="true", source_go="[confirmed: spec doc/x.md]", diagram=TOY_DIAGRAM, back_source="[confirmed: spec doc/x.md]",
+               setup=SETUP_RAN, extra_rows=""):
+    return ("## States\n\n%s\nSetup: `" + setup + "`\nTeardown: `touch \"$EXPLORE_DIR/teardown-ran\"`\n\n"
+            "| From | Event | To | Drive | Check | Source |\n| ---- | ----- | -- | ----- | ----- | ------ |\n"
+            "| A | go | B | `true` | `%s` | %s |\n"
+            "| A | jump | C | `true` | `true` | [confirmed: spec doc/x.md] |\n"
+            "| B | back | A | `true` | `true` | %s |\n"
+            "| C | back | A | `true` | `true` | [confirmed: spec doc/x.md] |\n" + extra_rows + "\n") % (diagram, check_go, source_go, back_source)
+
+
+class TerminalEdgeTests(unittest.TestCase):
+    """A diagram edge to `[*]` is compared with the table like any other."""
+
+    ROWS = ("| From | Event | To | Drive | Check | Source |\n| ---- | ----- | -- | ----- | ----- | ------ |\n"
+            "| A | go | B | `true` | `true` | [observed] |\n")
+
+    def states(self, diagram_lines, rows=""):
+        return "## States\n\n```mermaid\nstateDiagram-v2\n    [*] --> A\n    A --> B: go\n%s```\n\n%s%s" % (diagram_lines, self.ROWS, rows)
+
+    def test_a_labelled_terminal_edge_with_a_matching_row_is_accepted(self):
+        text = self.states("    B --> [*]: done\n", "| B | done | [*] | `true` | `true` | [observed] |\n")
+        states = verify.parse_states(text, "toy")
+        self.assertIn(("B", "done", "[*]"), [(t["from"], t["event"], t["to"]) for t in states["transitions"]])
+
+    def test_a_terminal_edge_with_no_table_row_is_refused(self):
+        with self.assertRaises(verify.Fail) as caught:
+            verify.parse_states(self.states("    B --> [*]: done\n"), "toy")
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("the diagram and the table differ", str(caught.exception))
+        self.assertIn("('B', 'done', '[*]')", str(caught.exception))
+
+    def test_a_table_row_to_the_end_state_with_no_edge_is_refused(self):
+        with self.assertRaises(verify.Fail) as caught:
+            verify.parse_states(self.states("", "| B | done | [*] | `true` | `true` | [observed] |\n"), "toy")
+        self.assertIn("the diagram and the table differ", str(caught.exception))
+
+    def test_an_unlabelled_terminal_edge_is_refused_like_any_unlabelled_arrow(self):
+        with self.assertRaises(verify.Fail) as caught:
+            verify.parse_states(self.states("    B --> [*]\n"), "toy")
+        self.assertIn("has no event label", str(caught.exception))
+
+    def test_a_terminal_edge_with_a_different_label_than_the_row_is_refused(self):
+        text = self.states("    B --> [*]: done\n", "| B | finish | [*] | `true` | `true` | [observed] |\n")
+        with self.assertRaises(verify.Fail):
+            verify.parse_states(text, "toy")
+
+
+class ExploreTests(Sandbox):
+    """`explore`: a seeded walk over `## States`, replayable, in its own folder, with Teardown always run."""
+
+    def add_area(self, name, text, owns="src/c.py", on_base=True):
+        """Write and commit an area. With `on_base` the committed state is also `origin/main`, so its commands are not new."""
+        features = ".github/skills/verify-demo/references/features/"
+        self.write(features + name + ".md", text)
+        index = slurp(os.path.join(self.repo, features + "README.md"))
+        line = "- [%s](%s.md) — owns: `%s` — the %s area.\n" % (name, name, owns, name)
+        index = index.replace("\n## Intentionally unmapped", line + "\n## Intentionally unmapped", 1) if line not in index else index
+        self.write(features + "README.md", index)
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "add " + name)
+        if on_base:
+            git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def steps(self, out):
+        return [ln for ln in out.splitlines() if ln.startswith("step ")]
+
+    def test_the_same_seed_replays_the_same_steps(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        first = self.run_cli("explore", "toy", "--seed", "7", "--steps", "12", ok=True)
+        again = self.run_cli("explore", "toy", "--seed", "7", "--steps", "12", "--replace", ok=True)
+        self.assertIn("seed 7", first.stdout)
+        self.assertIn("seed: 7", first.stdout)
+        self.assertEqual(len(self.steps(first.stdout)), 12)
+        self.assertEqual(self.steps(first.stdout), self.steps(again.stdout))
+        walks = {tuple(self.steps(self.run_cli("explore", "toy", "--seed", str(n), "--steps", "12", ok=True).stdout)) for n in range(1, 6)}
+        self.assertGreater(len(walks), 1, "different seeds should not all take the same walk")
+        self.assertIn("explore toy --seed 7 --steps 12", first.stdout)
+
+    def test_without_a_seed_the_seed_is_printed_and_replays(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        first = self.run_cli("explore", "toy", "--steps", "6", ok=True).stdout
+        seed = re.search(r"seed: (\d+)", first).group(1)
+        again = self.run_cli("explore", "toy", "--steps", "6", "--seed", seed, "--replace", ok=True).stdout
+        self.assertEqual(self.steps(first), self.steps(again))
+
+    def test_a_diagram_and_a_table_that_differ_are_refused(self):
+        wrong = TOY_DIAGRAM.replace("    C --> A: back\n", "")
+        self.add_area("toy", feature_file("Toy", toy_states(diagram=wrong)))
+        proc = self.run_cli("explore", "toy", "--seed", "1")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("the diagram and the table differ", proc.stderr)
+        self.assertIn("C", proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-toy-1")), "nothing ran")
+        doctor = self.run_cli("doctor")
+        self.assertNotEqual(doctor.returncode, 0)
+        self.assertIn("the diagram and the table differ", doctor.stderr)
+
+    def test_an_area_without_states_or_with_no_confirmed_transition_is_refused(self):
+        self.add_area("plain", feature_file("Plain", ""))
+        proc = self.run_cli("explore", "plain")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("no `## States` section", proc.stderr)
+        self.assertEqual(self.run_cli("explore", "nothing").returncode, 2)
+        observed = toy_states(source_go="[observed]").replace("[confirmed: spec doc/x.md]", "[observed]")
+        self.add_area("obs", feature_file("Obs", observed))
+        proc = self.run_cli("explore", "obs")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--include-observed", proc.stderr)
+
+    def test_a_failed_check_exits_non_zero_prints_the_replay_command_and_tears_down(self):
+        self.add_area("toy", feature_file("Toy", toy_states(check_go="false")))
+        proc = None
+        for seed in range(1, 40):
+            proc = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "10")
+            if proc.returncode != 0:
+                break
+        self.assertNotEqual(proc.returncode, 0, "some seed must take the failing transition")
+        self.assertIn("result: FAILED", proc.stdout)
+        self.assertIn("A --go--> B [confirmed]", proc.stdout)
+        self.assertRegex(proc.stdout, r"seed: \d+")
+        self.assertRegex(proc.stdout, r"steps taken: \d+")
+        replay = re.search(r"replay: (.*)", proc.stdout).group(1)
+        self.assertIn("explore toy --seed %d --steps 10" % seed, replay)
+        again = self.run_cli(*replay.split(" ")[1:])
+        self.assertEqual(again.returncode, proc.returncode)
+        self.assertEqual(self.steps(again.stdout), self.steps(proc.stdout))
+        folder = os.path.join(self.repo, ".verify", "explore-toy-%d" % seed)
+        self.assertTrue(os.path.isfile(os.path.join(folder, "setup-ran")))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "teardown-ran")), "Teardown runs after a failure")
+
+    def test_an_observed_failure_is_suspected_and_exits_zero(self):
+        states = toy_states(check_go="false", source_go="[observed]")
+        self.add_area("toy", feature_file("Toy", states))
+        by_default = self.run_cli("explore", "toy", "--seed", "3", "--steps", "10")
+        self.assertEqual(by_default.returncode, 0, by_default.stdout + by_default.stderr)
+        self.assertNotIn("A --go--> B", by_default.stdout, "an observed transition is not walked without the flag")
+        suspected = None
+        for seed in range(1, 40):
+            proc = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "10", "--include-observed")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            if "suspected" in proc.stdout:
+                suspected = proc
+                break
+        self.assertIsNotNone(suspected, "some seed must take the failing observed transition")
+        self.assertIn("A --go--> B [observed] drive 0, check suspected", suspected.stdout)
+        self.assertIn("result: suspected", suspected.stdout)
+
+    def test_the_current_run_and_the_checkout_are_unchanged(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.run_cli("doctor", ok=True)
+        status = ["status", "--porcelain", "--", ".", ":(exclude).verify"]
+        before = (git(self.repo, *status), git(self.repo, "rev-parse", "HEAD"), git(self.repo, "worktree", "list"),
+                  git(self.repo, "branch", "--list"), slurp(os.path.join(self.repo, ".verify", "CURRENT")),
+                  sorted(os.listdir(os.path.join(self.repo, ".verify"))))
+        self.run_cli("explore", "toy", "--seed", "5", "--steps", "6", ok=True)
+        after = (git(self.repo, *status), git(self.repo, "rev-parse", "HEAD"), git(self.repo, "worktree", "list"),
+                 git(self.repo, "branch", "--list"), slurp(os.path.join(self.repo, ".verify", "CURRENT")),
+                 sorted(os.listdir(os.path.join(self.repo, ".verify"))))
+        self.assertEqual(after[:5], before[:5])
+        self.assertEqual(after[5], sorted(before[5] + ["explore-toy-5"]))
+        run_files = os.listdir(self.run_path())
+        self.assertEqual(run_files, ["fingerprint"], "no capture of the walk lands in the current run")
+
+    def test_the_kits_own_lifecycle_walks_in_a_temporary_worktree(self):
+        shutil.copy(os.path.join(SKILL, "references", "features", "verification-kit.md"),
+                    os.path.join(self.repo, ".github", "skills", "verify-demo", "references", "features", "verification-kit.md"))
+        self.add_area("verification-kit", slurp(os.path.join(SKILL, "references", "features", "verification-kit.md")))
+        self.addCleanup(subprocess.run, ["git", "-C", self.repo, "worktree", "prune"], capture_output=True)
+        before = git(self.repo, "worktree", "list")
+        proc = self.run_cli("explore", "verification-kit", "--seed", "7", "--steps", "10")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(len(self.steps(proc.stdout)), 10, proc.stdout)
+        self.assertIn("seed: 7", proc.stdout)
+        self.assertEqual(git(self.repo, "worktree", "list"), before, "the temporary worktree is removed")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-verification-kit-7", "wt")))
+        again = self.run_cli("explore", "verification-kit", "--seed", "7", "--steps", "10", "--replace", ok=True)
+        self.assertEqual(self.steps(again.stdout), self.steps(proc.stdout))
+
+    def test_clean_lists_a_walk_folder_and_it_does_not_count_toward_keep(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.run_cli("doctor", ok=True)
+        self.run_cli("explore", "toy", "--seed", "2", "--steps", "2", ok=True)
+        out = self.run_cli("clean", "--keep", "5", ok=True).stdout
+        self.assertIn("would delete .verify/explore-toy-2", out)
+        self.run_cli("clean", "--keep", "5", "--yes", ok=True)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-toy-2")))
+        self.assertTrue(os.path.isdir(self.run_path()))
+
+
+    # -- gap C: commands that are new or changed against the base are shown and refused unless --trust
+
+    def test_unchanged_commands_run_without_trust(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        proc = self.run_cli("explore", "toy", "--seed", "1", "--steps", "3")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(self.repo, ".verify", "explore-toy-1", "setup-ran")))
+
+    def test_a_changed_check_is_printed_and_refused_and_nothing_runs(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.add_area("toy", feature_file("Toy", toy_states(check_go="echo changed-check")), on_base=False)
+        proc = self.run_cli("explore", "toy", "--seed", "1", "--steps", "3")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("echo changed-check", proc.stderr)
+        self.assertIn("Check of A --go--> B", proc.stderr)
+        self.assertIn("--trust", proc.stderr)
+        self.assertNotIn("Setup", proc.stderr, "an unchanged command is not listed")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-toy-1")), "nothing ran, not even Setup")
+
+    def test_a_changed_setup_is_refused_too(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.add_area("toy", feature_file("Toy", toy_states(setup="echo changed-setup")), on_base=False)
+        proc = self.run_cli("explore", "toy", "--seed", "1")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("Setup: echo changed-setup", proc.stderr)
+
+    def test_trust_runs_a_changed_check(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        marker = 'touch "$EXPLORE_DIR/changed-check-ran"'
+        self.add_area("toy", feature_file("Toy", toy_states(check_go=marker)), on_base=False)
+        refused = self.run_cli("explore", "toy", "--seed", "1", "--steps", "10")
+        self.assertEqual(refused.returncode, 2)
+        for seed in range(1, 30):
+            proc = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "10", "--trust", "--replace")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            if os.path.isfile(os.path.join(self.repo, ".verify", "explore-toy-%d" % seed, "changed-check-ran")):
+                self.assertNotIn("--trust", re.search(r"replay: (.*)", proc.stdout).group(1), "a replay is reviewed again")
+                return
+        self.fail("some seed must take the changed transition")
+
+    def test_an_area_the_base_does_not_have_counts_as_all_new(self):
+        self.add_area("toy", feature_file("Toy", toy_states()), on_base=False)
+        proc = self.run_cli("explore", "toy", "--seed", "1")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("Setup: touch", proc.stderr)
+        self.assertIn("Teardown: touch", proc.stderr)
+        self.assertEqual(proc.stderr.count("Drive of "), 4)
+        self.assertEqual(proc.stderr.count("Check of "), 4)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-toy-1")))
+
+    def test_base_overrides_the_default_base(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.add_area("toy", feature_file("Toy", toy_states(check_go="echo changed-check")), on_base=False)
+        self.assertEqual(self.run_cli("explore", "toy", "--seed", "1").returncode, 2)
+        proc = self.run_cli("explore", "toy", "--seed", "1", "--base", "HEAD")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(self.run_cli("explore", "toy", "--seed", "1", "--base=--bad").returncode, 2)
+
+    def test_a_check_does_not_see_a_secret_set_in_the_parent_environment(self):
+        dump = 'env > "$EXPLORE_DIR/env.txt"'
+        self.add_area("toy", feature_file("Toy", toy_states(setup=dump)))
+        secrets = {"MY_API_TOKEN": "tok-123", "AWS_SECRET_ACCESS_KEY": "aws-456", "GITHUB_TOKEN": "gh-789", "LC_ALL": "C"}
+        proc = self.run_cli("explore", "toy", "--seed", "1", "--steps", "2", env=secrets)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        seen = slurp(os.path.join(self.repo, ".verify", "explore-toy-1", "env.txt"))
+        for name in ("MY_API_TOKEN", "AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN"):
+            self.assertNotIn(name, seen)
+        for name in ("PATH=", "HOME=", "V=", "EXPLORE_DIR=", "VERIFY_RUN=", "LC_ALL=C"):
+            self.assertIn(name, seen)
+
+    def test_a_check_that_needs_the_secret_fails_because_it_is_scrubbed(self):
+        self.add_area("toy", feature_file("Toy", toy_states(check_go='test -n "$MY_API_TOKEN"')))
+        for seed in range(1, 30):
+            proc = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "10", env={"MY_API_TOKEN": "tok"})
+            if proc.returncode != 0:
+                self.assertIn("result: FAILED", proc.stdout)
+                return
+        self.fail("a Check that needs the parent's secret must fail: the variable is not passed down")
+
+    # -- gap E: one folder per area and seed
+
+    def test_two_areas_with_the_same_seed_keep_both_folders(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.add_area("toy2", feature_file("Toy2", toy_states()))
+        self.run_cli("explore", "toy", "--seed", "4", "--steps", "2", ok=True)
+        self.run_cli("explore", "toy2", "--seed", "4", "--steps", "2", ok=True)
+        for name in ("explore-toy-4", "explore-toy2-4"):
+            self.assertTrue(os.path.isfile(os.path.join(self.repo, ".verify", name, "setup-ran")), name)
+
+    def test_rerunning_the_same_area_and_seed_is_refused_without_replace_and_keeps_the_folder(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        self.run_cli("explore", "toy", "--seed", "4", "--steps", "2", ok=True)
+        folder = os.path.join(self.repo, ".verify", "explore-toy-4")
+        keep = os.path.join(folder, "my-notes")
+        with open(keep, "w") as fh:
+            fh.write("evidence\n")
+        proc = self.run_cli("explore", "toy", "--seed", "4", "--steps", "2")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn(".verify/explore-toy-4", proc.stderr)
+        self.assertIn("--replace", proc.stderr)
+        self.assertIn("clean", proc.stderr)
+        self.assertTrue(os.path.isfile(keep), "a refused run deletes nothing")
+        self.run_cli("explore", "toy", "--seed", "4", "--steps", "2", "--replace", ok=True)
+        self.assertFalse(os.path.exists(keep), "--replace overwrites the folder")
+        self.assertTrue(os.path.isfile(os.path.join(folder, "setup-ran")))
+
+    def test_the_replay_line_names_the_area_and_seed_folder_and_replace(self):
+        self.add_area("toy", feature_file("Toy", toy_states()))
+        out = self.run_cli("explore", "toy", "--seed", "4", "--steps", "2", ok=True).stdout
+        self.assertIn("--seed 4 --steps 2 --replace", re.search(r"replay: (.*)", out).group(1))
+        self.assertIn("evidence: .verify/explore-toy-4", out)
+
+    # -- gap F: `[*]` ends the walk
+
+    def test_a_walk_that_reaches_the_end_state_stops(self):
+        diagram = TOY_DIAGRAM.replace("    C --> A: back\n", "    C --> A: back\n    C --> [*]: quit\n")
+        rows = "| C | quit | [*] | `true` | `true` | [confirmed: spec doc/x.md] |\n"
+        self.add_area("toy", feature_file("Toy", toy_states(diagram=diagram, extra_rows=rows)))
+        for seed in range(1, 60):
+            out = self.run_cli("explore", "toy", "--seed", str(seed), "--steps", "30", ok=True).stdout
+            if "C --quit--> [*]" in out:
+                self.assertIn("stop: reached the end state [*]", out)
+                self.assertLess(len(self.steps(out)), 30)
+                self.assertIn("result: passed", out)
+                return
+        self.fail("some seed must reach the end state")
+
+
 class CleanAndStopTests(Sandbox):
     def make_runs(self):
         self.run_cli("doctor", ok=True)
@@ -844,13 +1322,14 @@ class CheckTests(Sandbox):
 class FeatureMapTests(unittest.TestCase):
     FEATURES = os.path.join(SKILL, "references", "features")
 
-    def test_every_feature_file_has_exactly_the_seven_sections(self):
+    def test_every_feature_file_has_the_seven_sections_and_at_most_one_states_section_after_expected_behavior(self):
         names = sorted(n for n in os.listdir(self.FEATURES) if n.endswith(".md") and n != "README.md")
         self.assertGreater(len(names), 10)
         for name in names:
             with open(os.path.join(self.FEATURES, name), encoding="utf-8") as fh:
                 headings = re.findall(r"(?m)^## (.+?)\s*$", fh.read())
-            self.assertEqual(headings, SECTIONS, name)
+            with_states = SECTIONS[:4] + ["States"] + SECTIONS[4:]
+            self.assertIn(headings, (SECTIONS, with_states), name)
 
     def test_the_index_lists_every_feature_file_and_nothing_else(self):
         areas, _ = verify.parse_index(self.FEATURES)
@@ -863,8 +1342,32 @@ class FeatureMapTests(unittest.TestCase):
     def test_the_entry_contract_in_the_index_names_the_same_sections(self):
         with open(os.path.join(self.FEATURES, "README.md"), encoding="utf-8") as fh:
             text = fh.read()
-        for name in SECTIONS:
+        for name in SECTIONS + ["States"]:
             self.assertIn("`%s`" % name, text)
+
+    def test_every_confirmed_state_transition_cites_a_test_that_exists(self):
+        cited = 0
+        for name in sorted(os.listdir(self.FEATURES)):
+            if not name.endswith(".md") or name == "README.md":
+                continue
+            states = verify.parse_states(slurp(os.path.join(self.FEATURES, name)), name)
+            for transition in (states or {"transitions": []})["transitions"]:
+                found = re.match(r"\[confirmed: test ([\w/.]+)::(\w+)\.(\w+)\]$", transition["source"])
+                if not transition["confirmed"]:
+                    continue
+                self.assertTrue(found, "%s: %s" % (name, transition["source"]))
+                cited += 1
+                path, klass, method = found.groups()
+                text = slurp(os.path.join(REPO, *path.split("/")))
+                self.assertRegex(text, r"(?ms)^class %s\b.*?^    def %s\(" % (klass, method), transition["source"])
+        self.assertGreater(cited, 0)
+
+    def test_the_real_verification_kit_area_has_states_with_one_start(self):
+        states = verify.parse_states(slurp(os.path.join(self.FEATURES, "verification-kit.md")), "verification-kit")
+        self.assertEqual(states["start"], "NoRun")
+        self.assertIn("git worktree add", states["setup"])
+        self.assertIn("git worktree remove", states["teardown"])
+        self.assertGreaterEqual(len(states["transitions"]), 5)
 
     @unittest.skipUnless(os.path.exists(os.path.join(REPO, ".git")), "the file list needs git history")
     def test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped(self):
@@ -884,6 +1387,56 @@ class FeatureMapTests(unittest.TestCase):
             for line in body.splitlines():
                 if line.startswith("- "):
                     self.assertRegex(line, r"\[(observed|confirmed: (spec|user|test) [^\]]+)\]\s*$", "%s: %s" % (name, line[:70]))
+
+
+SETUP_SKILL = os.path.join(REPO, "plugins", "verification", "skills", "setup-verification", "SKILL.md")
+
+
+def generated_template():
+    """The markdown block under `### The generated SKILL.md` in setup-verification's SKILL.md."""
+    text = slurp(SETUP_SKILL)
+    part = text.split("### The generated `SKILL.md`", 1)[1]
+    return re.search(r"(?s)```markdown\n(.*?)\n```\n", part).group(1)
+
+
+class TemplateTests(unittest.TestCase):
+    """What setup-verification writes: only kit rules, a Commands reference, no trigger phrases."""
+
+    def test_the_generated_description_has_no_trigger_phrase(self):
+        template = generated_template()
+        description = re.search(r"(?ms)^description:(.*?)^---", template).group(1)
+        self.assertNotIn("verify this", description.lower())
+        self.assertIn("verify-change and implement read", " ".join(description.split()))
+
+    def test_the_generated_template_has_commands_and_no_verdict_procedure(self):
+        template = generated_template()
+        headings = re.findall(r"(?m)^## (.+?)\s*$", template)
+        self.assertIn("Commands", headings)
+        self.assertNotIn("Running the checks", headings)
+        self.assertNotIn("Verifying a change", headings)
+
+    def test_the_generated_rules_leave_out_what_verify_change_states(self):
+        rules = re.search(r"(?ms)^## Rules\n(.*?)^## ", generated_template()).group(1)
+        self.assertIn("$V stop", rules)
+        for gone in ("worktree", "not run", "pre-existing", "Change no code"):
+            self.assertNotIn(gone, rules)
+
+    def test_this_repositorys_kit_is_trimmed_the_same_way(self):
+        text = slurp(os.path.join(SKILL, "SKILL.md"))
+        headings = re.findall(r"(?m)^## (.+?)\s*$", text)
+        self.assertIn("Commands", headings)
+        self.assertNotIn("Running the checks", headings)
+        self.assertNotIn("Verifying a change", headings)
+        self.assertTrue(text.startswith("---\nname: skills-verification-kit\n"))
+        description = re.search(r"(?m)^description: (.*)$", text).group(1)
+        self.assertNotIn("verify this", description.lower())
+        rules = re.search(r"(?ms)^## Rules\n(.*?)^## ", text).group(1)
+        self.assertNotIn("git worktree", rules)
+        self.assertIn("$V stop", rules)
+
+    def test_the_kit_folder_is_named_for_the_kit(self):
+        self.assertEqual(os.path.basename(SKILL), "skills-verification-kit")
+        self.assertTrue(os.path.isfile(os.path.join(SKILL, "references", "features", "verification-kit.md")))
 
 
 class ScriptShapeTests(unittest.TestCase):

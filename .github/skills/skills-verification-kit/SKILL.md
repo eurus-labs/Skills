@@ -1,15 +1,18 @@
 ---
-name: verify-skills
-description: How to verify this repository, a marketplace of Agent Skills plugins plus its Python tools and public page. It lists every check CI requires with its command and pass criterion, a feature map of the repository's areas, and a CLI that maps a diff to the areas and checks it touches, runs the checks, starts the public page and the Skill Manager on free ports, and captures evidence. Read by verify-change and implement when they verify a change. Use it directly only to run the checks or a regression sweep; to verify a change against its goal, use verify-change.
+name: skills-verification-kit
+description: The verification kit of this repository, a marketplace of Agent Skills plugins plus its Python tools and public page. It lists every check CI requires with its command and pass criterion, holds a feature map of the repository's areas, and ships a CLI that maps a diff to the areas and checks it touches, runs the checks, starts the public page and the Skill Manager on free ports, and captures evidence. It gives no verdict; verify-change and implement read it when they verify a change.
 ---
 
-# Verify skills
+# Skills verification kit
 
-This skill holds the repository's checks, feature map and CLI. To verify a change against its goal, use
-`verify-change`: it runs these checks, then fixes the criteria, compares with the base and gives the verdict.
+This kit holds the repository's checks, feature map and CLI. It gives no verdict: `verify-change` runs these
+checks, fixes the criteria, compares with the base and gives the verdict.
 
 What the CLI does, so nothing here surprises you: it runs the commands of the checks table, `git`, for `start`
-`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It writes only
+`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for `explore` a temporary
+`git worktree` of `HEAD` under `.verify/explore-<area>-<seed>/` and the commands of the area's `## States` (shown and refused first when they are new or changed against `origin/main`, unless you pass `--trust`; run with a scrubbed environment), for the `tlc` row `java`
+with a `tla2tools.jar` you name in `TLA2TOOLS_JAR`, and for `capture --screenshot` Playwright or a Chrome or Chromium binary
+already on `PATH`. It writes only
 `.verify/<run-id>/` at the repository root (git-ignored) and the build output of the commands it runs. It starts
 servers bound to 127.0.0.1 on a free port. It reaches no network and installs nothing. It never runs an eval and
 never calls a Skill Manager POST endpoint. The Skill Manager's token is held in the CLI's memory only: it is never
@@ -19,16 +22,11 @@ written to a file and never printed. Run the CLI; you do not need to read it.
 
 - Judging a change against its goal or giving a verdict: use `verify-change`.
 - Writing unit tests: use `write-tests` from the `testing` plugin.
-- Rebuilding or updating this skill itself: use `setup-verification` from the `verification` plugin.
+- Rebuilding or updating this kit: use `setup-verification` from the `verification` plugin.
 - Running a real eval: only with the user's agreement, see Rules.
 
 ## Rules
 
-- Change no code, tests or configuration while verifying. Never stash, reset or check out over the working tree;
-  run the base in a temporary `git worktree` and remove it afterwards.
-- A missing tool (a Python version, Node, PlantUML, Sphinx, `ssh-keygen`, a browser) makes a check `not run`, never
-  `passed`. Required comes from CI or a written rule, not from what can run here.
-- A known failure is not pre-existing for a change until the same check fails the same way on that change's base.
 - Always run `$V stop`, also after a failed step, so no server outlives its run.
 - Run no real eval, and never without the user's agreement for that run and a cost ceiling they named. Pass the
   ceiling to the runner explicitly; its default is never relied on. `check` has no eval row and starts none.
@@ -36,20 +34,23 @@ written to a file and never printed. Run the CLI; you do not need to read it.
   they change host configuration, spend money or write results.
 - Never write the manager's token to a file or to output, and never ask for it. Drive the manager only with
   `$V probe manager`, which keeps the token in memory and removes it from everything it saves.
-- Do not fix a suspected bug while verifying. Report it.
+- Do not fix a suspected bug while using the kit. Report it.
 
 ## Checks
 
 CI is the gate: `.github/workflows/validate.yml` runs every `validate` step once per Python version of its matrix
 and every `site` step once per Node version, and the `verify` job passes only when both jobs do. The table mirrors
 those steps one row per version, then adds the checks `AGENTS.md` and `CONTRIBUTING.md` require that CI does not
-run itself. `tests/test_verify_skills.py` fails when a CI command or matrix version has no row, and when a row's
+run itself. `tests/test_verification_kit.py` fails when a CI command or matrix version has no row, and when a row's
 command is gone from CI and no written rule names it, so update this table in the same change as CI.
 
 A row is read as follows. The `Required` cell cites its source: `CI <job>: <step name>` or `rule <file>: <note>`.
-A row whose command calls `python3.12` is `not run` where that interpreter is missing; a row named `...-node18`
+A missing tool (a Python version, Node, PlantUML, Sphinx, `ssh-keygen`, a browser) makes a row `not run`, never
+`passed`. A row whose command calls `python3.12` is `not run` where that interpreter is missing; a row named `...-node18`
 needs Node 18. A `presence` row checks that a tool CI installs is there, and is `not run` without it, so a machine
-without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folder.
+without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folder. The `tlc` row model-checks `specs/HandoffProtocol.tla` with a
+`tla2tools.jar` you already have: set `TLA2TOOLS_JAR` to it. The CLI never downloads it, and the row is `not run`
+without `java` or with a jar whose SHA-256 is not the pinned one (the one CI checks).
 
 | Check | Kind | Command | Applies when | Required | Passes when |
 | ----- | ---- | ------- | ------------ | -------- | ----------- |
@@ -73,6 +74,7 @@ without Sphinx never reports all green. `$VERIFY_RUN` is the current run's folde
 | site-tests-node18 | tests | `node --test site/test/` | always | yes (CI site: Site tests) | exit 0, at least one test ran |
 | site-tests-node22 | tests | `node --test site/test/` | always | yes (CI site: Site tests) | exit 0, at least one test ran |
 | pages-site | build | `python3.12 tools/build_site.py --out "$VERIFY_RUN/pages-site-$$"` | `site/**`, `catalog.json`, `tools/build_site.py`, `.github/workflows/pages.yml` | no (CI build: Assemble the site) | exit 0; a separate workflow, not part of the `verify` gate |
+| tlc | static analysis | `cd .github/skills/skills-verification-kit/specs && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocol.cfg HandoffProtocol && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 \| grep "Invariant PullRequestOnlyAfterReviewPassed is violated" && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolLatePushMutant.cfg HandoffProtocol 2>&1 \| grep "Invariant PlannerNeverPushesAfterApproval is violated"` | `.github/skills/skills-verification-kit/specs/**`, `plugins/reasoning/skills/coder-handoff/SKILL.md` | yes (CI handoff_spec: Model check the hand-off protocol) | exit 0: the model has no error, one mutant violates `PullRequestOnlyAfterReviewPassed` and the other violates `PlannerNeverPushesAfterApproval`; `not run` without `java` or without `TLA2TOOLS_JAR` naming tla2tools.jar v1.7.4 (SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`) |
 | catalog-fresh | static analysis | `python3 tools/build_catalog.py --check` | always | yes (rule CONTRIBUTING.md: the catalog and the public page) | exit 0; `catalog.json` is up to date |
 | archive-check | static analysis | `python3 tools/archive_eval_results.py --check` | always | yes (rule CONTRIBUTING.md: keep a run in the repository) | exit 0 |
 
@@ -106,28 +108,32 @@ Fixed paths outside `.verify/`: `python3 tools/build_eval_board.py` without `--o
 checkout root, and `tools/run_eval.py` and `tools/archive_eval_results.py` write under `plugins/*/evals/`. The CLI
 uses none of them; a check that runs one of them must not overlap another run in that checkout.
 
-## Running the checks
+## Commands
 
-Run everything from the repository root, with `V=.github/skills/verify-skills/scripts/verify`.
-1. `$V doctor`; stop on any failure. It starts the run, records the tree fingerprint and prints the missing tools
-   and whether this table still matches CI.
-2. `$V affected <base>`; read every listed feature file, including areas marked `via` shared code. Report
-   `unmapped:` paths as a map gap: no feature file supplies criteria for them.
-3. `$V check --affected <base>`; every applicable check, each ending `passed`, `failed`, `not applicable` (with the
-   reason) or `not run` (with the blocker). Without arguments, `$V check` runs every row.
-4. `$V start site` for the public page; `$V probe manager` for the Skill Manager (it starts, probes and stops it).
-5. For each affected area, drive the entry points its feature file lists, wrapping each in
-   `$V capture <label> -- <command>`.
-6. `$V stop`, then `$V report`. To remove old runs, show the user what `$V clean` lists and run `$V clean --yes`
-   only after they agree.
+Run everything from the repository root, with `V=.github/skills/skills-verification-kit/scripts/verify`. Each
+command acts on the git repository of the current directory, so the same CLI runs in a temporary worktree.
+
+| Command | Does |
+| ------- | ---- |
+| `$V doctor` | Starts a run, records the tree fingerprint, prints the missing tools and whether this table still matches CI. |
+| `$V affected <base>` | Lists the feature files of the areas the change touches, including areas reached `via` shared code, then `unmapped:` paths, then the checks that apply. |
+| `$V check [<row>...] [--affected <base>]` | Runs the selected rows, or every row, each ending `passed`, `failed`, `not applicable` or `not run`. |
+| `$V start site`, `$V url site`, `$V stop` | Builds and serves the public page on a free port, prints its URL, ends only what this run started. |
+| `$V probe manager` | Starts the Skill Manager, makes the read-only requests, saves them without the token and stops it. |
+| `$V capture <label> -- <command>` | Saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`. |
+| `$V explore <area> [--steps N] [--seed S] [--include-observed] [--base REF] [--trust] [--replace]` | Before running anything, compares the area's `Setup:`, `Teardown:` and every `Drive` and `Check` with the same feature file on the base (`origin/main`, or `--base`; a base without that file or area makes every command new); prints each new or changed command and exits 2 without running anything unless `--trust` is given. Runs the commands with a scrubbed environment: only `PATH`, `HOME`, `LANG`, `LC_*`, `TERM`, `TMPDIR`, `V`, `EXPLORE_DIR` and the kit's own variables (`VERIFY_*`, `TLA2TOOLS_JAR`), never tokens or keys. A `[*]` end state stops the walk. Walks the area's `## States` at random in a temporary worktree of `HEAD`: `Setup:`, then `Drive` and `Check` per step, always `Teardown:`. Stops at the first failed `Check`; prints the seed, the steps taken and the command that replays the walk. Exits non-zero when a `[confirmed: ...]` transition fails. Writes only `.verify/explore-<area>-<seed>/`; if that folder exists it refuses and names it, unless `--replace` is given (the printed replay line carries `--replace`, never `--trust`). |
+| `$V report` | Prints the current run's captures. |
+| `$V clean [--keep <n>] [--yes]` | Lists old runs; deletes them only with `--yes`, after the user agrees to the list. |
 
 ## Driving it
 
 - The site: `$V start site` runs `python3 tools/build_site.py --out .verify/<run-id>/site` and serves that folder
   with `python3 -m http.server --bind 127.0.0.1 0`. `$V url site` prints the URL. Drive it with
   `$V capture <label> -- curl -sf '{url:site}/index.html'`; the CLI fills `{url:site}` in. A screenshot,
-  `$V capture <label> --screenshot '{url:site}/index.html'`, works only where `node -e "require('playwright')"`
-  succeeds; otherwise it is `not run` with that reason (exit 3).
+  `$V capture <label> --screenshot '{url:site}/index.html'`, uses Playwright where `node -e "require('playwright')"`
+  succeeds, otherwise a `google-chrome`, `chromium` or `chromium-browser` binary on `PATH` run headless; with
+  neither it is `not run` with that reason (exit 3). No video: `no video: this repository has no e2e tool that
+  records it`.
 - The Skill Manager: `$V probe manager` does everything in one process. It runs
   `python3 tools/skill_manager.py --port 0 --no-open` with `HOME` and the XDG folders under `.verify/<run-id>/home`,
   so it reads an empty host configuration; reads the address and token from the server's stdout pipe and keeps the
@@ -140,11 +146,6 @@ Run everything from the repository root, with `V=.github/skills/verify-skills/sc
   it prints does. A person who wants the page in a browser starts `python3 tools/skill_manager.py` themselves.
 - Wait with a loop on the readiness of the server, never a fixed sleep; `start` and `probe` already wait and exit
   non-zero when a server is not ready.
-
-## Verifying a change
-
-Use `verify-change`. It runs the steps above for the change's base, then adds the goal and its criteria, the
-`[confirmed: ...]` entries of the affected feature files, the comparison with the base and one verdict.
 
 ## Feature map
 

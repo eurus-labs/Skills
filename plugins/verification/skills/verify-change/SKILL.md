@@ -35,7 +35,8 @@ acceptance criterion, has passing evidence tied to the code under test.**
 ## Hard rules
 
 1. **Change no code, tests, or configuration.** Report failures; do not fix them. The only files this skill
-   may write are the evidence the project's verification skill already writes (such as `.verify/`).
+   may write are the evidence the project's verification kit already writes (such as `.verify/`) and one file,
+   the verification report (see Output format). It posts nothing to GitHub or anywhere else.
 2. **Fix the goal before running anything.** Take it verbatim from its source — the user's words, the issue,
    the ticket, the pull request description — and derive acceptance criteria from it. With no stated goal, ask
    for one; with no one to ask, verify only the required checks and report every criterion as unverified.
@@ -55,7 +56,7 @@ acceptance criterion, has passing evidence tied to the code under test.**
    the same check fails the same way on the base. To run the base, ask first, then use a separate
    `git worktree` in the system's temporary directory and remove it afterwards. Never stash, reset, or check
    out over the user's working tree. Without that evidence, report `failed (not shown to be pre-existing)`.
-   A baseline or known-failure list in the project's verification skill is a hint, not evidence: confirm it
+   A baseline or known-failure list in the project's verification kit is a hint, not evidence: confirm it
    on the base. A failure is accepted only under a written repository policy that names the check and its
    scope; never grant an exception yourself.
 7. **Ask before anything outside the working tree** — migrations against a database, deploys, calls to live
@@ -65,7 +66,7 @@ acceptance criterion, has passing evidence tied to the code under test.**
 
 ## Output format
 
-```markdown
+````markdown
 ## Verification report
 Change: `feature/coupon-expiry` vs `main` (3 commits, 5 files) — tree clean at `4f2a9c1`
 Goal (verbatim, issue #212): "Expired coupons must be rejected with a clear error instead of silently ignored."
@@ -86,12 +87,41 @@ Verdict: verified | verification incomplete | failed
 | AC2 Valid codes still apply | existing `tests/test_coupon.py` | passed | unmodified, `9 passed` |
 | AC3 The error message is shown in the cart | not run | — | needs the web UI; no browser tool in the repo |
 
+## Evidence
+### State diagrams
+Area `checkout`, from its `## States`; the class of each transition's target state is that transition's result.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Empty
+    Empty --> Priced: add item
+    Priced --> Discounted: apply code
+    classDef passed fill:#d4edda,stroke:#28a745
+    classDef failed fill:#f8d7da,stroke:#dc3545
+    classDef notrun fill:#e2e3e5,stroke:#6c757d
+    class Priced passed
+    class Discounted failed
+```
+
+| From | Event | To | Result | Evidence |
+| ---- | ----- | -- | ------ | -------- |
+| Empty | add item | Priced | passed | `explore` seed 7, step 1 |
+| Priced | apply code | Discounted | failed | `Check` exited 1, total unchanged |
+
+### Screenshots and videos
+| Label | File | Stale |
+| ----- | ---- | ----- |
+| cart-after-code | `.verify/20261209-1/cart-after-code.png` | no |
+
+These files are local under `.verify/` and are not uploaded: the GitHub REST API has no image upload. Drag
+them into the pull request by hand.
+
 ## Not verified
 - AC3: the cart UI renders the message — no way to drive the UI here.
 
 ## Outside this change
 - `mypy` error at `src/legacy.py:40` exists on `main` too.
-```
+````
 
 End the report with the same result as one JSON block, so CI can gate a merge on it — merge only when
 `verdict` is `verified`. One entry per check and per criterion:
@@ -103,6 +133,23 @@ End the report with the same result as one JSON block, so CI can gate a merge on
              "evidence": "src/legacy.py:40, same error on main"}],
  "criteria": [{"id": "AC3", "result": "not run", "reason": "needs the web UI"}]}
 ```
+
+`## Evidence` is for a reviewer who will not read the diff:
+- **State diagrams.** For each affected area whose feature file has a `## States` section, copy its Mermaid
+  `stateDiagram-v2` block, add the `classDef` classes `passed`, `failed` and `notrun` and the `class` lines
+  that mark each transition's target state by its result, and list every transition of the area in a table
+  with its result (`not run` for one nothing drove). GitHub renders Mermaid in a pull request body. Omit the
+  subsection when no affected area has `## States`.
+- **Screenshots and videos.** List every one taken, with its label, path and whether it is stale. Say that
+  these files are local under `.verify/` and are not uploaded, because the GitHub REST API has no image upload;
+  the user can drag them into the pull request by hand. With none taken, write `none taken` and why.
+
+**Write the report to a file as well as to the chat**, with the same Markdown and JSON, and print the path.
+With a verification kit the file is `.verify/<run-id>/verification-report.md`, in the current run's evidence
+folder; without one, `verification-report.md` in a new directory in the system's temporary directory. The file
+is the only file this skill writes for the reader; this skill posts nothing. When a caller such as `coder-handoff`
+(reasoning plugin) opens a pull request with the report, that caller posts any part that does not fit in the
+body; this skill does not.
 
 Pick exactly one verdict:
 
@@ -120,14 +167,15 @@ Pick exactly one verdict:
 2. **Fix the goal and the criteria** (hard rule 2). Write criteria as observable behavior, each with the check
    that would prove it. Include at least one criterion for behavior that must not change, and a negative case
    when the goal implies one. Show them before running checks.
-3. **Load the project's way of verifying.** If the repository has a verification skill — a `verify-*` folder
-   under `.github/skills/`, `.claude/skills/`, or `.agents/skills/` — use it: its `doctor`, `affected`, and
+3. **Load the project's way of verifying.** If the repository has a verification kit — a `*-verification-kit`
+   folder under `.github/skills/`, `.claude/skills/`, or `.agents/skills/`, else a legacy `verify-*` folder —
+   use it: its `doctor`, `affected`, and
    `check` commands (pass the change's own endpoints: `<a>..<b>` for a commit range, `<base>` for a branch
    or working tree checked out here), the feature files for the affected areas — including areas it lists
    `via` shared code the change touches — and their `[confirmed: …]` behavior as further criteria. A source
    path it reports as `unmapped:` has no feature criteria: cover it with a criterion from the goal, or list it
    under **Not verified**. The goal, the criteria, and the verdict stay this
-   skill's; a review procedure or verdict wording in that skill does not replace them. Otherwise find the checks the project requires from `AGENTS.md`,
+   skill's; a review procedure or verdict wording in the kit does not replace them. Otherwise find the checks the project requires from `AGENTS.md`,
    `CONTRIBUTING.md`, CI workflows, `Makefile`, and manifest scripts. Map each to build, lint, static analysis,
    or tests, and note any that does not exist.
 4. **Build fresh** (hard rule 5). Run the project's build first; nothing after it counts against a stale
@@ -136,13 +184,17 @@ Pick exactly one verdict:
    tests for the affected areas, then whatever the project requires before a change is done. Record each
    command, its exit code, and the summary line.
 6. **Gather evidence for each criterion.** Drive the behavior through the path a real user or client takes,
-   using the project's verification skill or its existing tools. Check side effects, not just output.
-   Stop every server you started, also when a step failed. Where that skill's `## Isolation` says runs must
+   using the project's verification kit or its existing tools. Check side effects, not just output.
+   Stop every server you started, also when a step failed. Where an affected area's feature file has
+   `## States`, run the kit's `explore` command for it when the kit has one, and drive any transition the
+   change touches. When `explore` refuses commands that are new or changed against the base, show them to the
+   user and run it with `--trust` only after they agree; otherwise list `explore` as `not run`. Where the kit's `## Isolation` says runs must
    not overlap, state it in the report: evidence from a run that overlapped another proves nothing.
    Confirm a new test fails without the change when the base can be run (hard rule 6).
 7. **Classify every failure** as this change's or pre-existing, by evidence (hard rule 6). Anything outside
    the goal that you noticed, such as a suspected bug, goes under **Outside this change**.
-8. **Report** in the output format, with exactly one verdict.
+8. **Report** in the output format, with exactly one verdict, and write it to `verification-report.md` as
+   Output format says; print the path.
 
 ## Bundled resources
 
@@ -152,7 +204,8 @@ None. Everything this skill requires is in this file.
 
 - **Side effects.** Runs the project's own build, lint, analysis, and test commands, which may write build
   output or reach the network as the project itself does. Writes no file of the user's; may write the
-  evidence directory the project's verification skill uses. With the user's agreement, creates and then
+  evidence directory the project's verification kit uses, and writes the one file `verification-report.md`
+  (in that directory, or in a new directory in the system's temporary directory). Posts nothing. With the user's agreement, creates and then
   removes a `git worktree` of the base in the system's temporary directory. Installs nothing.
 - Paths in the report are relative to the repository root.
 - When the user then wants a failure fixed, name `implement` from the `development` plugin; do not start

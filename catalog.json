@@ -821,7 +821,7 @@
           "name": "document-codebase"
         }
       ],
-      "version": "1.9.0"
+      "version": "1.10.0"
     },
     {
       "cases": [
@@ -986,7 +986,7 @@
           "name": "port-repository"
         }
       ],
-      "version": "0.6.0"
+      "version": "0.7.0"
     },
     {
       "cases": [
@@ -1485,7 +1485,7 @@
           "name": "coder-handoff"
         }
       ],
-      "version": "0.5.1"
+      "version": "0.6.0"
     },
     {
       "cases": [
@@ -1819,7 +1819,7 @@
       ],
       "skills": [
         {
-          "description": "Create or update a repository's own verification skill.",
+          "description": "Create or update a repository's own verification kit.",
           "evals": {
             "cases": 13,
             "hosts": {
@@ -1847,7 +1847,7 @@
           "name": "verify-change"
         }
       ],
-      "version": "0.3.2"
+      "version": "0.4.0"
     },
     {
       "cases": [

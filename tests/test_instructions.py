@@ -143,7 +143,7 @@ class Table(unittest.TestCase):
 
     def test_the_skill_authoring_row_exempts_the_project_local_skill(self):
         row = [l for l in self.readme.splitlines() if l.startswith("| `domain/skill-authoring")][0]
-        self.assertIn("verify-skills", row)
+        self.assertIn("skills-verification-kit", row)
         self.assertIn("do not bind", row)
 
 
@@ -191,7 +191,7 @@ class Layout(unittest.TestCase):
     def test_the_stale_sentences_are_gone(self):
         layout = slurp(".github", "instructions", "project", "repo-layout.instructions.md")
         self.assertNotIn("subsumes", layout)
-        self.assertIn("verify-skills", layout)
+        self.assertIn("skills-verification-kit", layout)
         self.assertNotIn("fixtures", slurp(".github", "copilot-instructions.md"))
 
 
@@ -199,16 +199,16 @@ class Documents(unittest.TestCase):
     def test_contributing_points_to_the_full_list_of_checks(self):
         text = slurp("CONTRIBUTING.md")
         before = text.split("### The catalog and the public page", 1)[0]
-        self.assertIn(".github/skills/verify-skills/SKILL.md", before)
+        self.assertIn(".github/skills/skills-verification-kit/SKILL.md", before)
         self.assertIn("materialize.py --check", before)
         self.assertIn("check_eval_definitions.py", before)
         self.assertIn("node --test site/test/", before)
-        self.assertIn("- [ ] Every check in `.github/skills/verify-skills/SKILL.md` passes or is reported as not run.", text)
+        self.assertIn("- [ ] Every check in `.github/skills/skills-verification-kit/SKILL.md` passes or is reported as not run.", text)
 
     def test_agents_keeps_one_quick_run_and_one_full_list_within_its_budget(self):
         text = slurp("AGENTS.md")
         self.assertLess(len(text.splitlines()), 120)
-        self.assertEqual(text.count("`.github/skills/verify-skills/SKILL.md`"), 1)
+        self.assertEqual(text.count("`.github/skills/skills-verification-kit/SKILL.md`"), 1)
         self.assertIn("quick local run", text.lower())
 
 

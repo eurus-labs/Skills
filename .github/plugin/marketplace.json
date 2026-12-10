@@ -24,13 +24,13 @@
       "name": "docs",
       "source": "./plugins/docs",
       "description": "Write architecture documentation, a product manual, or a document following your own template from repository source, verified dependency and call evidence, and reviewed prose \u2014 you choose the outline, none is mandatory \u2014 and check existing docs against a template. Produces multi-page docs with file:line citations and a human checkpoint for the final readings.",
-      "version": "1.9.0"
+      "version": "1.10.0"
     },
     {
       "name": "development",
       "source": "./plugins/development",
       "description": "Implement a feature, bug fix, or refactor and verify it against the original request \u2014 acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
-      "version": "0.6.0"
+      "version": "0.7.0"
     },
     {
       "name": "planning",
@@ -42,13 +42,13 @@
       "name": "reasoning",
       "source": "./plugins/reasoning",
       "description": "Plan a change for review and hand-off, without touching code: design-solution answers advice and comparison questions in the conversation, write-plan saves a plan on its own branch, and coder-handoff dispatches the approved plan to a coder subagent, reviews the branch, and opens the pull request. Requirement analysis, software requirements and epics are in the planning plugin. Meant for sessions on a high-tier model.",
-      "version": "0.5.1"
+      "version": "0.6.0"
     },
     {
       "name": "verification",
       "source": "./plugins/verification",
       "description": "Set up a repository's own verification \u2014 its build, lint, static analysis, and test checks with pass/fail criteria, a feature map, and evidence capture \u2014 and verify any existing change against its goal, with evidence for every check and criterion and one honest verdict.",
-      "version": "0.3.2"
+      "version": "0.4.0"
     },
     {
       "name": "skill-authoring",

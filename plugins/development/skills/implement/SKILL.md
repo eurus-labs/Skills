@@ -164,8 +164,9 @@ tests prove every behavior correct.
    `package.json` scripts, `pyproject.toml`/`tox.ini`, or the ecosystem's standard runner.
 4. Read the code the request touches, its callers, the interfaces it implements, and its existing tests. Find
    the nearest precedent for this kind of change and use it as the template.
-5. Look for the project's own verification skill: a `verify-*` folder under `.github/skills/`,
-   `.claude/skills/`, or `.agents/skills/`, with its feature map at `verify-*/references/features/`.
+5. Look for the project's own verification kit: a `*-verification-kit` folder under `.github/skills/`,
+   `.claude/skills/`, or `.agents/skills/`, else a legacy `verify-*` folder, with its feature map at
+   `<kit>/references/features/`.
    - **It exists:** read its `SKILL.md` and the feature files for every area the change touches. Its proof bar
      and those files' entry points join the verification plan; their `Expected behavior` entries tagged
      `[confirmed: …]` are acceptance criteria the change must not break unless the request changes them.
@@ -186,7 +187,7 @@ tests prove every behavior correct.
      capture) and that it writes a skill folder into the repository and asks a few questions about expected
      behavior. If the user agrees, run `setup-verification`, then resume here with the skill it created. If
      the user declines, or no one can be asked (CI, a subagent, a non-interactive run), continue with the
-     project's own tests and checks, and record `no project verification skill` under **Limitations**. Ask
+     project's own tests and checks, and record `no project verification kit` under **Limitations**. Ask
      once per repository per session; do not ask again after a decline.
 
 ### 2. Select the workflow
@@ -278,9 +279,12 @@ behavior that must not change, and a negative or failure case where the request 
    each criterion, the tests covering every touched module, and the gates the project requires before a change
    is done — build, lint, static analysis such as type checks, and the full test suite, each one that the
    project has. Add checks for callers of any changed signature or format.
-   When the project has a verification skill, use it: run its `doctor`, `affected`, and `check --affected`
+   When the project has a verification kit, use it: run its `doctor`, `affected`, and `check --affected`
    commands, drive the entry points of every affected feature file — areas listed `via` shared code
-   included — under its `capture` command, run its `stop` even after a failed step, and add a row to the
+   included — under its `capture` command, run `explore <area>` for each affected area whose feature file has a
+   `## States` section and the kit has `explore` (a failed confirmed transition is a failed check; the printed
+   replay command reproduces it; if it refuses commands that are new or changed against the base, show them to
+   the user and pass `--trust` only after they agree), run its `stop` even after a failed step, and add a row to the
    **Verification** table for each `[confirmed: …]` entry in those files. An `unmapped:` path it reports has
    no feature criteria: cover it with a criterion of your own or list it under **Limitations**. Its known
    failures are hints:

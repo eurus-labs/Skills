@@ -197,12 +197,16 @@ The export keeps `.github/workflows/validate.yml` and `.github/workflows/pages.y
 - On GitHub Enterprise Server, change each `runs-on` to your organization's runner label. This is a one-line edit on
   `main`; it merges cleanly on later updates unless the public workflow changes that same line.
 - The actions the workflows use must be available on the instance: `actions/checkout`, `actions/setup-python`,
-  `actions/setup-node`, `actions/upload-pages-artifact` and `actions/deploy-pages`.
+  `actions/setup-node`, `actions/setup-java`, `actions/upload-pages-artifact` and `actions/deploy-pages`.
+- The `handoff_spec` job model-checks the plan hand-off protocol with TLC. It downloads `tla2tools.jar` from its public
+  release page and fails unless the file has the SHA-256 written in the workflow. Where the runners cannot reach that
+  host, host the same file internally and change `TLA2TOOLS_URL` (keep the hash), or delete the job and its entry in
+  the `verify` job's `needs`.
 - The runners need the network for `apt-get` (PlantUML) and `pip` (Sphinx, MyST, python-pptx).
 - `pages.yml` needs GitHub Pages enabled on the instance. Without it the `deploy` job fails, and the `build` job still
   proves the page assembles.
-- The full list of required checks is the checks table in `.github/skills/verify-skills/SKILL.md`. Run it locally with
-  `.github/skills/verify-skills/scripts/verify check`.
+- The full list of required checks is the checks table in `.github/skills/skills-verification-kit/SKILL.md`. Run it locally with
+  `.github/skills/skills-verification-kit/scripts/verify check`.
 
 ## Internal plugins
 

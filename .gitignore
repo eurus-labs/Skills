@@ -227,5 +227,5 @@ eval-board.html
 *.vsix
 node_modules/
 
-# Evidence of a verification run (the verify-skills skill)
+# Evidence of a verification run (the skills-verification-kit)
 /.verify/

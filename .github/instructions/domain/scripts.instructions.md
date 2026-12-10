@@ -6,7 +6,7 @@ description: Rules for Python in this repository — standard library by default
 # Scripts
 
 Applies when you write or edit Python in `tools/`, `shared/`, a plugin's `scripts/`, or a project-local skill's
-`scripts/` such as `.github/skills/verify-skills/scripts/verify` (Python without a `.py` suffix), including its path
+`scripts/` such as `.github/skills/skills-verification-kit/scripts/verify` (Python without a `.py` suffix), including its path
 containment. Tests under `tests/` are outside its scope.
 
 **`fixtures/` is excluded by the glob, deliberately.** Its Python is defective on purpose, and this file names

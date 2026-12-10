@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Verification CLI for this repository: checks, feature areas and evidence.
 
-Run it from the repository root: `V=.github/skills/verify-skills/scripts/verify`, then `$V doctor`, `$V check`.
+Run it from the repository root: `V=.github/skills/skills-verification-kit/scripts/verify`, then `$V doctor`, `$V check`.
 It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
 
 What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
-`tools/build_site.py` and `python3 -m http.server`, and for `probe` `tools/skill_manager.py`. It never runs an eval
+`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for `capture --screenshot` Playwright or a Chrome or Chromium
+binary already on PATH, and for the `tlc` row `java`. It never runs an eval
 and never calls a Skill Manager POST endpoint.
 What it writes: `.verify/<run-id>/` at the repository root (git-ignored), and the build output of the commands
 it runs. Nothing else. The Skill Manager's token is held in memory only: it is never written to a file or printed.
 Servers: `start` serves the built page, and `probe` runs the Skill Manager for a moment, on 127.0.0.1 on a port the
 system picks.
-Network: none beyond 127.0.0.1. It installs nothing.
+Network: none beyond 127.0.0.1. It installs nothing and downloads nothing: the `tlc` row uses a `tla2tools.jar`
+that `TLA2TOOLS_JAR` names, and is `not run` without one whose SHA-256 is the pinned one.
 Standard library only.
 """
 
@@ -20,6 +22,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import random
 import re
 import secrets
 import shutil
@@ -37,8 +40,11 @@ EVIDENCE = ".verify"
 RESULTS = ("passed", "failed", "not applicable", "not run", "not requested")
 ROW_TIMEOUT = 3600
 # Tool names a check command can need. A tool that is not on PATH makes the row `not run`.
-TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen")
-TOOL_RE = re.compile(r"(?<![\w.-])(python3\.\d+|node|plantuml|sphinx-build|ssh-keygen)(?![\w.-])")
+TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen", "java")
+TOOL_RE = re.compile(r"(?<![\w.-])(python3\.\d+|node|plantuml|sphinx-build|ssh-keygen|java)(?![\w.-])")
+# A file a row needs that the CLI never downloads: the environment variable that names it, what it is and its
+# SHA-256. A row whose command names the variable is `not run` unless the variable names a file with this hash.
+PINNED_FILES = {"TLA2TOOLS_JAR": ("tla2tools.jar v1.7.4", "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88")}
 
 
 class Fail(Exception):
@@ -479,6 +485,7 @@ def evidence_dir(root):
 
 
 RUN_ID = re.compile(r"^\d{8}T\d{6}\d{3}-[0-9a-f]{4}$")
+EXPLORE_DIR = re.compile(r"^explore-(?:[A-Za-z0-9._-]+-)?\d+$")
 
 
 def current_run(root):
@@ -586,9 +593,20 @@ def save_capture(root, run_path, label, shown, runner, secret_values):
     return meta
 
 
-def run_command(argv, root, run_path, timeout=ROW_TIMEOUT, env_extra=None, merge=False):
-    """Run `argv`; with `merge` its stderr goes into stdout in order, as a terminal would show it."""
-    env = dict(os.environ)
+SCRUB_KEEP = ("PATH", "HOME", "LANG", "TERM", "TMPDIR")
+
+
+def scrubbed_environment():
+    """The parent environment cut to a small allowlist: PATH, HOME, LANG, LC_*, TERM, TMPDIR and the kit's own variables
+    (VERIFY_*, the pinned-file variables). Everything else, tokens, keys and secrets included, is dropped."""
+    return {k: v for k, v in os.environ.items()
+            if k in SCRUB_KEEP or k.startswith(("LC_", "VERIFY_")) or k in PINNED_FILES}
+
+
+def run_command(argv, root, run_path, timeout=ROW_TIMEOUT, env_extra=None, merge=False, scrub=False):
+    """Run `argv`; with `merge` its stderr goes into stdout in order, as a terminal would show it.
+    With `scrub` the child sees only `scrubbed_environment()` (and `env_extra`), not the whole parent environment."""
+    env = scrubbed_environment() if scrub else dict(os.environ)
     env["VERIFY_RUN"] = run_path
     env.update(env_extra or {})
     try:
@@ -694,6 +712,23 @@ def node_major():
     return int(match.group(1)) if match else None
 
 
+def pinned_file_problem(row):
+    """Why a row that names a pinned file cannot run here, or None. The CLI never downloads the file."""
+    for variable, (what, digest) in PINNED_FILES.items():
+        if variable not in (row["command"] or ""):
+            continue
+        path = os.environ.get(variable)
+        if not path or not os.path.isfile(path):
+            return "%s does not name a file; set it to a %s you already have (the CLI never downloads it)" % (variable, what)
+        sha = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                sha.update(block)
+        if sha.hexdigest() != digest:
+            return "the file %s names is not %s (its SHA-256 is %s, expected %s)" % (variable, what, sha.hexdigest()[:12], digest[:12])
+    return None
+
+
 def execute_row(root, run_path, row):
     """(result, detail) for one table row; runs the row through `capture` when it can run."""
     if row["command"] is None:
@@ -702,6 +737,9 @@ def execute_row(root, run_path, row):
     for tool in tools:
         if not shutil.which(tool):
             return "not run", "%s is not installed" % tool
+    problem = pinned_file_problem(row)
+    if problem:
+        return "not run", problem
     if want_node is not None:
         have = node_major()
         if have != want_node:
@@ -790,6 +828,122 @@ def shown_path(root, path):
     return path if rel.startswith("..") else rel
 
 
+# ----------------------------------------------------------------------------- states
+
+STATE = r"[A-Za-z_][A-Za-z0-9_]*"
+ARROW = re.compile(r"^\s*(%s|\[\*\])\s*-->\s*(%s|\[\*\])\s*(?::\s*(.+?))?\s*$" % (STATE, STATE))
+DIAGRAM_NOISE = re.compile(r"^\s*(%%|classDef\b|class\b|state\b|note\b|end note\b|direction\b|\})")
+STATES_HEADER = ["from", "event", "to", "drive", "check", "source"]
+SOURCE_TAG = re.compile(r"^\[(observed|confirmed: [^\]]+)\]$")
+
+
+def parse_states(text, name):
+    """The `## States` section of a feature file, or None when it has none.
+
+    A section it cannot read, or whose Mermaid diagram and table do not list exactly the same transitions, raises
+    Fail with exit 2: a command that reads the states refuses such an area.
+    """
+    body = section(text, "States")
+    if not body.strip():
+        return None
+
+    def refuse(reason):
+        raise Fail("%s: `## States` is not usable: %s" % (name, reason), 2)
+
+    block = re.search(r"```mermaid\n(.*?)```", body, re.S)
+    if not block:
+        refuse("no mermaid block")
+    lines = [ln for ln in block.group(1).splitlines() if ln.strip()]
+    if not lines or lines[0].strip() != "stateDiagram-v2":
+        refuse("the diagram must start with `stateDiagram-v2`")
+    starts, drawn = [], []
+    for line in lines[1:]:
+        arrow = ARROW.match(line)
+        if arrow:
+            source, target, event = arrow.group(1), arrow.group(2), (arrow.group(3) or "").strip()
+            if source == "[*]":
+                starts.append(target)
+            else:
+                # A terminal edge `X --> [*]` is compared like any other: its label must match a table row whose To is `[*]`.
+                if not event:
+                    refuse("the diagram arrow %s --> %s has no event label" % (source, target))
+                drawn.append((source, event, target))
+        elif not DIAGRAM_NOISE.match(line):
+            refuse("unreadable diagram line: %s" % line.strip()[:80])
+    if len(starts) != 1 or "[*]" in starts:
+        refuse("the diagram needs exactly one `[*] --> <state>` start, found %d" % len(starts))
+
+    commands = {}
+    for key in ("Setup", "Teardown"):
+        found = re.findall(r"(?m)^%s:(.*)$" % key, body)
+        if len(found) > 1:
+            refuse("more than one %s: line" % key)
+        if found:
+            ticks = re.fullmatch(r"\s*`([^`]+)`\s*", found[0])
+            if not ticks:
+                refuse("%s: is one command in backticks" % key)
+            commands[key] = ticks.group(1)
+
+    table_lines = [ln for ln in body.splitlines() if ln.strip().startswith("|")]
+    if len(table_lines) < 3:
+        refuse("no transitions table")
+    if [c.lower() for c in split_cells(table_lines[0])] != STATES_HEADER:
+        refuse("the table header must be | From | Event | To | Drive | Check | Source |")
+    transitions = []
+    for line in table_lines[2:]:
+        cells = split_cells(line)
+        if len(cells) != len(STATES_HEADER):
+            refuse("unreadable transition row (%d cells): %s" % (len(cells), line[:80]))
+        source, event, target, drive, check, tag = (c.strip() for c in cells)
+        commands_in_row = []
+        for cell in (drive, check):
+            ticks = re.fullmatch(r"`([^`]+)`", cell)
+            if not ticks:
+                refuse("Drive and Check are one command in backticks: %s" % line[:80])
+            commands_in_row.append(ticks.group(1))
+        if not SOURCE_TAG.match(tag):
+            refuse("Source is `[observed]` or `[confirmed: ...]`, not %r" % tag)
+        transitions.append({"from": source, "event": event, "to": target, "drive": commands_in_row[0],
+                            "check": commands_in_row[1], "source": tag, "confirmed": tag.startswith("[confirmed")})
+    in_table = sorted((t["from"], t["event"], t["to"]) for t in transitions)
+    if in_table != sorted(drawn):
+        only_drawn = [t for t in sorted(drawn) if t not in in_table]
+        only_table = [t for t in in_table if t not in sorted(drawn)]
+        refuse("the diagram and the table differ; only in the diagram: %s; only in the table: %s"
+               % (only_drawn or "none", only_table or "none"))
+    return {"start": starts[0], "setup": commands.get("Setup"), "teardown": commands.get("Teardown"),
+            "transitions": transitions}
+
+
+def read_states(area, missing_ok=False):
+    """`parse_states` of one indexed area's feature file; a missing file is an error unless `missing_ok`."""
+    path = os.path.join(FEATURES, area["file"])
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        if missing_ok:
+            return None
+        raise Fail("no feature file %s" % path)
+    return parse_states(text, area["name"])
+
+
+def states_report():
+    """(areas with a `## States` section, problems) over the whole feature map."""
+    try:
+        areas, _ = parse_index(FEATURES)
+    except Fail:
+        return [], []
+    found, problems = [], []
+    for area in areas:
+        try:
+            if read_states(area, missing_ok=True) is not None:
+                found.append(area["name"])
+        except Fail as exc:
+            problems.append(str(exc))
+    return found, problems
+
+
 # ----------------------------------------------------------------------------- commands
 
 def cmd_doctor(args):
@@ -806,6 +960,8 @@ def cmd_doctor(args):
         os.remove(probe)
     except OSError as exc:
         problems.append("%s is not writable: %s" % (EVIDENCE, exc))
+    with_states, state_problems = states_report()
+    problems.extend(state_problems)
     if problems:
         raise Fail("; ".join(problems))
     # Milliseconds keep ids in start order, which `clean` relies on to find the newest runs.
@@ -850,6 +1006,8 @@ def cmd_doctor(args):
     print("ci mirror: %s" % ("table matches CI" if not drift else "DRIFT, the checks table no longer matches CI"))
     for line in drift:
         print("  " + line)
+    if with_states:
+        print("states: %s; the diagram and the table agree (`explore <area>` walks them)" % ", ".join(with_states))
     print("%d row(s) in the checks table; %d tool(s) missing here" % (len(rows), missing))
 
 
@@ -1144,24 +1302,66 @@ SHOT_JS = ("const {chromium}=require('playwright');(async()=>{const b=await chro
            "await p.screenshot({path:process.env.SHOT_OUT,fullPage:true});await b.close();})()")
 
 
+BROWSERS = ("google-chrome", "chromium", "chromium-browser")
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def not_run_screenshot(root, run_path, label, reason):
+    write_json(os.path.join(run_path, label + ".json"), {"label": label, "command": "screenshot", "exit": None,
+                                                          "result": "not run", "reason": reason,
+                                                          "fingerprint": fingerprint(root), "stale": False, "started": time.time()})
+    raise Fail("screenshot not run: %s" % reason, 3)
+
+
+def is_png(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(8) == PNG_MAGIC
+    except OSError:
+        return False
+
+
+def last_line(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().strip().splitlines()
+    return lines[-1][:100] if lines else "no output"
+
+
 def capture_screenshot(root, run_path, label, url, secret_values):
-    """A Playwright screenshot, only when `node -e "require('playwright')"` works here; otherwise `not run`."""
+    """A screenshot with a browser tool this machine already has, in order: Playwright (where
+    `node -e "require('playwright')"` works), then a Chrome or Chromium binary on PATH run headless. A tool that loads
+    but does not produce a PNG hands over to the next one; it is `not run` only when none does, with every reason."""
     url = placeholders(run_path, url)
-    node = shutil.which("node")
-    if node:
-        probe = subprocess.run([node, "-e", "require('playwright')"], cwd=root, capture_output=True)
-    if not node or probe.returncode != 0:
-        write_json(os.path.join(run_path, label + ".json"), {"label": label, "command": "screenshot", "exit": None,
-                                                              "result": "not run", "reason": "Playwright is not installed here",
-                                                              "fingerprint": fingerprint(root), "stale": False, "started": time.time()})
-        raise Fail("screenshot not run: Playwright is not installed here (`node -e \"require('playwright')\"` fails)", 3)
     out = os.path.join(run_path, label + ".png")
-    meta = save_capture(root, run_path, label, "screenshot", lambda: run_command(
-        [node, "-e", SHOT_JS], root, run_path, timeout=120, env_extra={"SHOT_URL": url, "SHOT_OUT": out}), secret_values)
-    if meta["exit"] != 0 or not os.path.isfile(out):
-        reason = open(os.path.join(run_path, label + ".stderr"), encoding="utf-8", errors="replace").read().strip().splitlines()[-1:]
-        raise Fail("screenshot not run: the browser could not start (%s)" % (reason[0][:100] if reason else "no output"), 3)
-    print("screenshot %s" % shown_path(root, out))
+    reasons = []
+    node = shutil.which("node")
+    if node and subprocess.run([node, "-e", "require('playwright')"], cwd=root, capture_output=True).returncode == 0:
+        meta = save_capture(root, run_path, label, "screenshot", lambda: run_command(
+            [node, "-e", SHOT_JS], root, run_path, timeout=120, env_extra={"SHOT_URL": url, "SHOT_OUT": out}), secret_values)
+        if meta["exit"] == 0 and is_png(out):
+            print("screenshot %s (playwright)" % shown_path(root, out))
+            return
+        reasons.append("Playwright loaded but took no screenshot (%s)" % last_line(os.path.join(run_path, label + ".stderr")))
+        if os.path.isfile(out):
+            os.remove(out)
+    else:
+        reasons.append("Playwright is not installed (`node -e \"require('playwright')\"` fails)")
+    browser = next((path for path in (shutil.which(name) for name in BROWSERS) if path), None)
+    if not browser:
+        reasons.append("none of %s is on PATH" % ", ".join(BROWSERS))
+        not_run_screenshot(root, run_path, label, "no browser tool here: " + "; ".join(reasons))
+    profile = os.path.join(run_path, label + ".profile")
+    argv = [browser, "--headless", "--disable-gpu", "--hide-scrollbars", "--window-size=1280,1024",
+            "--user-data-dir=" + profile, "--screenshot=" + out]
+    if os.geteuid() == 0:  # Chrome refuses to start as root without it; a container run is the usual case
+        argv.append("--no-sandbox")
+    meta = save_capture(root, run_path, label, "screenshot (%s)" % os.path.basename(browser),
+                        lambda: run_command(argv + [url], root, run_path, timeout=120), secret_values)
+    shutil.rmtree(profile, ignore_errors=True)
+    if meta["exit"] != 0 or not is_png(out):
+        reasons.append("%s took no screenshot (%s)" % (os.path.basename(browser), last_line(os.path.join(run_path, label + ".stderr"))))
+        not_run_screenshot(root, run_path, label, "the browser could not take it: " + "; ".join(reasons))
+    print("screenshot %s (%s)" % (shown_path(root, out), os.path.basename(browser)))
 
 
 def cmd_report(args):
@@ -1195,9 +1395,12 @@ def cmd_clean(args):
         current = current_run(root)[0]
     except Fail:
         current = None
-    runs = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)) and not os.path.islink(os.path.join(base, n)))
+    found = sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n)) and not os.path.islink(os.path.join(base, n)))
+    # An `explore-<area>-<seed>` folder is evidence of one walk, not a run: it never counts toward --keep and is always listed.
+    walks = [n for n in found if EXPLORE_DIR.match(n)]
+    runs = [n for n in found if n not in walks]
     keep = set(runs[len(runs) - args.keep:]) if args.keep > 0 else set()
-    doomed = [n for n in runs if n not in keep and n != current]
+    doomed = [n for n in runs if n not in keep and n != current] + walks
     live = [n for n in doomed if live_servers(os.path.join(base, n))]
     for name in doomed:
         print("%s %s" % ("would delete" if not args.yes else "deleting", os.path.join(EVIDENCE, name)))
@@ -1211,6 +1414,135 @@ def cmd_clean(args):
         return
     for name in doomed:
         shutil.rmtree(os.path.join(base, name))
+
+
+# ----------------------------------------------------------------------------- explore
+
+EXPLORE_BASE = "origin/main"
+
+
+def state_commands(states):
+    """Every command explore could run, keyed by its place: Setup, Teardown, and Drive and Check of each transition."""
+    found = {}
+    if states["setup"]:
+        found["Setup"] = states["setup"]
+    if states["teardown"]:
+        found["Teardown"] = states["teardown"]
+    for t in states["transitions"]:
+        where = "%s --%s--> %s" % (t["from"], t["event"], t["to"])
+        found["Drive of " + where] = t["drive"]
+        found["Check of " + where] = t["check"]
+    return found
+
+
+def new_commands(root, area, states, base):
+    """(place, command) for each command of the area that is new or changed against `base`. When the base has no such
+    feature file, no such `## States` section or one it cannot read, every command counts as new."""
+    rel = os.path.relpath(os.path.join(FEATURES, area["file"]), root).replace(os.sep, "/")
+    old = {}
+    text = run_git(root, "show", "%s:%s" % (base, rel), check=False)
+    if text:
+        try:
+            before = parse_states(text, area["name"])
+        except Fail:
+            before = None
+        if before is not None:
+            old = state_commands(before)
+    return [(where, command) for where, command in state_commands(states).items() if old.get(where) != command]
+
+
+def cmd_explore(args):
+    """A seeded random walk over one area's `## States`: Setup, then Drive and Check per step, always Teardown."""
+    root = repo_root()
+    areas, _ = parse_index(FEATURES)
+    area = next((a for a in areas if a["name"] == args.area), None)
+    if area is None:
+        raise Fail("no feature area %r; areas: %s" % (args.area, ", ".join(a["name"] for a in areas)), 2)
+    states = read_states(area)
+    if states is None:
+        raise Fail("area %r has no `## States` section" % args.area, 2)
+    if args.steps < 1:
+        raise Fail("--steps is at least 1", 2)
+    walkable = [t for t in states["transitions"] if t["confirmed"] or args.include_observed]
+    if not walkable:
+        raise Fail("area %r has no [confirmed: ...] transition to walk; --include-observed also walks [observed] ones" % args.area, 2)
+    base = args.base or EXPLORE_BASE
+    if base.startswith("-"):
+        raise Fail("--base is a git ref, not an option: %s" % base, 2)
+    if not args.trust:
+        unreviewed = new_commands(root, area, states, base)
+        if unreviewed:
+            lines = ["  %s: %s" % (where, command) for where, command in unreviewed]
+            raise Fail("refusing to run, nothing was run: these commands are new or changed against %s and explore would run "
+                       "them in a shell:\n%s\nRead them, then pass --trust to run them, or --base <ref> to compare with another base."
+                       % (base, "\n".join(lines)), 2)
+    seed = args.seed if args.seed is not None else int(time.time() * 1000) % 1000000
+    script = os.path.relpath(os.path.abspath(__file__), root)
+    script = os.path.abspath(__file__) if script.startswith("..") else script
+    # The replay line never carries --trust: new or changed commands are reviewed again on every run. It carries
+    # --replace, because it runs into the folder this walk is about to write.
+    replay = "%s explore %s --seed %d --steps %d%s%s --replace" % (script, args.area, seed, args.steps,
+                                                                  " --include-observed" if args.include_observed else "",
+                                                                  " --base " + args.base if args.base else "")
+    # Its own folder, keyed by area and seed: the current run, its pointer and its captures are not touched.
+    safe_area = re.sub(r"[^A-Za-z0-9._-]", "_", args.area)
+    folder = os.path.join(evidence_dir(root), "explore-%s-%d" % (safe_area, seed))
+    if os.path.isdir(folder):
+        if not args.replace:
+            raise Fail("the evidence folder %s already exists: remove it (`rm -r %s`, or `verify clean --yes` for all old walks) "
+                       "or pass --replace to overwrite it" % (shown_path(root, folder), shown_path(root, folder)), 2)
+        shutil.rmtree(folder)
+    os.makedirs(folder)
+    with open(os.path.join(folder, "fingerprint"), "w", encoding="utf-8") as fh:
+        fh.write(fingerprint(root) + "\n")
+    env = {"V": script, "EXPLORE_DIR": folder}
+
+    def shell(label, command):
+        meta = save_capture(root, folder, label, command, lambda: run_command(["sh", "-c", command], root, folder, timeout=600, env_extra=env, scrub=True), [])
+        return meta["exit"]
+
+    print("explore %s: seed %d, up to %d step(s), start %s" % (args.area, seed, args.steps, states["start"]))
+    rng = random.Random(seed)
+    state, taken, outcome, failed = states["start"], [], "passed", None
+    try:
+        if states["setup"] and shell("setup", states["setup"]) != 0:
+            outcome, failed = "FAILED", "Setup exited non-zero"
+        while outcome == "passed" and len(taken) < args.steps:
+            if state == "[*]":
+                print("stop: reached the end state [*]")
+                break
+            options = [t for t in walkable if t["from"] == state]
+            if not options:
+                print("stop: no transition to walk from %s" % state)
+                break
+            step = rng.choice(options)
+            number = len(taken) + 1
+            drive = shell("step-%d-drive" % number, step["drive"])
+            check = shell("step-%d-check" % number, step["check"])
+            taken.append("%s --%s--> %s" % (step["from"], step["event"], step["to"]))
+            tag = "confirmed" if step["confirmed"] else "observed"
+            if check == 0:
+                print("step %d: %s [%s] drive %d, check passed" % (number, taken[-1], tag, drive))
+                state = step["to"]
+                continue
+            print("step %d: %s [%s] drive %d, check %s (exit %d)" % (
+                number, taken[-1], tag, drive, "FAILED" if step["confirmed"] else "suspected", check))
+            if step["confirmed"]:
+                outcome, failed = "FAILED", "step %d: %s" % (number, taken[-1])
+            else:
+                outcome = "suspected"
+            break
+    finally:
+        torn = shell("teardown", states["teardown"]) if states["teardown"] else 0
+    print("result: %s%s" % (outcome, " (%s)" % failed if failed else ""))
+    print("seed: %d" % seed)
+    print("steps taken: %d" % len(taken))
+    print("replay: %s" % replay)
+    print("evidence: %s" % shown_path(root, folder))
+    if torn != 0:
+        raise Fail("Teardown exited %d: look for leftovers under %s" % (torn, shown_path(root, folder)), 1)
+    if outcome == "FAILED":
+        raise Fail("a confirmed transition failed: %s" % failed, 1)
 
 
 # ----------------------------------------------------------------------------- entry point
@@ -1235,6 +1567,14 @@ def build_parser():
     capture.add_argument("label")
     capture.add_argument("--screenshot", metavar="URL")
     capture.add_argument("command", nargs="*")
+    explore = sub.add_parser("explore", help="walk an area's `## States` at random with a seed")
+    explore.add_argument("area")
+    explore.add_argument("--steps", type=int, default=20)
+    explore.add_argument("--seed", type=int)
+    explore.add_argument("--include-observed", action="store_true")
+    explore.add_argument("--base", metavar="REF", help="compare the area's commands with this ref (default %s)" % EXPLORE_BASE)
+    explore.add_argument("--trust", action="store_true", help="run commands that are new or changed against the base")
+    explore.add_argument("--replace", action="store_true", help="overwrite an existing evidence folder for this area and seed")
     sub.add_parser("report", help="print this run's captures")
     clean = sub.add_parser("clean", help="list old runs; delete them only with --yes")
     clean.add_argument("--keep", type=int, default=5)
@@ -1252,7 +1592,7 @@ def main(argv=None):
     if args.cmd == "capture":
         args.command = command_tail
     handlers = {"doctor": cmd_doctor, "start": cmd_start, "probe": cmd_probe, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
-                "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean}
+                "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean, "explore": cmd_explore}
     try:
         if args.cmd == "check" and args.affected == "":
             args.affected = default_base(repo_root())

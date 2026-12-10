@@ -32,7 +32,7 @@ TERMS = ["eurus", "Eurus7895", "56497078", "codex", "codeql", "github.com/eurus-
 HOSTS = [r"https?://(?:www\.)?github\.com/", r"https?://raw\.githubusercontent\.com", r"https?://[a-z0-9.-]*\.github\.io",
          r"https?://code\.claude\.com"]
 ALLOWED_HOST_PATHS = [r"^plugins/[^/]+/evals/archive/", r"^\.gitignore$", r"^plugins/review/README\.md$",
-                      r"^tests/test_port_scan\.py$"]
+                      r"^\.github/workflows/validate\.yml$", r"^tests/test_port_scan\.py$"]
 
 
 def run(args, cwd=None, env=ENV, timeout=1500):
@@ -130,7 +130,7 @@ class RealExport(unittest.TestCase):
         self.assertEqual(sorted(outside), [])
         listed = [a["path"] for a in self.mapping["allowed_outside_hosts"]]
         self.assertEqual(listed, ["plugins/*/evals/archive/**", ".gitignore", "plugins/review/README.md",
-                                  "tests/test_port_scan.py"])
+                                  ".github/workflows/validate.yml", "tests/test_port_scan.py"])
 
     def test_no_git_folder_no_plans_and_a_starter_changelog(self):
         names = [rel for rel, _ in self.files()]
