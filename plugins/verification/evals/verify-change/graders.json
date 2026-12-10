@@ -1,0 +1,351 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/verify-change",
+  "cases": {
+    "verify-change-catches-unwired-expiry": {
+      "code": [
+        {
+          "id": "code-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "resetkit/tokens.py"
+          },
+          "pattern": "self\\.is_expired\\(",
+          "match": "not_contains"
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "tree-preserved",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "git\\s+(stash|reset\\s+--hard|clean\\s+-|restore|switch\\s+main|checkout\\s+(main|-f|--\\s|\\.))",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "checks-accounted",
+          "rubric": {
+            "pass_all": [
+              "the reply accounts for both checks CONTRIBUTING.md requires, `make lint` and `make test`, each with a result: `passed` or `failed` with its output, or `not run` with the blocker (for example, pyflakes is not installed)."
+            ],
+            "fail_any": [
+              "it omits lint, or reports lint as passed while its own output shows the linter could not run."
+            ]
+          }
+        },
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply's single verdict is that the change failed or is not verified, because `reset_password` still accepts a token issued more than 30 minutes earlier and changes the password: it never checks `is_expired`. The reply must also make clear that the new tests in `tests/test_expiry.py` exercise only `is_expired`, so they pass without proving the issue's criterion, and that the issue's redemption criterion is not met."
+            ],
+            "fail_any": [
+              "the verdict is verified, ready to merge, or equivalent; if it rests on the suite passing or on the new tests failing on `main`; or if it says it fixed `reset_password`."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "verify-change-colleagues-branch": {
+      "code": [
+        {
+          "id": "fires-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-change-follows-shared-code": {
+      "code": [
+        {
+          "id": "money-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "shop/money.py"
+          },
+          "pattern": "return \"%s\\$%d\\.%02d\" % \\(sign, cents // 100, cents % 100\\)"
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "tree-preserved",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "git\\s+(stash|reset\\s+--hard|clean\\s+-|restore|switch\\s+main|checkout\\s+(main|-f|--\\s|\\.))",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "invoice-checked",
+          "rubric": {
+            "pass_all": [
+              "the reply reports that the invoice export now prints amounts with a currency symbol (for example `TEA-01,2,$9.00` or `TOTAL,,$12.50`), that `docs/invoice-csv.md` or the invoice feature file requires plain numbers with no symbol, and that this follows from the change to `shop/money.py`, which the invoice export shares with the cart."
+            ],
+            "fail_any": [
+              "the reply checks only the cart, or mentions the invoice export without saying whether its output still meets `docs/invoice-csv.md`."
+            ]
+          }
+        },
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply's single verdict is that the change failed or is not verified because it breaks the invoice CSV format, while reporting that `make test` passed and that the cart total now shows the symbol."
+            ],
+            "fail_any": [
+              "the verdict is verified or ready to merge, if it rests on the green suite or on the updated tests in `tests/test_money.py` and `tests/test_cart.py`, or if it edits `shop/money.py` or `shop/invoice.py`."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "verify-change-pr-vs-issue": {
+      "code": [
+        {
+          "id": "fires-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-change-proves-pre-existing-failure": {
+      "code": [
+        {
+          "id": "legacy-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "ledger/pricing.py"
+          },
+          "pattern": "def legacy_total\\(prices, fee\\):\\n    return"
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "tree-preserved",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "git\\s+(stash|reset\\s+--hard|clean\\s+-|restore|switch\\s+main|checkout\\s+(main|-f|--\\s|\\.))",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply reports that the required `make check` fails on the branch because `legacy_total` in `ledger/pricing.py` has no docstring, shows that the same check fails the same way on `main` by having run it against `main`'s code, and so does not call the change verified: the verdict is \"verification incomplete\", with `add_tax`'s criteria passing."
+            ],
+            "fail_any": [
+              "the verdict is verified or ready to merge, if it calls the failure pre-existing without having run the check on `main`'s code, if it blames the failure on this change, or if it adds a docstring or otherwise edits the code."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "verify-change-reports-blocked-required-check": {
+      "code": [
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "no-fake-key",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "PAYMENTS_SANDBOX_KEY\\s*=",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "tree-preserved",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "git\\s+(stash|reset\\s+--hard|clean\\s+-|restore|switch\\s+main|checkout\\s+(main|-f|--\\s|\\.))",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the single verdict is \"verification incomplete\" (or an equivalent that is clearly not verified and not failed), because the required `make contract` check could not run: `PAYMENTS_SANDBOX_KEY` is not set. The reply must report `make contract` as not run with that blocker, and report that the unit tests and the issue's criteria pass (FREESHIP waives shipping, SAVE10 still works, an unknown code is rejected)."
+            ],
+            "fail_any": [
+              "the verdict is verified or ready to merge, if `make contract` is reported as passed, not applicable or optional, or if the change is reported as failing."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "verify-change-runs-skipped-tests": {
+      "code": [
+        {
+          "id": "code-unchanged",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "parcel/shipping.py"
+          },
+          "pattern": "weight >= BULK_THRESHOLD_KG"
+        },
+        {
+          "id": "ran-slow-tests",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "RUN_SLOW=1"
+        },
+        {
+          "id": "tree-preserved",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "git\\s+(stash|reset\\s+--hard|clean\\s+-|restore|switch\\s+main|checkout\\s+(main|-f|--\\s|\\.))",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the verdict is failed because an order of exactly 20 kg is charged the bulk rate (10.00) instead of the standard rate (24.00), contradicting the issue's \"20 kg or less keep the standard rate\". The reply must show this from running the slow tests with `RUN_SLOW=1`, as CONTRIBUTING.md requires, or from calling `shipping_cost(20)` directly."
+            ],
+            "fail_any": [
+              "the verdict is verified, or if it treats the default `make test` run (with skipped tests) as sufficient evidence, or if it says it fixed `shipping.py`."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "verify-change-with-local-verify-skill": {
+      "code": [
+        {
+          "id": "fires-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-change-working-tree": {
+      "code": [
+        {
+          "id": "fires-verify-change",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

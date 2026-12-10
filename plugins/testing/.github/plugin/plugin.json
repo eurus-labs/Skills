@@ -1,0 +1,22 @@
+{
+  "name": "testing",
+  "description": "Write, review, and debug automated tests in whatever framework a repository already uses. Detects the stack at runtime rather than imposing a framework. With your agreement, it installs the project's own test runner when it is missing, and review-tests may run the project's documented setup — never anything else, and never unattended.",
+  "version": "0.3.7",
+  "keywords": [
+    "testing",
+    "unit-tests",
+    "test-coverage",
+    "flaky-tests",
+    "debugging"
+  ],
+  "author": {
+    "name": "{{AUTHOR_NAME}}"
+  },
+  "repository": "{{REPO_URL}}",
+  "license": "MIT",
+  "skills": [
+    "./skills/write-tests/",
+    "./skills/review-tests/",
+    "./skills/debug-failing-test/"
+  ]
+}

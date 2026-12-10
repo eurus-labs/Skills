@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>{{PRODUCT_NAME}}</title>
+<meta name="description" content="Plugins and skills for GitHub Copilot CLI and Claude Code, with eval scores and the commands that install them.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<noscript><p class="nojs">This page needs JavaScript to show the catalog. The plugins are listed in the repository: <a href="{{REPO_URL}}">github.com/{{REPO_SLUG}}</a>.</p></noscript>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <span class="eyebrow">{{PRODUCT_NAME}}</span>
+      <span class="meta" id="meta"></span>
+    </div>
+    <div class="seg" id="theme-switch" role="group" aria-label="Theme"></div>
+  </header>
+  <div class="layout">
+    <aside class="side" aria-label="Find a plugin">
+      <div class="side-top">
+        <div class="search">
+          <label class="sr" for="q">Search plugins and skills</label>
+          <input id="q" type="search" autocomplete="off" placeholder="Search plugins and skills">
+        </div>
+        <div class="seg grid" id="host-switch" role="group" aria-label="Eval host"></div>
+      </div>
+      <nav class="list" id="plugin-list" aria-label="Plugins"></nav>
+    </aside>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <footer class="foot" id="extension">
+    <p>Install a plugin with the commands on its page, or see the <a href="{{REPO_URL}}#quick-start">install section of the README</a>.</p>
+  </footer>
+</div>
+<script src="vendor/theme.js"></script>
+<script src="vendor/commands.js"></script>
+<script src="vendor/catalog.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

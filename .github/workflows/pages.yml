@@ -1,0 +1,72 @@
+name: pages
+
+# The public catalog page (site/), published to GitHub Pages. The build job runs on a pull request too, so a change
+# that breaks the assembly fails there; only a push to main or a manual run deploys.
+#
+# One-time setup, done by a maintainer: Settings -> Pages -> Source: GitHub Actions. Until then the deploy job
+# fails and the build job still proves that the site assembles. Re-run this workflow after enabling Pages.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "catalog.json"
+      - "tools/build_site.py"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "site/**"
+      - "catalog.json"
+      - "tools/build_site.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The repository holds placeholder names. Fill a copy from config.toml (your values, if you committed
+      # one) or else from config.example.toml, and assemble the site from the copy.
+      - name: Fill the placeholders into a copy
+        run: |
+          config=config.example.toml
+          if [ -f config.toml ]; then config=config.toml; fi
+          python3 tools/fill_placeholders.py "$config" --out "$RUNNER_TEMP/filled"
+
+      # The same command as a local preview: python3 tools/build_site.py --out /tmp/site
+      - name: Assemble the site
+        working-directory: ${{ runner.temp }}/filled
+        run: python3 tools/build_site.py --out "$GITHUB_WORKSPACE/_site"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    # Only deploys queue behind each other; a pull request's build job is not in this group, so it can never
+    # displace a deploy from main.
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

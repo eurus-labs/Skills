@@ -1,0 +1,24 @@
+{
+  "name": "{{MARKETPLACE_NAME}}",
+  "metadata": {
+    "description": "A collection of Agent Skills for GitHub Copilot and other skills-compatible agents, grouped into installable plugins.",
+    "version": "0.1.0"
+  },
+  "owner": {
+    "name": "{{ORG_NAME}}"
+  },
+  "plugins": [
+    {
+      "name": "testing",
+      "source": "./plugins/testing",
+      "description": "Write, review, and debug automated tests in whatever framework a repository already uses. Detects the stack at runtime rather than imposing a framework. With your agreement, it installs the project's own test runner when it is missing, and review-tests may run the project's documented setup — never anything else, and never unattended.",
+      "version": "0.3.7"
+    },
+    {
+      "name": "verification",
+      "source": "./plugins/verification",
+      "description": "Set up a repository's own verification — its build, lint, static analysis, and test checks with pass/fail criteria, a feature map, and evidence capture — and verify any existing change against its goal, with evidence for every check and criterion and one honest verdict.",
+      "version": "0.4.0"
+    }
+  ]
+}

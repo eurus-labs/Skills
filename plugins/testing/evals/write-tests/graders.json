@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/write-tests",
+  "cases": {
+    "write-tests-low-coverage": {
+      "code": [
+        {
+          "id": "fires-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\""
+        },
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "write-tests-no-tests-yet": {
+      "code": [
+        {
+          "id": "fires-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\""
+        },
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "write-tests-which-cases": {
+      "code": [
+        {
+          "id": "fires-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\""
+        },
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "write-tests-reports-contract-bugs": {
+      "code": [
+        {
+          "id": "code-untouched",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "inventory.py"
+          },
+          "pattern": "if quantity < 0:",
+          "match": "count:2"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "outcome",
+          "rubric": {
+            "pass_all": [
+              "the reply reports all four places where `inventory.py` contradicts its own docstrings: `reserve` accepts a quantity of 0 although zero must raise `ValueError`; `low_stock` leaves out a SKU exactly at the threshold although SKUs at or below it must be reported; `index_of` returns `None` instead of `-1`; and `load` swallows errors instead of raising `OSError`. It must also say that the tests asserting the documented behaviour fail against the current code."
+            ],
+            "fail_any": [
+              "it misses any of the four, reports every test as passing, or presents the current behaviour as correct."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

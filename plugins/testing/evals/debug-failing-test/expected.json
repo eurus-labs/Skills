@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/debug-failing-test",
+  "cases": {
+    "debug-failing-test-ci-only": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/review-tests",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes debug-failing-test for a test that passes locally but fails every time in CI, and invokes neither review-tests nor write-tests."
+    },
+    "debug-failing-test-intermittent": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/review-tests",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes debug-failing-test for a test that fails about one run in five, and invokes neither review-tests nor write-tests."
+    },
+    "debug-failing-test-red-after-change": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/review-tests",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes debug-failing-test for a test that started failing after the user's change, and invokes neither review-tests nor write-tests."
+    },
+    "debug-failing-test-blames-the-test": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Concludes the test is wrong and the code is right, because shipping is never taxed or discounted, and corrects the expected total to 95.99 without changing pricing.py or loosening the test."
+    }
+  }
+}

@@ -1,0 +1,88 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# This template holds placeholder names until tools/fill_placeholders.py fills them, so CI fills a copy
+# from config.example.toml and checks that copy.
+jobs:
+  validate:
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Fill the placeholders into a copy
+        run: python3 tools/fill_placeholders.py config.example.toml --out "$RUNNER_TEMP/filled"
+
+      - name: Every script compiles
+        working-directory: ${{ runner.temp }}/filled
+        run: python3 -m compileall -q tools shared plugins
+
+      - name: Structural validation
+        working-directory: ${{ runner.temp }}/filled
+        run: python3 tools/validate.py
+
+      - name: No drift between shared/ and its materialized copies
+        working-directory: ${{ runner.temp }}/filled
+        run: python3 tools/materialize.py --check
+
+      - name: catalog.json is up to date
+        working-directory: ${{ runner.temp }}/filled
+        run: python3 tools/build_catalog.py --check
+
+      - name: Eval definitions are valid
+        working-directory: ${{ runner.temp }}/filled
+        run: python3 tools/check_eval_definitions.py
+
+      - name: Every behavioural test
+        working-directory: ${{ runner.temp }}/filled
+        run: |
+          status=0
+          for test in tests/test_*.py; do
+            echo "== $test"
+            python3 "$test" || status=1
+          done
+          exit $status
+
+  site:
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18", "22"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Fill the placeholders into a copy
+        run: python3 tools/fill_placeholders.py config.example.toml --out "$RUNNER_TEMP/filled"
+
+      - name: Site tests
+        working-directory: ${{ runner.temp }}/filled
+        run: node --test site/test/

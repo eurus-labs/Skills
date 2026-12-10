@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Code grader verdict",
+  "description": "Code is never unsure: correct or incorrect, with the evidence. Plan 32, Decision 6.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verdict",
+    "evidence"
+  ],
+  "properties": {
+    "verdict": {
+      "enum": [
+        "correct",
+        "incorrect"
+      ]
+    },
+    "evidence": {
+      "type": "string"
+    }
+  }
+}

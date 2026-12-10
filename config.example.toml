@@ -1,0 +1,13 @@
+# Sample config for tools/fill_placeholders.py.
+# Copy this file, change the values, then run:
+#   python3 tools/fill_placeholders.py my-config.toml --out ../my-skills --verify
+# What each key means: doc/placeholders.md
+
+ORG_NAME         = "acme-corp"
+MARKETPLACE_NAME = "acme-skills"
+AUTHOR_NAME      = "Acme Skills Team"
+PRODUCT_NAME     = "Acme Skills"
+REPO_SLUG        = "acme-corp/skills"
+REPO_URL         = "https://github.example.com/acme-corp/skills"
+PAGES_URL        = "https://pages.example.com/acme-corp/skills/"
+CATALOG_URL      = "https://raw.example.com/acme-corp/skills/main/catalog.json"

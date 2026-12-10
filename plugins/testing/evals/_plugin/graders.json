@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/_plugin",
+  "cases": {
+    "none-compile-error": {
+      "code": [
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "none-implement-feature": {
+      "code": [
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "none-measure-coverage": {
+      "code": [
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    }
+  }
+}

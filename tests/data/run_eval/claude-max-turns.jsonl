@@ -1,0 +1,4 @@
+{"type": "system", "subtype": "init", "session_id": "s8", "tools": ["Read"], "plugins": [{"name": "demo", "path": "/plugin"}], "skills": ["demo:alpha"]}
+{"type": "assistant", "message": {"id": "msg_1", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": "a.py"}}]}}
+{"type": "assistant", "message": {"id": "msg_2", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_2", "name": "Read", "input": {"file_path": "b.py"}}]}}
+{"type": "result", "subtype": "error_max_turns", "is_error": true, "total_cost_usd": 0.05, "num_turns": 2}

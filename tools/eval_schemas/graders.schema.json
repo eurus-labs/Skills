@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Eval graders of one skill",
+  "description": "evals/<skill>/graders.json: how each case is graded, by code, LLM and human graders. Plan 32, Decision 4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "skill_id",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "skill_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/(?:[a-z0-9-]+|_plugin)$"
+    },
+    "cases": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "llm",
+        "human"
+      ],
+      "properties": {
+        "code": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/code_grader"
+          }
+        },
+        "llm": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/llm_grader"
+          }
+        },
+        "human": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/human_grader"
+          }
+        }
+      }
+    },
+    "code_grader": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/tool_used"
+        },
+        {
+          "$ref": "#/$defs/regex"
+        },
+        {
+          "$ref": "#/$defs/file_exists"
+        }
+      ]
+    },
+    "tool_used": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "tool"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "type": {
+          "const": "tool_used"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_match": {
+          "type": "string"
+        },
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "arm": {
+          "enum": [
+            "both",
+            "with-only"
+          ]
+        }
+      }
+    },
+    "regex": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "target",
+        "pattern"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "type": {
+          "const": "regex"
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "path"
+          ],
+          "properties": {
+            "source": {
+              "const": "file"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "type": "string",
+          "pattern": "^(?:not_contains|count:[0-9]+)$"
+        }
+      }
+    },
+    "file_exists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "path"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "type": {
+          "const": "file_exists"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "arm": {
+          "enum": [
+            "both",
+            "with-only"
+          ]
+        }
+      }
+    },
+    "llm_grader": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "rubric"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "rubric": {
+          "$ref": "#/$defs/rubric"
+        },
+        "focus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "path"
+          ],
+          "properties": {
+            "source": {
+              "const": "file"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "weight": {
+          "type": "number"
+        }
+      }
+    },
+    "human_grader": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "question",
+        "rubric"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rubric": {
+          "$ref": "#/$defs/rubric"
+        },
+        "weight": {
+          "type": "number"
+        }
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "description": "What a judge or a person decides by. Correct when every item of pass_all holds; incorrect when any item of fail_any holds, or when any pass_all item fails. One verdict for the whole grader.",
+      "additionalProperties": false,
+      "required": [
+        "pass_all",
+        "fail_any"
+      ],
+      "properties": {
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional: what the judge is looking at, in one paragraph."
+        },
+        "pass_all": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!PASS if|FAIL if|- )\\S",
+            "description": "One condition, as a sentence. It may not start with `PASS if`, `FAIL if` or `- `."
+          }
+        },
+        "fail_any": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!PASS if|FAIL if|- )\\S",
+            "description": "One condition, as a sentence. It may not start with `PASS if`, `FAIL if` or `- `."
+          }
+        }
+      }
+    }
+  }
+}

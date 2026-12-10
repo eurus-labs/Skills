@@ -1,0 +1,27 @@
+{
+  "_comment": "One table for two builders: tests/test_skill_manager.py checks plugin_command against it and site/test/commands.test.js checks site/src/commands.js. <repo> stands for the repository folder. exe is the program and args its arguments; no shell parses them.",
+  "marketplace": "{{MARKETPLACE_NAME}}",
+  "plugin": "planning",
+  "exe": {
+    "copilot": "copilot",
+    "claude": "claude"
+  },
+  "cases": [
+    {"host": "copilot", "action": "install", "args": ["plugin", "install", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "copilot", "action": "update", "args": ["plugin", "update", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "copilot", "action": "uninstall", "args": ["plugin", "uninstall", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "copilot", "action": "enable", "args": ["plugin", "enable", "planning"]},
+    {"host": "copilot", "action": "marketplace-add", "source": "github", "args": ["plugin", "marketplace", "add", "{{REPO_SLUG}}"]},
+    {"host": "copilot", "action": "marketplace-add", "source": "checkout", "args": ["plugin", "marketplace", "add", "<repo>"]},
+    {"host": "copilot", "action": "marketplace-update", "args": ["plugin", "marketplace", "update", "{{MARKETPLACE_NAME}}"]},
+    {"host": "copilot", "action": "marketplace-remove", "args": ["plugin", "marketplace", "remove", "{{MARKETPLACE_NAME}}"]},
+    {"host": "claude", "action": "install", "args": ["plugin", "install", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "claude", "action": "update", "args": ["plugin", "update", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "claude", "action": "uninstall", "args": ["plugin", "uninstall", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "claude", "action": "enable", "args": ["plugin", "enable", "planning@{{MARKETPLACE_NAME}}"]},
+    {"host": "claude", "action": "marketplace-add", "source": "github", "args": ["plugin", "marketplace", "add", "{{REPO_SLUG}}"]},
+    {"host": "claude", "action": "marketplace-add", "source": "checkout", "args": ["plugin", "marketplace", "add", "<repo>"]},
+    {"host": "claude", "action": "marketplace-update", "args": ["plugin", "marketplace", "update", "{{MARKETPLACE_NAME}}"]},
+    {"host": "claude", "action": "marketplace-remove", "args": ["plugin", "marketplace", "remove", "{{MARKETPLACE_NAME}}"]}
+  ]
+}

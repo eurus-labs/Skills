@@ -1,0 +1,34 @@
+{
+  "skills": {
+    "testing/debug-failing-test": [
+      {
+        "source": "shared/references/framework-detection.md",
+        "destination": "references/framework-detection.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "testing/review-tests": [
+      {
+        "source": "shared/references/framework-detection.md",
+        "destination": "references/framework-detection.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "testing/write-tests": [
+      {
+        "source": "shared/references/framework-detection.md",
+        "destination": "references/framework-detection.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ]
+  }
+}

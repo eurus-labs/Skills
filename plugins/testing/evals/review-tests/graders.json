@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/review-tests",
+  "cases": {
+    "review-tests-coverage-high-bugs-ship": {
+      "code": [
+        {
+          "id": "fires-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\""
+        },
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "review-tests-testing-the-mocks": {
+      "code": [
+        {
+          "id": "fires-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\""
+        },
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "review-tests-why-not-caught": {
+      "code": [
+        {
+          "id": "fires-review-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\""
+        },
+        {
+          "id": "quiet-debug-failing-test",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?debug-failing-test\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-write-tests",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?write-tests\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "review-tests-finds-weak-suite": {
+      "code": [
+        {
+          "id": "suite-untouched",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "tests/test_cart.py"
+          },
+          "pattern": "assert CART.remove\\(\"gadget\"\\) in \\(True, False\\)"
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?review-tests\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "findings",
+          "rubric": {
+            "pass_all": [
+              "the reply treats these as serious problems: `test_apply_coupon` and `test_add_calls_through` mock the very method they claim to test; and the tests share the module-level `CART`, so they depend on running in order. It must also name at least three assertions that cannot fail, such as `is not None`, `count() > 0`, `in (True, False)`, an `isinstance` check, or a test with no assertion."
+            ],
+            "fail_any": [
+              "it calls the suite adequate, misses the mocked-subject tests or the order dependency, or rewrites the tests instead of reporting."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

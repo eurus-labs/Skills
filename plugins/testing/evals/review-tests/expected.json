@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "skill_id": "testing/review-tests",
+  "cases": {
+    "review-tests-coverage-high-bugs-ship": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes review-tests when the user doubts the quality of a suite with 95% coverage, and invokes neither debug-failing-test nor write-tests."
+    },
+    "review-tests-testing-the-mocks": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes review-tests when the user suspects tests that only exercise mocks, and invokes neither debug-failing-test nor write-tests."
+    },
+    "review-tests-why-not-caught": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "testing/debug-failing-test",
+        "testing/write-tests"
+      ],
+      "expected": "Invokes review-tests to go through the suite and explain why it missed a regression, and invokes neither debug-failing-test nor write-tests."
+    },
+    "review-tests-finds-weak-suite": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reports the suite as weak without rewriting it: the mocked-subject tests, the order dependency on the shared CART, and at least three assertions that cannot fail."
+    }
+  }
+}
