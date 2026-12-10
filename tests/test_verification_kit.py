@@ -1254,6 +1254,64 @@ class CheckTests(Sandbox):
             self.assertRegex(proc.stdout, r"(?m)^%s\s" % name)
         self.assertRegex(proc.stdout, r"always-ok\s+yes\s+passed")
 
+    def quick_table(self, failing=None):
+        def marker(name):
+            return row(name, 'python3 -c "open(\'ran-%s\', \'w\').close(); raise SystemExit(%d)"' % (name, 1 if name == failing else 0))
+        self.set_table([marker("lint-py312"), marker("lint-py313"), marker("site-tests-node18"), marker("site-tests-node22"),
+                        marker("plain")])
+
+    def ran(self, name):
+        return os.path.exists(os.path.join(self.repo, "ran-" + name))
+
+    def test_quick_skips_the_second_legs_says_so_and_never_counts_them(self):
+        self.quick_table()
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("check", "--quick", ok=True)
+        for name in ("lint-py313", "site-tests-node18"):
+            self.assertRegex(proc.stdout, r"%s\s+yes\s+skipped \(quick\)" % name)
+            self.assertFalse(self.ran(name), name)
+        for name in ("lint-py312", "site-tests-node22", "plain"):
+            self.assertRegex(proc.stdout, r"%s\s+yes\s+passed" % name)
+            self.assertTrue(self.ran(name), name)
+        self.assertIn("quick run: 2 row(s) skipped; this is not the CI parity run", proc.stdout)
+
+    def test_a_full_check_still_runs_every_row_and_prints_no_quick_line(self):
+        self.quick_table()
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("check")
+        # A machine without Node 18 reports that row `not run`; every other row runs, the 3.13 twin included.
+        for name in ("lint-py312", "lint-py313", "site-tests-node22", "plain"):
+            self.assertTrue(self.ran(name), name)
+            self.assertRegex(proc.stdout, r"%s\s+yes\s+passed" % name)
+        self.assertRegex(proc.stdout, r"site-tests-node18\s+yes\s+(passed|not run)")
+        self.assertNotIn("skipped (quick)", proc.stdout)
+        self.assertNotIn("quick run", proc.stdout)
+
+    def test_a_quick_run_still_fails_when_a_required_row_it_ran_fails(self):
+        self.quick_table(failing="lint-py312")
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("check", "--quick")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertRegex(proc.stdout, r"lint-py312\s+yes\s+failed")
+        self.assertIn("quick run: 2 row(s) skipped", proc.stdout)
+        self.assertIn("lint-py312", proc.stderr)
+        self.assertNotIn("lint-py313", proc.stderr, "a skipped row is not a failed one")
+
+    def test_quick_with_row_names_is_refused_with_exit_2_and_runs_nothing(self):
+        self.quick_table()
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("check", "--quick", "plain")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--quick", proc.stderr)
+        self.assertFalse(self.ran("plain"))
+
+    def test_quick_combines_with_affected(self):
+        self.quick_table()
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("check", "--quick", "--affected", "HEAD", ok=True)
+        self.assertFalse(self.ran("lint-py313"))
+        self.assertIn("quick run:", proc.stdout)
+
     def test_a_required_row_that_cannot_run_is_not_run_and_the_exit_is_non_zero(self):
         self.set_table([row("needs-old-python", 'python3.99 -c "pass"', kind="presence"), row("fine", "true")])
         self.run_cli("doctor", ok=True)

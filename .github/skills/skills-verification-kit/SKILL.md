@@ -84,6 +84,11 @@ quality gates are the structural validator, the drift checks and the tests above
 Time: each `tests-*` row takes 2 to 4 minutes (3.7 on the machine of the first trial run, which also took 8 minutes
 for a full `check`). CI runs every test on every pull request, so `check --affected` still selects them; use
 `check <row>...` for a quick loop. The skipped tests and their reasons are written to `.verify/<run-id>/<row>.skips`.
+`check --quick` runs the table without the second leg of each pair, every row named `*-py313` and `site-tests-node18`,
+which drops about half of a full run; those rows show `skipped (quick)`, never count as passed or failed, and the
+run ends with `quick run: <n> row(s) skipped; this is not the CI parity run`. `--quick` combines with `--affected`
+and is refused (exit 2) with row names. It is for the inner loop only: a verdict uses `check` or `check --affected`,
+never `--quick`.
 
 ## Known failures
 
@@ -117,7 +122,7 @@ command acts on the git repository of the current directory, so the same CLI run
 | ------- | ---- |
 | `$V doctor` | Starts a run, records the tree fingerprint, prints the missing tools and whether this table still matches CI. |
 | `$V affected <base>` | Lists the feature files of the areas the change touches, including areas reached `via` shared code, then `unmapped:` paths, then the checks that apply. |
-| `$V check [<row>...] [--affected <base>]` | Runs the selected rows, or every row, each ending `passed`, `failed`, `not applicable` or `not run`. |
+| `$V check [<row>...] [--affected <base>] [--quick]` | Runs the selected rows, or every row, each ending `passed`, `failed`, `not applicable` or `not run`. `--quick` leaves out the `*-py313` rows and `site-tests-node18` (`skipped (quick)`), ends with `quick run: <n> row(s) skipped; this is not the CI parity run`, and is refused with row names. Never the basis of a verdict. |
 | `$V start site`, `$V url site`, `$V stop` | Builds and serves the public page on a free port, prints its URL, ends only what this run started. |
 | `$V probe manager` | Starts the Skill Manager, makes the read-only requests, saves them without the token and stops it. |
 | `$V capture <label> -- <command>` | Saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`. |

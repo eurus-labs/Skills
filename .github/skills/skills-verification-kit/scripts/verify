@@ -37,7 +37,7 @@ import urllib.request
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEATURES = os.path.join(SKILL_DIR, "references", "features")
 EVIDENCE = ".verify"
-RESULTS = ("passed", "failed", "not applicable", "not run", "not requested")
+RESULTS = ("passed", "failed", "not applicable", "not run", "not requested", "skipped (quick)")
 ROW_TIMEOUT = 3600
 # Tool names a check command can need. A tool that is not on PATH makes the row `not run`.
 TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen", "java")
@@ -1243,7 +1243,14 @@ def cmd_affected(args):
     print("checks: %s" % (", ".join(matching) or "none"))
 
 
+def second_leg(name):
+    """The row `check --quick` leaves out: the Python 3.13 twin of a pair, and the older Node run."""
+    return name.endswith("-py313") or name == "site-tests-node18"
+
+
 def cmd_check(args):
+    if args.quick and args.names:
+        raise Fail("--quick and row names ask for different sets; name the rows, or use --quick alone", 2)
     root = repo_root()
     run_id, run_path = current_run(root)
     rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
@@ -1262,6 +1269,9 @@ def cmd_check(args):
             if not applies:
                 results.append((row, "not applicable", why))
                 continue
+        if args.quick and second_leg(row["name"]):
+            results.append((row, "skipped (quick)", "second leg of a pair; `check` runs it"))
+            continue
         print("running %s ..." % row["name"], file=sys.stderr, flush=True)
         result, detail = execute_row(root, run_path, row)
         results.append((row, result, detail))
@@ -1271,7 +1281,10 @@ def cmd_check(args):
     for row, result, detail in results:
         print("%-*s  %-8s  %-14s  %s" % (width, row["name"], "yes" if row["required"] else "no", result, detail))
     bad = [r["name"] for r, result, _ in results
-           if r["required"] and result not in ("not requested", "not applicable") and result != "passed"]
+           if r["required"] and result not in ("not requested", "not applicable", "skipped (quick)") and result != "passed"]
+    skipped = [r["name"] for r, result, _ in results if result == "skipped (quick)"]
+    if args.quick:
+        print("quick run: %d row(s) skipped; this is not the CI parity run" % len(skipped))
     if bad:
         raise Fail("required checks not passed: %s" % ", ".join(bad))
 
@@ -1563,6 +1576,8 @@ def build_parser():
     check = sub.add_parser("check", help="run the checks table")
     check.add_argument("names", nargs="*")
     check.add_argument("--affected", nargs="?", const="", default=None, metavar="BASE")
+    check.add_argument("--quick", action="store_true",
+                       help="skip the second leg of each pair (rows named *-py313, and site-tests-node18); not the CI parity run")
     capture = sub.add_parser("capture", help="run a command and save its evidence")
     capture.add_argument("label")
     capture.add_argument("--screenshot", metavar="URL")
