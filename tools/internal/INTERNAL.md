@@ -83,7 +83,6 @@ The values that ship are working placeholders, so the copy passes its checks bef
 | `repository` | The repository as `owner/name`, used in the catalog and in links. | `tools/build_catalog.py`, `tools/skill_manager.py`, `catalog.json`, the site, tests |
 | `marketplace_source` | The git URL that is the argument of `plugin marketplace add`: an `https://` URL, so it reaches a GitHub Enterprise host. | install commands in `README.md` and the plugin READMEs, `tools/skill_manager.py`, `tools/build_eval_board.py`, `site/src/commands.js`, tests |
 | `repository_url` | The `https://` URL of the repository. | `repository` in every `plugin.json`, links from the site, `README.md` |
-| `catalog_url` | The `https://` URL of the raw `catalog.json` the public page reads. | the site's tests |
 | `pages_url` | The `https://` URL of the public page. | `README.md` |
 | `display_name` | The product name shown to people. | the page title and headings of the site, comments in `tools/` |
 | `author_name` | The plugin author, as a person or team name. | `author.name` in every `plugin.json` |

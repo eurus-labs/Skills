@@ -25,11 +25,6 @@
       "rule": "https",
       "meaning": "The https URL of the repository."
     },
-    "catalog_url": {
-      "default": "https://git.example.internal/your-org/skills/raw/main/catalog.json",
-      "rule": "https",
-      "meaning": "The https URL of the raw catalog.json the public page reads."
-    },
     "pages_url": {
       "default": "https://docs.example.internal/skills/",
       "rule": "https",
@@ -306,31 +301,10 @@
     },
     {
       "paths": [
-        "site/test/catalog.test.js"
-      ],
-      "old": "eurusSkills\\.catalogUrl",
-      "new": "skills\\.catalogUrl"
-    },
-    {
-      "paths": [
-        "**"
-      ],
-      "old": "eurus-skills-vscode",
-      "new": "skills-site"
-    },
-    {
-      "paths": [
         "**"
       ],
       "old": "eurus-skills-theme",
       "new": "skills-theme"
-    },
-    {
-      "paths": [
-        "**"
-      ],
-      "old": "eurus-source-",
-      "new": "skills-source-"
     },
     {
       "paths": [
