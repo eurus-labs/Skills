@@ -85,8 +85,10 @@ step and stop.
    highest existing number; name the file `plan-<n>-<topic>.md`.
 5. **Fill the template** from `references/plan-template.md`. Write acceptance criteria as exact commands,
    including at least one failure case. Use the repository's own check commands. Fill the `Coder:` line: the
-   default (sonnet, or terra on GPT) unless every item of the template's checklist holds, then haiku (or luna)
-   with a one-line reason; when unsure, the default.
+   default (sonnet, or terra on GPT), for any planner, unless every item of the template's checklist holds (it
+   includes that the work is large), then haiku (or luna) with a one-line reason; when unsure, the default. Write
+   opus (or sol) only when the user said so. The coder is chosen by total cost (tokens, retries, waiting), not by
+   the planner's tier.
 6. **Create the branch** from the latest default branch: fetch first, then branch from the remote default
    (rule 4 for the name). Record the default branch's current full sha as `Baseline`.
 7. **Commit the plan alone**, with the repository's commit format and identity. Show the user the file path.

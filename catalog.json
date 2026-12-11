@@ -1480,7 +1480,7 @@
           "name": "write-plan"
         },
         {
-          "description": "After the user approves a plan written by write-plan, dispatch it to a coder subagent on a lower-tier model than the planner, review the branch it returns against the…",
+          "description": "After the user approves a plan written by write-plan, dispatch it to a coder subagent on the coder model the plan names.",
           "evals": {
             "cases": 4,
             "hosts": {
