@@ -74,11 +74,13 @@ main{min-width:0;outline:none}
 
 /* the catalog view */
 .hero{padding:36px 40px 28px;background-color:var(--side);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:18px 18px;border-bottom:1px solid var(--line)}
-.hero .inner{max-width:980px;margin:0 auto;display:flex;align-items:flex-start;gap:24px;flex-wrap:wrap}
+.hero .inner{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:24px}
 .hero .text{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
-.hero .hmeta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);flex-wrap:wrap}
-.hero h1{font-size:clamp(28px,6vw,40px);line-height:1.1;font-weight:700;letter-spacing:-.035em;overflow-wrap:anywhere}
-.hero .desc{max-width:62ch;font-size:15px;line-height:1.6;color:var(--text-2)}
+.hero .hmeta,.hero h1,.hero .desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .hmeta{font-size:12px;line-height:1.55;color:var(--text-2)}
+.hero h1{font-size:clamp(24px,6vw,40px);line-height:1.2;padding-bottom:2px;font-weight:700;letter-spacing:-.035em}
+.hero .desc{font-size:15px;line-height:1.6;color:var(--text-2)}
+.about{padding:14px 0 0;font-size:14px;line-height:1.6;color:var(--text-2);max-width:80ch}
 .wrap{max-width:980px;margin:0 auto;padding:26px 40px 48px;display:flex;flex-direction:column;gap:22px}
 .install{padding:18px 22px 20px;display:flex;flex-direction:column;gap:14px}
 .ihead{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
@@ -176,6 +178,7 @@ details.cases summary b{color:var(--text);font-weight:600}
   .side{border-right:0;border-bottom:1px solid var(--line)}
   .list{max-height:15rem}
   .hero{padding:26px 16px 22px}
+  .hero .tile.s76{width:48px;height:48px;border-radius:12px;font-size:17px}
   .wrap{padding:20px 16px 36px}
   .pstats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pgrid{grid-template-columns:minmax(0,1fr)}

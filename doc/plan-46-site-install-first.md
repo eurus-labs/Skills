@@ -70,6 +70,14 @@ and how to install, as simple and approachable as possible.
    and GitHub Copilot CLI: what each does and the two commands that install it."; the footer keeps its README
    link. A `CHANGELOG.md` line under `[Unreleased]` → `### Changed`.
 
+8. **The band at the top keeps one height in every view** (the user asked on 2026-12-11, after the pull request
+   opened, because it grew and shrank when moving between the home page and a plugin page). Home and plugin page
+   draw it with one function and three one-line rows: a small meta line, the title, and one line (home: plugin
+   and skill counts; plugin: its skill names). Long text ends in an ellipsis with the full text as its tooltip.
+   The plugin's full description moves to the top of its Skills tab. On a narrow screen the plugin mark is 48 px.
+   - Rejected: a fixed pixel height with a clamped multi-line description, because text would be cut at
+     different points on each screen width.
+
 ## Scope
 
 In:

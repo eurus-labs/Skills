@@ -295,12 +295,18 @@ function pluginCard(card) {
     card.install ? copyBlock('Install', card.install) : null);
 }
 
+// The band at the top of every view. It has the same three one-line rows on the home page and on a plugin page, so
+// its height does not jump when the view changes; long text ends in an ellipsis and the full text is its tooltip.
+function heroBlock(mark, meta, title, line) {
+  return h('section', { class: 'hero' }, h('div', { class: 'inner' }, mark ? tile(mark, 76) : null, h('div', { class: 'text' },
+    h('span', { class: 'hmeta', text: meta }), h('h1', { text: title, title }), h('p', { class: 'desc', text: line, title: line }))));
+}
+
 function catalogView() {
   const catalog = state.catalog;
   const total = site.counts(catalog);
-  const hero = h('section', { class: 'hero' }, h('div', { class: 'inner' }, h('div', { class: 'text' },
-    h('h1', { text: 'Skills for your coding agent' }),
-    h('p', { class: 'desc', text: total.plugins + ' plugins, ' + total.skills + ' skills for Claude Code and GitHub Copilot CLI. Install a plugin, then just ask: the right skill starts on its own.' }))));
+  const hero = heroBlock(null, 'Claude Code · GitHub Copilot CLI', 'Skills for your coding agent',
+    catalogs.plural(total.plugins, 'plugin', 'plugins') + ', ' + catalogs.plural(total.skills, 'skill', 'skills') + '. Install one, then just ask.');
   const cards = site.pluginCards(catalog, state.host);
   const list = h('section', { class: 'plugins' }, h('h2', { class: 'section', text: 'All plugins' }), h('div', { class: 'pgrid' }, ...cards.map(pluginCard)));
   return h('div', null, hero, h('div', { class: 'wrap' }, installCard(), list));
@@ -320,7 +326,8 @@ function scoresPanel(plugin, label) {
 function skillsPanel(plugin, label) {
   const rows = site.skillRows(plugin, state.host, label);
   if (!rows.length) return h('div', { class: 'panel' }, h('p', { class: 'runnote', text: 'This plugin has no skills listed.' }));
-  return h('div', { class: 'panel' }, h('div', { class: 'hostbar', text: 'Scores on ' + label + '. Change the host above the plugin list.' }),
+  return h('div', { class: 'panel' }, h('p', { class: 'about', text: plugin.description }),
+    h('div', { class: 'hostbar', text: 'Scores on ' + label + '. Change the host above the plugin list.' }),
     ...rows.map((row) => {
       const bar = h('span', { class: 'bar' }, h('span', { class: 'bg-' + row.role }));
       bar.firstChild.style.width = row.barPct + '%';
@@ -364,10 +371,8 @@ function pluginView(plugin) {
   }));
   const panel = state.tab === 'scores' ? scoresPanel(plugin, label) : state.tab === 'runs' ? runsPanel(plugin) : skillsPanel(plugin, label);
   const body = h('div', { id: 'panel', role: 'tabpanel', 'aria-labelledby': 'tab-' + state.tab }, panel);
-  const hero = h('section', { class: 'hero' }, h('div', { class: 'inner' }, tile(theme.mark(plugin.name), 76), h('div', { class: 'text' },
-    h('span', { class: 'hmeta' }, h('span', { text: (state.catalog.marketplace.name || 'eurus-labs') + ' · v' + plugin.version }),
-      h('span', { text: catalogs.plural(plugin.skills.length, 'skill', 'skills') })),
-    h('h1', { text: plugin.name }), h('p', { class: 'desc', text: plugin.description }))));
+  const hero = heroBlock(theme.mark(plugin.name), (state.catalog.marketplace.name || 'eurus-labs') + ' · v' + plugin.version, plugin.name,
+    catalogs.plural(plugin.skills.length, 'skill', 'skills') + ': ' + plugin.skills.map((sk) => sk.name).join(', '));
   const found = site.hostInstall(state.catalog, state.host, plugin.name);
   const install = h('section', { class: 'card install' }, h('div', { class: 'ihead' }, h('h2', { class: 'section', text: 'Install ' + plugin.name }), hostSwitch()),
     found ? h('div', { class: 'icmds' }, copyBlock('Add the marketplace, once', found.add), copyBlock('Install the plugin', found.install))
