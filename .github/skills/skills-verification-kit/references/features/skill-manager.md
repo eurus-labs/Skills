@@ -39,7 +39,6 @@
 - None found.
 
 ## Open questions
-- `GET /` embeds the token in the page it returns and in the page's script (`token=${encodeURIComponent(SERVER.token)}` in the transcript links). The server is bound to 127.0.0.1 and checks the host, so only this machine sees it, but a saved page carries a working token for as long as the server runs. Is that accepted? (The probe removes it before saving.)
 - `/api/installed` runs the host commands `claude plugin list --json` and `copilot plugin list --json` when they are on `PATH`. Under the empty `HOME` of a verify run this was read-only here, but whether either command may refresh a marketplace over the network on another machine is not written down.
 
 ## Gotchas
@@ -48,3 +47,4 @@
 - The token is printed once on startup, on the server's stdout. `$V probe manager` keeps it in memory only, redacts every line before it writes `manager.log`, and redacts every response body before it saves it. Repository rules forbid writing a token to any file, so there is no token file and no command that prints it.
 - The saved page (`manager-page.stdout`) still contains the text `token=` from the page's own script, but never the value.
 - A person who wants the page in a browser runs `python3 tools/skill_manager.py` themselves; a verification run does not.
+- Decision, 2026-12-10: the token in the page `GET /` returns, and in the page's script, is accepted: the server binds 127.0.0.1 and checks the host, and the kit's probe removes the token before it saves anything. [confirmed: user, 2026-12-10]

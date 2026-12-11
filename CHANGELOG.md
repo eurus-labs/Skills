@@ -123,6 +123,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `PASS if` text and one `FAIL if` text. The judge prompt and the Review screen list the conditions; the verdict is still
   one per grader. `tools/check_eval_definitions.py` refuses an empty `pass_all`, an unknown key and an item that starts
   with `PASS if`, `FAIL if` or `- `.
+- **Page build gate, quick check, counts derived from files** (plan 44; no plugin changes): `validate.yml` has a `pages_site` job that assembles the public page on every pull request, and the `verify` job needs it, so a broken page build blocks a merge; the verification kit's `pages-site` row is now required. `verify check --quick` runs the checks table without the second leg of each pair (rows named `*-py313` and `site-tests-node18`), marks them `skipped (quick)` and says it is not the CI parity run; it is refused with row names, and a verdict never uses it. Tests no longer name the number of plugins, skills, eval cases or graders of this repository; they read it from the files.
 
 ### Removed
 
@@ -142,6 +143,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tools/copilot_eval.py`, `tools/build_eval_scaffolds.py` and their tests (`test_copilot_eval.py`,
   `test_eval_scaffolds.py`, `test_eval_frontmatter.py`). `tools/run_eval.py` holds the parts it used, and a fixture
   change needs no regeneration step. Skill Manager no longer runs `claude plugin eval`.
+- The code of the removed editor extension in `site/src/catalog.js` (the catalog download, the source setting, the install status, sidebar and plugin-page models) and its tests (plan 44). The page's own names, `validateCatalog` and the schema-rejection tests stay.
 
 ### Fixed
 
@@ -150,6 +152,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   closes the run, "Run the rest" retries the original plugin and host, a case name two plugins share is scored for the
   run's plugin only, and a result that is not trusted no longer counts as passed. `tools/skill_manager.py` stops a
   running job on SIGTERM as it does on Ctrl+C.
+- `tools/materialize.py` and `tools/validate.py` parse their arguments (plan 44): `--help` prints usage, and an unknown argument such as the typo `--chek` exits 2 before anything is read or written; before, `materialize.py --chek` rewrote the copies and `validate.py --help` ran the whole validation. `tools/build_eval_board.py` counts only cases that are defined and prints how many results of removed cases it ignored (it printed 100 for 96 cases). `tools/run_eval.py --help` says the cost ceiling is "greater than 0 and at most 50", as the refusal does; 0 was always refused.
 
 ## [0.7.0] — 2026-11-27
 

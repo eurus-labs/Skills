@@ -8,6 +8,7 @@ classes run the validator on this repository, test the verdict schemas and test 
     python3 tests/test_check_eval_definitions.py
 """
 
+import glob
 import json
 import os
 import shutil
@@ -350,10 +351,11 @@ class LoadPluginEvals(TreeTest):
         with self.assertRaises(ValueError):
             cd.load_plugin_evals(os.path.join(self.tmp, "plugins", "demo"))
 
-    def test_the_real_testing_plugin_loads_15_cases_and_47_graders(self):
+    def test_the_real_testing_plugin_loads_every_case_and_grader_on_disk(self):
         found = cd.load_plugin_evals(os.path.join(REPO, "plugins", "testing"))
-        self.assertEqual(len(found), 15)
-        self.assertEqual(sum(len(e["grader_list"]) for e in found), 47)
+        cases, graders, _ = counts_on_disk("testing")
+        self.assertEqual(len(found), cases)
+        self.assertEqual(sum(len(e["grader_list"]) for e in found), graders)
 
     def test_only_limits_the_check_to_one_plugin(self):
         dump(self.tmp, "plugins/other/evals/x/cases.json", {})
@@ -442,16 +444,40 @@ class JavaScriptRegExp(TreeTest):
                             self.assertEqual(cd.js_incompatible(g[key]), [], g["id"])
 
 
+def counts_on_disk(plugin):
+    """(cases, graders, files) of one real plugin, read with json and glob and not through the checker."""
+    cases = graders = files = 0
+    for folder in glob.glob(os.path.join(REPO, "plugins", plugin, "evals", "*", "cases.json")):
+        base = os.path.dirname(folder)
+        files += len(glob.glob(os.path.join(base, "*.json")))
+        with open(folder, encoding="utf-8") as fh:
+            cases += len(json.load(fh)["cases"])
+        with open(os.path.join(base, "graders.json"), encoding="utf-8") as fh:
+            for per_case in json.load(fh)["cases"].values():
+                graders += sum(len(per_case.get(kind) or []) for kind in ("code", "llm", "human"))
+    return cases, graders, files
+
+
+def plugins_with_evals():
+    found = {p.split(os.sep)[-4] for p in glob.glob(os.path.join(REPO, "plugins", "*", "evals", "*", "cases.json"))}
+    return sorted(found - {"_template"})
+
+
 class RealRepository(unittest.TestCase):
-    def test_all_nine_plugins_are_migrated_with_97_cases_and_243_graders(self):
+    def test_every_plugin_is_migrated_and_the_counts_match_the_files(self):
         report = cd.run()
         self.assertEqual(report.errors, [])
-        self.assertEqual(len(report.lines), 9)
+        plugins = plugins_with_evals()
+        self.assertEqual(len(report.lines), len(plugins))
         self.assertTrue(all(": migrated, " in ln for ln in report.lines), report.lines)
-        self.assertIn("testing: migrated, 15 cases each owned once across 12 files, 47 graders", report.lines)
+        for plugin in plugins:
+            cases, graders, files = counts_on_disk(plugin)
+            self.assertIn("%s: migrated, %d cases each owned once across %d files, %d graders"
+                          % (plugin, cases, files, graders), report.lines)
         cases = sum(int(ln.split(", ")[1].split()[0]) for ln in report.lines)
         graders = sum(int(ln.rsplit(", ", 1)[1].split()[0]) for ln in report.lines)
-        self.assertEqual((cases, graders), (97, 243))
+        totals = [counts_on_disk(p) for p in plugins]
+        self.assertEqual((cases, graders), (sum(t[0] for t in totals), sum(t[1] for t in totals)))
 
 
     def test_owners_follow_the_rules(self):

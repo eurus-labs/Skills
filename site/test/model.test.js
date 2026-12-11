@@ -46,7 +46,8 @@ test('a link to a plugin is built from a safe name only', () => {
 test('the committed catalog.json decodes', () => {
   const result = site.decodeCatalog(fs.readFileSync(path.join(__dirname, '..', '..', 'catalog.json'), 'utf8'));
   assert.strictEqual(result.ok, true, result.error);
-  assert.strictEqual(result.catalog.plugins.length, 9);
+  const marketplace = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'plugin', 'marketplace.json'), 'utf8'));
+  assert.strictEqual(result.catalog.plugins.length, marketplace.plugins.length);
 });
 
 test('a file that is not JSON, is over 1 MB, has another schemaVersion or an unsafe name is an error with a reason', () => {

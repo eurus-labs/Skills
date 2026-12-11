@@ -3,7 +3,7 @@
 Status: draft
 Date: 2026-12-11
 Branch: `feat/reasoning-handoff-haiku-coder`
-Baseline: `main` at `c88ce3d69c81dc8e9e407fe895ff53efb3b1ce17`
+Baseline: `main` at `5ca21a7015392fef5808dd994fc70859bf5697b0` (after plan 44, merged into this branch)
 Target: `plugins/reasoning/skills/coder-handoff/SKILL.md`, `plugins/reasoning/skills/write-plan/` (`SKILL.md` and
 `references/plan-template.md`), `.github/skills/skills-verification-kit/specs/` (the hand-off model),
 `plugins/reasoning/README.md`, `AGENTS.md`, `CHANGELOG.md`, the `reasoning` version in its manifests, `catalog.json`
@@ -190,7 +190,7 @@ Out:
 
 ## Baseline
 
-| Existing (at `2fea154`) | Keep, change, or remove |
+| Existing (first version, with `main` at `5ca21a7` merged in) | Keep, change, or remove |
 | --- | --- |
 | `coder-handoff/SKILL.md` rule 11: tier rule, table, Haiku checklist, two-Haiku-failures escalation | Rewrite by Decisions 1–3 and 7; keep the checklist, add item 6 |
 | `coder-handoff/SKILL.md` rule 4, steps 4–7: unfinished run reported and stopped; step 5 already runs `verify-change` | Change by Decisions 4–9 |
@@ -200,7 +200,7 @@ Out:
 | `HandoffProtocol.tla`: `PlannerReportsUnfinished`, `PlannerRedispatches`, `PlannerEscalates`, `MaxRounds = 2` | Change by Decision 10 |
 | `tests/test_handoff_spec.py` `handoff_statuses()` reads backticked bullets of `coder-handoff` step 1 as `Status` values | Keep; add no such bullet to step 1 |
 | `AGENTS.md` and `plugins/reasoning/README.md` text on "lower-tier model" | Change by Decision 12 |
-| Test count updates (97 cases, 243 graders), eval case, version 0.7.0 | Keep |
+| Eval case `coder-handoff-hand-to-haiku`, version 0.7.0; plan 44 made the tests derive case and grader counts from the files | Keep |
 
 ## Tech stack and constraints
 

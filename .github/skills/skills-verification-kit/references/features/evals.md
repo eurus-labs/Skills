@@ -14,7 +14,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 
 ## Driving it
 - `$V check eval-defs-py312 eval-defs-py313 archive-check` → expect `<plugin>: migrated, N cases each owned once across M files, K graders` for each of the 9 plugins, and `checked N archived file(s): clean`.
-- `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: 97 cases, ...` and exit 0.
+- `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: N cases, ...`, N being the number of defined cases, and exit 0.
 - Real run, which the CLI and a verifying agent never start. Only with the user's agreement for that run and a ceiling they named:
 
   ```sh
@@ -25,7 +25,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
   `--max-cost-usd` is always given explicitly; the tool's default of 2.0 is never relied on.
 
 ## Expected behavior
-- With the 9 plugins migrated, `check_eval_definitions.py` prints one `migrated` line per plugin and exits 0; the repository has 97 cases and 243 graders. [confirmed: test tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_97_cases_and_243_graders]
+- With the 9 plugins migrated, `check_eval_definitions.py` prints one `migrated` line per plugin and exits 0; the case and grader counts equal those in the files. [confirmed: test tests/test_check_eval_definitions.py::RealRepository.test_every_plugin_is_migrated_and_the_counts_match_the_files]
 - A native case folder (`prompt.md`, `case.yaml`) in any plugin is refused and named, with exit 1. [confirmed: spec CONTRIBUTING.md#eval-definitions-as-json]
 - A rubric item that starts with `PASS if`, `FAIL if` or `- ` is refused. [confirmed: test tests/test_check_eval_definitions.py::RubricShape.test_an_item_that_starts_with_a_label_or_a_bullet_is_refused]
 - An empty `pass_all` is refused. [confirmed: test tests/test_check_eval_definitions.py::RubricShape.test_an_empty_pass_all_is_refused]
@@ -39,14 +39,15 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 - The cost ceiling stops new calls and marks the result partial; judge calls count against the same ceiling. [confirmed: test tests/test_run_eval.py::LimitsAndIsolation.test_the_cost_ceiling_stops_new_calls_and_marks_the_result_partial]
 - A run on the real checkout must not leave results there; the tests that start the runner use a temporary checkout. [confirmed: spec tests/results_guard.py (module docstring)]
 - An archived run is read by the board and the Skill Manager together with the local `results/`, and a run in both counts once. [confirmed: test tests/test_eval_board.py::Results.test_result_files_lists_results_and_archive_and_counts_a_run_in_both_once]
+- `build_eval_board.py` counts a result in `N case(s) with a trusted score` only when its key is a defined `<plugin>/<case>`, and prints `N result(s) for cases that no longer exist were ignored` when any were left out. [confirmed: test tests/test_eval_board.py::Summary.test_a_result_for_a_case_that_does_not_exist_is_ignored_and_counted]
+- `run_eval.py --help` describes `--max-cost-usd` as "greater than 0 and at most 50", the wording of the refusal. [confirmed: test tests/test_run_eval.py::LimitsAndIsolation.test_the_help_of_the_cost_ceiling_says_what_the_refusal_says]
 - The board is static and has no review tab; the served page has one. [confirmed: test tests/test_eval_board.py::ReviewTab.test_the_static_page_has_no_review_tab_to_open_and_the_served_page_does]
 
 ## Suspected bugs
-- `python3 tools/run_eval.py --help` says the cost ceiling is "0 to 50 (default 2)" (`tools/run_eval.py:1353`), but the code refuses 0 with `--max-cost-usd must be greater than 0 and at most 50` (`tools/run_eval.py:1373`). `tests/test_run_eval.py:940` asserts that 0 is refused, matching the code and not the help text, so the test is evidence for the mismatch, not a confirmation of the help. Which is the target: a ceiling above zero, or zero allowed?
+- None found.
 
 ## Open questions
-- `build_eval_board.py` prints `100 case(s) with a trusted score` while the definitions hold 97 cases. See also the same question in `catalog-and-site.md`.
-- `fixtures/` has scenarios 01 to 05 and 07 to 21, with no 06. Is the gap intended?
+None.
 
 ## Gotchas
 - Results land in `plugins/<plugin>/evals/results/`, which is git-ignored. Only `tools/archive_eval_results.py` writes `plugins/<plugin>/evals/archive/`; never write there by hand.
@@ -54,3 +55,6 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 - Grade before opening `fixtures/EXPECTED.md`; never open it in a demo session, and never repair or restate a planted defect in a fixture.
 - `type: regex` graders run as JavaScript `RegExp`, not Python.
 - The runner confines the agent to its workspace and, on Bash cases, runs the host's OS sandbox with no network; a case that needs the network is redesigned, not given an open sandbox.
+- Decision, 2026-12-10: a cost ceiling of 0 stays refused, because a run with a ceiling of 0 stops before its first call; the help text was wrong and now says "greater than 0 and at most 50". [confirmed: user, 2026-12-10]
+- Decision, 2026-12-10: the board's summary counted result keys of renamed or removed cases (8 of them), which is why it printed 100 for 96 cases; it now counts defined cases only. The archive is tracked history and is not deleted. [confirmed: user, 2026-12-10]
+- Decision, 2026-12-10: the gap at fixture 06 stays: `fixtures/` has scenarios 01 to 05 and 07 to 21, and nothing is renumbered or added to fill it. [confirmed: user, 2026-12-10]

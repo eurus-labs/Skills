@@ -9,6 +9,7 @@ the last runs `--check` on this repository, so a forgotten rebuild fails here an
 """
 
 import contextlib
+import glob
 import io
 import json
 import os
@@ -19,6 +20,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 import build_catalog as bc  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 MATCH = '"skill"\\s*:\\s*"(?:[\\w-]+:)?%s"'
 
@@ -279,9 +282,18 @@ class RootFile(Fixture):
 
 
 class Repository(unittest.TestCase):
-    def test_this_repository_has_nine_plugins_and_twenty_skills(self):
+    def test_the_catalog_lists_every_plugin_and_skill_on_disk(self):
+        # Counted straight from the manifests, not through bc.
+        with open(os.path.join(REPO, ".github", "plugin", "marketplace.json"), encoding="utf-8") as fh:
+            plugins = len(json.load(fh)["plugins"])
+        skills = 0
+        for path in glob.glob(os.path.join(REPO, "plugins", "*", ".github", "plugin", "plugin.json")):
+            if os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(path)))) == "_template":
+                continue
+            with open(path, encoding="utf-8") as fh:
+                skills += len(json.load(fh)["skills"])
         catalog = bc.build()
-        self.assertEqual((len(catalog["plugins"]), sum(len(p["skills"]) for p in catalog["plugins"])), (9, 20))
+        self.assertEqual((len(catalog["plugins"]), sum(len(p["skills"]) for p in catalog["plugins"])), (plugins, skills))
 
     def test_the_committed_catalog_is_current(self):
         out = io.StringIO()

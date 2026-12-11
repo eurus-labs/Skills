@@ -23,15 +23,17 @@ Content authored once under `shared/` and copied, with a banner, into each skill
 - A good map writes and exits 0; a second run writes nothing (`0 file(s) written`). [confirmed: test tests/test_materialize.py::a second run writes nothing]
 - A `.py` copy keeps its shebang first, then the banner, and is mode 0755. [confirmed: test tests/test_materialize.py::the .py copy keeps the shebang first, then the banner]
 - One source can go to several skills. [confirmed: test tests/test_materialize.py::one source goes to two skills]
+- `--help` prints usage and exits 0; an unknown argument, such as the typo `--chek`, prints usage and exits 2 before anything is read or written, even on a drifted tree. [confirmed: test tests/test_materialize.py::--chek exits 2 with usage and writes nothing]
 - A map with a missing or out-of-tree source, an unknown skill, a destination outside the skill folder, a repeated key or two entries for one file prints the entry, writes nothing and exits 1. [confirmed: spec tools/materialize.py (module docstring)]
 
 ## Suspected bugs
 - None found.
 
 ## Open questions
-- `tools/materialize.py` reads only whether `--check` is among its arguments (`tools/materialize.py:222`), so any other argument, including `--help` or a typo such as `--chek`, runs the write form. On a drifted tree that rewrites generated files. The docstring documents two forms only; should an unknown argument be an error?
+None.
 
 ## Gotchas
 - `shared/` is source only and is never installed. Every skill that uses a shared file gets its own copy; a file at the plugin root does not resolve from a skill.
 - Never hand-edit a copy; `validate.py` also fails on drift, so a hand edit surfaces in two checks.
 - The docs plugin bundles 49 shared files, so a change under `shared/scripts/` is also reached through `plugin-docs`.
+- Decision, 2026-12-10: `materialize.py` accepts `--check` and `-h/--help` only, parsed with `argparse`; `run(check=...)` keeps its signature because `validate.py` and the tests call it. [confirmed: user, 2026-12-10]
