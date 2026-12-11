@@ -1,6 +1,6 @@
 # Plan 45 — `coder-handoff` picks the coder by cost, with a verified feedback loop
 
-Status: approved
+Status: implemented
 Date: 2026-12-11
 Branch: `feat/reasoning-handoff-haiku-coder`
 Baseline: `main` at `5ca21a7015392fef5808dd994fc70859bf5697b0` (after plan 44, merged into this branch)
