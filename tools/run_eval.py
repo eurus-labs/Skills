@@ -908,9 +908,12 @@ def read_copilot(text):
 
     Checked against real Copilot CLI 1.0.112 runs (plan 47): a skill call is a `tool.execution_start` event whose
     `toolName` is `skill`, with `arguments: {"skill": "<name>"}`; it is recorded as a `Skill` call, the name the
-    graders use. Other tools keep Copilot's names and stay unverified. `info` holds `recognized` (a `session.start`
-    from `producer: "copilot-agent"` and at least one `assistant.message`) and `copilotVersion`."""
-    reply, calls = "", []
+    graders use. A `skill.invoked` event (documented for the Copilot SDK: `name`, optional `pluginName`; not written
+    by CLI 1.0.112) is also recorded as a `Skill` call, unless a `skill` tool call for the same skill is already in the
+    transcript, so a later Copilot that writes either form, or both, still counts each skill once. Other tools keep
+    Copilot's names and stay unverified. `info` holds `recognized` (a `session.start` from `producer: "copilot-agent"`
+    and at least one `assistant.message`) and `copilotVersion`."""
+    reply, calls, invoked = "", [], []
     started, messages, version = False, 0, None
     for line in text.splitlines():
         try:
@@ -926,12 +929,23 @@ def read_copilot(text):
             version = data.get("copilotVersion") if isinstance(data.get("copilotVersion"), str) else version
         if kind.endswith("assistant.message"):
             messages += 1
-        if "tool" in kind and ("start" in kind or "request" in kind):
+        if kind == "skill.invoked":
+            if isinstance(data.get("name"), str) and data["name"]:
+                plugin = data.get("pluginName") if isinstance(data.get("pluginName"), str) and data.get("pluginName") else None
+                invoked.append("%s:%s" % (plugin, data["name"]) if plugin else data["name"])
+        elif "tool" in kind and ("start" in kind or "request" in kind):
             name = data.get("toolName") or data.get("name") or data.get("tool") or "?"
             calls.append({"tool": "Skill" if name == "skill" else name,
                           "input": data.get("arguments") or data.get("input") or {}})
         elif kind.endswith("assistant.message") and isinstance(data.get("content"), str) and data["content"].strip():
             reply = data["content"]
+    def bare(skill):
+        return str(skill).rsplit(":", 1)[-1]
+    seen = {bare(c["input"].get("skill")) for c in calls if c["tool"] == "Skill" and isinstance(c["input"], dict)}
+    for skill in invoked:
+        if bare(skill) not in seen:
+            calls.append({"tool": "Skill", "input": {"skill": skill}})
+            seen.add(bare(skill))
     return reply, calls, {"recognized": started and messages > 0, "copilotVersion": version}
 
 

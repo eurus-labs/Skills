@@ -1161,6 +1161,12 @@ class CopilotRuns(Fake):
                          ["incorrect", "correct", "incorrect"])
         self.assertEqual(run["pendingReview"], [])
 
+    def test_a_skill_invoked_event_counts_as_a_skill_call(self):
+        run, evidence, by = self.trigger_run("copilot-skill-invoked.jsonl")
+        self.assertEqual(self.verdicts(by, "fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests"),
+                         ["correct"] * 3)
+        self.assertIn('"skill": "testing:write-tests"', by["fires-write-tests"]["verdict"]["evidence"])
+
     def unrecognized(self, transcript):
         ids = ("fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests")
         run, evidence, by = self.trigger_run(transcript)
@@ -1343,6 +1349,19 @@ class Readers(unittest.TestCase):
         self.assertEqual(run_eval.read_copilot("garbage\n[]\n"), ("", [], {"recognized": False, "copilotVersion": None}))
         with open(os.path.join(DATA, "copilot-unrecognized.jsonl"), encoding="utf-8") as fh:
             self.assertFalse(run_eval.read_copilot(fh.read())[2]["recognized"])
+
+    def test_the_copilot_reader_counts_skill_invoked_once_per_skill(self):
+        start = '{"type":"session.start","data":{"producer":"copilot-agent"}}'
+        reply = '{"type":"assistant.message","data":{"content":"done"}}'
+        tool = '{"type":"tool.execution_start","data":{"toolCallId":"t1","toolName":"skill","arguments":{"skill":"write-tests"}}}'
+        invoked = '{"type":"skill.invoked","data":{"name":"write-tests","path":"x/SKILL.md","pluginName":"testing"}}'
+        bare = '{"type":"skill.invoked","data":{"name":"review-tests","path":"y/SKILL.md"}}'
+        skills = lambda *lines: [c["input"]["skill"] for c in run_eval.read_copilot("\n".join(lines))[1] if c["tool"] == "Skill"]
+        self.assertEqual(skills(start, invoked, reply), ["testing:write-tests"])
+        self.assertEqual(skills(start, bare, reply), ["review-tests"])
+        self.assertEqual(skills(start, tool, invoked, reply), ["write-tests"], "both forms of one call count once")
+        self.assertEqual(skills(start, invoked, tool, reply), ["write-tests"], "in either order")
+        self.assertEqual(skills(start, '{"type":"skill.invoked","data":{"path":"z"}}', reply), [], "no name, no call")
 
 
 class CodeGraders(unittest.TestCase):

@@ -171,7 +171,7 @@ event lists neither, the run records `"isolation": "unverified"`, which is not a
 
 | Grader | Who decides |
 | ------ | ----------- |
-| `tool_used` | script, from the stream-json tool calls: the call's name equals `tool` and `input_match` matches `json.dumps(input)`, counted against `min` (default 1) and `max`. On Copilot a `tool: Skill` grader is graded the same way from the `skill` tool events (Copilot's `skill` call counts as a `Skill` call), but only when the transcript is recognized (a `session.start` from `copilot-agent` and an `assistant.message`); otherwise, and for every other tool, it is queued for a person: those tool events are not verified |
+| `tool_used` | script, from the stream-json tool calls: the call's name equals `tool` and `input_match` matches `json.dumps(input)`, counted against `min` (default 1) and `max`. On Copilot a `tool: Skill` grader is graded the same way from the `skill` tool events (Copilot's `skill` call counts as a `Skill` call; a `skill.invoked` event, which the Copilot SDK documents and CLI 1.0.112 does not write, counts too, once per skill), but only when the transcript is recognized (a `session.start` from `copilot-agent` and an `assistant.message`); otherwise, and for every other tool, it is queued for a person: those tool events are not verified |
 | `regex` over a file, `file_exists` | script, in the workspace (a missing file passes only `not_contains`) |
 | `llm` | a Haiku judge started as `claude -p … --safe-mode --tools ""` through your Claude Code sign-in, no API key |
 | `human` | a person, on the Review screen, when `needs_human` picks it |
