@@ -31,17 +31,18 @@
 - The built page has no inline script or style and names a content security policy. [confirmed: test tests/test_build_site.py::Files.test_the_page_has_no_inline_script_or_style_and_names_a_csp]
 - A site started from the built folder answers `GET /index.html` with 200. [observed]
 - The rendered page (a Playwright screenshot at 1280 px) shows a sidebar listing the 9 plugins, each with its skill count, version and score, a search box, a host switch (two hosts) and a theme switch (three themes), and a main area with a heading, the line "9 plugins with 20 skills", a featured card, three numbered steps and the two commands that add the marketplace, each with a Copy button. [observed]
-- `node --test site/test/` reports 99 tests passing under Node 22. [observed]
+- `node --test site/test/` passes under Node 22 with no failing test. [observed]
 
 ## Suspected bugs
 - None found.
 
 ## Open questions
-- `site/src/catalog.js` (569 lines) still holds code written for the removed editor extension: a Node `https` fetch with a request header naming that extension, a cache-versus-bundled choice, a local catalog path and texts such as "built into this extension" (`site/src/catalog.js:116`, `:210`, `:376`). The page itself loads `catalog.json` with `fetch` (`site/app.js:143`), and about 57 tests in `site/test/catalog.test.js` exercise the extension paths. Is the vendored module meant to stay whole, or should the unused paths and their tests go?
-- `tools/build_eval_board.py` reports `100 case(s) with a trusted score` while `check_eval_definitions.py` counts 96 cases. Are four scored cases ones that no longer exist in the definitions, and should the board count them?
+None.
 
 ## Gotchas
 - `catalog.json` is generated: rebuild it, never edit it. `tests/test_build_catalog.py` runs `--check`, so a forgotten rebuild fails CI.
 - Node 18 is the oldest release the page's tests support. A machine with one Node reports the other major as `not run`.
 - `build_site.py --out` wants a missing or empty folder; `$V start site` and the `pages-site` row each use a fresh one under `.verify/<run-id>/`.
 - The page's visible name and addresses come from `site/index.html` and `catalog.json`; do not assert them literally, an internal copy replaces them.
+- Decision, 2026-12-10: `site/src/catalog.js` holds only what the page calls (`MAX_BYTES`, `LOW_CONFIDENCE`, `KIND_LABEL`, `HELP_TEXT`, `validateCatalog`, `day`, `matches`, `rowFor`, `summary`, `caseResult`, `plural`, `hostLabel`) and the helpers they need. The code written for the removed editor extension and its tests were deleted; do not bring them back. The file still loads through `require` and as a plain browser script that sets one global. [confirmed: user, 2026-12-10]
+- Decision, 2026-12-10: the eval board counts only results whose key is a defined `<plugin>/<case>`, as its page does, and prints how many results it ignored. The archive keeps the old results; the board still reads them. See `evals.md`. [confirmed: user, 2026-12-10]

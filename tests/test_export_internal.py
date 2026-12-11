@@ -281,7 +281,6 @@ class RealExport(unittest.TestCase):
         first = {"marketplace": "acme-skills", "owner": "acme", "repository": "acme/skills",
                  "repository_url": "https://git.acme.dev/acme/skills",
                  "marketplace_source": "https://ghe.example.com/acme/skills.git",
-                 "catalog_url": "https://git.acme.dev/acme/skills/raw/main/catalog.json",
                  "pages_url": "https://pages.acme.dev/skills/", "display_name": "Acme Skills", "author_name": "Acme Team"}
         second = dict(first, marketplace="omega-tools", display_name="Omega Tools")
         for config in (first, second):
@@ -718,7 +717,6 @@ UPDATE_COMMANDS = [
 TEAM_CONFIG = {"marketplace": "acme-skills", "owner": "acme", "repository": "acme/skills",
                "repository_url": "https://git.acme.dev/acme/skills",
                "marketplace_source": "https://ghe.example.com/acme/skills.git",
-               "catalog_url": "https://git.acme.dev/acme/skills/raw/main/catalog.json",
                "pages_url": "https://pages.acme.dev/skills/", "display_name": "Acme Skills",
                "author_name": "Acme Team"}
 

@@ -119,6 +119,23 @@ jobs:
       - name: Site tests
         run: node --test site/test/
 
+  # The public page must assemble on every pull request, so a change that breaks it cannot merge. The deploy
+  # workflow (pages.yml) has path filters and never reports on a pull request that leaves site/** alone, which
+  # is why the gate carries its own job here instead of requiring that workflow's check.
+  pages_site:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Assemble the site
+        run: python3 tools/build_site.py --out "$RUNNER_TEMP/site"
+
   # The plan hand-off protocol is modelled in TLA+ and model-checked here (specs/README.md in the
   # verification kit). Java and tla2tools.jar are installed in CI only; the jar is pinned by version
   # and SHA-256, so a changed download fails the job instead of running unchecked code. The mutant
@@ -161,18 +178,21 @@ jobs:
   # counts a skipped required check as passing.
   verify:
     if: always()
-    needs: [validate, site, handoff_spec]
+    needs: [validate, site, pages_site, handoff_spec]
     runs-on: ubuntu-latest
     steps:
-      - name: Every validate, site and handoff_spec job passed
+      - name: Every validate, site, pages_site and handoff_spec job passed
         env:
           VALIDATE: ${{ needs.validate.result }}
           SITE: ${{ needs.site.result }}
+          PAGES_SITE: ${{ needs.pages_site.result }}
           HANDOFF_SPEC: ${{ needs.handoff_spec.result }}
         run: |
           echo "validate: $VALIDATE"
           echo "site: $SITE"
+          echo "pages_site: $PAGES_SITE"
           echo "handoff_spec: $HANDOFF_SPEC"
           test "$VALIDATE" = success
           test "$SITE" = success
+          test "$PAGES_SITE" = success
           test "$HANDOFF_SPEC" = success

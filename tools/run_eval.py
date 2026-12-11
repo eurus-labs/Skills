@@ -1350,7 +1350,7 @@ def main(argv=None):
                         help="Copilot only: pin the reasoning effort")
     parser.add_argument("--judge-model", default="haiku", help="the model of the LLM judge (default: haiku)")
     parser.add_argument("--max-cost-usd", type=float, default=2.0,
-                        help="ceiling for the whole run, agent and judge calls together, 0 to %d (default 2)" % MAX_COST_LIMIT)
+                        help="ceiling for the whole run, agent and judge calls together, greater than 0 and at most %d (default 2)" % MAX_COST_LIMIT)
     parser.add_argument("--keep", action="store_true", help="keep the scratch workspaces")
     parser.add_argument("--no-sandbox", dest="no_sandbox", action="store_true",
                         help="run cases that allow Bash without the OS sandbox, as you, with your whole home folder "

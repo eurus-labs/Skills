@@ -204,6 +204,39 @@ bad_mix["alpha/two"] = [entry("shared/scripts/tool.py", "scripts/tool.py"),
                         entry("shared/scripts/missing.py", "scripts/missing.py")]
 rejects("a bad entry beside good ones", bad_mix, "alpha/two")
 
+# The command line: --help and an unknown flag run no write, whatever drifted before.
+import subprocess  # noqa: E402
+
+root = make_repo(GOOD)
+try:
+    write(root, "tools/materialize.py", open(materialize.__file__, encoding="utf-8").read())
+    script = os.path.join(root, "tools", "materialize.py")
+
+    def cli(*argv):
+        done = subprocess.run([sys.executable, script, *argv], cwd=root, capture_output=True, text=True)
+        return done.returncode, done.stdout, done.stderr
+
+    check("the write form creates the copies", cli()[0] == 0)
+    drifted = os.path.join(root, "plugins", "alpha", "skills", "one", "references", "guide.md")
+    write(root, "plugins/alpha/skills/one/references/guide.md", "drifted by hand\n")
+    before = tree(root)
+    for flag in ("--help", "-h"):
+        code, out, _ = cli(flag)
+        check("%s prints usage, exits 0 and writes nothing" % flag,
+              code == 0 and "usage:" in out and "--check" in out and tree(root) == before, "%s %r" % (code, out))
+    for flag in ("--chek", "--nope", "extra"):
+        code, out, err = cli(flag)
+        check("%s exits 2 with usage and writes nothing" % flag,
+              code == 2 and "usage:" in err and out == "" and tree(root) == before, "%s %r" % (code, err))
+    code, out, _ = cli("--check")
+    check("--check still reports the drift, writes nothing and exits 1",
+          code == 1 and "STALE" in out and tree(root) == before, "%s %r" % (code, out))
+    repair = cli()
+    check("no argument still repairs the drift", repair[0] == 0 and "drifted by hand" not in open(drifted).read(), repr(repair))
+    check("--check passes once the copies are current", cli("--check")[0] == 0)
+finally:
+    shutil.rmtree(root, ignore_errors=True)
+
 if failures:
     print("\n%d failure(s):" % len(failures))
     for line in failures:

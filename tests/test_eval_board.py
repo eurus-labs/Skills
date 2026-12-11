@@ -9,6 +9,9 @@ as a pass would mislead more than no board.
     python3 tests/test_eval_board.py
 """
 
+import contextlib
+import glob
+import io
 import json
 import os
 import re
@@ -71,9 +74,17 @@ class Catalog(unittest.TestCase):
 
     def test_a_migrated_plugin_takes_its_cases_from_the_json(self):
         cases = self.plugins["testing"]["cases"]
-        self.assertEqual(len(cases), 15)
-        self.assertEqual([c["kind"] for c in cases], ["behavior"] * 3 + ["trigger"] * 12, "behavior first, then trigger")
-        self.assertEqual([c["name"] for c in cases[3:5]], ["debug-failing-test-ci-only", "debug-failing-test-intermittent"])
+        on_disk = 0
+        for path in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                           "plugins", "testing", "evals", "*", "cases.json")):
+            with open(path, encoding="utf-8") as fh:
+                on_disk += len(json.load(fh)["cases"])
+        self.assertEqual(len(cases), on_disk)
+        kinds = [c["kind"] for c in cases]
+        self.assertEqual(kinds, sorted(kinds, key=lambda k: k != "behavior"), "behavior first")
+        self.assertEqual(set(kinds), {"behavior", "trigger"})
+        names = [c["name"] for c in cases if c["kind"] == "trigger"]
+        self.assertEqual(names[:2], ["debug-failing-test-ci-only", "debug-failing-test-intermittent"])
         fires = [c for c in cases if c["name"] == "write-tests-no-tests-yet"][0]
         self.assertEqual((fires["fires"], fires["quiet"]), (["write-tests"], ["debug-failing-test", "review-tests"]))
         self.assertEqual(fires["prompt"], "This module has no tests at all. Can you write a test suite for it?")
@@ -241,6 +252,36 @@ def graded_run(pending=(), errors=(), done_unknown=False, runner="run_eval", wit
                       "arms": {"with": [run], "without": [{"run": 1, "score": 0.5, "error": without_error, "graders": [],
                                                            "pendingReview": []}]}}]}
     return doc
+
+
+class Summary(unittest.TestCase):
+    def summary(self, *extra):
+        out = tempfile.TemporaryDirectory()
+        self.addCleanup(out.cleanup)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            board.main(["--out", os.path.join(out.name, "board.html")] + list(extra))
+        return buffer.getvalue()
+
+    def test_a_result_for_a_case_that_does_not_exist_is_ignored_and_counted(self):
+        before = self.summary()
+        trusted_before = int(re.search(r"(\d+) case\(s\) with a trusted score", before).group(1))
+        ignored_before = re.search(r"(\d+) result\(s\) for cases that no longer exist were ignored", before)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, "aggregate-result.json")
+        with open(path, "w") as fh:
+            json.dump(result([case("no-such-case-anywhere", 0.9, 0.2)]), fh)
+        after = self.summary("--results", "testing=" + path)
+        self.assertEqual(int(re.search(r"(\d+) case\(s\) with a trusted score", after).group(1)), trusted_before)
+        ignored_after = re.search(r"(\d+) result\(s\) for cases that no longer exist were ignored", after)
+        self.assertEqual(int(ignored_after.group(1)), (int(ignored_before.group(1)) if ignored_before else 0) + 1)
+
+    def test_score_counts_counts_only_defined_cases(self):
+        plugins = [{"name": "p", "cases": [{"name": "a"}, {"name": "b"}]}]
+        good = {"stamp": "s", "score": 1.0, "partial": False, "errors": [], "skippedPaid": False}
+        results = {"p/a": [good], "p/b": [dict(good, score=None)], "p/gone": [good], "q/a": [good]}
+        self.assertEqual(board.score_counts(plugins, results), (1, 2))
 
 
 class OldResults(unittest.TestCase):

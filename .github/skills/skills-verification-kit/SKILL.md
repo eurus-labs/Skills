@@ -73,7 +73,7 @@ without `java` or with a jar whose SHA-256 is not the pinned one (the one CI che
 | tests-py313 | tests | `status=0; for test in tests/test_*.py; do echo "== $test"; python3.13 "$test" \|\| status=1; done; exit $status` | always | yes (CI validate: Every behavioural test) | exit 0, every file ran; skipped tests listed |
 | site-tests-node18 | tests | `node --test site/test/` | always | yes (CI site: Site tests) | exit 0, at least one test ran |
 | site-tests-node22 | tests | `node --test site/test/` | always | yes (CI site: Site tests) | exit 0, at least one test ran |
-| pages-site | build | `python3.12 tools/build_site.py --out "$VERIFY_RUN/pages-site-$$"` | `site/**`, `catalog.json`, `tools/build_site.py`, `.github/workflows/pages.yml` | no (CI build: Assemble the site) | exit 0; a separate workflow, not part of the `verify` gate |
+| pages-site | build | `python3.12 tools/build_site.py --out "$VERIFY_RUN/pages-site-$$"` | always | yes (CI pages_site: Assemble the site) | exit 0 |
 | tlc | static analysis | `cd .github/skills/skills-verification-kit/specs && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocol.cfg HandoffProtocol && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 \| grep "Invariant PullRequestOnlyAfterReviewPassed is violated" && java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolLatePushMutant.cfg HandoffProtocol 2>&1 \| grep "Invariant PlannerNeverPushesAfterApproval is violated"` | `.github/skills/skills-verification-kit/specs/**`, `plugins/reasoning/skills/coder-handoff/SKILL.md` | yes (CI handoff_spec: Model check the hand-off protocol) | exit 0: the model has no error, one mutant violates `PullRequestOnlyAfterReviewPassed` and the other violates `PlannerNeverPushesAfterApproval`; `not run` without `java` or without `TLA2TOOLS_JAR` naming tla2tools.jar v1.7.4 (SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`) |
 | catalog-fresh | static analysis | `python3 tools/build_catalog.py --check` | always | yes (rule CONTRIBUTING.md: the catalog and the public page) | exit 0; `catalog.json` is up to date |
 | archive-check | static analysis | `python3 tools/archive_eval_results.py --check` | always | yes (rule CONTRIBUTING.md: keep a run in the repository) | exit 0 |
@@ -84,6 +84,11 @@ quality gates are the structural validator, the drift checks and the tests above
 Time: each `tests-*` row takes 2 to 4 minutes (3.7 on the machine of the first trial run, which also took 8 minutes
 for a full `check`). CI runs every test on every pull request, so `check --affected` still selects them; use
 `check <row>...` for a quick loop. The skipped tests and their reasons are written to `.verify/<run-id>/<row>.skips`.
+`check --quick` runs the table without the second leg of each pair, every row named `*-py313` and `site-tests-node18`,
+which drops about half of a full run; those rows show `skipped (quick)`, never count as passed or failed, and the
+run ends with `quick run: <n> row(s) skipped; this is not the CI parity run`. `--quick` combines with `--affected`
+and is refused (exit 2) with row names. It is for the inner loop only: a verdict uses `check` or `check --affected`,
+never `--quick`.
 
 ## Known failures
 
@@ -117,7 +122,7 @@ command acts on the git repository of the current directory, so the same CLI run
 | ------- | ---- |
 | `$V doctor` | Starts a run, records the tree fingerprint, prints the missing tools and whether this table still matches CI. |
 | `$V affected <base>` | Lists the feature files of the areas the change touches, including areas reached `via` shared code, then `unmapped:` paths, then the checks that apply. |
-| `$V check [<row>...] [--affected <base>]` | Runs the selected rows, or every row, each ending `passed`, `failed`, `not applicable` or `not run`. |
+| `$V check [<row>...] [--affected <base>] [--quick]` | Runs the selected rows, or every row, each ending `passed`, `failed`, `not applicable` or `not run`. `--quick` leaves out the `*-py313` rows and `site-tests-node18` (`skipped (quick)`), ends with `quick run: <n> row(s) skipped; this is not the CI parity run`, and is refused with row names. Never the basis of a verdict. |
 | `$V start site`, `$V url site`, `$V stop` | Builds and serves the public page on a free port, prints its URL, ends only what this run started. |
 | `$V probe manager` | Starts the Skill Manager, makes the read-only requests, saves them without the token and stops it. |
 | `$V capture <label> -- <command>` | Saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`. |

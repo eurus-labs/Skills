@@ -6,6 +6,7 @@
 Exits 0 when everything passes, 1 otherwise. Every failure names the file and what is wrong.
 """
 
+import argparse
 import json
 import os
 import re
@@ -617,7 +618,10 @@ def check_merge_markers():
                     break
 
 
-def main():
+def main(argv=None):
+    # No options: validation covers the whole marketplace. Parsing still rejects a mistyped flag (exit 2)
+    # and answers --help without running a check.
+    argparse.ArgumentParser(description=__doc__.split("\n")[0]).parse_args(argv)
     names = plugin_names()
     if not names:
         fail("plugins/", "contains no plugins")

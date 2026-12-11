@@ -30,6 +30,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - The real table matches the real workflows and rules, and removing one Python version's rows makes the mirror fail. [confirmed: test tests/test_verification_kit.py::RealMirrorTests.test_removing_one_python_versions_rows_makes_the_mirror_fail]
 - `affected` reports an owning area, an area reached `via` shared code, and `unmapped:` paths, and counts untracked files and commit ranges. [confirmed: test tests/test_verification_kit.py::AffectedTests.test_it_reports_an_owner_a_via_area_and_an_unmapped_path]
 - Every tracked path belongs to an area or is listed as intentionally unmapped. [confirmed: test tests/test_verification_kit.py::FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped]
+- `check --quick` leaves out the second leg of each pair (rows named `*-py313`, and `site-tests-node18`): they show `skipped (quick)`, count as neither passed nor failed, and the run ends with `quick run: <n> row(s) skipped; this is not the CI parity run`. It combines with `--affected` and exits 2 with row names. A verdict never uses it. [confirmed: test tests/test_verification_kit.py::CheckTests.test_quick_skips_the_second_legs_says_so_and_never_counts_them]
 - `check` prints one line per row, exits non-zero when a selected required row is `not run` or `failed`, and leaves a `no` row out of the exit code. [confirmed: test tests/test_verification_kit.py::CheckTests.test_a_required_row_that_cannot_run_is_not_run_and_the_exit_is_non_zero]
 - A `tests` row reports the number of skipped tests and their reasons beside `passed`. [confirmed: test tests/test_verification_kit.py::CheckTests.test_a_tests_row_reports_the_skipped_tests_beside_passed]
 - A capture is marked stale when the tree changed after `doctor`; the evidence folder itself never makes a capture stale. [confirmed: test tests/test_verification_kit.py::CaptureTests.test_a_capture_is_fresh_until_the_tree_changes_and_stale_after]
@@ -84,8 +85,7 @@ Teardown: `cd "$EXPLORE_DIR/wt" && $V stop; git worktree remove --force "$EXPLOR
 - None found.
 
 ## Open questions
-- Whether a `pages-site` failure should block: the row is `no` because the `pages` workflow is outside the `verify` gate. See `ci-and-rules.md`.
-- `$V check` takes about 8 minutes on the machine of the first trial run because both `tests-*` rows run every test file (3.7 minutes each). Is a faster default wanted, for example `--affected` skipping tests whose area was not touched? CI does not do that, so the table does not.
+None.
 
 ## Gotchas
 - `check tlc` and `tests/test_handoff_spec.py`'s TLC tests need `java` and `TLA2TOOLS_JAR=/path/to/tla2tools.jar` (v1.7.4); without them the row is `not run`, which a required row turns into a non-zero `check` exit, as for `sphinx` and `ssh-keygen`.
@@ -96,3 +96,5 @@ Teardown: `cd "$EXPLORE_DIR/wt" && $V stop; git worktree remove --force "$EXPLOR
 - There is no video: this repository has no e2e tool that records it.
 - The saved manager page still contains the text `token=` from its own script, never the token's value; a search for the value, not for `token=`, is the check.
 - `.verify/` is git-ignored and excluded from the tree fingerprint, so writing evidence never makes evidence stale.
+- Decision, 2026-12-10: the `pages-site` row is required and applies always, because the `pages_site` job of `validate.yml` puts the page build in the `verify` gate. See `ci-and-rules.md`. [confirmed: user, 2026-12-10]
+- Decision, 2026-12-10: a full `check` stays the CI parity run, and the answer to its length is `check --quick`, not a table that skips tests by diff (no map from code to test file exists; `--affected` already narrows by feature area). The elapsed time of both is recorded in the pull request. [confirmed: user, 2026-12-10]

@@ -297,6 +297,15 @@ def board(plugins, results, server=None):
             .replace("__SOURCE__", json.dumps(GITHUB_SOURCE)))
 
 
+def score_counts(plugins, results):
+    """(cases with a trusted score, result keys ignored). A result counts only when its key is a defined
+    <plugin>/<case>; archived runs of renamed or removed cases stay readable but are not counted, as the page
+    does not count them."""
+    defined = {"%s/%s" % (p["name"], c["name"]) for p in plugins for c in p["cases"]}
+    scored = sum(1 for key, history in results.items() if key in defined and any(trusted(r) for r in history))
+    return scored, sum(1 for key in results if key not in defined)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=os.path.join(REPO, "eval-board.html"))
@@ -310,9 +319,11 @@ def main(argv=None):
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(board(plugins, results))
     cases = sum(len(p["cases"]) for p in plugins)
-    scored = sum(1 for history in results.values() if any(trusted(r) for r in history))
+    scored, ignored = score_counts(plugins, results)
     print("wrote %s: %d cases, %d result file(s), %d case(s) with a trusted score"
           % (args.out, cases, len(files), scored))
+    if ignored:
+        print("%d result(s) for cases that no longer exist were ignored" % ignored)
     return 0
 
 
