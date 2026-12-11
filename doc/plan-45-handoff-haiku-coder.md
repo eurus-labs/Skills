@@ -1,4 +1,4 @@
-# Plan 45 — `coder-handoff` picks the coder by cost, with a feedback loop that ends
+# Plan 45 — `coder-handoff` picks the coder by cost, with a verified feedback loop
 
 Status: draft
 Date: 2026-12-11
@@ -17,26 +17,33 @@ least one tier below the planner" and added Haiku for mechanical plans. Codex fo
 - rule 11 counted a run that returns unfinished as a failure, but rule 4 and step 4 stop and report it, so that
   case never reached the retry or the escalation.
 
-On 2026-12-11 the user changed the direction:
+The user then changed the direction (2026-12-11, two messages):
 1. Drop the tier rule. The coder is the model that gets the output for the lowest **total** cost: tokens, plus
    retries, plus the time spent waiting. Sonnet is cheaper than Opus at building; Haiku is cheaper only on
    repetitive work, and on a real plan it can cost more than Sonnet once its retries and the wait are counted.
-2. Fix the escalation and give the reviewer and the coder a better feedback loop.
+2. Fix the escalation: **Haiku may fail 3 times, Sonnet 2 times.**
+3. The feedback loop between reviewer and coder **follows the verification plugin** (`verify-change`: evidence per
+   acceptance criterion, one verdict, a JSON block), and guarantees **standardization, determinism and
+   verification**.
 
-This revision replaces Decisions 1–9 of the first version. The commits already on the branch stay; the coder
-changes their result to match this version.
+This version replaces every Decision of the first one. The commits already on the branch stay; the coder changes
+their result to match this version.
 
 ## Goal
 
 When this is done:
 - `coder-handoff` picks the coder by cost, not by the planner's tier: Sonnet by default, Haiku only for plans
-  that are mechanical and large, a stronger model only on the user's word;
-- every coder run ends in a fixed-shape report, and every failed run (unfinished, or with review gaps) gets a
-  cause: the plan, the environment, or the coder's capacity;
-- only a capacity failure is retried, with a structured gap list, on a short model ladder with a run budget;
-  a plan or environment failure goes to the user at once, because a stronger model cannot fix it;
-- the pull request records every run (model, outcome, cause, tokens, time), so the user can see what each
-  choice really cost.
+  that are mechanical and large, Opus only on the user's word;
+- the loop is the same every time:
+  - **standard**: coder and reviewer write the same report, `verify-change`'s, and a fix run gets one fixed gap
+    format;
+  - **deterministic**: the next step is a fixed function of the verdict, the failure's cause, the coder model and
+    the failure count, written as one table;
+  - **verified**: the planner verifies every run itself with the plan's own commands; the coder's report is
+    evidence, never the verdict;
+- Haiku gets 3 failed runs before Sonnet takes over, and Sonnet 2 before the user is asked;
+- the pull request records every run (model, verdict, cause, tokens, time), so the user can see what each choice
+  really cost.
 
 ## Decisions
 
@@ -62,69 +69,95 @@ When this is done:
      4. nothing sensitive: no security or permission code, no CI gate or workflow, no concurrency, no data
         migration, no change to a public interface other skills or users call;
      5. every acceptance criterion is a command or check with a clear pass or fail;
-     6. **the work is large**: many files or many repeated edits, so the token saving is worth the risk of one
-        extra run. A small edit goes to the default, because one failed Haiku run plus the wait costs more than
-        Sonnet would.
-   - **`opus` (GPT: `sol`) only on the user's word:** the user names it, or agrees when the loop asks
-     (Decision 6). A `Coder:` line naming it is shown to the user before dispatch and needs their yes.
+     6. **the work is large**: many files or many repeated edits, so the token saving is worth the risk of extra
+        runs. A small edit goes to the default, because failed Haiku runs plus the wait cost more than Sonnet.
+   - **`opus` (GPT: `sol`) only on the user's word:** the user names it, or picks it when the loop asks
+     (Decision 7). A `Coder:` line naming it is shown to the user before dispatch and needs their yes.
    - A `Coder:` line or a user's choice outside the ladder (for example `fable`): say so and dispatch only after
      the user confirms.
-4. **The coder's report has a fixed shape**, asked for in the dispatch prompt:
-   - head sha and `Status` at the head;
-   - one line per acceptance criterion: `met`, `not met` or `not run`, the command, and the result (an excerpt
-     of at most 20 lines when it failed);
-   - if the run stopped early: the cause, one of `plan` (a Decision or the Scope conflicts with the code, or
-     information is missing), `environment` (a tool, network, permission or push failed), or `capacity` (the
-     coder could not make it work, or ran out of turns or context), with what it tried;
-   - the files it changed.
-5. **Every failed run gets a cause, and the cause decides the next step.** A run fails when it returns with
-   `Status` still `approved` (unfinished), or when the review finds a gap. The planner reads the report and the
-   branch and sets the cause; the coder's own word is evidence, not the verdict (rule 10).
-   - `plan`: stop and tell the user what in the plan is wrong or missing, with a proposed change. The plan
-     changes only through the user (rule 2); no retry, no model change.
-   - `environment`: stop and tell the user what failed and what they need to do. No retry, no model change.
-   - `capacity`: retry (Decision 6).
+4. **Standardization: one report format for coder and reviewer, `verify-change`'s.**
+   - The dispatch prompt tells the coder to end every run, finished or not, with `verify-change` (verification
+     plugin) on its branch against the plan's acceptance criteria, and to return its report (Markdown and JSON)
+     as its final report. When the run stops early, the report adds one line, `Stopped: <cause> — <what was
+     tried>`, with the cause from Decision 5.
+   - The planner reviews every returned run with `verify-change` itself (step 5 today), whatever the coder
+     reported, so the verdict is always the planner's (rule 10).
+   - Without the verification plugin: the coder and the planner write the same tables by hand (checks, criteria
+     with command, result and evidence, one verdict from `verified`, `verification incomplete`, `failed`, and the
+     JSON block), and the planner names the plugin that provides `verify-change`.
+   - Rejected: a report format of this skill's own, because two formats for the same facts drift, and the
+     pull request already carries `verify-change`'s report (plan 43).
+5. **Determinism: every failed run gets one cause, by fixed rules.** A run fails when it returns with `Status`
+   still `approved` (unfinished), or when the planner's verdict is not `verified`. The planner sets the cause from
+   its own report and the branch:
 
-   This replaces rule 4's and step 4's "unfinished: report to the user and stop": an unfinished run is now a
-   failed run like any other, routed by its cause.
-6. **Retry and escalation for `capacity` failures, with a budget of three runs per plan.**
-   - The next run gets a **gap list**, numbered, one entry per gap: the criterion, the failing command and its
-     output excerpt, the expected result, where the planner thinks the fix belongs (file and line when known),
-     and what the previous run tried that did not work, so it is not tried again.
-   - **Haiku (or luna) fails once:** the next run goes to Sonnet (terra), with no question. One failure shows the
-     plan was not Haiku-shaped, and a second Haiku try would add waiting time for little saving.
-   - **Sonnet (or terra) fails once:** one more Sonnet run with the gap list, because the gaps are now specific.
-   - **Sonnet fails twice, or the plan has used three runs:** stop and ask the user, with the run table
-     (Decision 7): one Opus (sol) run, run the plan with `implement` themselves, or revise the plan.
-   - An unfinished run is re-dispatched with `Status` still `approved`, so it needs no reopening commit; a run
-     on an `implemented` branch first sets `Status` back to `approved`, as today.
-   - Rejected:
-     - two Haiku tries before Sonnet (the first version), because the user counts waiting time as cost;
-     - escalating on `plan` or `environment` failures, because a stronger model cannot fix them and would only
-       spend more.
-7. **The pull request records every run** under `## Verification`, in a `Coder runs` table: run number, model,
-   outcome (`implemented`, `gaps`, `unfinished`), cause, the subagent's tokens and duration when the host
-   reports them (the Agent tool does), and `not reported` otherwise. The report to the user carries the same
-   table. This is the data for the next choice of coder.
+   | Evidence | Cause |
+   | --- | --- |
+   | A check or criterion `failed`, caused by this change | `capacity` |
+   | Unfinished, and the coder could not make it work or ran out of turns or context | `capacity` |
+   | Unfinished or stopped on a conflict between a Decision or the Scope and the code, or missing information, that the plan does not answer | `plan` |
+   | A required check or criterion `not run` because a tool, credential, network or permission is missing, and CI does not run it | `environment` |
+   | A check `failed (pre-existing)`, shown failing on the base | none: not this run's failure; listed under Outside this change |
+
+   When the coder says `plan` but the plan already answers the question, the cause is `capacity`, and the answer
+   goes into the next run's gap list.
+6. **A `not run` check that CI runs is left to CI.** When the planner's only open items are required checks that
+   are `not run` locally for a missing tool and that the repository's CI runs on the pull request (here, for
+   example, `tlc`, `sphinx`, `plantuml`), and every criterion has passing evidence, the planner opens the pull
+   request and names those checks as waiting for CI. The CI result completes the verification: a red CI job is a
+   failed run with its cause from Decision 5 (on the planner's re-check, as today when CI fails on a pull
+   request). Today's step 7 already opened PR 122 and PR 123 this way; this writes it down.
+   - Rejected: requiring every check to pass locally, because some machines can never run some checks, and the
+     loop would stop on `environment` for every plan.
+7. **The loop is one table, and the counters are per model.**
+
+   | Verdict and cause | Model of the run | Failures on this model so far (this one included) | Next step |
+   | --- | --- | --- | --- |
+   | `verified` (or Decision 6) | any | — | open the pull request |
+   | cause `plan` | any | — | stop; tell the user what in the plan is wrong or missing, with a proposed change; no retry |
+   | cause `environment` | any | — | stop; tell the user what failed and what they need to do; no retry |
+   | cause `capacity` | haiku (luna) | 1 or 2 | retry on haiku (luna) with the gap list |
+   | cause `capacity` | haiku (luna) | 3 | retry on sonnet (terra) with the gap list, no question |
+   | cause `capacity` | sonnet (terra) | 1 | retry on sonnet (terra) with the gap list |
+   | cause `capacity` | sonnet (terra) | 2 | stop; ask the user: one opus (sol) run, run the plan with `implement` themselves, or revise the plan |
+   | cause `capacity` | opus (sol) | 1 | stop; tell the user, with the runs table |
+
+   So a plan that starts on Haiku has at most five runs before the user is asked (3 Haiku, 2 Sonnet), and one on
+   Sonnet at most two. An unfinished run is re-dispatched with `Status` still `approved`; a run on an
+   `implemented` branch first sets `Status` back to `approved`, as today. A `plan` or `environment` stop resets
+   nothing: after the user fixes it, the counters go on.
+8. **The gap list is the JSON of the planner's report.** A retry's prompt carries:
+   - the `criteria` and `checks` entries of the planner's `verify-change` JSON whose result is not `passed`,
+     verbatim, with their evidence (a failing output excerpt of at most 20 lines);
+   - for each, where the planner thinks the fix belongs (file and line when known) and the plan's answer when the
+     coder raised a question the plan answers;
+   - what earlier runs tried that did not work, taken from their reports, so it is not tried again.
+
+   Nothing else changes between runs: same plan, same criteria, same commands.
+9. **Verification is recorded.** The pull request body's `## Verification` carries the last `verify-change`
+   report (as today) and a `Coder runs` table: run number, model, outcome (`implemented` or `unfinished`), the
+   planner's verdict, cause, the subagent's tokens and duration when the host reports them (the Agent tool does),
+   `not reported` otherwise. The report to the user carries the same table. This is the data for the next choice
+   of coder.
    - Rejected: a separate lessons file in the repository, because it would be one more file to keep in sync; the
      pull requests already hold the history.
-8. **The hand-off model follows Decisions 5 and 6.** In
-   `.github/skills/skills-verification-kit/specs/HandoffProtocol.tla`:
-   - an unfinished return no longer goes only to `PlannerReportsUnfinished`; the planner may re-dispatch it,
-     counted against the same budget as a review-fix round;
-   - the budget constant counts all runs after the first (today `MaxRounds = 2` counts review-fix rounds), so
-     the planner stops and tells the user after three runs in all;
-   - a stop for a `plan` or `environment` cause is a step to the same end state as the budget stop.
-   The five invariants, the two mutants and the `Status` values do not change. Update the specs `README.md`
-   and `tests/test_handoff_spec.py` only where they name what changed.
-9. **The skill text.** In `coder-handoff/SKILL.md`: rule 11 is rewritten by Decisions 1–3; rule 4 and steps 4
-   and 6 by Decisions 5 and 6; the subagent prompt in the Output format asks for the report of Decision 4; the
-   review result's `Coder:` line becomes the `Coder runs` table of Decision 7; the "host cannot run the coder"
-   message names the coder from the plan. The frontmatter `description` drops "on a lower-tier model than the
-   planner" (it becomes "on the coder model the plan names, Sonnet by default"). Remove the cases the tier rule
-   needed (asking for the planner's model, the tier lists). `write-plan` step 5, its Output format example and
-   the template's guidance for `Coder:` follow Decision 3.
-10. **Docs, evals and version.** `AGENTS.md`'s hand-off paragraph and the `reasoning` README describe the cost
+10. **The hand-off model follows Decisions 5–7.** In
+    `.github/skills/skills-verification-kit/specs/HandoffProtocol.tla`:
+    - an unfinished return can be re-dispatched (no longer only `PlannerReportsUnfinished`), counted with the
+      review-fix rounds in one budget;
+    - the budget constant is the most runs after the first, `4` (3 Haiku + 2 Sonnet = 5 runs); the model does
+      not track which model runs, so the skill may stop earlier (a plan that starts on Sonnet stops after 2);
+    - a stop for a `plan` or `environment` cause is a step to the same end state as the budget stop.
+    The five invariants, the two mutants and the `Status` values do not change. Update the specs `README.md` and
+    `tests/test_handoff_spec.py` only where they name what changed.
+11. **The skill text.** In `coder-handoff/SKILL.md`: rule 11 is rewritten by Decisions 1–3; rule 4 and steps 4–7
+    by Decisions 4–9, with the table of Decision 7 in the skill; the subagent prompt in the Output format asks for
+    the report of Decision 4; the review result's `Coder:` line becomes the `Coder runs` table; the "host cannot
+    run the coder" message names the coder from the plan. The frontmatter `description` drops "on a lower-tier
+    model than the planner" (it becomes "on the coder model the plan names, Sonnet by default"). Remove what only
+    the tier rule needed. `write-plan` step 5, its Output format example and the template's guidance for
+    `Coder:` follow Decision 3.
+12. **Docs, evals and version.** `AGENTS.md`'s hand-off paragraph and the `reasoning` README describe the cost
     rule and the loop, with no tier rule. The eval case `coder-handoff-hand-to-haiku` stays. `CHANGELOG.md`:
     rewrite this plan's entry. `reasoning` stays at 0.7.0 (not yet released). Rebuild `catalog.json`, since the
     description changes; the root catalog row does not mention tiers and stays.
@@ -133,13 +166,14 @@ When this is done:
 
 In:
 
-- `plugins/reasoning/skills/coder-handoff/SKILL.md` (Decisions 1–9).
+- `plugins/reasoning/skills/coder-handoff/SKILL.md` (Decisions 1–11).
 - `plugins/reasoning/skills/write-plan/SKILL.md` and `references/plan-template.md` (Decision 3).
-- `.github/skills/skills-verification-kit/specs/` and `tests/test_handoff_spec.py` (Decision 8).
-- `AGENTS.md`, `plugins/reasoning/README.md`, `CHANGELOG.md`, `catalog.json` (Decision 10).
+- `.github/skills/skills-verification-kit/specs/` and `tests/test_handoff_spec.py` (Decision 10).
+- `AGENTS.md`, `plugins/reasoning/README.md`, `CHANGELOG.md`, `catalog.json` (Decision 12).
 
 Out:
 
+- Changes to the `verification` plugin or to `implement`: the coder runs `verify-change` as it is.
 - Haiku for the planner's own read-only side work: `AGENTS.md` already allows it.
 - Measuring real costs by running plans on both models: the `Coder runs` table collects that data over time.
 - Plan 44's branch, `catalog_url`, and the AgentInLoop pipeline.
@@ -149,19 +183,22 @@ Out:
 
 | Existing (at `2fea154`) | Keep, change, or remove |
 | --- | --- |
-| `coder-handoff/SKILL.md` rule 11: tier rule, table, Haiku checklist, two-Haiku-failures escalation | Rewrite by Decisions 1–3 and 6; keep the checklist, add item 6 |
-| `coder-handoff/SKILL.md` rule 4, steps 4 and 6: unfinished run reported and stopped | Change by Decisions 5 and 6 |
-| `coder-handoff/SKILL.md` Output format: subagent prompt, `Coder:` line wordings | Change by Decisions 4 and 7 |
+| `coder-handoff/SKILL.md` rule 11: tier rule, table, Haiku checklist, two-Haiku-failures escalation | Rewrite by Decisions 1–3 and 7; keep the checklist, add item 6 |
+| `coder-handoff/SKILL.md` rule 4, steps 4–7: unfinished run reported and stopped; step 5 already runs `verify-change` | Change by Decisions 4–9 |
+| `coder-handoff/SKILL.md` Output format: subagent prompt, `Coder:` line wordings | Change by Decisions 4 and 9 |
+| `verify-change` report format and verdicts (`plugins/verification/skills/verify-change/SKILL.md`, Output format) | Reuse as is |
 | `write-plan` `Coder:` line (template, example, step 5): "default sonnet (GPT: terra)" | Keep the line; add item 6 to the guidance |
-| `HandoffProtocol.tla`: `PlannerReportsUnfinished`, `PlannerRedispatches`, `PlannerEscalates`, `MaxRounds = 2` | Change by Decision 8 |
+| `HandoffProtocol.tla`: `PlannerReportsUnfinished`, `PlannerRedispatches`, `PlannerEscalates`, `MaxRounds = 2` | Change by Decision 10 |
 | `tests/test_handoff_spec.py` `handoff_statuses()` reads backticked bullets of `coder-handoff` step 1 as `Status` values | Keep; add no such bullet to step 1 |
-| `AGENTS.md` and `plugins/reasoning/README.md` text on "lower-tier model" | Change by Decision 10 |
+| `AGENTS.md` and `plugins/reasoning/README.md` text on "lower-tier model" | Change by Decision 12 |
 | Test count updates (97 cases, 243 graders), eval case, version 0.7.0 | Keep |
 
 ## Tech stack and constraints
 
-Default. Markdown, JSON and TLA+. TLC needs Java and the pinned `tla2tools.jar`; where they are missing locally
-the `tlc` row is `not run` and CI's `handoff_spec` job is the check.
+Default. Markdown, JSON and TLA+. A `SKILL.md` never links outside its plugin, so `coder-handoff` names
+`verify-change` in plain text and states the verdict names it relies on. TLC needs Java and the pinned
+`tla2tools.jar`; where they are missing locally the `tlc` row is `not run` and CI's `handoff_spec` job is the check
+(Decision 6).
 
 ## Acceptance criteria
 
@@ -169,27 +206,28 @@ the `tlc` row is `not run` and CI's `handoff_spec` job is the check.
       plugins/reasoning/skills/write-plan AGENTS.md plugins/reasoning/README.md` finds no rule about the coder's
       tier relative to the planner.
 - [ ] A Sonnet planner's plan without a Haiku-shaped scope dispatches to Sonnet with no question — read rule 11.
-- [ ] A run that returns with `Status: approved` is routed by its cause (Decision 5), not only reported — read
-      rule 4 and step 4.
-- [ ] A `plan` or `environment` cause stops and goes to the user with no retry — read step 4 or 6.
-- [ ] Haiku → Sonnet after one capacity failure; Sonnet → one more Sonnet; then the user is asked; at most three
-      runs — read rule 11 or step 6.
-- [ ] The dispatch prompt asks for the report of Decision 4, and the fix-run prompt carries the gap list of
-      Decision 6 — read the Output format and step 6.
-- [ ] The review result and the pull request body carry the `Coder runs` table — read the Output format and
+- [ ] The dispatch prompt asks the coder to end every run with a `verify-change` report, and the planner runs
+      `verify-change` itself on every returned run — read the Output format and steps 4–5.
+- [ ] The cause table of Decision 5 and the loop table of Decision 7 are in the skill, and an unfinished run goes
+      through them — read rule 4 and steps 4–6.
+- [ ] Haiku retries on Haiku after failures 1 and 2 and moves to Sonnet after failure 3; Sonnet retries once and
+      asks the user after failure 2; `plan` and `environment` stop with no retry — read the loop table.
+- [ ] A retry's prompt carries the gap list of Decision 8 — read step 6.
+- [ ] The pull request body and the report to the user carry the `Coder runs` table — read the Output format and
       step 7.
 - [ ] The model checks with the new budget — `python3 -m unittest tests/test_handoff_spec.py` passes, and CI's
       `handoff_spec` job passes (TLC, with both mutants still rejected).
-- [ ] The repository's required checks pass — the list in `.github/skills/skills-verification-kit/SKILL.md`;
-      `python3 tools/validate.py`; `python3 tools/build_catalog.py --check`.
+- [ ] The repository's required checks pass — the list in `.github/skills/skills-verification-kit/SKILL.md`, with
+      `verify-change` for the verdict; `python3 tools/validate.py`; `python3 tools/build_catalog.py --check`.
 
 ## Risks
 
 | Risk | How it is handled |
 | --- | --- |
-| The planner marks a subtle plan as Haiku-shaped | Six-item checklist, "when unsure, the default"; the user sees the `Coder:` line before approving; one failure moves to Sonnet |
-| A capacity failure is really a plan problem, and retries waste money | The planner sets the cause from the report and the branch, not the coder's word; the three-run budget caps the loss |
-| The TLA+ change breaks the model or its mutants, and TLC cannot run locally | CI's `handoff_spec` job runs TLC on the pull request; the review waits for it |
+| The planner marks a subtle plan as Haiku-shaped, and Haiku burns 3 runs | Six-item checklist, "when unsure, the default"; the user sees the `Coder:` line before approving; the runs table shows the cost afterwards |
+| A capacity failure is really a plan problem, and retries waste money | The cause table is applied by the planner from its own report, not the coder's word; a coder question the plan answers goes into the gap list |
+| The coder skips `verify-change` or edits its report | The planner's own `verify-change` run is the verdict; the coder's report is only input to the gap list |
+| The TLA+ change breaks the model or its mutants, and TLC cannot run locally | CI's `handoff_spec` job runs TLC on the pull request; the review waits for it (Decision 6) |
 | An edit to step 1 adds a bullet that `test_handoff_spec.py` reads as a `Status` value | Step 1 stays a `Status` routing list; the test catches it |
 | `CHANGELOG.md` and the eval counts conflict with plan 44 | Rebase on `main` before merge; keep both entries |
 
