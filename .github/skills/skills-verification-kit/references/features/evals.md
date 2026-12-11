@@ -14,7 +14,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 
 ## Driving it
 - `$V check eval-defs-py312 eval-defs-py313 archive-check` → expect `<plugin>: migrated, N cases each owned once across M files, K graders` for each of the 9 plugins, and `checked N archived file(s): clean`.
-- `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: 96 cases, ...` and exit 0.
+- `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: N cases, ...`, N being the number of defined cases, and exit 0.
 - Real run, which the CLI and a verifying agent never start. Only with the user's agreement for that run and a ceiling they named:
 
   ```sh
@@ -25,7 +25,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
   `--max-cost-usd` is always given explicitly; the tool's default of 2.0 is never relied on.
 
 ## Expected behavior
-- With the 9 plugins migrated, `check_eval_definitions.py` prints one `migrated` line per plugin and exits 0; the repository has 96 cases and 242 graders. [confirmed: test tests/test_check_eval_definitions.py::RealRepository.test_all_nine_plugins_are_migrated_with_96_cases_and_242_graders]
+- With the 9 plugins migrated, `check_eval_definitions.py` prints one `migrated` line per plugin and exits 0; the case and grader counts equal those in the files. [confirmed: test tests/test_check_eval_definitions.py::RealRepository.test_every_plugin_is_migrated_and_the_counts_match_the_files]
 - A native case folder (`prompt.md`, `case.yaml`) in any plugin is refused and named, with exit 1. [confirmed: spec CONTRIBUTING.md#eval-definitions-as-json]
 - A rubric item that starts with `PASS if`, `FAIL if` or `- ` is refused. [confirmed: test tests/test_check_eval_definitions.py::RubricShape.test_an_item_that_starts_with_a_label_or_a_bullet_is_refused]
 - An empty `pass_all` is refused. [confirmed: test tests/test_check_eval_definitions.py::RubricShape.test_an_empty_pass_all_is_refused]

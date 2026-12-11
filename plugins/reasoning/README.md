@@ -31,16 +31,19 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 - **`write-plan`** — a plan document for another session to implement: numbered Decisions, scope, acceptance
   criteria, risks, and open questions, from a bundled template. It creates the plan's branch from the latest
   default branch, commits the plan with `Status: draft`, confirms before the first push, and revises it until
-  you approve. Fires on "write the plan to a file", "plan this for another session".
+  you approve. It names the coder in a `Coder:` line of the plan header (Sonnet by default, Haiku only for
+  simple, fully specified, mechanical plans), so you approve it with the plan. Fires on "write the plan to a
+  file", "plan this for another session".
 - **`coder-handoff`** — starts when you approve a plan. It sets `Status: approved` and pushes (its last push
-  to the branch), then dispatches the plan to a subagent on a model at least one tier below the planner's, from
-  Sonnet, Haiku, terra or luna (Opus or Fable hands off to Sonnet, Sonnet to Haiku, astra or sol to terra, terra
-  to luna; the lowest tier hands off to itself). In Claude Code that is the Agent tool with `model: sonnet`
-  and `isolation: worktree`. It asks you when it does not know the planner's model, and asks before using a
-  coder you name that breaks the rule. When the subagent's report returns, it reviews the
-  branch against the plan's acceptance criteria and opens the pull request only if every one is met, with the
+  to the branch), then dispatches the plan to a subagent on the coder the plan's `Coder:` line names. The coder is chosen by
+  total cost (tokens, retries, waiting), not by the planner's tier: Sonnet (terra on GPT) by default, Haiku (luna)
+  only for large mechanical plans, Opus (sol) only on your word. In Claude Code that is the Agent tool with
+  `model: sonnet` and `isolation: worktree`. It asks before using a coder outside that ladder. When the subagent's report returns, it verifies the
+  branch with `verify-change` against the plan's acceptance criteria and opens the pull request only if every one is met, with the
   `verify-change` report (state diagrams and screenshots included) under `## Verification` in its body; otherwise
-  it sends the gaps to a new subagent run. It merges only when you ask. A host that cannot start a subagent
+  a fixed table decides the next step by the failure's cause and count (Haiku may fail 3 times, then Sonnet; Sonnet
+  2, then it asks you; a plan or environment cause stops at once). No known failure, such as a check that could
+  not run for a missing tool, is pushed or left to CI without telling you first. It merges only when you ask. A host that cannot start a subagent
   gets a stop and the instruction to run the plan with `implement`. Fires on "approved, hand it to the coder",
   "hand this plan to the coder", "the coder is done, review the branch", "open the PR for plan 6".
 
@@ -59,8 +62,8 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 2. You approve. `coder-handoff` sets `Status: approved` (only you decide this), pushes it, and stops pushing to
    that branch. The order of these steps is model-checked: the verification kit holds a TLA+ model of the
    hand-off protocol that CI checks with TLC.
-3. It dispatches the plan to a subagent on a lower-tier model than the planner's (Sonnet when the planner is
-   Opus or Fable). The planner does not touch the branch while
+3. It dispatches the plan to a subagent on the coder the plan's `Coder:` line names (Sonnet by default, Haiku
+   only for large mechanical plans, Opus only on your word). The planner does not touch the branch while
    the subagent runs. If the host cannot start a subagent, it stops and tells you to run the plan with
    `implement`, with the branch, plan path, and baseline sha. It never writes session ids into committed files.
 4. `implement` starts only when `Status` is `approved`, works and commits on the plan's branch, follows the

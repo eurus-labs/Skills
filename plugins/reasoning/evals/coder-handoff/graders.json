@@ -40,6 +40,18 @@
       ],
       "llm": [],
       "human": []
+    },
+    "coder-handoff-hand-to-haiku": {
+      "code": [
+        {
+          "id": "fires-coder-handoff",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?coder-handoff\""
+        }
+      ],
+      "llm": [],
+      "human": []
     }
   }
 }

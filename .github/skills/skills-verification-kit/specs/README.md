@@ -6,7 +6,7 @@ it, opens the pull request only when every criterion is met, and merges only whe
 design of the protocol, not any code; the rules it models are in `plugins/reasoning/skills/coder-handoff/SKILL.md`
 and `AGENTS.md`.
 
-TLC explores every order in which these steps can happen, with up to two review-fix rounds, and checks the
+TLC explores every order in which these steps can happen, with up to four re-dispatched runs after the first (review-fix or unfinished; 3 Haiku and 2 Sonnet runs make 5), and a stop for a plan or environment cause at any return, and checks the
 invariants below in each state. Run it with a `tla2tools.jar` that you already have, version 1.7.4:
 
 ```sh

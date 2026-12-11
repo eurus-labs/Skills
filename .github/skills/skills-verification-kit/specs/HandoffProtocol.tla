@@ -20,7 +20,7 @@ EXTENDS Naturals
 CONSTANTS
     AllowEarlyPullRequest,  \* FALSE is the protocol; TRUE is the mutant that opens a pull request any time
     AllowLatePlannerPush,   \* FALSE is the protocol; TRUE is the mutant where the planner pushes after the approval push
-    MaxRounds               \* the most review-fix rounds the planner dispatches before it tells the user
+    MaxRounds               \* the most runs after the first (review-fix or unfinished) the planner dispatches before it tells the user
 
 ASSUME AllowEarlyPullRequest \in BOOLEAN /\ AllowLatePlannerPush \in BOOLEAN
 
@@ -39,7 +39,7 @@ VARIABLES
     lastCommit,      \* the kind of the last commit on the branch
     reviewed,        \* the planner reviewed the branch at its current head
     verdict,         \* the review result: every criterion met (all), or gaps
-    rounds,          \* review-fix rounds dispatched so far
+    rounds,          \* runs dispatched after the first (review-fix and unfinished) so far
     escalated,       \* the planner told the user it cannot close the gaps
     prOpen,          \* the pull request is open
     mergeWord,       \* the user asked to merge
@@ -122,7 +122,7 @@ PlannerPushesApproval ==
     /\ UNCHANGED <<userApproved, coder, hasWork, workedAt, reviewed, verdict, rounds, escalated,
                    prOpen, mergeWord, merged, latePlannerPush>>
 
-(* The planner dispatches the first run, or a new one after a run that returned unfinished. *)
+(* The planner dispatches the first run. Later runs go through the re-dispatch steps below. *)
 Dispatch ==
     /\ status = "approved"
     /\ coder = "idle"
@@ -172,13 +172,19 @@ CoderReturnsUnfinished ==
     /\ UNCHANGED <<status, userApproved, approvalPushed, hasWork, workedAt, lastCommit, reviewed, verdict,
                    rounds, escalated, prOpen, mergeWord, merged, latePlannerPush>>
 
-(* An unfinished return is reported to the user and not reviewed. *)
-PlannerReportsUnfinished ==
+(* An unfinished return is not reviewed. It counts as a failed run, and while the budget lasts the *)
+(* planner re-dispatches it on the same branch with the gaps; the planner pushes nothing.          *)
+PlannerRedispatchesUnfinished ==
     /\ coder = "returned"
     /\ status = "approved"
-    /\ coder' = "idle"
-    /\ UNCHANGED <<status, userApproved, approvalPushed, hasWork, workedAt, lastCommit, reviewed, verdict,
-                   rounds, escalated, prOpen, mergeWord, merged, latePlannerPush>>
+    /\ rounds < MaxRounds
+    /\ ~prOpen
+    /\ ~escalated
+    /\ coder' = "running"
+    /\ rounds' = rounds + 1
+    /\ hasWork' = FALSE
+    /\ UNCHANGED <<status, userApproved, approvalPushed, workedAt, lastCommit, reviewed, verdict,
+                   escalated, prOpen, mergeWord, merged, latePlannerPush>>
 
 (* The planner reviews only at implemented, and review changes nothing on the branch. *)
 PlannerReviews ==
@@ -197,6 +203,7 @@ PlannerRedispatches ==
     /\ verdict = "gaps"
     /\ rounds < MaxRounds
     /\ ~prOpen
+    /\ ~escalated
     /\ coder = "returned"
     /\ coder' = "running"
     /\ rounds' = rounds + 1
@@ -206,11 +213,27 @@ PlannerRedispatches ==
     /\ UNCHANGED <<status, userApproved, approvalPushed, workedAt, lastCommit, escalated, prOpen,
                    mergeWord, merged, latePlannerPush>>
 
+(* The budget is spent: after an unfinished run or a review with gaps, the planner tells the user. *)
 PlannerEscalates ==
-    /\ reviewed
-    /\ verdict = "gaps"
+    /\ \/ /\ reviewed
+          /\ verdict = "gaps"
+       \/ /\ coder = "returned"
+          /\ status = "approved"
     /\ rounds = MaxRounds
     /\ ~escalated
+    /\ escalated' = TRUE
+    /\ UNCHANGED <<status, userApproved, approvalPushed, coder, hasWork, workedAt, lastCommit, reviewed,
+                   verdict, rounds, prOpen, mergeWord, merged, latePlannerPush>>
+
+(* A failed run whose cause is the plan or the environment is not retried: the planner stops before  *)
+(* any pull request and tells the user. It is the same end state as the budget stop.                *)
+PlannerStopsOnCause ==
+    /\ coder = "returned"
+    /\ ~prOpen
+    /\ ~escalated
+    /\ \/ status = "approved"
+       \/ /\ reviewed
+          /\ verdict = "gaps"
     /\ escalated' = TRUE
     /\ UNCHANGED <<status, userApproved, approvalPushed, coder, hasWork, workedAt, lastCommit, reviewed,
                    verdict, rounds, prOpen, mergeWord, merged, latePlannerPush>>
@@ -259,10 +282,11 @@ Next ==
     \/ CoderWorks
     \/ CoderFinishes
     \/ CoderReturnsUnfinished
-    \/ PlannerReportsUnfinished
+    \/ PlannerRedispatchesUnfinished
     \/ PlannerReviews
     \/ PlannerRedispatches
     \/ PlannerEscalates
+    \/ PlannerStopsOnCause
     \/ PlannerOpensPullRequest
     \/ UserSaysMerge
     \/ PlannerMerges

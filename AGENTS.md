@@ -60,14 +60,15 @@ Use Problem → Design → Predict → Build → Validate → Learn.
   (`plugins/reasoning/skills/write-plan/references/plan-template.md`). The planning session creates the plan's
   branch from `origin/main`, commits and pushes the plan there, then stops pushing to it. After the user
   approves, the `coder-handoff` skill pushes `Status: approved` (its last push) and dispatches the plan to a
-  subagent on a lower-tier model than the planner (here `model: sonnet`, because planning runs on Opus or
-  Fable; in Claude Code with `isolation: worktree`); where the host cannot start a subagent, it stops and tells the user to run the plan
-  with `implement`. The subagent works and commits on the plan's branch, starts only when `Status` is
-  `approved` (a review-fix run first sets it back to `approved` in a `Status`-only commit), never opens a pull
-  request or merges, and makes its last commit change only `Status` to `implemented`. Its final report returns to the planning session, which reviews the branch against the
-  plan's acceptance criteria and opens the pull request only when all are met; it merges only when the user
-  asks. Plan changes after hand-off go through the user. One pull request carries the plan and its
-  implementation. Never write session ids into committed files.
+  subagent on the coder the plan's `Coder:` line names, chosen by total cost, not by the planner's tier (`sonnet` by
+  default, `haiku` only for large mechanical plans, `opus` only on the user's word); a fixed table retries failed runs (Haiku 3 failures, Sonnet 2); no known failure reaches CI unreported.
+  A host that cannot start a subagent stops and tells the user to run the plan with `implement`. The subagent works
+  and commits on the plan's branch, starts only when `Status` is `approved` (a review-fix run first sets it back to
+  `approved` in a `Status`-only commit), never opens a pull request or merges, and makes its last commit change
+  only `Status` to `implemented`. Its final report returns to the planning session, which verifies the branch with
+  `verify-change` against the plan's acceptance criteria and opens the pull request only when all are met; it
+  merges only when the user asks. Plan changes after hand-off go through the user. One pull request carries the plan
+  and its implementation. Never write session ids into committed files.
 - A skill's own runtime checkpoints (asking the user, approvals) are for the skill's users, not rules requiring approval for every edit you make here.
 - Preserve unrelated local changes. Avoid destructive replacements without explicit authorization.
 - Reuse verified capabilities before adding abstractions or dependencies. Bundled scripts are stdlib-only Python 3.12+, except a named file-format requirement (`scripts.instructions.md`); add no application toolchain unless asked.
