@@ -1092,8 +1092,8 @@ class CopilotRuns(Fake):
         self.repo = os.path.join(self.tmp, "repo")
         quiet = {"id": "quiet-beta", "type": "tool_used", "tool": "Skill",
                  "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?beta"', "min": 0, "max": 0}
-        fires = {"id": "fires-alpha", "type": "tool_used", "tool": "Skill",
-                 "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?alpha"'}
+        fires = {"id": "fires-write-tests", "type": "tool_used", "tool": "Skill",
+                 "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?write-tests"'}
         self.plugin = make_demo(self.repo, {"files": {"case": demo_case(), "code": [FILE_EXISTS, NOTES_REGEX, fires, quiet]}})
 
     def test_the_copilot_command_is_built_and_files_are_graded(self):
@@ -1135,24 +1135,73 @@ class CopilotRuns(Fake):
             self.assertTrue(os.path.isfile(os.path.join(folder, name)), name)
         self.assertIn("transcript file: ", out)
 
-    def test_each_tool_used_grader_is_queued_with_its_plain_fact_question(self):
-        self.scenario(copilot={"transcript": "copilot-run.jsonl", "files": {"notes.md": "hello\n"}})
-        self.run_tool(self.plugin, "--host", "copilot", "--arms", "with")
-        doc, folder = self.result(self.plugin)
+    def skill_grader(self, name, fires):
+        match = '"skill"\\s*:\\s*"(?:[\\w-]+:)?%s"' % name
+        grader = {"id": ("fires-" if fires else "quiet-") + name, "type": "tool_used", "tool": "Skill", "input_match": match}
+        return grader if fires else dict(grader, min=0, max=0)
+
+    def trigger_run(self, transcript, extra=()):
+        """Run a trigger case on Copilot with the three Skill graders of plan 47; (run, evidence, by-id graders)."""
+        graders = [self.skill_grader("write-tests", True), self.skill_grader("debug-failing-test", False),
+                   self.skill_grader("review-tests", False)] + list(extra)
+        plugin = make_demo(self.repo, {"trigger": {"case": demo_case(), "code": graders}})
+        self.scenario(copilot={"transcript": transcript})
+        code, out, message = self.run_tool(plugin, "--host", "copilot", "--arms", "with")
+        self.assertEqual(code, 0, message or out)
+        doc, folder = self.result(plugin)
         run = doc["cases"][0]["arms"]["with"][0]
-        by = {g["id"]: g for g in run["graders"]}
-        for gid in ("fires-alpha", "quiet-beta"):
-            self.assertEqual(by[gid]["review"], {"status": "pending", "human": None}, gid)
-            self.assertIsNone(by[gid]["verdict"])
-        self.assertEqual(run["pendingReview"], ["fires-alpha", "quiet-beta"])
-        details = self.evidence(folder, run)["graders"]
-        self.assertEqual(details["fires-alpha"]["question"], "Did Copilot use the skill `alpha`?")
-        self.assertEqual(details["quiet-beta"]["question"], "Did Copilot use the skill `beta`?")
-        self.assertIn("is no.", details["quiet-beta"]["rubric"]["pass_all"][0])
-        self.assertIn("is yes.", details["fires-alpha"]["rubric"]["pass_all"][0])
-        self.assertIn("is yes.", details["quiet-beta"]["rubric"]["fail_any"][0])
-        self.assertEqual(set(details["quiet-beta"]["rubric"]), {"pass_all", "fail_any"})
-        self.assertFalse(self.evidence(folder, run)["toolCallsVerified"])
+        return run, self.evidence(folder, run), {g["id"]: g for g in run["graders"]}
+
+    def verdicts(self, by, *ids):
+        return [by[i]["verdict"]["verdict"] if by[i]["verdict"] else by[i]["review"]["status"] for i in ids]
+
+    def test_a_recognized_transcript_grades_skill_graders_by_code(self):
+        run, evidence, by = self.trigger_run("copilot-run.jsonl")
+        self.assertEqual(self.verdicts(by, "fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests"),
+                         ["correct"] * 3)
+        self.assertEqual((run["pendingReview"], run["score"]), ([], 1.0))
+        self.assertIn("1 call(s) to Skill matched", by["fires-write-tests"]["verdict"]["evidence"])
+        self.assertIn('"skill": "write-tests"', by["fires-write-tests"]["verdict"]["evidence"])
+        for record in (run, evidence):
+            self.assertEqual((record["skillCallsVerified"], record["copilotVersion"]), (True, "1.0.112"))
+        self.assertFalse(evidence["toolCallsVerified"], "the other tools are still unverified")
+
+    def test_a_recognized_transcript_without_a_skill_call_fails_the_fires_grader(self):
+        run, evidence, by = self.trigger_run("copilot-no-skill.jsonl")
+        self.assertEqual(self.verdicts(by, "fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests"),
+                         ["incorrect", "correct", "correct"])
+        self.assertIn("no call to Skill matched", by["fires-write-tests"]["verdict"]["evidence"])
+        self.assertEqual(run["pendingReview"], [])
+
+    def test_a_sibling_skill_call_fails_its_quiet_grader(self):
+        run, evidence, by = self.trigger_run("copilot-sibling.jsonl")
+        self.assertEqual(self.verdicts(by, "fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests"),
+                         ["incorrect", "correct", "incorrect"])
+        self.assertEqual(run["pendingReview"], [])
+
+    def unrecognized(self, transcript):
+        ids = ("fires-write-tests", "quiet-debug-failing-test", "quiet-review-tests")
+        run, evidence, by = self.trigger_run(transcript)
+        self.assertEqual(self.verdicts(by, *ids), ["pending"] * 3)
+        self.assertEqual(run["pendingReview"], list(ids))
+        self.assertFalse(run["skillCallsVerified"])
+        self.assertFalse(evidence["skillCallsVerified"])
+        self.assertEqual(evidence["graders"]["fires-write-tests"]["question"], "Did Copilot use the skill `write-tests`?")
+
+    def test_a_transcript_without_session_start_leaves_every_skill_grader_pending(self):
+        self.unrecognized("copilot-unrecognized.jsonl")
+
+    def test_an_empty_transcript_leaves_every_skill_grader_pending(self):
+        self.unrecognized("copilot-empty.jsonl")
+
+    def test_a_copilot_bash_grader_is_still_queued_for_a_person(self):
+        bash = {"id": "ran-shell", "type": "tool_used", "tool": "Bash"}
+        run, evidence, by = self.trigger_run("copilot-run.jsonl", extra=[bash])
+        self.assertEqual(by["ran-shell"]["review"], {"status": "pending", "human": None})
+        self.assertIsNone(by["ran-shell"]["verdict"])
+        self.assertEqual(run["pendingReview"], ["ran-shell"])
+        self.assertEqual(evidence["graders"]["ran-shell"]["question"], "Did Copilot run any shell command?")
+        self.assertEqual(self.verdicts(by, "fires-write-tests"), ["correct"])
 
     def test_a_failed_check_stops_before_any_case(self):
         self.scenario(copilot={})
@@ -1302,12 +1351,16 @@ class Readers(unittest.TestCase):
         self.assertEqual(run_eval.check_isolation({"tools": []}, "demo", ["alpha"], "with"), ("unverified", None, None))
         self.assertEqual(run_eval.check_isolation(None, "demo", ["alpha"], "without"), ("unverified", None, None))
 
-    def test_the_copilot_reader_returns_a_reply_and_unverified_tool_events(self):
+    def test_the_copilot_reader_maps_the_skill_tool_and_recognizes_a_real_transcript(self):
         with open(os.path.join(DATA, "copilot-run.jsonl"), encoding="utf-8") as fh:
-            reply, calls = run_eval.read_copilot(fh.read())
+            reply, calls, info = run_eval.read_copilot(fh.read())
         self.assertEqual(reply, "I used the write-tests skill to write the suite.")
-        self.assertEqual(calls, [{"tool": "skill", "input": {"skill": "write-tests"}}])
-        self.assertEqual(run_eval.read_copilot("garbage\n[]\n"), ("", []))
+        self.assertEqual(calls[0], {"tool": "Skill", "input": {"skill": "write-tests"}})
+        self.assertEqual([c["tool"] for c in calls], ["Skill", "view"], "other tools keep Copilot's name")
+        self.assertEqual(info, {"recognized": True, "copilotVersion": "1.0.112"})
+        self.assertEqual(run_eval.read_copilot("garbage\n[]\n"), ("", [], {"recognized": False, "copilotVersion": None}))
+        with open(os.path.join(DATA, "copilot-unrecognized.jsonl"), encoding="utf-8") as fh:
+            self.assertFalse(run_eval.read_copilot(fh.read())[2]["recognized"])
 
 
 class CodeGraders(unittest.TestCase):
