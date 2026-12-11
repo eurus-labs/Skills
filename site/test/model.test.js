@@ -206,3 +206,65 @@ test('the page takes its colors from the extension\'s palettes, and an unknown t
   assert.strictEqual(Object.fromEntries(site.themeVariables('black'))['--bg'], '#0a0a0a');
   assert.strictEqual(Object.fromEntries(site.themeVariables('charcoal'))['--bg'], '#1b1916');
 });
+
+// --- the home page's plugin cards ---
+
+test('firstSentence cuts at a period and a space, and keeps versions, code spans and a text with no period whole', () => {
+  assert.strictEqual(site.firstSentence('Turn a requirement into work. Then more.'), 'Turn a requirement into work.');
+  assert.strictEqual(site.firstSentence('Turn a requirement into work.'), 'Turn a requirement into work.');
+  assert.strictEqual(site.firstSentence('  No period here  '), 'No period here');
+  assert.strictEqual(site.firstSentence('Needs v0.1.0 or later. Next.'), 'Needs v0.1.0 or later.');
+  assert.strictEqual(site.firstSentence('Run `a.b.c` first. Next.'), 'Run `a.b.c` first.');
+  assert.strictEqual(site.firstSentence(''), '');
+  assert.strictEqual(site.firstSentence(undefined), '');
+  assert.strictEqual(site.firstSentence(null), '');
+});
+
+test('firstSentence gives a short, whole first sentence for every plugin in catalog.json', () => {
+  const real = catalogs.validateCatalog(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'catalog.json'), 'utf8'))).catalog;
+  assert.ok(real.plugins.length > 0);
+  for (const p of real.plugins) {
+    const first = site.firstSentence(p.description);
+    assert.ok(first.length > 0 && p.description.startsWith(first), p.name);
+    assert.ok(!/\s$/.test(first), p.name);
+    assert.ok(first.endsWith('.') || first === p.description.trim(), p.name);
+    assert.ok(first.indexOf('. ') < 0, p.name);
+  }
+});
+
+test('hostInstall gives the two commands for one host, and null for an unknown host or an unsafe name', () => {
+  const claude = site.hostInstall(catalog, 'claude', 'planning');
+  assert.strictEqual(claude.label, 'Claude Code');
+  assert.strictEqual(claude.install, 'claude plugin install planning@eurus-labs');
+  const steps = site.installSteps(catalog, { name: 'planning' }).find((h) => h.id === 'copilot');
+  const copilot = site.hostInstall(catalog, 'copilot', 'planning');
+  assert.strictEqual(copilot.label, steps.label);
+  assert.strictEqual(copilot.add, steps.commands[0].text);
+  assert.strictEqual(copilot.install, steps.commands[1].text);
+  for (const bad of ['a;rm -rf', '<img src=x>', '', 'Planning', undefined, null, 42, { name: 'planning' }]) assert.strictEqual(site.hostInstall(catalog, 'claude', bad), null, JSON.stringify(bad));
+  assert.strictEqual(site.hostInstall(catalog, 'nope', 'planning'), null);
+  assert.strictEqual(site.hostInstall(catalog, undefined, 'planning'), null);
+});
+
+test('pluginCards lists every plugin in order with its skills, summary, link and install command', () => {
+  const cards = site.pluginCards(catalog, 'claude');
+  assert.deepStrictEqual(cards.map((c) => c.name), catalog.plugins.map((p) => p.name));
+  assert.deepStrictEqual(cards[0], {
+    name: 'planning', hash: '#/plugin/planning', skillCount: 2, summary: 'Turn a requirement into work.',
+    skills: [{ name: 'analyze-requirements', description: 'Analyze.' }, { name: 'group-epics', description: 'Group.' }],
+    install: 'claude plugin install planning@eurus-labs'
+  });
+  assert.strictEqual(cards[2].skillCount, 0);
+  assert.deepStrictEqual(cards[2].skills, []);
+  assert.notStrictEqual(site.pluginCards(catalog, 'copilot')[0].install, cards[0].install);
+});
+
+test('pluginCards gives install null for a host with no command and for an unsafe plugin name', () => {
+  assert.ok(site.pluginCards(catalog, 'nope').every((c) => c.install === null));
+  const odd = JSON.parse(JSON.stringify(catalog));
+  odd.plugins[1].name = 'a;rm -rf';
+  const cards = site.pluginCards(odd, 'claude');
+  assert.strictEqual(cards[1].install, null);
+  assert.strictEqual(cards[1].hash, '#/');
+  assert.strictEqual(cards[0].install, 'claude plugin install planning@eurus-labs');
+});

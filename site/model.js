@@ -138,6 +138,42 @@ function installSteps(catalog, plugin) {
   return steps;
 }
 
+// The first sentence of a description: up to and including the first period that is followed by a space, or the
+// whole text when there is none. `0.1.0` and a period inside a code span are not followed by a space, so they stay.
+function firstSentence(text) {
+  const body = String(text === null || text === undefined ? '' : text).trim();
+  const at = body.indexOf('. ');
+  return at < 0 ? body : body.slice(0, at + 1).trim();
+}
+
+// One host's two commands for a plugin, as installSteps builds them: {label, add, install}; null when the host is
+// not in the catalog, this version of the page has no command for it, or the plugin name is unsafe.
+function hostInstall(catalog, host, plugin) {
+  const entry = catalog && catalog.hosts ? catalog.hosts.find((h) => h.id === host) : null;
+  if (!entry || typeof plugin !== 'string' || !commands.NAME.test(plugin)) return null;
+  try {
+    return {
+      label: entry.label,
+      add: commands.display(commands.build(host, 'marketplace-add', { source: 'github' })),
+      install: commands.display(commands.build(host, 'install', { plugin }))
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+// The home page's plugin cards for a host, in the marketplace's order. `install` is the install command text or null.
+function pluginCards(catalog, host) {
+  return catalog.plugins.map((p) => {
+    const found = hostInstall(catalog, host, p.name);
+    return {
+      name: p.name, hash: hashFor(p.name), skillCount: p.skills.length, summary: firstSentence(p.description),
+      skills: p.skills.map((sk) => ({ name: sk.name, description: sk.description })),
+      install: found ? found.install : null
+    };
+  });
+}
+
 // Palette -> CSS custom properties as [name, value] pairs.
 function themeVariables(name) {
   const palette = theme.PALETTES[theme.themeName(name)];
@@ -145,7 +181,7 @@ function themeVariables(name) {
 }
 
 const api = { ROUTE_PREFIX, parseRoute, hashFor, decodeCatalog, hostLabel, defaultHost, hostOrDefault, latestRunDay, counts, pluginList,
-  overview, caseRow, skillRows, runSections, installSteps, themeVariables };
+  overview, caseRow, skillRows, runSections, installSteps, firstSentence, hostInstall, pluginCards, themeVariables };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else globalThis.EurusSite = api;
 })();
