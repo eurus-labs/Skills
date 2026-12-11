@@ -118,3 +118,7 @@ Default (stdlib-only Python 3.12+, tests with `unittest`, no model is called in 
 2. **Did Copilot load the plugin's skills at all in that run?** If the transcript has no sign of the plugin being
    loaded, a missing skill call may mean "not loaded" rather than "not chosen". That would be a separate bug in
    how the runner passes `--plugin-dir`, and grading by code would then report a false FAIL for it.
+   - Answered 2026-12-11: yes. With `COPILOT_PLUGIN_DIR_ONLY=true` and `--plugin-dir plugins/testing`, Copilot
+     CLI 1.0.112 listed `write-tests`, `review-tests` and `debug-failing-test` (plus `microsoft-foundry`,
+     `customize-cloud-agent`, `github-pr-media`, `pr-stack`, which are not from this plugin). So the run above saw
+     the skill and did not choose it: a FAIL for `fires-write-tests` there is a true result.
