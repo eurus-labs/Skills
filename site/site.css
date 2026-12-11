@@ -80,15 +80,28 @@ main{min-width:0;outline:none}
 .hero h1{font-size:clamp(28px,6vw,40px);line-height:1.1;font-weight:700;letter-spacing:-.035em;overflow-wrap:anywhere}
 .hero .desc{max-width:62ch;font-size:15px;line-height:1.6;color:var(--text-2)}
 .wrap{max-width:980px;margin:0 auto;padding:26px 40px 48px;display:flex;flex-direction:column;gap:22px}
-.featured{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:12px;text-decoration:none;color:var(--text);background-color:var(--surface);background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:14px 14px;box-shadow:inset 0 0 0 1px var(--line-strong),0 1px 2px var(--shadow-soft)}
-.featured .badge{align-self:flex-start;padding:2px 8px;border-radius:999px;background:var(--text);color:var(--on-accent);font-size:10.5px;font-weight:600}
-.featured .name{font-size:16px;font-weight:600;letter-spacing:-.01em}
-.featured .text{font-size:13px;color:var(--text-2);line-height:1.45}
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:0;list-style:none}
-.steps li{padding:16px 18px;display:flex;flex-direction:column;gap:6px}
-.steps .n{font-size:11px;font-weight:600;letter-spacing:.07em;color:var(--text-2)}
-.steps .t{font-weight:600}
-.steps .s{font-size:13px;color:var(--text-2)}
+.install{padding:18px 22px 20px;display:flex;flex-direction:column;gap:14px}
+.ihead{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.ihead .seg button{min-width:96px}
+.isteps{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;list-style:none}
+.step{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.step .num{flex:none;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700}
+.step .sbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.step h3{font-size:14px;font-weight:600}
+.step .note{font-size:13px;color:var(--text-2);overflow-wrap:anywhere}
+.icmds{display:flex;flex-direction:column;gap:12px}
+.plugins{display:flex;flex-direction:column;gap:12px}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pcard{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.pcard .phead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.pcard .phead h3{font-size:16px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.pcard .count{font-size:12px;color:var(--text-2)}
+.pcard .summary{font-size:13px;color:var(--text-2);line-height:1.5;overflow-wrap:anywhere}
+.cskills{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.cskills li{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cskills .sname{font-family:var(--mono);font-size:12.5px;font-weight:500;overflow-wrap:anywhere}
+.cskills .sdesc{font-size:12.5px;color:var(--text-2);line-height:1.5;overflow-wrap:anywhere}
+.pcard .cmd{margin-top:auto}
 h2.section{font-size:15px;font-weight:600;letter-spacing:-.01em}
 
 /* the plugin view */
@@ -165,7 +178,8 @@ details.cases summary b{color:var(--text);font-weight:600}
   .hero{padding:26px 16px 22px}
   .wrap{padding:20px 16px 36px}
   .pstats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .steps{grid-template-columns:minmax(0,1fr)}
+  .pgrid{grid-template-columns:minmax(0,1fr)}
+  .install{padding:16px}
   .sections{padding:0 16px 12px}
   .srow .line{grid-template-columns:minmax(0,1fr)}
   .srow .meta{text-align:left}

@@ -82,6 +82,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The public page puts install first** (plan 46): the home page is now a short hero, an "Install in 3 steps" card with a Claude Code / Copilot CLI switch, and a card for every plugin with its skills, what each does and its install command. A plugin's page shows its install commands right under its title, and its tabs are Skills (the default), Scores and Runs; the Install tab is gone.
 - **`verify-skills` is now `skills-verification-kit`** (plan 43): the folder `.github/skills/skills-verification-kit/`, its area file `verification-kit.md` and `tests/test_verification_kit.py`; `AGENTS.md`, `CONTRIBUTING.md`, the instruction files and the internal guide point to the new path. The kit's `SKILL.md` keeps only its own rules and a `## Commands` reference. The `setup-verification` eval graders accept any `*verif*` kit folder. Earlier entries below keep the old name as history.
 - **The supported Python floor is 3.12** (it was 3.13), because the internal version runs on 3.12. The `validate` CI
   job runs on 3.12 and 3.13 and the required `verify` job waits for both; `pages.yml` builds on 3.12.

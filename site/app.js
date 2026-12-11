@@ -1,6 +1,6 @@
 'use strict';
 // Draws the public catalog page. Every catalog text reaches the DOM through textContent or setAttribute, never
-// through innerHTML, and the page loads nothing but its own files (see the CSP in index.html). The data and the
+// through HTML strings, and the page loads nothing but its own files (see the CSP in index.html). The data and the
 // rules come from model.js and the src/ modules in vendor/.
 (function () {
 const theme = EurusTheme;
@@ -9,9 +9,9 @@ const site = EurusSite;
 
 const THEME_KEY = 'eurus-skills-theme';
 const SVG = 'http://www.w3.org/2000/svg';
-const TABS = [['overview', 'Overview'], ['skills', 'Skills'], ['runs', 'Runs'], ['install', 'Install']];
+const TABS = [['skills', 'Skills'], ['scores', 'Scores'], ['runs', 'Runs']];
 
-const state = { catalog: null, error: null, loading: true, theme: theme.DEFAULT_THEME, host: null, q: '', tab: 'overview', route: { view: 'catalog' } };
+const state = { catalog: null, error: null, loading: true, theme: theme.DEFAULT_THEME, host: null, q: '', tab: 'skills', route: { view: 'catalog' } };
 
 // --- small DOM helpers: text only ------------------------------------------------------------------------
 
@@ -214,22 +214,36 @@ function caseRowNode(c) {
 
 // --- the sidebar -----------------------------------------------------------------------------------------
 
+// One button per host, bound to state.host. The sidebar and the install card draw the same buttons, so one click
+// changes the commands and the scores everywhere.
+function hostButtons(where) {
+  return state.catalog.hosts.map((host) => {
+    const button = h('button', { type: 'button', 'data-host': host.id, 'aria-pressed': String(host.id === state.host), text: host.label });
+    button.addEventListener('click', () => {
+      state.host = host.id;
+      renderHostSwitch();
+      renderList();
+      renderMain();
+      if (where === 'main') {
+        const again = document.querySelector('#main [data-host="' + host.id + '"]');
+        if (again) again.focus();
+      }
+    });
+    return button;
+  });
+}
+
+function hostSwitch() {
+  return h('div', { class: 'seg', role: 'group', 'aria-label': 'Host' }, ...hostButtons('main'));
+}
+
 function renderHostSwitch() {
   const box = document.getElementById('host-switch');
   if (!state.catalog) {
     put(box);
     return;
   }
-  put(box, ...state.catalog.hosts.map((host) => {
-    const button = h('button', { type: 'button', 'aria-pressed': String(host.id === state.host), text: host.label });
-    button.addEventListener('click', () => {
-      state.host = host.id;
-      renderHostSwitch();
-      renderList();
-      renderMain();
-    });
-    return button;
-  }));
+  put(box, ...hostButtons('side'));
 }
 
 function renderList() {
@@ -258,30 +272,41 @@ function errorView() {
       h('div', { class: 'actions' }, retry))));
 }
 
+function installCard() {
+  const catalog = state.catalog;
+  const first = catalog.plugins[0] ? catalog.plugins[0].name : null;
+  const found = first ? site.hostInstall(catalog, state.host, first) : null;
+  const step = (n, title, ...body) => h('li', { class: 'step' }, h('span', { class: 'num', 'aria-hidden': 'true', text: String(n) }),
+    h('div', { class: 'sbody' }, h('h3', { text: title }), ...body));
+  const steps = h('ol', { class: 'isteps' },
+    step(1, 'Add the marketplace (once)', found ? copyBlock(found.label, found.add) : h('p', { class: 'runnote', text: 'This page has no command for that host.' })),
+    step(2, 'Install a plugin', found ? copyBlock(found.label, found.install) : null, h('p', { class: 'note', text: 'Every plugin below has its own install command.' })),
+    step(3, 'Just ask', h('p', { class: 'note', text: 'Open Claude Code (or Copilot CLI) in your project and ask in plain words, for example ‘Write tests for src/parser.py’ or ‘Review my changes’. The matching skill loads on its own.' })));
+  return h('section', { class: 'card install' }, h('div', { class: 'ihead' }, h('h2', { class: 'section', text: 'Install in 3 steps' }), hostSwitch()), steps);
+}
+
+function pluginCard(card) {
+  const skills = card.skills.length
+    ? h('ul', { class: 'cskills' }, ...card.skills.map((sk) => h('li', null, h('span', { class: 'sname', text: sk.name }), h('span', { class: 'sdesc', text: sk.description }))))
+    : h('p', { class: 'runnote', text: 'No skills listed.' });
+  return h('article', { class: 'card pcard' },
+    h('div', { class: 'phead' }, h('h3', null, h('a', { href: card.hash, text: card.name })), h('span', { class: 'count', text: catalogs.plural(card.skillCount, 'skill', 'skills') })),
+    h('p', { class: 'summary', text: card.summary }), skills,
+    card.install ? copyBlock('Install', card.install) : null);
+}
+
 function catalogView() {
   const catalog = state.catalog;
   const total = site.counts(catalog);
-  const featured = catalog.featured && catalog.plugins.find((p) => p.name === catalog.featured.plugin);
-  const day = site.latestRunDay(catalog);
   const hero = h('section', { class: 'hero' }, h('div', { class: 'inner' }, h('div', { class: 'text' },
-    h('span', { class: 'hmeta' }, h('span', { class: 'eyebrow', text: 'MARKETPLACE' }), h('span', { text: (catalog.marketplace.name || 'eurus-labs') + (catalog.marketplace.version ? ' · v' + catalog.marketplace.version : '') })),
     h('h1', { text: 'Skills for your coding agent' }),
-    h('p', { class: 'desc', text: catalogs.plural(total.plugins, 'plugin', 'plugins') + ' with ' + catalogs.plural(total.skills, 'skill', 'skills') +
-      ' for GitHub Copilot CLI and Claude Code. Each one shows how well it scores in evals' + (day ? ' (latest run ' + day + ')' : '') +
-      ' and the exact commands that install it.' }))));
-  const steps = h('ol', { class: 'steps' },
-    h('li', { class: 'card' }, h('span', { class: 'n', text: 'STEP 1' }), h('span', { class: 't', text: 'Pick a plugin' }), h('span', { class: 's', text: 'Search by plugin, description or skill name, or open one from the list.' })),
-    h('li', { class: 'card' }, h('span', { class: 'n', text: 'STEP 2' }), h('span', { class: 't', text: 'Check its scores' }), h('span', { class: 's', text: 'The Skills and Runs tabs show every eval case and its latest result on each host.' })),
-    h('li', { class: 'card' }, h('span', { class: 'n', text: 'STEP 3' }), h('span', { class: 't', text: 'Copy the install commands' }), h('span', { class: 's', text: 'The Install tab has the two commands for Copilot CLI and for Claude Code.' })));
-  const card = featured ? h('a', { class: 'featured', href: site.hashFor(featured.name) }, h('span', { class: 'badge', text: catalog.featured.note }),
-    h('span', { class: 'name', text: featured.name }), h('span', { class: 'text', text: catalog.featured.text })) : null;
-  const first = site.installSteps(catalog, catalog.plugins[0] || { name: 'planning' });
-  const add = first.length ? h('section', { class: 'card sections' }, h('div', { class: 'panel' }, h('h2', { class: 'section', text: 'Add the marketplace once' }),
-    ...first.map((host) => copyBlock(host.label, host.commands[0].text)))) : null;
-  return h('div', null, hero, h('div', { class: 'wrap' }, card, steps, add));
+    h('p', { class: 'desc', text: total.plugins + ' plugins, ' + total.skills + ' skills for Claude Code and GitHub Copilot CLI. Install a plugin, then just ask: the right skill starts on its own.' }))));
+  const cards = site.pluginCards(catalog, state.host);
+  const list = h('section', { class: 'plugins' }, h('h2', { class: 'section', text: 'All plugins' }), h('div', { class: 'pgrid' }, ...cards.map(pluginCard)));
+  return h('div', null, hero, h('div', { class: 'wrap' }, installCard(), list));
 }
 
-function overviewPanel(plugin, label) {
+function scoresPanel(plugin, label) {
   const view = site.overview(plugin, state.host, label);
   const stats = view.has
     ? h('div', { class: 'pstats' }, h('div', { class: 'card stat ring' }, ring(view.pct, view.role), h('div', { class: 'col' }, h('span', { class: 'k', text: 'EVAL SCORE' }),
@@ -316,15 +341,9 @@ function runsPanel(plugin) {
       h('div', { class: 'runs-list' }, ...section.cases.map(caseRowNode)))));
 }
 
-function installPanel(plugin) {
-  const hosts = site.installSteps(state.catalog, plugin);
-  return h('div', { class: 'panel' }, h('p', { class: 'runnote', text: 'Run the two commands in a terminal, in this order. The first registers the marketplace and is needed once per host.' }),
-    ...hosts.map((host) => h('div', { class: 'irow' }, h('h3', { text: host.label }), ...host.commands.map((c) => copyBlock(c.label, c.text)))));
-}
-
 function pluginView(plugin) {
   const label = site.hostLabel(state.catalog, state.host);
-  const counts = { overview: null, skills: plugin.skills.length, runs: plugin.cases.length, install: state.catalog.hosts.length };
+  const counts = { skills: plugin.skills.length, scores: null, runs: plugin.cases.length };
   const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Sections of ' + plugin.name }, ...TABS.map((tab) => {
     const button = h('button', { type: 'button', role: 'tab', id: 'tab-' + tab[0], 'aria-controls': 'panel', 'aria-selected': String(state.tab === tab[0]), tabindex: state.tab === tab[0] ? null : '-1' },
       tab[1], counts[tab[0]] === null ? null : h('span', { class: 'n', text: String(counts[tab[0]]) }));
@@ -343,14 +362,17 @@ function pluginView(plugin) {
     });
     return button;
   }));
-  const panel = state.tab === 'skills' ? skillsPanel(plugin, label) : state.tab === 'runs' ? runsPanel(plugin)
-    : state.tab === 'install' ? installPanel(plugin) : overviewPanel(plugin, label);
+  const panel = state.tab === 'scores' ? scoresPanel(plugin, label) : state.tab === 'runs' ? runsPanel(plugin) : skillsPanel(plugin, label);
   const body = h('div', { id: 'panel', role: 'tabpanel', 'aria-labelledby': 'tab-' + state.tab }, panel);
   const hero = h('section', { class: 'hero' }, h('div', { class: 'inner' }, tile(theme.mark(plugin.name), 76), h('div', { class: 'text' },
     h('span', { class: 'hmeta' }, h('span', { text: (state.catalog.marketplace.name || 'eurus-labs') + ' · v' + plugin.version }),
       h('span', { text: catalogs.plural(plugin.skills.length, 'skill', 'skills') })),
     h('h1', { text: plugin.name }), h('p', { class: 'desc', text: plugin.description }))));
-  return h('div', null, hero, h('div', { class: 'wrap' }, h('div', { class: 'card sections' }, tabs, body)));
+  const found = site.hostInstall(state.catalog, state.host, plugin.name);
+  const install = h('section', { class: 'card install' }, h('div', { class: 'ihead' }, h('h2', { class: 'section', text: 'Install ' + plugin.name }), hostSwitch()),
+    found ? h('div', { class: 'icmds' }, copyBlock('Add the marketplace, once', found.add), copyBlock('Install the plugin', found.install))
+      : h('p', { class: 'runnote', text: 'This page has no command for that host.' }));
+  return h('div', null, hero, h('div', { class: 'wrap' }, install, h('div', { class: 'card sections' }, tabs, body)));
 }
 
 function renderMain() {
@@ -394,7 +416,7 @@ function onRoute() {
   const changed = next.view !== state.route.view || next.name !== state.route.name;
   state.route = next;
   if (changed) {
-    state.tab = 'overview';
+    state.tab = 'skills';
     window.scrollTo(0, 0);
   }
   renderList();
