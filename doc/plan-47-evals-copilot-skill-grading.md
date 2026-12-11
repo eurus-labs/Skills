@@ -1,6 +1,6 @@
 # Plan 47 — Grade Copilot skill calls by code, not by a person
 
-Status: draft
+Status: approved
 Date: 2026-12-11
 Branch: `fix/evals-copilot-skill-grading`
 Baseline: `main` at `f40475de487c835d4f607b2e636c74b684e20b4b`
