@@ -1,6 +1,6 @@
 # Plan 46 — Put install first on the public page and show every plugin's skills at a glance
 
-Status: approved
+Status: implemented
 Date: 2026-12-11
 Branch: `feat/site-install-first`
 Baseline: `main` at `f40475de487c835d4f607b2e636c74b684e20b4b`
