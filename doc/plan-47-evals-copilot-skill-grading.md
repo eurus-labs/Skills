@@ -109,3 +109,12 @@ Default (stdlib-only Python 3.12+, tests with `unittest`, no model is called in 
    shows only another shape (for example a `tool.execution_start` with a tool named `skill`), Decision 2 is
    rewritten to that shape before the plan is approved. If it shows no skill event at all, this plan stops and the
    planner reports back.
+   - Seen so far (an excerpt the user pasted, Copilot CLI with `claude-haiku-5.5`): `assistant.message` carries
+     `data.content` and `data.toolRequests[]` (`toolCallId`, `name`, `arguments`), e.g. `name: "glob"`;
+     `tool.execution_complete` carries `toolCallId`, `success`, `result`, `toolTelemetry`; also
+     `assistant.message_delta`, `assistant.reasoning`, `assistant.reasoning_delta`. The excerpt has no skill event:
+     in that run the agent listed the plugin copy by hand with `view` and `glob` and did not seem to use a skill.
+     Still needed: the full list of event types, and one run in which a skill does fire.
+2. **Did Copilot load the plugin's skills at all in that run?** If the transcript has no sign of the plugin being
+   loaded, a missing skill call may mean "not loaded" rather than "not chosen". That would be a separate bug in
+   how the runner passes `--plugin-dir`, and grading by code would then report a false FAIL for it.
