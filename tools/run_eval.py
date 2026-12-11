@@ -7,7 +7,8 @@ the plugin and without it), builds a workspace from the case's `situation`, star
 transcript and grades the run:
 
 - code graders (`tool_used`, `regex` over a file, `file_exists`) by script, on both hosts, except that Copilot's
-  tool events are not verified yet, so each Copilot `tool_used` grader goes to a person;
+  `skill` events are verified (plan 47), so a Copilot `tool_used: Skill` grader is graded by script when the transcript
+  is recognized; every other Copilot `tool_used` grader goes to a person;
 - `llm` graders by a Haiku judge, started as `claude -p` through your own Claude Code sign-in (no API key). The judge
   has no tools and sees only the evidence the prompt gives it; it answers `unknown` when that is not enough;
 - the graders `check_eval_definitions.needs_human` picks (every `llm` and `human` grader of a `top` risk case, and
@@ -899,14 +900,21 @@ def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, 
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Copilot CLI: the command is `copilot_command`'s; its transcript shape is not verified
+# Copilot CLI: the command is `copilot_command`'s; only its `skill` tool events are verified (plan 47)
 
 
 def read_copilot(text):
-    """(reply, [tool events]) from Copilot's `--output-format json` lines, as far as a guess can read them.
+    """(reply, [tool events], info) from Copilot CLI's `--output-format json` lines.
 
-    The shape is NOT verified (plan 33, Decision 4): the events are hints for a person, never a verdict."""
-    reply, calls = "", []
+    Checked against real Copilot CLI 1.0.112 runs (plan 47): a skill call is a `tool.execution_start` event whose
+    `toolName` is `skill`, with `arguments: {"skill": "<name>"}`; it is recorded as a `Skill` call, the name the
+    graders use. A `skill.invoked` event (documented for the Copilot SDK: `name`, optional `pluginName`; not written
+    by CLI 1.0.112) is also recorded as a `Skill` call, unless a `skill` tool call for the same skill is already in the
+    transcript, so a later Copilot that writes either form, or both, still counts each skill once. Other tools keep
+    Copilot's names and stay unverified. `info` holds `recognized` (a `session.start` from `producer: "copilot-agent"`
+    and at least one `assistant.message`) and `copilotVersion`."""
+    reply, calls, invoked = "", [], []
+    started, messages, version = False, 0, None
     for line in text.splitlines():
         try:
             event = json.loads(line)
@@ -916,12 +924,29 @@ def read_copilot(text):
             continue
         kind = str(event.get("type", ""))
         data = event.get("data") if isinstance(event.get("data"), dict) else event
-        if "tool" in kind and ("start" in kind or "request" in kind):
-            calls.append({"tool": data.get("toolName") or data.get("name") or data.get("tool") or "?",
+        if kind == "session.start" and data.get("producer") == "copilot-agent":
+            started = True
+            version = data.get("copilotVersion") if isinstance(data.get("copilotVersion"), str) else version
+        if kind.endswith("assistant.message"):
+            messages += 1
+        if kind == "skill.invoked":
+            if isinstance(data.get("name"), str) and data["name"]:
+                plugin = data.get("pluginName") if isinstance(data.get("pluginName"), str) and data.get("pluginName") else None
+                invoked.append("%s:%s" % (plugin, data["name"]) if plugin else data["name"])
+        elif "tool" in kind and ("start" in kind or "request" in kind):
+            name = data.get("toolName") or data.get("name") or data.get("tool") or "?"
+            calls.append({"tool": "Skill" if name == "skill" else name,
                           "input": data.get("arguments") or data.get("input") or {}})
         elif kind.endswith("assistant.message") and isinstance(data.get("content"), str) and data["content"].strip():
             reply = data["content"]
-    return reply, calls
+    def bare(skill):
+        return str(skill).rsplit(":", 1)[-1]
+    seen = {bare(c["input"].get("skill")) for c in calls if c["tool"] == "Skill" and isinstance(c["input"], dict)}
+    for skill in invoked:
+        if bare(skill) not in seen:
+            calls.append({"tool": "Skill", "input": {"skill": skill}})
+            seen.add(bare(skill))
+    return reply, calls, {"recognized": started and messages > 0, "copilotVersion": version}
 
 
 def run_copilot_polled(command, log_path, timeout, env=None):
@@ -953,13 +978,14 @@ def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, ef
     log = os.path.join(out_dir, base + ".jsonl")
     error, seconds = run_copilot_polled(command, log, timeout, agent_env(temp, "copilot") if temp else None)
     text = read(log) if os.path.isfile(log) else ""
-    reply, calls = read_copilot(text)
+    reply, calls, info = read_copilot(text)
     source = "jsonl"
     if not reply and os.path.isfile(share):
         reply, source = read(share), "share markdown"
     names = [os.path.basename(p) for p in (log, share) if os.path.isfile(p)]
     return {"host": "copilot", "transcript": names, "seconds": seconds, "costUsd": None, "toolCalls": calls,
-            "toolCallsVerified": False, "reply": reply, "replySource": source, "stopped": None, "error": error,
+            "toolCallsVerified": False, "skillCallsVerified": info["recognized"],
+            "copilotVersion": info["copilotVersion"], "reply": reply, "replySource": source, "stopped": None, "error": error,
             "fatal": bool(error), "isolation": "unverified", "loaded": None, "command": command,
             "transcriptText": text + ("\n" + read(share) if os.path.isfile(share) else "")}
 
@@ -1234,7 +1260,9 @@ def grade_run(entry, arm, record, workspace, before, ctx):
             continue
         item = {"id": grader["id"], "kind": "code", "type": grader["type"], "weight": grader.get("weight", 1.0),
                 "verdict": None, "error": None, "review": None}
-        if copilot and grader["type"] == "tool_used":
+        by_person = copilot and grader["type"] == "tool_used" and not (
+            grader["tool"] == "Skill" and record.get("skillCallsVerified"))
+        if by_person:
             adapter = _tool_adapter(grader)
             fact = fact_question(adapter)
             if fact:
@@ -1249,7 +1277,8 @@ def grade_run(entry, arm, record, workspace, before, ctx):
             item["review"] = _pending()
             details[grader["id"]] = {"kind": "code", "type": "tool_used", "question": question, "rubric": rubric,
                                      "hints": hints(adapter, record.get("transcriptText", ""))}
-            print("  [%s] queued for review -- Copilot's tool events are not verified" % grader["id"])
+            print("  [%s] queued for review -- %s" % (grader["id"], "Copilot's transcript was not recognized"
+                  if grader["tool"] == "Skill" else "Copilot's tool events are not verified"))
         else:
             verdict, error = grade_code(grader, record, workspace, before)
             item["verdict"], item["error"] = verdict, error
@@ -1515,9 +1544,13 @@ def run_one(args, plugin, plugin_dir, repo, entry, case, arm, number, out_dir, s
                 "prompt": case["prompt"], "expected": entry["expected"]["expected"],
                 "reply": cap(record["reply"], SCREEN_CAP, "reply"), "replySource": record["replySource"],
                 "toolCalls": [{"tool": c["tool"], "input": json.dumps(c["input"])[:SCREEN_CAP]} for c in record["toolCalls"]],
-                "toolCallsVerified": record["toolCallsVerified"], "transcripts": record["transcript"],
+                "toolCallsVerified": record["toolCallsVerified"],
+                "transcripts": record["transcript"],
                 "isolation": {"state": record["isolation"], "loaded": record["loaded"]}, "sandbox": mode, "diff": "", "changes": {},
                 "graders": {}, "judge": {}}
+    if record["host"] == "copilot":
+        for target in (run, evidence):
+            target.update(skillCallsVerified=record["skillCallsVerified"], copilotVersion=record["copilotVersion"])
     if record["fatal"]:
         print("  -> not graded: a run that did not finish would pass every `must not` grader")
     else:

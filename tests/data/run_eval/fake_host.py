@@ -12,8 +12,8 @@ from the JSON file named by $FAKE_SCENARIO:
     STEP = {"transcript": "<file in this folder>", "files": {"<path>": "<text>"}, "sleep": 0, "exit": 0,
             "plugin_files": {"<path>": "<text>"}}   # plugin_files go into the --plugin-dir folder
 
-The canned Claude transcripts follow the stream-json shape of plan 33, Decision 4. The canned Copilot ones are
-UNVERIFIED: nobody has checked them against a real `copilot --output-format json` run.
+The canned Claude transcripts follow the stream-json shape of plan 33, Decision 4. The canned Copilot ones use the
+field names of real Copilot CLI 1.0.112 runs (plan 47), with local paths replaced by placeholders.
 """
 
 import json
