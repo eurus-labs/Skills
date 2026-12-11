@@ -21,10 +21,14 @@ The user then changed the direction (2026-12-11, two messages):
 1. Drop the tier rule. The coder is the model that gets the output for the lowest **total** cost: tokens, plus
    retries, plus the time spent waiting. Sonnet is cheaper than Opus at building; Haiku is cheaper only on
    repetitive work, and on a real plan it can cost more than Sonnet once its retries and the wait are counted.
-2. Fix the escalation: **Haiku may fail 3 times, Sonnet 2 times.**
+2. Fix the escalation: **Haiku may fail 3 times, Sonnet 2 times** (Haiku runs at most 3 times, the 4th run is
+   Sonnet; confirmed by the user).
 3. The feedback loop between reviewer and coder **follows the verification plugin** (`verify-change`: evidence per
    acceptance criterion, one verdict, a JSON block), and guarantees **standardization, determinism and
    verification**.
+4. **No known failure goes to CI unreported.** A check that cannot run for a missing tool, or any other failure
+   already known, is fed back to the user before anything is pushed or a pull request is opened; it is never
+   left for CI to find.
 
 This version replaces every Decision of the first one. The commits already on the branch stay; the coder changes
 their result to match this version.
@@ -41,6 +45,8 @@ When this is done:
     the failure count, written as one table;
   - **verified**: the planner verifies every run itself with the plan's own commands; the coder's report is
     evidence, never the verdict;
+- a check that could not run or any other known failure goes back to the user before a push or a pull request,
+  never silently to CI;
 - Haiku gets 3 failed runs before Sonnet takes over, and Sonnet 2 before the user is asked;
 - the pull request records every run (model, verdict, cause, tokens, time), so the user can see what each choice
   really cost.
@@ -96,26 +102,29 @@ When this is done:
    | A check or criterion `failed`, caused by this change | `capacity` |
    | Unfinished, and the coder could not make it work or ran out of turns or context | `capacity` |
    | Unfinished or stopped on a conflict between a Decision or the Scope and the code, or missing information, that the plan does not answer | `plan` |
-   | A required check or criterion `not run` because a tool, credential, network or permission is missing, and CI does not run it | `environment` |
+   | A required check or criterion `not run` because a tool, credential, network or permission is missing (whether or not CI runs it) | `environment` |
    | A check `failed (pre-existing)`, shown failing on the base | none: not this run's failure; listed under Outside this change |
 
    When the coder says `plan` but the plan already answers the question, the cause is `capacity`, and the answer
    goes into the next run's gap list.
-6. **A `not run` check that CI runs is left to CI.** When the planner's only open items are required checks that
-   are `not run` locally for a missing tool and that the repository's CI runs on the pull request (here, for
-   example, `tlc`, `sphinx`, `plantuml`), and every criterion has passing evidence, the planner opens the pull
-   request and names those checks as waiting for CI. The CI result completes the verification: a red CI job is a
-   failed run with its cause from Decision 5 (on the planner's re-check, as today when CI fails on a pull
-   request). Today's step 7 already opened PR 122 and PR 123 this way; this writes it down.
-   - Rejected: requiring every check to pass locally, because some machines can never run some checks, and the
-     loop would stop on `environment` for every plan.
+6. **No known failure is pushed or left to CI unreported.** The planner never opens or updates a pull request
+   while its own report has a required check or criterion that is `not run` or `failed`, unless the user has
+   seen that item and said what to do. A missing tool is an `environment` stop (Decision 5): the planner tells
+   the user which check could not run, why, and the choices: they install the tool and the planner re-runs the
+   check; or they accept, for that check by name, that CI runs it on the pull request. Only that answer lets the
+   planner open the pull request with the check marked `not run locally — CI runs it, accepted by the user`.
+   The same holds for the coder: its last push carries a report that names every `not run` or `failed` item; it
+   does not push past a known failure silently. A red CI job on the pull request is a failed run with its cause
+   from Decision 5, and is reported to the user too.
+   - Rejected: opening the pull request and leaving locally unrunnable checks to CI without asking, as PR 122 and
+     the first version of PR 123 did, because the user wants every known gap fed back before a push.
 7. **The loop is one table, and the counters are per model.**
 
    | Verdict and cause | Model of the run | Failures on this model so far (this one included) | Next step |
    | --- | --- | --- | --- |
-   | `verified` (or Decision 6) | any | — | open the pull request |
+   | `verified` | any | — | open the pull request |
    | cause `plan` | any | — | stop; tell the user what in the plan is wrong or missing, with a proposed change; no retry |
-   | cause `environment` | any | — | stop; tell the user what failed and what they need to do; no retry |
+   | cause `environment` | any | — | stop before any push or pull request; tell the user what could not run or failed and the choices of Decision 6; no retry |
    | cause `capacity` | haiku (luna) | 1 or 2 | retry on haiku (luna) with the gap list |
    | cause `capacity` | haiku (luna) | 3 | retry on sonnet (terra) with the gap list, no question |
    | cause `capacity` | sonnet (terra) | 1 | retry on sonnet (terra) with the gap list |
@@ -197,8 +206,9 @@ Out:
 
 Default. Markdown, JSON and TLA+. A `SKILL.md` never links outside its plugin, so `coder-handoff` names
 `verify-change` in plain text and states the verdict names it relies on. TLC needs Java and the pinned
-`tla2tools.jar`; where they are missing locally the `tlc` row is `not run` and CI's `handoff_spec` job is the check
-(Decision 6).
+`tla2tools.jar`. They are missing on the planning machine today, so the `tlc` row will be `not run` there: by
+Decision 6 the planner reports this to the user before opening or updating the pull request, and asks whether to
+install them or to accept CI's `handoff_spec` job for that one check.
 
 ## Acceptance criteria
 
@@ -215,8 +225,10 @@ Default. Markdown, JSON and TLA+. A `SKILL.md` never links outside its plugin, s
 - [ ] A retry's prompt carries the gap list of Decision 8 — read step 6.
 - [ ] The pull request body and the report to the user carry the `Coder runs` table — read the Output format and
       step 7.
-- [ ] The model checks with the new budget — `python3 -m unittest tests/test_handoff_spec.py` passes, and CI's
-      `handoff_spec` job passes (TLC, with both mutants still rejected).
+- [ ] A check `not run` for a missing tool stops the loop and goes to the user before any push or pull request;
+      CI runs it only for a check the user accepted by name — read Decision 6's text in the skill.
+- [ ] The model checks with the new budget — `python3 -m unittest tests/test_handoff_spec.py` passes, and TLC
+      passes with both mutants still rejected (locally, or in CI's `handoff_spec` job if the user accepts that).
 - [ ] The repository's required checks pass — the list in `.github/skills/skills-verification-kit/SKILL.md`, with
       `verify-change` for the verdict; `python3 tools/validate.py`; `python3 tools/build_catalog.py --check`.
 
@@ -227,7 +239,8 @@ Default. Markdown, JSON and TLA+. A `SKILL.md` never links outside its plugin, s
 | The planner marks a subtle plan as Haiku-shaped, and Haiku burns 3 runs | Six-item checklist, "when unsure, the default"; the user sees the `Coder:` line before approving; the runs table shows the cost afterwards |
 | A capacity failure is really a plan problem, and retries waste money | The cause table is applied by the planner from its own report, not the coder's word; a coder question the plan answers goes into the gap list |
 | The coder skips `verify-change` or edits its report | The planner's own `verify-change` run is the verdict; the coder's report is only input to the gap list |
-| The TLA+ change breaks the model or its mutants, and TLC cannot run locally | CI's `handoff_spec` job runs TLC on the pull request; the review waits for it (Decision 6) |
+| The TLA+ change breaks the model or its mutants, and TLC cannot run locally | Reported to the user before any push of the review result (Decision 6); TLC runs where the user chooses |
+| The loop stops more often on `environment` | Intended: each stop names the missing tool once; the user's per-check answer is recorded in the pull request |
 | An edit to step 1 adds a bullet that `test_handoff_spec.py` reads as a `Status` value | Step 1 stays a `Status` routing list; the test catches it |
 | `CHANGELOG.md` and the eval counts conflict with plan 44 | Rebase on `main` before merge; keep both entries |
 
