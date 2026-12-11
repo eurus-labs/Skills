@@ -41,7 +41,11 @@ Copilot trigger run gives no score until someone opens the Review tab. The user 
    `toolName` is `skill` as `{"tool": "Skill", "input": data.arguments}`. `grade_tool_used` and every grader's
    existing `input_match` (`"skill"\s*:\s*"(?:[\w-]+:)?<name>"`, matched against `json.dumps(input)`) then work
    unchanged. Other tool names are kept as Copilot writes them.
-   - Rejected: reading `skill.invoked`, because Copilot CLI 1.0.112 does not write it.
+   - Changed after review (user, 2026-12-11, on the PR's Codex finding): a `skill.invoked` event (`data.name`,
+     optional `data.pluginName`) is also recorded as a `Skill` call (`<pluginName>:<name>`), unless a `skill` tool
+     call for the same skill is already in the transcript, so each skill counts once. Copilot CLI 1.0.112 does not
+     write it; this keeps code grading right if a later version does. Rejected then: gating on a known
+     `copilotVersion`, because every new Copilot release would send all Skill graders back to a person.
    - Rejected: reading `assistant.tool_call_delta`, because those are streamed fragments of the input; the whole
      call is in `tool.execution_start`.
    - Rejected: counting a read of `SKILL.md` with `view` as a skill call, because that is not how the host
