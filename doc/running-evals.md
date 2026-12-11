@@ -11,7 +11,7 @@ repository root, run `python3 tools/skill_manager.py` (`python` on Windows). For
 | Host | Runner | Who grades | Use it for |
 | ---- | ------ | ---------- | ---------- |
 | Claude Code | `python3 tools/run_eval.py --host claude` | the script, a Haiku judge, and you on the Review screen | repeatable scores, before-and-after a change |
-| GitHub Copilot CLI | `python3 tools/run_eval.py --host copilot` | the same, with the tool calls left to you | what users of this marketplace actually get |
+| GitHub Copilot CLI | `python3 tools/run_eval.py --host copilot` | the same, except that only `Skill` calls are graded by script; other tool calls are left to you | what users of this marketplace actually get |
 
 Every plugin keeps its evals as JSON, and `run_eval.py` runs and grades all nine; see [Running the
 evals](#running-the-evals-run_evalpy). `claude plugin eval` and the old Copilot script no longer read this
@@ -171,7 +171,7 @@ event lists neither, the run records `"isolation": "unverified"`, which is not a
 
 | Grader | Who decides |
 | ------ | ----------- |
-| `tool_used` | script, from the stream-json tool calls: the call's name equals `tool` and `input_match` matches `json.dumps(input)`, counted against `min` (default 1) and `max`. On Copilot it is queued for a person: the tool events are not verified |
+| `tool_used` | script, from the stream-json tool calls: the call's name equals `tool` and `input_match` matches `json.dumps(input)`, counted against `min` (default 1) and `max`. On Copilot a `tool: Skill` grader is graded the same way from the `skill` tool events (Copilot's `skill` call counts as a `Skill` call), but only when the transcript is recognized (a `session.start` from `copilot-agent` and an `assistant.message`); otherwise, and for every other tool, it is queued for a person: those tool events are not verified |
 | `regex` over a file, `file_exists` | script, in the workspace (a missing file passes only `not_contains`) |
 | `llm` | a Haiku judge started as `claude -p … --safe-mode --tools ""` through your Claude Code sign-in, no API key |
 | `human` | a person, on the Review screen, when `needs_human` picks it |
