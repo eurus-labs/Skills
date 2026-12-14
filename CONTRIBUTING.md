@@ -5,6 +5,7 @@ this document, the document wins.
 
 - [Anatomy of a plugin](#anatomy-of-a-plugin)
 - [Anatomy of a skill](#anatomy-of-a-skill)
+- [Anatomy of an agent](#anatomy-of-an-agent)
 - [The frontmatter contract](#the-frontmatter-contract)
 - [Writing the description](#writing-the-description)
 - [Progressive disclosure](#progressive-disclosure)
@@ -15,16 +16,18 @@ this document, the document wins.
 
 ## Anatomy of a plugin
 
-A plugin is an installable bundle of related skills. One plugin = one coherent theme.
+A plugin is an installable bundle of related skills, and optionally agents that use them. One plugin = one
+coherent theme.
 
 ```
 plugins/<plugin-name>/
 ├── .github/plugin/plugin.json   # required — the manifest (Copilot)
 ├── .claude-plugin/plugin.json   # required — an identical copy (Claude Code, `claude plugin eval`)
 ├── README.md                    # required — what it is, how to install, what's inside
-└── skills/
-    └── <skill-name>/
-        └── SKILL.md
+├── skills/
+│   └── <skill-name>/
+│       └── SKILL.md
+└── agents/                      # optional — zero or more <agent-name>.agent.md files
 ```
 
 `plugin.json` follows the Claude Code plugin spec:
@@ -39,7 +42,7 @@ plugins/<plugin-name>/
 | `author` | recommended | `{ "name": "..." }`, optionally `url` |
 | `repository` | recommended | HTTPS URL |
 | `license` | recommended | SPDX identifier, e.g. `MIT` |
-| `agents` | optional | array of paths to custom agent Markdown files |
+| `agents` | **not allowed** | agents are found in `agents/`, see [Anatomy of an agent](#anatomy-of-an-agent) |
 | `commands` | optional | array of paths to slash-command Markdown files |
 
 Every plugin must also be registered in [`.github/plugin/marketplace.json`](.github/plugin/marketplace.json), and
@@ -97,7 +100,7 @@ python3 tools/validate.py
 It verifies: every JSON parses; `plugin.json` and skill frontmatter `name`s match their folders; every
 `skills[]` path resolves to a `SKILL.md`; no skill folder is missing from `skills[]`; `marketplace.json` agrees
 with each `plugin.json` on `description` and `version`; no dead or plugin-escaping links, and no in-file anchor
-that no heading produces; skills stay under the 500-line budget; every skill has a "When not to use" section;
+that no heading produces; skills stay under the 500-line budget; every skill has a "When not to use" section; every agent file passes the checks in [Anatomy of an agent](#anatomy-of-an-agent);
 every reference over 300 lines opens with a `## Contents`; every plugin has a README catalog row; and no
 materialized file has drifted. It warns — without failing — when a skill's description hands nothing off to a
 sibling skill in the same plugin, or overlaps one.
@@ -180,6 +183,40 @@ cloud-deploy/
     ├── gcp.md
     └── azure.md
 ```
+
+## Anatomy of an agent
+
+An agent is a named role that a host can hand a task to, running on its own model and context, with skills
+preloaded. A plugin may have zero or more.
+
+```
+agents/<agent-name>.agent.md     # frontmatter + the system prompt in Markdown
+```
+
+- **One file per agent, named `<name>.agent.md`.** Both hosts scan `agents/` by default (Claude Code reads
+  `*.md`, Copilot CLI reads `*.agent.md`), so the suffix serves both. `plugin.json` has **no** `agents` key:
+  Claude Code wants a list of files there and Copilot CLI wants directories, and the two manifests stay
+  identical.
+- **The format is the common subset of Claude Code's subagent format and Copilot CLI's.** Required: `name`
+  (kebab-case, equal to the file name without `.agent.md`) and `description` (when to delegate to the agent,
+  written like a skill description: what it does, the phrases that should route to it, and which sibling agent
+  or skill to use instead). Optional: `model` (`opus`, `sonnet`, `haiku`, or omitted for the session default;
+  give the reason in the body) and `skills` (skills of the same plugin to preload; each must exist there).
+  Not allowed: `tools` (Copilot has no alias for the `Skill` tool, so a list can block skills there),
+  `permissionMode`, `hooks`, `mcpServers` (ignored for plugin agents on Claude Code), and any other key.
+- **A named exception to "no vendor-specific syntax".** Agents have no open standard, so the format above is
+  the one place this repository uses syntax two vendors share. The exception is recorded in
+  `.github/instructions/project/repo-layout.instructions.md`.
+- **Agents are thin; the logic stays in skills.** An agent names the skills and the order, and holds only what
+  a skill cannot: delegation, the stop for the user, and the choice of model. `tools/run_eval.py` grades
+  skills, a user without agent support still needs the workflow, and one source of truth cannot drift.
+- **Body sections**, as in `plugins/_template/agents/example-agent.agent.md`: a `# <Agent title>` with one
+  paragraph (the role, and what it never does), then `## Skills it uses`, `## How it works`,
+  `## What it returns`, `## Rules` and `## When not to use this agent`.
+- **Size**: about 150 lines per agent file; `validate.py` fails above that. A plugin README lists its agents in
+  an "Agents" section beside "Skills", and the root catalog row names them after the skills.
+- Links in an agent file stay inside the plugin. `catalog.json`, the public page and `tools/run_eval.py` do not
+  show or grade agents yet; test an agent through the skills it uses.
 
 ## The frontmatter contract
 
@@ -430,7 +467,7 @@ Before opening a PR:
 - [ ] Every piece of content is at the right [level](#progressive-disclosure): always-applies → Level 2;
       sometimes-needed → `references/`; deterministic → `scripts/`.
 - [ ] Every bundled file is referenced from somewhere; no orphans. Scripts say *"run it, do not read it"*.
-- [ ] Skill listed in its plugin's `skills` array.
+- [ ] Skill listed in its plugin's `skills` array; an agent is a `<name>.agent.md` in `agents/`, with no `agents` key in `plugin.json`.
 - [ ] `plugin.json` and `marketplace.json` agree on `name`, `description`, `version`; version bumped.
 - [ ] Root `README.md` catalog row added or updated.
 - [ ] `## Conventions` states rules specific to **this** skill, not generic boilerplate.

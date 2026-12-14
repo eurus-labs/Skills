@@ -27,7 +27,10 @@ runner a repository already needs, under the consent rules in
 [`universal/safety.instructions.md`](../universal/safety.instructions.md). The line being drawn is that our
 scripts run on a clean machine with no install step.
 
-Agent Skills are an open standard. Nothing here may use syntax specific to one vendor.
+Agent Skills are an open standard. Nothing here may use syntax specific to one vendor, with one named exception:
+**plugin agents** (`plugins/<plugin>/agents/<name>.agent.md`). Agents have no open standard, so their frontmatter
+is the common subset of Claude Code and Copilot CLI (`name`, `description`, optional `model` and `skills`; see
+`CONTRIBUTING.md`, "Anatomy of an agent"), and `plugin.json` carries no `agents` key.
 
 ## Layout
 
@@ -68,6 +71,7 @@ plugins/
     .github/plugin/plugin.json
     .claude-plugin/plugin.json  identical copy for Claude Code
     skills/<skill>/SKILL.md
+    agents/<agent>.agent.md   optional; the template is plugins/_template/agents/example-agent.agent.md
 fixtures/                     deliberately broken projects for evaluating the plugins
 ```
 

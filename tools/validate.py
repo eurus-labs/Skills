@@ -37,6 +37,24 @@ ALLOWED_FRONTMATTER = {
     "compatibility", "metadata", "allowed-tools",
 }
 
+# An agent file is `plugins/<plugin>/agents/<name>.agent.md`. The format is the common subset of
+# what Claude Code and Copilot CLI read: any other key is either rejected by one host or ignored
+# by it (`tools` can block the Skill tool on Copilot; `permissionMode`, `hooks` and `mcpServers`
+# are ignored for plugin agents on Claude Code). Widen this set only by a written decision.
+AGENT_SUFFIX = ".agent.md"
+AGENT_REQUIRED_KEYS = ("name", "description")
+AGENT_ALLOWED_KEYS = {"name", "description", "model", "skills"}
+AGENT_MODELS = ("opus", "sonnet", "haiku")
+AGENT_LINE_BUDGET = 150
+AGENT_HEADINGS = (
+    "Skills it uses",
+    "How it works",
+    "What it returns",
+    "Rules",
+    "When not to use this agent",
+)
+KEBAB = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
 FAILURES = []
 WARNINGS = []
 
@@ -141,6 +159,12 @@ def check_plugin(name):
         if not manifest.get(field):
             fail(rel(manifest_path), "missing required field %r" % field)
 
+    # Claude Code wants a list of .md files here and Copilot CLI wants directories, so one
+    # value cannot serve both; both hosts scan agents/ by default instead.
+    if "agents" in manifest:
+        fail(rel(manifest_path), "has an `agents` key -- remove it: both hosts find "
+             "agents/*.agent.md by default, and one value cannot serve both hosts")
+
     skills = manifest.get("skills") or []
     if not skills:
         fail(rel(manifest_path), "declares no skills")
@@ -161,7 +185,104 @@ def check_plugin(name):
                 fail("plugins/%s/skills/%s" % (name, found),
                      "exists but is not listed in plugin.json skills[] -- it will not install")
 
+    check_agents(name, plugin_dir)
     return manifest
+
+
+def plugin_skill_names(plugin_dir):
+    skills_root = os.path.join(plugin_dir, "skills")
+    if not os.path.isdir(skills_root):
+        return set()
+    return {entry for entry in os.listdir(skills_root)
+            if os.path.isfile(os.path.join(skills_root, entry, "SKILL.md"))}
+
+
+def parse_list(value):
+    """A frontmatter list written inline (`[a, b]`) or as comma-separated scalars."""
+    value = value.strip()
+    if value.startswith("[") and value.endswith("]"):
+        value = value[1:-1]
+    return [item.strip().strip("'\"") for item in value.split(",") if item.strip()]
+
+
+def check_agents(plugin, plugin_dir):
+    """Every file in agents/ is a well-formed `<name>.agent.md`."""
+    agents_dir = os.path.join(plugin_dir, "agents")
+    if not os.path.isdir(agents_dir):
+        return
+    for entry in sorted(os.listdir(agents_dir)):
+        path = os.path.join(agents_dir, entry)
+        if not os.path.isfile(path):
+            fail(rel(path), "is not a file -- agents/ holds only <name>%s files" % AGENT_SUFFIX)
+        elif not entry.endswith(AGENT_SUFFIX):
+            fail(rel(path), "does not end in %s -- Copilot CLI reads only *%s and Claude Code "
+                 "reads *.md, so the suffix serves both" % (AGENT_SUFFIX, AGENT_SUFFIX))
+        else:
+            check_agent(plugin, plugin_dir, path)
+
+
+def check_agent(plugin, plugin_dir, agent_md):
+    where = rel(agent_md)
+    text = read(agent_md)
+
+    fields = parse_frontmatter(text)
+    if fields is None:
+        fail(where, "has no YAML frontmatter")
+        return
+
+    stem = os.path.basename(agent_md)[:-len(AGENT_SUFFIX)]
+    for key in AGENT_REQUIRED_KEYS:
+        if not fields.get(key):
+            fail(where, "frontmatter has no %s" % key)
+    if fields.get("name") and fields["name"] != stem:
+        fail(where, "frontmatter name is %r but the file is %r" % (fields["name"], stem))
+    if fields.get("name") and not KEBAB.match(fields["name"]):
+        fail(where, "name %r is not lowercase kebab-case" % fields["name"])
+
+    unexpected = sorted(set(fields) - AGENT_ALLOWED_KEYS)
+    if unexpected:
+        fail(where, "frontmatter has unsupported key(s) %s. Allowed: %s -- `tools` can block the "
+                    "Skill tool on Copilot CLI; `permissionMode`, `hooks` and `mcpServers` are "
+                    "ignored for plugin agents on Claude Code"
+             % (", ".join(repr(k) for k in unexpected), ", ".join(sorted(AGENT_ALLOWED_KEYS))))
+
+    if "model" in fields and fields["model"] not in AGENT_MODELS:
+        fail(where, "model is %r, expected one of %s or no model line"
+             % (fields["model"], ", ".join(AGENT_MODELS)))
+
+    if "skills" in fields:
+        known = plugin_skill_names(plugin_dir)
+        for entry in parse_list(fields["skills"]):
+            # `<plugin>:<skill>` is Claude Code's namespaced form of a plugin skill.
+            bare = entry.split(":", 1)[1] if entry.startswith(plugin + ":") else entry
+            if bare not in known:
+                fail(where, "skills entry %r is not a skill of plugin %r (has: %s)"
+                     % (entry, plugin, ", ".join(sorted(known)) or "none"))
+
+    desc_len = len(fields.get("description", ""))
+    if desc_len > DESC_LIMIT:
+        fail(where, "description is %d chars, over the %d-char limit" % (desc_len, DESC_LIMIT))
+
+    lines = len(text.splitlines())
+    if lines > AGENT_LINE_BUDGET:
+        fail(where, "is %d lines, over the %d-line budget -- move the logic into a skill"
+             % (lines, AGENT_LINE_BUDGET))
+
+    body = re.sub(r"```.*?```", "", text, flags=re.S)
+    headings = {m.group(1).strip().lower()
+                for m in re.finditer(r"^##\s+(.*?)\s*$", body, re.M)}
+    for heading in AGENT_HEADINGS:
+        if heading.lower() not in headings:
+            fail(where, "has no `## %s` section" % heading)
+
+    plugin_root = plugin_dir
+    for link in local_links(text):
+        target = os.path.normpath(os.path.join(os.path.dirname(agent_md), link))
+        if not os.path.exists(target):
+            fail(where, "links to %r which does not exist" % link)
+        elif not target.startswith(plugin_root + os.sep):
+            fail(where, "links to %r, outside the plugin -- dead once installed" % link)
+    check_anchors(where, text)
 
 
 def check_skill(plugin, skill_dir, skill_md):
@@ -631,6 +752,9 @@ def main(argv=None):
         manifest = check_plugin(name)
         if manifest:
             manifests[name] = manifest
+
+    # The scaffold is not a plugin, but its agent template is checked like any agent.
+    check_agents("_template", os.path.join(PLUGINS, "_template"))
 
     check_marketplace(manifests)
     check_claude_marketplace()
