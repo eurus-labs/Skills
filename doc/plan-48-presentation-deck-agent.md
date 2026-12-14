@@ -9,14 +9,16 @@ Coder: sonnet — new skill, a partial port of an outside skill's scripts and a 
 
 ## Goal
 
-The `presentation` plugin can only rebuild one process slide (`workflow-slides-blocks`). Users also need help
-preparing a whole talk: agree what it must say, turn it into a story, build the slides on the company template
-without breaking its look, and get ready to present it (speaker notes, timing, likely questions). When this plan
-is done, the plugin ships a skill, `prepare-presentation`, that supports the user through that preparation and
-calls `workflow-slides-blocks` for process slides, plus three plugin agents that run the same skill in clean
-contexts: `presentation-orchestrator` coordinates, `presentation-planner` (Opus) does the thinking of step 1, and
-`presentation-builder` (Sonnet) builds and validates. The agents assist the presenter; they do not present.
-Both work on Claude Code and Copilot CLI.
+Support the user in preparing a whole presentation: agree what the talk must say, turn it into a story, build
+the slides on the company template without breaking its look, check them, and get ready to present (speaker
+notes, timing, likely questions). When this plan is done, the `presentation` plugin ships a skill,
+`prepare-presentation`, that takes the user through that preparation in three steps, plus three plugin agents
+that run the same skill in clean contexts: `presentation-orchestrator` coordinates, `presentation-planner`
+(Opus) does the thinking of step 1, and `presentation-builder` (Sonnet) builds and validates. The agents assist
+the presenter; they do not present. Both work on Claude Code and Copilot CLI.
+
+Why it is needed: today the plugin has only `workflow-slides-blocks`, which draws a single process slide and
+cannot plan or build a deck. The new skill calls it for the process slides of a deck.
 
 ## Decisions
 
