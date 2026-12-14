@@ -13,9 +13,10 @@ The `presentation` plugin can only rebuild one process slide (`workflow-slides-b
 preparing a whole talk: agree what it must say, turn it into a story, build the slides on the company template
 without breaking its look, and get ready to present it (speaker notes, timing, likely questions). When this plan
 is done, the plugin ships a skill, `prepare-presentation`, that supports the user through that preparation and
-calls `workflow-slides-blocks` for process slides, plus a plugin agent, `presentation-prep`, that runs the same
-skill in its own clean context. The agent assists the presenter; it does not present. Both work on Claude Code
-and Copilot CLI.
+calls `workflow-slides-blocks` for process slides, plus three plugin agents that run the same skill in clean
+contexts: `presentation-prep` coordinates, `presentation-planner` (Opus) does the thinking of step 1, and
+`presentation-builder` (Sonnet) builds and validates. The agents assist the presenter; they do not present.
+Both work on Claude Code and Copilot CLI.
 
 ## Decisions
 
@@ -23,11 +24,12 @@ and Copilot CLI.
    rejected: a new repository or a new plugin, because the theme already exists here (CONTRIBUTING "Sizing a
    plugin") and `workflow-slides-blocks`, the eval runner and CI are reused as they are.
 2. **Role and names: a preparation assistant** (user, 2026-12-14: "support to prepare a presentation") — skill
-   `prepare-presentation`, agent `presentation-prep` — rejected: `presentation` / `build-presentation`, because
-   the agent supports the presenter's preparation rather than being the presentation or only building slides.
-3. **The logic lives in the skill; the agent file is a thin wrapper** that preloads the skill and says when to
-   use it — rejected: the logic in the agent file, because `tools/run_eval.py` grades skills, a user without
-   agent support still needs the workflow, and one source of truth cannot drift.
+   `prepare-presentation`; agents `presentation-prep` (coordinator), `presentation-planner` (step 1) and
+   `presentation-builder` (steps 2–3) — rejected: `presentation` / `build-presentation`, because the agents
+   support the presenter's preparation rather than being the presentation or only building slides.
+3. **The logic lives in the skill; the agent files are thin wrappers** that preload the skill and say which
+   steps they run — rejected: the logic in the agent files, because `tools/run_eval.py` grades skills, a user
+   without agent support still needs the workflow, and one source of truth cannot drift.
 4. **The skill's workflow is three steps, each ending in a file the next step reads** (user, 2026-12-14:
    "brainstorm and prepare content, implement slides, validate") — rejected: one continuous flow, because a
    step with a file contract can be rerun, reviewed and later driven by a pipeline. Each step can also run
@@ -104,22 +106,34 @@ and Copilot CLI.
    materialized into both skills with `tools/materialize.py` — rejected: a hand copy, because the two would drift.
    `workflow-slides-blocks` keeps the same paths and behavior. Add a `changed parts:` line to `check_pptx.py
    --original` that lists changed theme, master and layout parts, so decision 7's rule is checkable.
-9. **The agent file follows Anthropic's subagent format** (Claude Code docs, "Create custom subagents": Markdown
-   with YAML frontmatter, then the system prompt; only `name` and `description` are required) and is read by
-   Copilot CLI as a custom agent:
-   - Path `plugins/presentation/agents/presentation-prep.agent.md`; neither `plugin.json` gets an `agents` key —
-     rejected: an `agents` key, because Claude Code wants a list of `.md` files and Copilot CLI wants directories,
-     while this repository keeps both manifests identical. Both hosts scan `agents/` by default (Claude Code
-     `*.md`, Copilot CLI `*.agent.md`).
-   - Frontmatter: `name: presentation-prep`; `description` saying when to delegate (preparing a talk or deck,
-     from brief to rehearsal notes); `skills: [prepare-presentation]` to preload the skill on Claude Code (the
-     coder checks whether a plugin skill must be named `presentation:prepare-presentation` there).
-   - No `tools` (Copilot has no alias for the `Skill` tool, so a list could block skills there) and no `model`
-     (user, 2026-12-14: no pinned model; both hosts then use their default). `permissionMode`, `hooks` and
-     `mcpServers` are ignored for plugin agents, so they are not used.
-   - Body: the assistant's role (prepares, does not present), "follow the prepare-presentation skill for every
-     request" (the fallback where `skills` is not read), the confidentiality rule for templates, and that it
-     returns the rehearsal pack and the file path to the caller.
+9. **Three agent files, in Anthropic's subagent format** (Claude Code docs, "Create custom subagents": Markdown
+   with YAML frontmatter, then the system prompt; only `name` and `description` are required), also read by
+   Copilot CLI as custom agents (user, 2026-12-14: "step 1 clearly needs a smart agent"):
+   - `agents/presentation-prep.agent.md` — the coordinator the user talks to. No `model` (session default).
+     It delegates step 1 to the planner, shows the outline to the user and waits for the OK (the gate), then
+     delegates steps 2–3 to the builder, and returns the rehearsal pack and the file path. When it runs as a
+     subagent itself, it cannot wait for the user: it returns after step 1 with the outline, and is called again
+     for steps 2–3.
+   - `agents/presentation-planner.agent.md` — step 1 only (brainstorm, outline, notes, likely questions),
+     `model: opus`: this is the reasoning-heavy step. Writes `talk-plan.md` and `outline.json`; builds nothing.
+   - `agents/presentation-builder.agent.md` — steps 2–3 only, `model: sonnet`: mechanical work against a
+     fixed `outline.json`, with the two-round validate loop.
+   - Rejected: one agent on one model, because step 1 needs the strongest reasoning while steps 2–3 are
+     mechanical and would cost several times more on Opus; rejected: Opus for all three agents, for the same
+     cost reason.
+   - Each file: `name`, `description` saying when to delegate, `skills: [prepare-presentation]` to preload the
+     skill on Claude Code (the coder checks whether a plugin skill must be named
+     `presentation:prepare-presentation` there); the body names which steps of the skill it runs (the fallback
+     where `skills` is not read), the confidentiality rule for templates, and what it returns.
+   - No `tools` lists (Copilot has no alias for the `Skill` tool, so a list could block skills there; the
+     coordinator needs the Agent tool, which an omitted list keeps). `permissionMode`, `hooks` and `mcpServers`
+     are ignored for plugin agents, so they are not used.
+   - Paths: `plugins/presentation/agents/*.agent.md`; neither `plugin.json` gets an `agents` key — rejected: an
+     `agents` key, because Claude Code wants a list of `.md` files and Copilot CLI wants directories, while this
+     repository keeps both manifests identical. Both hosts scan `agents/` by default (Claude Code `*.md`,
+     Copilot CLI `*.agent.md`).
+   - The planner never uses web search or fetch on its own: the brief and template may be confidential; it asks
+     the user first.
 10. **Descriptions hand off both ways**: `prepare-presentation` fires on preparing a talk, a whole deck, a pitch,
     "help me prepare my presentation about X", and hands one process slide to `workflow-slides-blocks`;
     `workflow-slides-blocks`' "Not for a whole deck…" clause names `prepare-presentation` instead.
@@ -142,7 +156,8 @@ In:
 - `plugins/presentation/skills/prepare-presentation/` (`SKILL.md`, `scripts/deck.py`, the ported scripts of
   decision 6, materialized `scripts/check_pptx.py` and `scripts/slide_text.py`, optional `references/` for story
   patterns and the template workflow)
-- `plugins/presentation/agents/presentation-prep.agent.md`, `plugins/presentation/THIRD_PARTY_NOTICES.md`
+- `plugins/presentation/agents/{presentation-prep,presentation-planner,presentation-builder}.agent.md`,
+  `plugins/presentation/THIRD_PARTY_NOTICES.md`
 - `shared/scripts/pptx/check_pptx.py`, `shared/scripts/pptx/slide_text.py`, `shared/materialization.json`; the
   generated copies in `workflow-slides-blocks/scripts/`
 - `plugins/presentation/skills/workflow-slides-blocks/SKILL.md` (description hand-off only)
@@ -204,7 +219,7 @@ ported template scripts. Tests are standard-library scripts with no test framewo
 - [ ] `SKILL.md` names the three steps, the file each one writes (`talk-plan.md`, `outline.json`,
       `<name>-deck.pptx`, `validation-report.md`), the gate after step 1 and the two-round limit in step 3
 - [ ] `tests/test_workflow_slides.py` passes unchanged after the scripts move
-- [ ] The agent loads — `claude plugin validate plugins/presentation` passes if the `claude` CLI is present;
+- [ ] The three agents load — `claude plugin validate plugins/presentation` passes if the `claude` CLI is present;
       otherwise the coder reports it as not run
 - [ ] `THIRD_PARTY_NOTICES.md` carries the Apache-2.0 text and names the ported files and the source commit;
       the ported files carry no other link or name of the source
@@ -215,7 +230,7 @@ ported template scripts. Tests are standard-library scripts with no test framewo
 | Risk | How it is handled |
 | --- | --- |
 | A real company (Bosch) template reaches a cloud service | Fixture is fake (decision 11); hard rule in the skill and agent (decisions 5, 9); the README says to run with a real template only locally |
-| Copilot CLI or Claude Code does not pick up `agents/presentation-prep.agent.md`, or Claude Code does not resolve `skills: [prepare-presentation]` | `claude plugin validate` criterion; the body tells the agent to follow the skill anyway; Copilot loading is checked by the user on Windows (open question 1) |
+| Copilot CLI or Claude Code does not pick up the `agents/*.agent.md` files, or Claude Code does not resolve `skills: [prepare-presentation]` | `claude plugin validate` criterion; the body tells the agent to follow the skill anyway; Copilot loading is checked by the user on Windows (open question 1) |
 | Ported scripts depend on more of the source than listed (imports) | The coder ports what the imports need and lists every file in `THIRD_PARTY_NOTICES.md`; nothing Node.js |
 | Overflow estimate differs from PowerPoint (fonts missing on the renderer) | Measure with available fonts, keep about 10 % slack like `wfslides.py`, and tell the user to check in PowerPoint |
 | Moving `check_pptx.py`/`slide_text.py` breaks `workflow-slides-blocks` | Same destination paths; `tests/test_workflow_slides.py` must pass unchanged |
@@ -223,5 +238,7 @@ ported template scripts. Tests are standard-library scripts with no test framewo
 
 ## Open questions
 
-1. Does Copilot CLI on the user's Windows machine list the `presentation-prep` agent after
-   `copilot plugin install presentation@eurus-labs`? The coder cannot test it here; the user checks after merge.
+1. Does Copilot CLI on the user's Windows machine list the three agents after
+   `copilot plugin install presentation@eurus-labs`, and does it accept `model: opus` / `model: sonnet` (Copilot
+   names models differently)? The coder cannot test it here; the user checks after merge. If Copilot rejects
+   the aliases, a follow-up drops `model` on Copilot's side or uses its model names.
