@@ -1,4 +1,4 @@
-# Plan 48 — A presentation-prep agent that helps prepare a talk and its deck
+# Plan 48 — A presentation-orchestrator agent that helps prepare a talk and its deck
 
 Status: draft
 Date: 2026-12-14
@@ -14,7 +14,7 @@ preparing a whole talk: agree what it must say, turn it into a story, build the 
 without breaking its look, and get ready to present it (speaker notes, timing, likely questions). When this plan
 is done, the plugin ships a skill, `prepare-presentation`, that supports the user through that preparation and
 calls `workflow-slides-blocks` for process slides, plus three plugin agents that run the same skill in clean
-contexts: `presentation-prep` coordinates, `presentation-planner` (Opus) does the thinking of step 1, and
+contexts: `presentation-orchestrator` coordinates, `presentation-planner` (Opus) does the thinking of step 1, and
 `presentation-builder` (Sonnet) builds and validates. The agents assist the presenter; they do not present.
 Both work on Claude Code and Copilot CLI.
 
@@ -24,7 +24,7 @@ Both work on Claude Code and Copilot CLI.
    rejected: a new repository or a new plugin, because the theme already exists here (CONTRIBUTING "Sizing a
    plugin") and `workflow-slides-blocks`, the eval runner and CI are reused as they are.
 2. **Role and names: a preparation assistant** (user, 2026-12-14: "support to prepare a presentation") — skill
-   `prepare-presentation`; agents `presentation-prep` (coordinator), `presentation-planner` (step 1) and
+   `prepare-presentation`; agents `presentation-orchestrator` (coordinator), `presentation-planner` (step 1) and
    `presentation-builder` (steps 2–3) — rejected: `presentation` / `build-presentation`, because the agents
    support the presenter's preparation rather than being the presentation or only building slides.
 3. **The logic lives in the skill; the agent files are thin wrappers** that preload the skill and say which
@@ -109,7 +109,7 @@ Both work on Claude Code and Copilot CLI.
 9. **Three agent files, in Anthropic's subagent format** (Claude Code docs, "Create custom subagents": Markdown
    with YAML frontmatter, then the system prompt; only `name` and `description` are required), also read by
    Copilot CLI as custom agents (user, 2026-12-14: "step 1 clearly needs a smart agent"):
-   - `agents/presentation-prep.agent.md` — the coordinator the user talks to. No `model` (session default).
+   - `agents/presentation-orchestrator.agent.md` — the coordinator the user talks to. No `model` (session default).
      It delegates step 1 to the planner, shows the outline to the user and waits for the OK (the gate), then
      delegates steps 2–3 to the builder, and returns the rehearsal pack and the file path. When it runs as a
      subagent itself, it cannot wait for the user: it returns after step 1 with the outline, and is called again
@@ -156,7 +156,7 @@ In:
 - `plugins/presentation/skills/prepare-presentation/` (`SKILL.md`, `scripts/deck.py`, the ported scripts of
   decision 6, materialized `scripts/check_pptx.py` and `scripts/slide_text.py`, optional `references/` for story
   patterns and the template workflow)
-- `plugins/presentation/agents/{presentation-prep,presentation-planner,presentation-builder}.agent.md`,
+- `plugins/presentation/agents/{presentation-orchestrator,presentation-planner,presentation-builder}.agent.md`,
   `plugins/presentation/THIRD_PARTY_NOTICES.md`
 - `shared/scripts/pptx/check_pptx.py`, `shared/scripts/pptx/slide_text.py`, `shared/materialization.json`; the
   generated copies in `workflow-slides-blocks/scripts/`
