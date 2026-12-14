@@ -28,23 +28,38 @@ and Copilot CLI.
 3. **The logic lives in the skill; the agent file is a thin wrapper** that preloads the skill and says when to
    use it — rejected: the logic in the agent file, because `tools/run_eval.py` grades skills, a user without
    agent support still needs the workflow, and one source of truth cannot drift.
-4. **The skill's workflow, in order**:
-   1. **Brief, asked once**: one-sentence message, audience, decision or action wanted from them, number of
-      slides, talk length, template `.pptx`/`.potx` (or none), language. Shown as a `TALK BRIEF` card like the
-      scope card of `workflow-slides-blocks`; ask only for what the request does not give.
-   2. **Story outline**: one idea per slide, each title a full-sentence takeaway (an "action title"), each slide
-      tagged `title`, `text`, `two-column`, `workflow`, `chart-placeholder` or `closing`, with minutes per slide
-      adding up to the talk length. Show it and **wait for the user's OK before building**, unless the user
-      already gave or approved an outline or said to build without asking.
-   3. **Build on the template** (decision 6). Every slide tagged `workflow` is built by following the
-      `workflow-slides-blocks` skill on the built deck.
-   4. **Speaker notes** on every slide: what to say, the sentences that do not fit on the slide, and the minutes.
-   5. **Checks**: `deck.py check` clean, `check_pptx.py` prints `package OK`, theme unchanged (decision 7), no
-      template placeholder text left, no invented number (`[DATA NEEDED]`), then render with LibreOffice when
-      present and look at every page.
-   6. **Rehearsal pack and report** in the user's language: output path, the outline as built with timing,
-      assumptions, whether it was rendered, the 3–5 questions the audience is most likely to ask with a short
-      answer or `[DATA NEEDED]`, and one question that challenges the story.
+4. **The skill's workflow is three steps, each ending in a file the next step reads** (user, 2026-12-14:
+   "brainstorm and prepare content, implement slides, validate") — rejected: one continuous flow, because a
+   step with a file contract can be rerun, reviewed and later driven by a pipeline. Each step can also run
+   alone: step 2 when the user brings an approved outline, step 3 on any existing deck ("check my deck before I
+   present").
+   1. **Brainstorm and prepare content** → `talk-plan.md` (for the user) and `outline.json` (for step 2).
+      - Brief, asked once, as a `TALK BRIEF` card like the scope card of `workflow-slides-blocks`: one-sentence
+        message, audience, decision or action wanted from them, number of slides, talk length, template
+        `.pptx`/`.potx` (or none), language; ask only for what the request does not give.
+      - Brainstorm: 2–3 candidate key messages and story shapes (e.g. problem → solution → ask, situation →
+        complication → resolution), the audience's likely objections; pick one with the user.
+      - Outline: one idea per slide, each title a full-sentence takeaway (an "action title"), each slide tagged
+        `title`, `text`, `two-column`, `workflow`, `chart-placeholder` or `closing`, body text within the limits
+        of decision 5, minutes per slide adding up to the talk length, draft speaker notes, missing numbers as
+        `[DATA NEEDED]`, and 3–5 likely audience questions with short answers.
+      - **Gate: show the outline and wait for the user's OK before step 2**, unless the user already gave or
+        approved an outline or said to build without asking.
+   2. **Implement the slides** → `<name>-deck.pptx`.
+      - On the template (decision 6): pick a source slide per outline slide, duplicate, drop the samples,
+        `deck.py fill` from `outline.json`; without a template, `deck.py fill` with layouts.
+      - Slides tagged `workflow` are built by following the `workflow-slides-blocks` skill on the built deck
+        (that skill draws one process slide as icon blocks; it does not plan a deck).
+      - Speaker notes from the outline go on every slide.
+   3. **Validate** → `validation-report.md`, then the final reply.
+      - Automatic: `deck.py check` clean; `check_pptx.py --original` prints `package OK` and no changed theme,
+        master or layout part (decision 7); every outline slide present in order with its title; no template
+        placeholder text left; every `[DATA NEEDED]` listed.
+      - Visual: render with LibreOffice when present and look at every page; otherwise say it was not rendered.
+      - A failure sends the deck back to step 2; after two failed rounds, stop and report what is still wrong.
+      - Final reply in the user's language: output path, the outline as built with timing, assumptions,
+        whether it was rendered, the likely audience questions (the rehearsal pack), and one question that
+        challenges the story.
 5. **Hard rules of the skill**: never write to the user's file (work on a copy, write `<name>-deck.pptx`); never
    invent numbers; keep the user's terms and acronyms; one message per slide, split instead of shrinking; body
    text never below 14 pt (titles 20 pt); at most 6 bullets and about 40 words of on-slide text per slide; a
@@ -72,12 +87,14 @@ and Copilot CLI.
 7. **A small new script `scripts/deck.py` (python-pptx) fills and checks**:
    - `deck.py --check-deps`: same contract as `wfslides.py --check-deps`, for python-pptx, lxml, Pillow and
      defusedxml (exit 1 and the install command).
-   - `deck.py fill <deck> <spec.json> --out <file>`: spec = `{"slides": [{"slide": n, "title": str,
-     "body": [str|{"text": str, "level": int}], "right": [...] (two-column only), "notes": str}]}` writes into the
+   - `deck.py fill <deck> <outline.json> --out <file>`: the step 1 file is the spec, `{"slides": [{"slide": n, "title": str,
+     "body": [str|{"text": str, "level": int}], "right": [...] (two-column only), "notes": str, "kind": tag,
+     "minutes": number}]}` (step 2 adds `slide` once it has picked the source slides); it writes into the
      placeholders of slide `n`, using `run.text` and keeping the first run's formatting, never `text_frame.text`.
      With no template it starts from `Presentation()` at 16:9 and a spec entry names `"layout"` instead of
      `"slide"`. A missing slide or layout exits 2 and lists what exists.
-   - `deck.py check <file>`: per slide, warns `OVERFLOW` (estimated text height exceeds the placeholder, measured
+   - `deck.py check <file> [--outline outline.json]`: with `--outline`, warns `MISSING_SLIDE` and
+     `TITLE_MISMATCH` against the outline; per slide, warns `OVERFLOW` (estimated text height exceeds the placeholder, measured
      with Pillow like `wfslides.fit()`), `TOO_MANY_BULLETS` (> 6), `TOO_SMALL` (< 14 pt body), `LEFTOVER`
      (template placeholder text such as lorem ipsum, `xxx`, "Click to add"), `NO_NOTES`; exit 1 on any warning,
      0 when clean.
@@ -181,6 +198,11 @@ ported template scripts. Tests are standard-library scripts with no test framewo
 - [ ] Failure: without python-pptx, `deck.py --check-deps` exits 1 and prints the install command (tested like
       `test_workflow_slides.py` does)
 - [ ] Vietnamese text with diacritics fills and checks without error
+- [ ] Step 3 catches a missing slide — the same test removes one slide that `outline.json` lists, and the
+      check the skill names for "every outline slide present" (a `deck.py check --outline outline.json` option)
+      exits 1 naming that slide
+- [ ] `SKILL.md` names the three steps, the file each one writes (`talk-plan.md`, `outline.json`,
+      `<name>-deck.pptx`, `validation-report.md`), the gate after step 1 and the two-round limit in step 3
 - [ ] `tests/test_workflow_slides.py` passes unchanged after the scripts move
 - [ ] The agent loads — `claude plugin validate plugins/presentation` passes if the `claude` CLI is present;
       otherwise the coder reports it as not run
