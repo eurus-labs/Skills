@@ -1,6 +1,6 @@
 # Plan 48 — Plugin agents, and a presentation team that helps prepare a talk
 
-Status: implemented
+Status: approved
 Date: 2026-12-14
 Branch: `feat/presentation-deck-agent`
 Baseline: `main` at `6fef18b093c98f1e3568263b2d483640222ebddd`
