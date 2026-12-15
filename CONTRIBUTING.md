@@ -202,6 +202,9 @@ agents/<agent-name>.agent.md     # frontmatter + the system prompt in Markdown
   written like a skill description: what it does, the phrases that should route to it, and which sibling agent
   or skill to use instead). Optional: `model` (`opus`, `sonnet`, `haiku`, or omitted for the session default;
   give the reason in the body) and `skills` (skills of the same plugin to preload; each must exist there).
+  Only Claude Code knows these aliases: Copilot CLI names models by id (such as `claude-opus-5.5`), does not
+  recognise `opus` or `sonnet`, and runs the agent on the session model, so the two hosts share no model id and
+  the `model` line is not honoured on Copilot CLI.
   Not allowed: `tools` (Copilot has no alias for the `Skill` tool, so a list can block skills there),
   `permissionMode`, `hooks`, `mcpServers` (ignored for plugin agents on Claude Code), and any other key.
 - **A named exception to "no vendor-specific syntax".** Agents have no open standard, so the format above is

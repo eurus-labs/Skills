@@ -50,6 +50,10 @@ The four steps each end in a file the next step reads, and each skill works alon
 
 Agents run the skills in order, on the model each step needs.
 
+The `model` line of each agent (`opus` or `sonnet`) is read by Claude Code only. Copilot CLI uses model ids such
+as `claude-opus-5.5` and does not recognise these aliases, so on Copilot CLI the `model` line is not honoured and
+every agent runs on the session model.
+
 - **`presentation-orchestrator`** — the agent you talk to. It delegates step 1 to the planner, shows you the
   outline and waits for your OK, delegates steps 2 and 3 to the builder and step 4 to the reviewer, and returns
   the deck path, the verify and validation results, and `qa-prep.md` with the timing.
