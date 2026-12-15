@@ -296,6 +296,115 @@ def fixtures_match_builders_test(tmp):
         check("fixtures/23 outline.json is what make_flawed_deck.py writes", a.read() == b.read())
 
 
+def fill(tmp, name, entries, source=TEMPLATE):
+    path = os.path.join(tmp, name + ".json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"slides": entries}, fh)
+    out = os.path.join(tmp, name + ".pptx")
+    done = run(os.path.join(BUILD, "fill_deck.py"), source, path, "--out", out)
+    return out, done
+
+
+def fill_gap_tests(tmp):
+    from pptx import Presentation
+    from pptx.util import Pt  # noqa: F401
+    # Gap 3: level 0 is reset on a:pPr, also when the sample's last paragraph is a deep one.
+    deep = os.path.join(tmp, "deep.pptx")
+    prs = Presentation(TEMPLATE)
+    body = [s for s in prs.slides[1].placeholders if s.placeholder_format.idx == 1][0]
+    body.text_frame.paragraphs[-1].level = 2
+    prs.save(deep)
+    out, done = fill(tmp, "levels", [{"slide": 2, "title": "Levels", "body": ["one", "two", "three"]}], deep)
+    levels = [p.level for s in Presentation(out).slides[0].placeholders if s.placeholder_format.idx == 1
+              for p in s.text_frame.paragraphs]
+    check("every outline item at level 0 ends at level 0, whatever the sample paragraph's level",
+          done.returncode == 0 and levels == [0, 0, 0], "%s %s" % (levels, done.stderr))
+    # Gap 4: an empty body with a non-empty right clears slot 0 as well as the unused slots.
+    out, done = fill(tmp, "right-only", [{"slide": 3, "title": "Right only", "right": ["Only the right"]}])
+    slide = Presentation(out).slides[0]
+    texts = [s.text_frame.text for s in slide.placeholders
+             if s.placeholder_format.idx in (1, 2) and s.has_text_frame]
+    check("an entry with an empty body and a right column leaves no sample text in the first slot",
+          done.returncode == 0 and "Sample" not in " ".join(texts), "%s %s" % (texts, done.stderr))
+
+
+def deck_gap_tests(tmp):
+    from pptx import Presentation
+    from pptx.util import Inches, Pt
+    prs = Presentation(TEMPLATE)
+    layout = [l for l in prs.slide_layouts if l.name == "Title Only"][0]
+    slide = prs.slides.add_slide(layout)
+    slide.shapes.title.text = "A gap deck"
+    slide.notes_slide.notes_text_frame.text = "Notes."
+    # Gap 1: one 10 pt run beside a larger run is still a 10 pt paragraph.
+    box = slide.shapes.add_textbox(Inches(0.5), Inches(1.5), Inches(8), Inches(1))
+    box.name = "Mixed sizes"
+    para = box.text_frame.paragraphs[0]
+    for text, size in (("small print ", 10), ("large heading", 24)):
+        piece = para.add_run()
+        piece.text = text
+        piece.font.size = Pt(size)
+    # Gap 2: text inside a group, and inside a table cell.
+    group = slide.shapes.add_group_shape()
+    inner = group.shapes.add_textbox(Inches(0.5), Inches(3), Inches(4), Inches(1))
+    inner.name = "Grouped"
+    inner.text_frame.text = "Lorem ipsum dolor"
+    inner.text_frame.paragraphs[0].runs[0].font.size = Pt(20)
+    table = slide.shapes.add_table(1, 2, Inches(5), Inches(3), Inches(4), Inches(1)).table
+    table.cell(0, 0).text = "xxx"
+    table.cell(0, 1).text = "tiny cell text"
+    table.cell(0, 1).text_frame.paragraphs[0].runs[0].font.size = Pt(9)
+    deck = os.path.join(tmp, "gaps.pptx")
+    prs.save(deck)
+    done = run(os.path.join(VERIFY, "check_deck.py"), deck)
+    out = done.stdout
+    check("a paragraph with one run below 14 pt is TOO_SMALL even beside a larger run",
+          re.search(r"TOO_SMALL slide 4: 'Mixed sizes'.*10 pt", out) is not None, out)
+    check("template text inside a group is LEFTOVER",
+          re.search(r"LEFTOVER slide 4: 'Grouped'", out) is not None, out)
+    check("template text inside a table cell is LEFTOVER",
+          re.search(r"LEFTOVER slide 4: '[^']*r1c1'", out) is not None, out)
+    check("small text inside a table cell is TOO_SMALL",
+          re.search(r"TOO_SMALL slide 4: '[^']*r1c2'.*9 pt", out) is not None, out)
+    # The word count includes the group and the table.
+    many = Presentation(deck)
+    s4 = many.slides[3]
+    for shape in s4.shapes:
+        if shape.has_table:
+            shape.table.cell(0, 1).text = " ".join(["word"] * 45)
+    many.save(deck)
+    out = run(os.path.join(VERIFY, "check_deck.py"), deck).stdout
+    check("words in a table cell count towards TOO_MANY_WORDS",
+          "TOO_MANY_WORDS slide 4" in out, out)
+
+
+def package_gap_tests(tmp):
+    script = os.path.join(VERIFY, "check_pptx.py")
+    # Gap 5: a malformed [Content_Types].xml is a package error, not a traceback.
+    bad = os.path.join(tmp, "bad-types.pptx")
+    with zipfile.ZipFile(TEMPLATE) as src, zipfile.ZipFile(bad, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = b"<Types><broken" if item.filename == "[Content_Types].xml" else src.read(item.filename)
+            dst.writestr(item, data)
+    done = run(script, bad)
+    check("a malformed [Content_Types].xml is reported as a package error without a traceback",
+          done.returncode != 0 and "Traceback" not in done.stderr and "Content_Types" in done.stdout,
+          done.stdout + done.stderr)
+    # Gap 6: a package-absolute relationship target still resolves, so --original sees the change.
+    absolute = os.path.join(tmp, "absolute.pptx")
+    with zipfile.ZipFile(TEMPLATE) as src, zipfile.ZipFile(absolute, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename == "ppt/_rels/presentation.xml.rels":
+                data = re.sub(rb'Target="slides/', b'Target="/ppt/slides/', data)
+            if item.filename == "ppt/slides/slide2.xml":
+                data = data.replace(b"</p:sld>", b"<!-- changed --></p:sld>")
+            dst.writestr(item, data)
+    done = run(script, absolute, "--original", TEMPLATE)
+    check("a package-absolute slide target resolves and --original reports the changed slide",
+          "package OK" in done.stdout and "changed slides: 2" in done.stdout, done.stdout + done.stderr)
+
+
 def main():
     missing_dependency_tests()
     if not have_requirements():
@@ -303,7 +412,8 @@ def main():
     else:
         with tempfile.TemporaryDirectory() as tmp:
             for step in (template_flow_tests, changed_theme_test, no_template_test, failure_tests,
-                         order_test, fixtures_match_builders_test):
+                         order_test, fixtures_match_builders_test, fill_gap_tests, deck_gap_tests,
+                         package_gap_tests):
                 sub = os.path.join(tmp, step.__name__)
                 os.makedirs(sub)
                 step(sub)

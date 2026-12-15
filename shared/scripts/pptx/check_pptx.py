@@ -40,7 +40,10 @@ def check_package(z):
     names = set(z.namelist())
     if "[Content_Types].xml" not in names:
         return ["no [Content_Types].xml"], []
-    types = ET.fromstring(z.read("[Content_Types].xml"))
+    try:
+        types = ET.fromstring(z.read("[Content_Types].xml"))
+    except ET.ParseError as exc:
+        return ["[Content_Types].xml does not parse: %s" % exc], []
     defaults = {d.get("Extension").lower() for d in types.findall(CT + "Default")}
     overrides = {o.get("PartName").lstrip("/") for o in types.findall(CT + "Override")}
     for name in sorted(names):
@@ -82,7 +85,11 @@ def slide_parts(z, errors):
     except KeyError as exc:
         errors.append("missing %s" % exc)
         return []
-    targets = {r.get("Id"): posixpath.normpath(posixpath.join("ppt", r.get("Target")))
+    # A package-absolute target ("/ppt/slides/slide1.xml") starts at the package root; a relative
+    # one starts at ppt/.
+    targets = {r.get("Id"): posixpath.normpath(r.get("Target").lstrip("/")
+                                               if r.get("Target").startswith("/")
+                                               else posixpath.join("ppt", r.get("Target")))
                for r in rels.findall(REL + "Relationship")}
     order = []
     lst = pres.find(P + "sldIdLst")

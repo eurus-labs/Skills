@@ -112,10 +112,9 @@ def set_paragraphs(text_frame, entries):
             element.remove(stale)
         run = runs[0] if runs else paragraph.add_run()
         run.text = text
-        if level:
-            paragraph.level = min(level, 8)
-        elif element.get("lvl") is not None and index > 0:
-            del element.attrib["lvl"]
+        # The level lives on a:pPr; set it for every item, 0 included, so a copied sample
+        # paragraph's deeper level never carries over.
+        paragraph.level = min(level, 8)
 
 
 def placeholders(slide):
@@ -147,6 +146,7 @@ def fill_slide(slide, entry, number):
     if kind in ("workflow", "chart-placeholder"):
         left, right = [], []  # drawn or placed later, not filled as text
     targets = [(left, 0)] + ([(right, 1)] if right else [])
+    filled = set()
     for content, slot in targets:
         if not content:
             continue
@@ -155,11 +155,12 @@ def fill_slide(slide, entry, number):
                             % (number, "second" if slot else "first", len(content)))
             continue
         set_paragraphs(bodies[slot].text_frame, content)
-    # An unused body placeholder keeps its sample text otherwise: empty it.
-    used = len([t for t in targets if t[0]])
+        filled.add(slot)
+    # An unused body placeholder keeps its sample text otherwise: empty it, by slot.
     if kind not in ("workflow", "chart-placeholder"):
-        for spare in bodies[used:]:
-            set_paragraphs(spare.text_frame, [])
+        for slot, spare in enumerate(bodies):
+            if slot not in filled:
+                set_paragraphs(spare.text_frame, [])
     notes = entry.get("notes")
     if notes:
         set_paragraphs(slide.notes_slide.notes_text_frame,

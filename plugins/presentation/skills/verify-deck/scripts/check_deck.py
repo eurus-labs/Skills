@@ -57,6 +57,7 @@ if "--check-deps" in sys.argv[1:]:
 try:
     from pptx import Presentation
     from pptx.enum.shapes import PP_PLACEHOLDER
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
     from pptx.oxml.ns import qn
     from PIL import ImageFont
 except ImportError as exc:  # a required dependency, never installed from here
@@ -163,10 +164,21 @@ def autofit_scale(shape):
 
 
 def paragraph_size(paragraph, shape):
-    """The font size in points of the paragraph's largest run."""
+    """The font size in points of the paragraph's smallest run (the one a reader struggles with).
+
+    Runs without a size inherit the size of the placeholder, layout or master, as before.
+    """
     scale = autofit_scale(shape)
-    sizes = [run.font.size.pt for run in paragraph.runs if run.font.size is not None]
-    size = max(sizes) if sizes else inherited_size(shape, paragraph.level)
+    inherited = None
+    sizes = []
+    for run in paragraph.runs:
+        if run.font.size is not None:
+            sizes.append(run.font.size.pt)
+        else:
+            if inherited is None:
+                inherited = inherited_size(shape, paragraph.level)
+            sizes.append(inherited)
+    size = min(sizes) if sizes else inherited_size(shape, paragraph.level)
     return size * scale
 
 
@@ -175,11 +187,50 @@ def paragraph_bold(paragraph, shape):
         shape.is_placeholder and shape.placeholder_format.type in TITLE_TYPES)
 
 
-def text_shapes(slide):
-    for shape in slide.shapes:
+class CellBox:
+    """A table cell shaped like a text shape, so the same checks read it.
+
+    OVERFLOW is not measured for a cell (`fixed_height` is False): PowerPoint grows a table row to fit
+    its text, so a cell never overflows its own box. Its text counts for TOO_SMALL, LEFTOVER and the
+    word count, which is where it escaped before.
+    """
+    is_placeholder = False
+    has_text_frame = True
+    fixed_height = False
+
+    def __init__(self, cell, frame, column, row):
+        self.text_frame = cell.text_frame
+        self.part = frame.part
+        self._element = cell._tc
+        self.name = "%s r%dc%d" % (frame.name, row + 1, column + 1)
+        self.width = frame.table.columns[column].width
+        self.height = frame.table.rows[row].height
+
+
+def iter_text_shapes(shapes):
+    """Every shape that can hold text: group members recursively, and the cells of each table.
+
+    A group member's size is read in the group's own coordinates, which equal the slide's unless the
+    group is scaled; OVERFLOW on a scaled group is therefore approximate.
+    """
+    for shape in shapes:
         if shape.is_placeholder and shape.placeholder_format.type in SKIP_TYPES:
             continue
-        if shape.has_text_frame and shape.text_frame.text.strip():
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            yield from iter_text_shapes(shape.shapes)
+        elif getattr(shape, "has_table", False) and shape.has_table:
+            for r, row in enumerate(shape.table.rows):
+                for c, cell in enumerate(row.cells):
+                    if cell.is_spanned:
+                        continue
+                    yield CellBox(cell, shape, c, r)
+        elif shape.has_text_frame:
+            yield shape
+
+
+def text_shapes(slide):
+    for shape in iter_text_shapes(slide.shapes):
+        if shape.text_frame.text.strip():
             yield shape
 
 
@@ -224,7 +275,7 @@ def check_slide(slide, number, kind):
         text = shape.text_frame.text
         words += len(text.split())
         height = (shape.height or 0) / EMU_PER_PT
-        if height and shape.has_text_frame:
+        if height and getattr(shape, "fixed_height", True):
             needed = estimate_height(shape)
             if needed > height:
                 findings.append(("OVERFLOW", number, "%r needs about %d pt of height but its shape "
