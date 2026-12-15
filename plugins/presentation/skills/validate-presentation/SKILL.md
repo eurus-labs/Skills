@@ -16,7 +16,9 @@ audience is most likely to ask.
 | ----- | ------ |
 | `talk-plan.md` (the brief), the deck, `verify-report.md` | `validation-report.md`, `qa-prep.md` |
 
-Before: `verify-deck` (step 3). When it was not run, say so at the top of the report and carry on.
+Before: `verify-deck` (step 3). When it was not run, say so at the top of the report and carry on. Next: the
+user presents; a content finding goes back to the user and `plan-presentation`, a wording or layout finding
+to `build-deck` and then `verify-deck` again.
 
 ## When to use this skill
 
