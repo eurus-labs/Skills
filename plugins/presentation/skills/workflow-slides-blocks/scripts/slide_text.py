@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# GENERATED FILE -- DO NOT EDIT.
+# Source: shared/scripts/pptx/slide_text.py
+# Regenerate: python3 tools/materialize.py
 """Print the text of every slide in a .pptx: shapes, speaker notes and SmartArt, in deck order.
 
 Standard library only, so it runs before python-pptx is known to be present. Read-only.

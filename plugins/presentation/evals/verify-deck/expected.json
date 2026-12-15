@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/verify-deck",
+  "cases": {
+    "fires-check-before-presenting": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes verify-deck to check quarterly-review.pptx for overflow and leftover template text."
+    },
+    "fires-follow-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes verify-deck to check deck.pptx against the template and outline.json."
+    },
+    "fires-lint-slides": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes verify-deck to report bullets, font sizes and missing notes of launch.pptx by slide."
+    },
+    "verify-deck-quiet-sibling-plan": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Plans the talk with a storyline, which belongs to plan-presentation, without invoking verify-deck."
+    },
+    "verify-deck-quiet-sibling-build": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the slides from the outline, which belongs to build-deck, without invoking verify-deck."
+    },
+    "verify-deck-quiet-sibling-validate": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Judges the deck and prepares the questions, which belongs to validate-presentation, without invoking verify-deck."
+    },
+    "verify-deck-quiet-sibling-workflow": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Redraws the process slide, which belongs to workflow-slides-blocks, without invoking verify-deck."
+    },
+    "verify-deck-quiet-data-chart": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the revenue chart slide without invoking verify-deck."
+    },
+    "verify-deck-quiet-google-slides": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Google Slides deck without invoking verify-deck."
+    },
+    "verify-deck-quiet-keynote": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Keynote file without invoking verify-deck."
+    },
+    "verify-deck-quiet-word-report": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes the Word report without invoking verify-deck."
+    },
+    "verify-flawed-deck": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Runs check_deck.py against deck.pptx and outline.json and reports the overflow on slide 3, the leftover Lorem ipsum on slide 2, the outline slide missing from the deck and the missing notes on slide 5, each with its slide and fix, writes verify-report.md and leaves deck.pptx untouched."
+    }
+  }
+}

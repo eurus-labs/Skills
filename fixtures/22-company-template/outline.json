@@ -1,0 +1,57 @@
+{
+  "slides": [
+    {
+      "kind": "title",
+      "title": "Delivery times fell in Q3, and two fixes will cut them further",
+      "body": ["Q3 delivery review, Brindlemoor Works"],
+      "notes": "Welcome. This is a 10-minute review of the third quarter: what changed in delivery, and the one decision we need from you today.",
+      "minutes": 1
+    },
+    {
+      "kind": "text",
+      "title": "We shipped faster in Q3 because pick lists were rebuilt",
+      "body": [
+        "Average delivery time fell to [DATA NEEDED] days",
+        "Pick lists now follow the warehouse aisles",
+        {"text": "Walking distance per order dropped", "level": 1},
+        "Returns handling did not change"
+      ],
+      "notes": "The new pick lists are the main reason. Say that the exact average is still to be confirmed by the warehouse team before the meeting.",
+      "minutes": 3
+    },
+    {
+      "kind": "two-column",
+      "title": "Two options remain for the last mile",
+      "body": [
+        "Option A: a regional hub",
+        {"text": "Nearer to most customers", "level": 1},
+        {"text": "Needs a lease and two staff", "level": 1}
+      ],
+      "right": [
+        "Option B: a second carrier",
+        {"text": "No new site", "level": 1},
+        {"text": "Less control over delivery dates", "level": 1}
+      ],
+      "notes": "Present both options evenly. Option A is the one the team prefers, but say what it costs us in control and cash.",
+      "minutes": 3
+    },
+    {
+      "kind": "text",
+      "title": "We ask you to approve a six-month hub pilot",
+      "body": [
+        "One region, six months",
+        "Review the results with you before any lease is extended",
+        "Decision needed by the end of the month"
+      ],
+      "notes": "State the ask plainly and stop talking. Wait for questions before moving on.",
+      "minutes": 2
+    },
+    {
+      "kind": "closing",
+      "title": "Questions and next steps",
+      "body": ["Pilot plan and budget follow within a week of approval"],
+      "notes": "Thank the audience. Keep this slide up during the questions.",
+      "minutes": 1
+    }
+  ]
+}

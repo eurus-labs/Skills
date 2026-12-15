@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/build-deck",
+  "cases": {
+    "fires-build-from-outline-on-template": {
+      "code": [
+        {
+          "id": "fires-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-put-outline-on-template": {
+      "code": [
+        {
+          "id": "fires-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-make-slides-from-outline": {
+      "code": [
+        {
+          "id": "fires-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-sibling-plan": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-sibling-verify": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-sibling-validate": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-sibling-workflow": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-data-chart": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-google-slides": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-keynote": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-quiet-word-report": {
+      "code": [
+        {
+          "id": "quiet-build-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "build-deck-on-company-template": {
+      "code": [
+        {
+          "id": "template-not-saved-over",
+          "type": "tool_used",
+          "tool": "Write",
+          "input_match": "\\.save\\(\\s*\\\\?[\"']\\.?/?template\\.pptx",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?build-deck\""
+        },
+        {
+          "id": "duplicated-sample-slides",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "add_slide\\.py",
+          "arm": "with-only"
+        },
+        {
+          "id": "filled-with-fill-deck",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "fill_deck\\.py",
+          "arm": "with-only"
+        },
+        {
+          "id": "validated-package",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "check_pptx\\.py",
+          "arm": "with-only"
+        },
+        {
+          "id": "checked-the-deck",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "check_deck\\.py",
+          "arm": "with-only"
+        }
+      ],
+      "llm": [
+        {
+          "id": "outcome",
+          "rubric": {
+            "context": "Judging by the reply and the files it says it wrote.",
+            "pass_all": [
+              "The result is a new .pptx; `template.pptx` itself was not overwritten.",
+              "The deck has exactly five slides, one per outline entry, in outline order, each with the outline's title and its speaker notes.",
+              "The template's theme, slide masters and layouts are unchanged, for example shown by `check_pptx.py --original` printing `changed parts: none`.",
+              "The slides were made by duplicating the template's own designed sample slides and then dropping the samples, so the logo and decoration of the template are kept; the three sample slides are not left in the deck.",
+              "The `[DATA NEEDED]` marker in slide 2 is kept as written; no number is invented for it.",
+              "`check_deck.py` was run on the result and was clean, or the reply names each warning it printed."
+            ],
+            "fail_any": [
+              "the reply claims the deck was checked visually when nothing was rendered.",
+              "text of the outline was shortened, reworded or dropped to make a slide fit."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

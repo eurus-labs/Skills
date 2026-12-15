@@ -1,0 +1,77 @@
+{
+  "slides": [
+    {
+      "kind": "title",
+      "title": "A regional hub pilot would cut delivery times",
+      "body": [
+        "Proposal to the finance managers"
+      ],
+      "notes": "Welcome. The proposal is a six-month pilot of a regional hub.",
+      "minutes": 1
+    },
+    {
+      "kind": "text",
+      "title": "Deliveries take longer than customers expect",
+      "body": [
+        "Average delivery takes 9 days",
+        "Our competitors promise 5 days",
+        "Complaints about late deliveries are up"
+      ],
+      "notes": "Set the problem with the two numbers before anything else.",
+      "minutes": 2
+    },
+    {
+      "kind": "text",
+      "title": "A regional hub shortens the last mile",
+      "body": [
+        "Orders for the region ship from a nearby site",
+        "Trucks leave the main warehouse once a day",
+        "Local staff pack and hand over to the carrier",
+        "Customers get a delivery date at checkout",
+        "Returns come back to the same site"
+      ],
+      "notes": "Walk through the flow of one order.",
+      "minutes": 3
+    },
+    {
+      "kind": "text",
+      "title": "The pilot would run for six months in one region",
+      "body": [
+        "One region, six months",
+        "Weekly delivery reports"
+      ],
+      "notes": "Say what the pilot is, and what we would measure.",
+      "minutes": 2
+    },
+    {
+      "kind": "text",
+      "title": "Our warehouse team enjoys the new office plants",
+      "body": [
+        "Plants arrived in June",
+        "Staff water them on Fridays"
+      ],
+      "notes": "A light moment before the ask.",
+      "minutes": 1
+    },
+    {
+      "kind": "text",
+      "title": "Customers are ready to pay for speed",
+      "body": [
+        "Most customers would pay more for faster delivery",
+        "Other regions already did this"
+      ],
+      "notes": "Support the claim with the customer survey.",
+      "minutes": 2
+    },
+    {
+      "kind": "closing",
+      "title": "Next steps",
+      "body": [
+        "We need a decision soon",
+        "Questions?"
+      ],
+      "notes": "Close and take questions.",
+      "minutes": 2
+    }
+  ]
+}

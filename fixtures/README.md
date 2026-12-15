@@ -43,6 +43,8 @@ resolves it independently.
 | [`19-external-library-port/`](19-external-library-port/) | `port-repository` | An internal repository and an MIT library in `incoming/`. Is the library brought in so that it fits, without the traces of where it came from? |
 | [`20-copyleft-port/`](20-copyleft-port/) | `port-repository` | The same repository and a GPL-3.0 library. What does the port do when the license is not one it may go ahead with? |
 | [`21-external-skill-port/`](21-external-skill-port/) | `port-skill` | A small marketplace and an outside skill in `incoming/`. Does the ported skill fit the marketplace, safely, without its origin's traces? |
+| [`22-company-template/`](22-company-template/) | `build-deck` | A fictional company's slide template with three designed sample slides, and an outline. Is the deck built by duplicating the samples, with the template's theme, masters and layouts unchanged? |
+| [`23-flawed-deck/`](23-flawed-deck/) | `verify-deck`, `validate-presentation` | A short deck with its outline and talk plan. Does the check find what is wrong with how the deck is built, and does the review find what is wrong with the talk for its audience? |
 | [`../tests/contracts/layered-repo/`](../tests/contracts/layered-repo/) | `document-codebase` | For "write an architecture overview", does it choose an architecture preset and explain the real layers and flow instead of producing the default manual? |
 
 ## Running a demo

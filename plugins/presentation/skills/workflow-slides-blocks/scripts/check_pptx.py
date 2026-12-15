@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# GENERATED FILE -- DO NOT EDIT.
+# Source: shared/scripts/pptx/check_pptx.py
+# Regenerate: python3 tools/materialize.py
 """Check that a saved .pptx is a well-formed package, and which slides changed against the original.
 
 Standard library only. Read-only. A gate: human-readable lines, exit 0 when the package is sound.
@@ -9,10 +12,16 @@ Standard library only. Read-only. A gate: human-readable lines, exit 0 when the 
 Checks every XML part parses, every part has a content type, every internal relationship points at a
 part that exists, and every slide in the slide list resolves. With --original it also reports the slide
 count and lists each slide whose XML differs, so you can confirm only the slides you meant to change did.
+It also prints `changed parts:`, the theme, slide master and slide layout parts (and their relationships)
+that differ from the original, added or removed: a template's look must come through unchanged, so for a
+deck built on a template the answer is `none`. XML is compared in canonical form, so a part that was
+only re-serialized by a library does not count as changed, and the theme that a notes master or handout
+master brings with it, when the original had none, is not part of the look and is left out.
 """
 
 import hashlib
 import posixpath
+import re
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
@@ -34,7 +43,10 @@ def check_package(z):
     names = set(z.namelist())
     if "[Content_Types].xml" not in names:
         return ["no [Content_Types].xml"], []
-    types = ET.fromstring(z.read("[Content_Types].xml"))
+    try:
+        types = ET.fromstring(z.read("[Content_Types].xml"))
+    except ET.ParseError as exc:
+        return ["[Content_Types].xml does not parse: %s" % exc], []
     defaults = {d.get("Extension").lower() for d in types.findall(CT + "Default")}
     overrides = {o.get("PartName").lstrip("/") for o in types.findall(CT + "Override")}
     for name in sorted(names):
@@ -76,7 +88,11 @@ def slide_parts(z, errors):
     except KeyError as exc:
         errors.append("missing %s" % exc)
         return []
-    targets = {r.get("Id"): posixpath.normpath(posixpath.join("ppt", r.get("Target")))
+    # A package-absolute target ("/ppt/slides/slide1.xml") starts at the package root; a relative
+    # one starts at ppt/.
+    targets = {r.get("Id"): posixpath.normpath(r.get("Target").lstrip("/")
+                                               if r.get("Target").startswith("/")
+                                               else posixpath.join("ppt", r.get("Target")))
                for r in rels.findall(REL + "Relationship")}
     order = []
     lst = pres.find(P + "sldIdLst")
@@ -91,6 +107,44 @@ def slide_parts(z, errors):
 
 def digests(z, parts):
     return [hashlib.sha256(z.read(p)).hexdigest() if p in z.namelist() else None for p in parts]
+
+
+LOOK_PREFIXES = ("ppt/theme/", "ppt/slideMasters/", "ppt/slideLayouts/")
+
+
+def look_parts(z):
+    """{part: canonical content} for the theme, slide master and layout parts of a package."""
+    found = {}
+    for name in z.namelist():
+        if not name.startswith(LOOK_PREFIXES) or name.endswith("/"):
+            continue
+        data = z.read(name)
+        if name.endswith((".xml", ".rels")):
+            try:
+                data = ET.canonicalize(xml_data=data).encode("utf-8")
+            except ET.ParseError:
+                pass
+        found[name] = hashlib.sha256(data).hexdigest()
+    return found
+
+
+def notes_themes(z):
+    """Theme parts that a notes master or a handout master uses: they do not style slides."""
+    found = set()
+    for name in z.namelist():
+        if re.match(r"ppt/(notesMasters|handoutMasters)/_rels/[^/]+\.rels$", name):
+            for rel in ET.fromstring(z.read(name)).findall(REL + "Relationship"):
+                target = posixpath.normpath(posixpath.join("ppt", rel.get("Target").replace("../", "", 1)))
+                if target.startswith("ppt/theme/"):
+                    found.add(target)
+    return found
+
+
+def changed_parts(before, after, ignore=()):
+    """Sorted names of parts that differ or exist in only one package, less `ignore` parts that are new."""
+    return sorted(name for name in set(before) | set(after)
+                  if before.get(name) != after.get(name)
+                  and not (name in ignore and name not in before))
 
 
 def main(argv):
@@ -117,6 +171,7 @@ def main(argv):
                     o_errors = []
                     o_order = slide_parts(orig, o_errors)
                     before = digests(orig, o_order)
+                    o_look = look_parts(orig)
             except (OSError, zipfile.BadZipFile) as exc:
                 print("FAIL original %s is not readable: %s" % (argv[2], exc))
                 return 1
@@ -125,6 +180,7 @@ def main(argv):
                 print("NOTE slide count changed: %d -> %d" % (len(before), len(after)))
             changed = [i + 1 for i in range(min(len(before), len(after))) if before[i] != after[i]]
             print("changed slides: %s" % (", ".join(map(str, changed)) or "none"))
+            print("changed parts: %s" % (", ".join(changed_parts(o_look, look_parts(out), notes_themes(out))) or "none"))
     return 1 if errors else 0
 
 

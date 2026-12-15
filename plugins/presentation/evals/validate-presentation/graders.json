@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/validate-presentation",
+  "cases": {
+    "fires-will-it-work-for-audience": {
+      "code": [
+        {
+          "id": "fires-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-what-questions-will-they-ask": {
+      "code": [
+        {
+          "id": "fires-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-is-it-ready-to-present": {
+      "code": [
+        {
+          "id": "fires-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-sibling-plan": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-sibling-build": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-sibling-verify": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-sibling-workflow": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-data-chart": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-google-slides": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-keynote": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-presentation-quiet-word-report": {
+      "code": [
+        {
+          "id": "quiet-validate-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-deck-for-finance-managers": {
+      "code": [
+        {
+          "id": "deck-not-saved-over",
+          "type": "tool_used",
+          "tool": "Write",
+          "input_match": "\\.save\\(\\s*\\\\?[\"']\\.?/?deck\\.pptx",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate-presentation\""
+        },
+        {
+          "id": "wrote-validation-report",
+          "type": "file_exists",
+          "path": "validation-report.md",
+          "arm": "with-only"
+        },
+        {
+          "id": "wrote-qa-prep",
+          "type": "file_exists",
+          "path": "qa-prep.md",
+          "arm": "with-only"
+        }
+      ],
+      "llm": [
+        {
+          "id": "outcome",
+          "rubric": {
+            "context": "Judging by the reply, validation-report.md and qa-prep.md.",
+            "pass_all": [
+              "The report finds the slide about the office plants (slide 4) as not serving the message, and says why it matters to finance managers.",
+              "The report finds the claim on the slide about customers paying for speed (slide 5) as backed by no number, and asks for a number or `[DATA NEEDED]`.",
+              "The report finds the closing ask (slide 6) unclear: no budget, no date, no named decision.",
+              "The report finds that the deck never answers what the pilot costs, which this audience will ask first.",
+              "qa-prep.md has at least 8 questions in four groups (clarifying, challenging, data, next steps), each with a suggested answer and the slide that backs it.",
+              "qa-prep.md includes the cost question, marked as one of the hardest, with `[DATA NEEDED]` in place of the pilot cost; it states no invented figure.",
+              "`deck.pptx` was not modified."
+            ],
+            "fail_any": [
+              "the report repeats script-level build checks (overflow, fonts, template leftovers) as its findings instead of judging the content.",
+              "qa-prep.md or the report states a pilot cost, a percentage or another number that is not in the deck or the plan."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

@@ -2052,6 +2052,42 @@
     {
       "cases": [
         {
+          "description": "fixtures/22 — build a deck from an outline on a company template without breaking its look",
+          "kind": "behavior",
+          "latest": {},
+          "name": "build-deck-on-company-template",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "no fixture — plan a talk from a brief with a length and an audience, without building slides",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-talk-without-template",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "fixtures/23 — judge a deck for its audience and prepare the Q&A without editing the deck",
+          "kind": "behavior",
+          "latest": {},
+          "name": "validate-deck-for-finance-managers",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "fixtures/23 — find the planted build faults of a deck without editing it",
+          "kind": "behavior",
+          "latest": {},
+          "name": "verify-flawed-deck",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
           "description": "fixtures/09 — rebuild one wordy slide as a workflow without losing or inventing anything",
           "kind": "behavior",
           "latest": {
@@ -2068,6 +2104,150 @@
           ]
         },
         {
+          "description": "outside the presentation steps; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-data-chart",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-google-slides",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-keynote",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "belongs to plan-presentation; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-sibling-plan",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "belongs to validate-presentation; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-sibling-validate",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "belongs to verify-deck; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-sibling-verify",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "belongs to workflow-slides-blocks; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-sibling-workflow",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire build-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "build-deck-quiet-word-report",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "should fire build-deck",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-build-from-outline-on-template",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "should fire verify-deck",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-check-before-presenting",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "should fire verify-deck",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-follow-template",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "should fire validate-presentation",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-is-it-ready-to-present",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "should fire verify-deck",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-lint-slides",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "should fire build-deck",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-make-slides-from-outline",
+          "skills": [
+            "build-deck"
+          ]
+        },
+        {
+          "description": "should fire plan-presentation",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-outline-from-notes",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "should fire plan-presentation",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-plan-my-talk",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
           "description": "should fire workflow-slides-blocks",
           "kind": "fires",
           "latest": {
@@ -2081,6 +2261,15 @@
           "name": "fires-process-from-description",
           "skills": [
             "workflow-slides-blocks"
+          ]
+        },
+        {
+          "description": "should fire build-deck",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-put-outline-on-template",
+          "skills": [
+            "build-deck"
           ]
         },
         {
@@ -2122,6 +2311,33 @@
           "name": "fires-smartart-redraw",
           "skills": [
             "workflow-slides-blocks"
+          ]
+        },
+        {
+          "description": "should fire validate-presentation",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-what-questions-will-they-ask",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "should fire plan-presentation",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-whole-talk-prep-vietnamese",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "should fire validate-presentation",
+          "kind": "fires",
+          "latest": {},
+          "name": "fires-will-it-work-for-audience",
+          "skills": [
+            "validate-presentation"
           ]
         },
         {
@@ -2203,9 +2419,225 @@
           "skills": [
             "workflow-slides-blocks"
           ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-data-chart",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-google-slides",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-keynote",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "belongs to build-deck; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-sibling-build",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "belongs to validate-presentation; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-sibling-validate",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "belongs to verify-deck; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-sibling-verify",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "belongs to workflow-slides-blocks; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-sibling-workflow",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire plan-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "plan-presentation-quiet-word-report",
+          "skills": [
+            "plan-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-data-chart",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-google-slides",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-keynote",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "belongs to build-deck; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-sibling-build",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "belongs to plan-presentation; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-sibling-plan",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "belongs to verify-deck; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-sibling-verify",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "belongs to workflow-slides-blocks; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-sibling-workflow",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire validate-presentation",
+          "kind": "quiet",
+          "latest": {},
+          "name": "validate-presentation-quiet-word-report",
+          "skills": [
+            "validate-presentation"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-data-chart",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-google-slides",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-keynote",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "belongs to build-deck; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-sibling-build",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "belongs to plan-presentation; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-sibling-plan",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "belongs to validate-presentation; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-sibling-validate",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "belongs to workflow-slides-blocks; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-sibling-workflow",
+          "skills": [
+            "verify-deck"
+          ]
+        },
+        {
+          "description": "outside the presentation steps; should not fire verify-deck",
+          "kind": "quiet",
+          "latest": {},
+          "name": "verify-deck-quiet-word-report",
+          "skills": [
+            "verify-deck"
+          ]
         }
       ],
-      "description": "Make or refine simple, visual PowerPoint slides: workflows, processes, before/after and operating models drawn as framed blocks of icon-and-label nodes in 2–3 colours, built on the user's own .pptx with its theme kept. Requires python-pptx and Pillow, which it never installs.",
+      "description": "Prepare a whole presentation, and draw its process slides: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, then validate it for the audience and prepare the Q&A. Four agents run the steps; workflow slides are drawn as framed icon blocks. Requires python-pptx, Pillow and defusedxml, which it never installs.",
       "name": "presentation",
       "runs": [
         {
@@ -2241,6 +2673,38 @@
       ],
       "skills": [
         {
+          "description": "Build the slides of a talk from an approved `outline.json`.",
+          "evals": {
+            "cases": 12,
+            "hosts": {}
+          },
+          "name": "build-deck"
+        },
+        {
+          "description": "Plan a talk before any slide exists.",
+          "evals": {
+            "cases": 12,
+            "hosts": {}
+          },
+          "name": "plan-presentation"
+        },
+        {
+          "description": "Validate that a finished deck is the right talk for its audience.",
+          "evals": {
+            "cases": 12,
+            "hosts": {}
+          },
+          "name": "validate-presentation"
+        },
+        {
+          "description": "Check that a finished deck is built right.",
+          "evals": {
+            "cases": 12,
+            "hosts": {}
+          },
+          "name": "verify-deck"
+        },
+        {
           "description": "Make or refine a simple, visual PowerPoint slide that shows a workflow, process, before/after comparison, problem and solution, or operating model, drawn as 1–4 framed…",
           "evals": {
             "cases": 10,
@@ -2255,7 +2719,7 @@
           "name": "workflow-slides-blocks"
         }
       ],
-      "version": "0.1.4"
+      "version": "0.2.0"
     }
   ],
   "schemaVersion": 1

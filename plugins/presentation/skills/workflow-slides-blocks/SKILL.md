@@ -1,6 +1,6 @@
 ---
 name: workflow-slides-blocks
-description: Make or refine a simple, visual PowerPoint slide that shows a workflow, process, before/after comparison, problem and solution, or operating model, drawn as 1–4 framed blocks of icon + short-label nodes in 2–3 colours, built with python-pptx on top of the user's own .pptx so its theme, size and other slides stay intact. Starts with a scope card that fixes the slide's one message, then builds, checks for overlaps and overflow, and validates the file. Use when the user says "refine this slide", "redraw this slide", "apply the template to this slide", "make a workflow slide", "turn this process into a slide", "fewer words, more visual", or hands over a .pptx with a text-heavy or SmartArt process slide. Not for a whole deck of text or bullet slides, data charts or dashboards on their own, Google Slides or Keynote files, or written documents; to document a codebase, use document-codebase instead.
+description: Make or refine a simple, visual PowerPoint slide that shows a workflow, process, before/after comparison, problem and solution, or operating model, drawn as 1–4 framed blocks of icon + short-label nodes in 2–3 colours, built with python-pptx on top of the user's own .pptx so its theme, size and other slides stay intact. Starts with a scope card that fixes the slide's one message, then builds, checks for overlaps and overflow, and validates the file. Use when the user says "refine this slide", "redraw this slide", "apply the template to this slide", "make a workflow slide", "turn this process into a slide", "fewer words, more visual", or hands over a .pptx with a text-heavy or SmartArt process slide. Not for a whole deck of text or bullet slides (to plan a talk use `plan-presentation`; to build its slides from an outline use `build-deck`), data charts or dashboards on their own, Google Slides or Keynote files, or written documents; to document a codebase, use document-codebase instead.
 ---
 
 # Workflow slides as simple visual blocks
@@ -33,8 +33,9 @@ Principles, in priority order:
 
 ## When not to use this skill
 
-- **A whole deck of text or bullet slides**, or editing slide text in place — that is ordinary PowerPoint
-  work; this skill rebuilds one diagram slide at a time.
+- **A whole deck of text or bullet slides** — use `plan-presentation` for the outline and `build-deck` for the
+  slides; **editing slide text in place** is ordinary PowerPoint work. This skill rebuilds one diagram slide at
+  a time.
 - **A chart or dashboard on its own** — use a native chart; this skill adds a chart only when a number is part
   of the workflow's message.
 - **Google Slides, Keynote, or an image of a slide with no `.pptx`** — this skill writes `.pptx` only. From an

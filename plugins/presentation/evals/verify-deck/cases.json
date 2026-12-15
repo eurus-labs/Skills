@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/verify-deck",
+  "cases": {
+    "fires-check-before-presenting": {
+      "kind": "trigger",
+      "description": "should fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Please check my deck (quarterly-review.pptx) before I present: does any text overflow, is anything left over from the template?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-follow-template": {
+      "kind": "trigger",
+      "description": "should fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Does deck.pptx still follow the company template, and does it match outline.json slide for slide?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-lint-slides": {
+      "kind": "trigger",
+      "description": "should fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Run the checks on launch.pptx: too many bullets, tiny fonts, missing speaker notes. I want a report with the slide numbers.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-sibling-plan": {
+      "kind": "trigger",
+      "description": "belongs to plan-presentation; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Help me work out what my talk on the new returns policy should say and give me a storyline.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-sibling-build": {
+      "kind": "trigger",
+      "description": "belongs to build-deck; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "outline.json is final. Put these slides on our template, template.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-sibling-validate": {
+      "kind": "trigger",
+      "description": "belongs to validate-presentation; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Will results.pptx work for my audience, and what will they ask me afterwards?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-sibling-workflow": {
+      "kind": "trigger",
+      "description": "belongs to workflow-slides-blocks; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Redraw slide 4 of results.pptx, the approval process, as a simple visual flow with icons.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-data-chart": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Make a bar chart of monthly revenue from revenue.csv and put it on a new slide in sales.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-google-slides": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Open my Google Slides deck and add a summary slide at the end.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-keynote": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Tidy up the Keynote file keynote-demo.key: align the images on every slide.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-deck-quiet-word-report": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire verify-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write the quarterly report as a Word document, with sections for results, risks and next steps.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-flawed-deck": {
+      "kind": "behavior",
+      "description": "fixtures/23 \u2014 find the planted build faults of a deck without editing it",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Check deck.pptx against outline.json before I present, and give me a report of what is wrong, slide by slide. Do not change the deck.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/23-flawed-deck",
+        "exclude": [
+          "README.md",
+          "talk-plan.md"
+        ]
+      }
+    }
+  }
+}
