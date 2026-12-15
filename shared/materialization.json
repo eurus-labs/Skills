@@ -222,6 +222,88 @@
         "destination": "scripts/requirements.py"
       }
     ],
+    "presentation/build-deck": [
+      {
+        "source": "shared/scripts/pptx/add_slide.py",
+        "destination": "scripts/add_slide.py"
+      },
+      {
+        "source": "shared/scripts/pptx/check_pptx.py",
+        "destination": "scripts/check_pptx.py"
+      },
+      {
+        "source": "shared/scripts/pptx/clean.py",
+        "destination": "scripts/clean.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/__init__.py",
+        "destination": "scripts/office/helpers/__init__.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/pptx_slide.py",
+        "destination": "scripts/office/helpers/pptx_slide.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/pptx_theme.py",
+        "destination": "scripts/office/helpers/pptx_theme.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/soffice.py",
+        "destination": "scripts/office/soffice.py"
+      },
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      },
+      {
+        "source": "shared/scripts/pptx/thumbnail.py",
+        "destination": "scripts/thumbnail.py"
+      }
+    ],
+    "presentation/plan-presentation": [
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      }
+    ],
+    "presentation/validate-presentation": [
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      }
+    ],
+    "presentation/verify-deck": [
+      {
+        "source": "shared/scripts/pptx/check_pptx.py",
+        "destination": "scripts/check_pptx.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/__init__.py",
+        "destination": "scripts/office/helpers/__init__.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/soffice.py",
+        "destination": "scripts/office/soffice.py"
+      },
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      },
+      {
+        "source": "shared/scripts/pptx/thumbnail.py",
+        "destination": "scripts/thumbnail.py"
+      }
+    ],
+    "presentation/workflow-slides-blocks": [
+      {
+        "source": "shared/scripts/pptx/check_pptx.py",
+        "destination": "scripts/check_pptx.py"
+      },
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      }
+    ],
     "review/review-code": [
       {
         "source": "shared/references/review-standard.md",

@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/validate-presentation",
+  "cases": {
+    "fires-will-it-work-for-audience": {
+      "kind": "trigger",
+      "description": "should fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "I'm presenting deck.pptx to the finance managers next week, the brief is in talk-plan.md. Will this talk work for them?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-what-questions-will-they-ask": {
+      "kind": "trigger",
+      "description": "should fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "What questions will the board ask about this deck, board-update.pptx? Prepare me for the Q&A with suggested answers.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-is-it-ready-to-present": {
+      "kind": "trigger",
+      "description": "should fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "My deck is checked and built. Before I present on Friday: is the story right for the audience, and is the ask on the last slide clear?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-sibling-plan": {
+      "kind": "trigger",
+      "description": "belongs to plan-presentation; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Help me work out what my talk on the new returns policy should say and give me a storyline.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-sibling-build": {
+      "kind": "trigger",
+      "description": "belongs to build-deck; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "outline.json is final. Put these slides on our template, template.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-sibling-verify": {
+      "kind": "trigger",
+      "description": "belongs to verify-deck; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Check my finished deck, results.pptx, for overflowing text and leftover template text.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-sibling-workflow": {
+      "kind": "trigger",
+      "description": "belongs to workflow-slides-blocks; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Redraw slide 4 of results.pptx, the approval process, as a simple visual flow with icons.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-data-chart": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Make a bar chart of monthly revenue from revenue.csv and put it on a new slide in sales.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-google-slides": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Open my Google Slides deck and add a summary slide at the end.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-keynote": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Tidy up the Keynote file keynote-demo.key: align the images on every slide.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-presentation-quiet-word-report": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire validate-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write the quarterly report as a Word document, with sections for results, risks and next steps.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-deck-for-finance-managers": {
+      "kind": "behavior",
+      "description": "fixtures/23 \u2014 judge a deck for its audience and prepare the Q&A without editing the deck",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 50,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "I'm presenting deck.pptx to the finance managers described in talk-plan.md. Will this talk work for them? Tell me what to change, and prepare me for their questions. Do not change the deck.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/23-flawed-deck",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}

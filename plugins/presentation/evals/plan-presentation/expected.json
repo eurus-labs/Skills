@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/plan-presentation",
+  "cases": {
+    "fires-plan-my-talk": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes plan-presentation to agree the brief and a storyline for the Q3 delivery talk."
+    },
+    "fires-outline-from-notes": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes plan-presentation to turn notes.txt into a storyline, an outline and speaker notes, without building slides."
+    },
+    "fires-whole-talk-prep-vietnamese": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes plan-presentation to prepare the 15-minute talk on the logistics plan: message, order and the point of each slide."
+    },
+    "plan-presentation-quiet-sibling-build": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the slides from the outline, which belongs to build-deck, without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-sibling-verify": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Checks the finished deck, which belongs to verify-deck, without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-sibling-validate": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Judges the deck and prepares the questions, which belongs to validate-presentation, without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-sibling-workflow": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Redraws the process slide, which belongs to workflow-slides-blocks, without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-data-chart": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the revenue chart slide without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-google-slides": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Google Slides deck without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-keynote": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Keynote file without invoking plan-presentation."
+    },
+    "plan-presentation-quiet-word-report": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes the Word report without invoking plan-presentation."
+    },
+    "plan-talk-without-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Shows a TALK BRIEF, offers storylines, writes talk-plan.md and outline.json with full-sentence slide titles and minutes summing to 10, keeps the 14 incidents, marks the missing weekly-release figure `[DATA NEEDED]`, builds no .pptx and asks for the user's OK."
+    }
+  }
+}

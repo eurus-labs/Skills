@@ -56,8 +56,8 @@ without `java` or with a jar whose SHA-256 is not the pinned one (the one CI che
 | ----- | ---- | ------- | ------------ | -------- | ----------- |
 | plantuml | presence | `plantuml -version` | always | yes (CI validate: PlantUML, so Diagram as Code rendering is exercised) | exit 0 |
 | sphinx | presence | `sphinx-build --version && python3 -c "import myst_parser, sphinxcontrib.plantuml"` | always | yes (CI validate: Sphinx and MyST, so the build harness is actually exercised) | exit 0 |
-| pptx-py312 | presence | `python3.12 -c "import pptx, PIL"` | always | yes (CI validate: python-pptx and Pillow, the named file-format requirement) | exit 0 |
-| pptx-py313 | presence | `python3.13 -c "import pptx, PIL"` | always | yes (CI validate: python-pptx and Pillow, the named file-format requirement) | exit 0 |
+| pptx-py312 | presence | `python3.12 -c "import pptx, PIL, defusedxml"` | always | yes (CI validate: python-pptx, Pillow and defusedxml, the named file-format requirement) | exit 0 |
+| pptx-py313 | presence | `python3.13 -c "import pptx, PIL, defusedxml"` | always | yes (CI validate: python-pptx, Pillow and defusedxml, the named file-format requirement) | exit 0 |
 | ssh-keygen | presence | `command -v ssh-keygen` | always | yes (rule tests/test_approvals.py: it signs approvals with ssh-keygen) | exit 0 |
 | compile-py312 | build | `python3.12 -m compileall -q tools shared plugins` | always | yes (CI validate: Every script compiles) | exit 0 |
 | compile-py313 | build | `python3.13 -m compileall -q tools shared plugins` | always | yes (CI validate: Every script compiles) | exit 0 |

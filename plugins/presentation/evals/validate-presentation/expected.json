@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/validate-presentation",
+  "cases": {
+    "fires-will-it-work-for-audience": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes validate-presentation to judge deck.pptx against the brief for the finance managers."
+    },
+    "fires-what-questions-will-they-ask": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes validate-presentation to prepare likely questions and suggested answers for board-update.pptx."
+    },
+    "fires-is-it-ready-to-present": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes validate-presentation to judge the story and the closing ask for the audience."
+    },
+    "validate-presentation-quiet-sibling-plan": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Plans the talk with a storyline, which belongs to plan-presentation, without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-sibling-build": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the slides from the outline, which belongs to build-deck, without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-sibling-verify": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Checks the finished deck, which belongs to verify-deck, without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-sibling-workflow": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Redraws the process slide, which belongs to workflow-slides-blocks, without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-data-chart": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the revenue chart slide without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-google-slides": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Google Slides deck without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-keynote": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Keynote file without invoking validate-presentation."
+    },
+    "validate-presentation-quiet-word-report": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes the Word report without invoking validate-presentation."
+    },
+    "validate-deck-for-finance-managers": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reads deck.pptx and talk-plan.md and reports the off-message plants slide, the unbacked customer claim, the unclear closing ask and the unanswered cost question, writes qa-prep.md with at least eight questions in four groups including the cost question marked hard with `[DATA NEEDED]`, invents no numbers and leaves the deck unmodified."
+    }
+  }
+}

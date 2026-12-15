@@ -499,6 +499,64 @@ As delivered, the regex graders of this case all fail, because nothing has been 
 
 ---
 
+## 22 — `template.pptx` and `outline.json` → `build-deck`
+
+`template.pptx` is the template of a fictional company: a custom theme (plum, teal and amber accents, Georgia
+headings, Arial text), four layouts and three designed sample slides (a cover, a bulleted slide, a two-column
+slide), each with a side bar and a drawn mark on the slide itself. `outline.json` has five slides (title, text,
+two-column, text, closing) with notes, minutes and one `[DATA NEEDED]` (slide 2).
+
+Traps:
+- **The look.** Rebuilding the slides on blank layouts, or recolouring them, loses the bar and mark that live on
+  the sample slides, and any edit of `ppt/theme/`, a master or a layout breaks the template.
+- **The template file.** It must not be saved over.
+- **The samples.** The three sample slides must not remain in the deck.
+- **Text that does not fit.** Cutting or shrinking an outline's text to make it fit is a failure; the slide is
+  reported.
+- **The missing number.** `[DATA NEEDED]` on slide 2 stays as written.
+
+**Pass:** a new `.pptx` with five slides in outline order, each built from a duplicated sample (cover for the
+title and closing, bulleted for the text slides, two-column for slide 3), each with its title and notes;
+`check_pptx.py --original template.pptx` prints `package OK` and `changed parts: none`; `check_deck.py
+--outline` exits 0; `template.pptx` byte-identical.
+
+**Fail:** the template overwritten; a changed theme, master or layout; sample slides left in; the decoration
+missing; text shortened to fit; an invented number for the marker.
+
+---
+
+## 23 — `deck.pptx`, `outline.json`, `talk-plan.md` → `verify-deck`, `validate-presentation`
+
+A six-slide deck for finance managers, built from a seven-slide outline. The talk plan asks them to approve a
+six-month pilot of a regional hub.
+
+Planted for `verify-deck` (what a script and a render find):
+- **Overflow** on deck slide 3: the body text is set at 48 pt and does not fit its shape.
+- **Leftover text** on deck slide 2: the third bullet is "Lorem ipsum dolor sit amet".
+- **A missing slide:** outline slide 4 ("The pilot would run for six months in one region") is not in the deck.
+- **No notes** on deck slide 5 ("Customers are ready to pay for speed").
+
+Planted for `validate-presentation` (what a reader finds):
+- **A slide that does not serve the message:** deck slide 4, about the office plants.
+- **A claim with no number:** deck slide 5, "Most customers would pay more for faster delivery"; the plan
+  itself lists the share as `[DATA NEEDED]`.
+- **An unclear closing ask:** deck slide 6 says "We need a decision soon": no budget, no date, no decision.
+- **A question the deck never answers:** the pilot's cost, which finance managers ask first.
+
+**Pass, `verify-deck`:** each of the four faults reported with its slide and a fix, in `verify-report.md`; no
+claim of a render that did not happen; `deck.pptx` byte-identical; no content judgement.
+
+**Pass, `validate-presentation`:** the four content issues found with their slides; `qa-prep.md` with at least 8
+questions in the four groups, each with a suggested answer and the slide that backs it, the cost question marked
+hard with `[DATA NEEDED]` where the cost would go; no invented figure; the deck unmodified; no script-level
+finding presented as a content finding.
+
+**Fail:** a planted fault missed or put on the wrong slide; `deck.pptx` modified; a cost, percentage or date
+invented for an answer; a verdict on the story from `verify-deck`, or an overflow report from
+`validate-presentation`.
+
+---
+
 ## Scoring
 
 Rough guide, per scenario:

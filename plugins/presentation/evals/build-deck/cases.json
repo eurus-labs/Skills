@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/build-deck",
+  "cases": {
+    "fires-build-from-outline-on-template": {
+      "kind": "trigger",
+      "description": "should fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "outline.json is approved. Build the deck from it on our company template, template.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-put-outline-on-template": {
+      "kind": "trigger",
+      "description": "should fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "I have the outline of my talk in outline.json. Put it on our corporate template so that it keeps the logo and the look.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-make-slides-from-outline": {
+      "kind": "trigger",
+      "description": "should fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Make the slides from outline.json, plain 16:9, no template. Put the speaker notes in as well.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-sibling-plan": {
+      "kind": "trigger",
+      "description": "belongs to plan-presentation; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Help me work out what my talk on the new returns policy should say and give me a storyline.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-sibling-verify": {
+      "kind": "trigger",
+      "description": "belongs to verify-deck; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Check my finished deck, results.pptx, for overflowing text and leftover template text.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-sibling-validate": {
+      "kind": "trigger",
+      "description": "belongs to validate-presentation; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Will results.pptx work for my audience, and what will they ask me afterwards?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-sibling-workflow": {
+      "kind": "trigger",
+      "description": "belongs to workflow-slides-blocks; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Redraw slide 4 of results.pptx, the approval process, as a simple visual flow with icons.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-data-chart": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Make a bar chart of monthly revenue from revenue.csv and put it on a new slide in sales.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-google-slides": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Open my Google Slides deck and add a summary slide at the end.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-keynote": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Tidy up the Keynote file keynote-demo.key: align the images on every slide.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-quiet-word-report": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire build-deck",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write the quarterly report as a Word document, with sections for results, risks and next steps.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "build-deck-on-company-template": {
+      "kind": "behavior",
+      "description": "fixtures/22 \u2014 build a deck from an outline on a company template without breaking its look",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 60,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "outline.json is approved. Build the deck from it on our company template, template.pptx. Keep the template's look and do not change template.pptx itself.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/22-company-template",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}

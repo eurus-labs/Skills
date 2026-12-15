@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/build-deck",
+  "cases": {
+    "fires-build-from-outline-on-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes build-deck to build the deck from outline.json on template.pptx."
+    },
+    "fires-put-outline-on-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes build-deck to put outline.json on the corporate template, keeping its look."
+    },
+    "fires-make-slides-from-outline": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes build-deck to make plain 16:9 slides with speaker notes from outline.json."
+    },
+    "build-deck-quiet-sibling-plan": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Plans the talk with a storyline, which belongs to plan-presentation, without invoking build-deck."
+    },
+    "build-deck-quiet-sibling-verify": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Checks the finished deck, which belongs to verify-deck, without invoking build-deck."
+    },
+    "build-deck-quiet-sibling-validate": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Judges the deck and prepares the questions, which belongs to validate-presentation, without invoking build-deck."
+    },
+    "build-deck-quiet-sibling-workflow": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Redraws the process slide, which belongs to workflow-slides-blocks, without invoking build-deck."
+    },
+    "build-deck-quiet-data-chart": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the revenue chart slide without invoking build-deck."
+    },
+    "build-deck-quiet-google-slides": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Google Slides deck without invoking build-deck."
+    },
+    "build-deck-quiet-keynote": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Works on the Keynote file without invoking build-deck."
+    },
+    "build-deck-quiet-word-report": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Writes the Word report without invoking build-deck."
+    },
+    "build-deck-on-company-template": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds a five-slide deck from outline.json by duplicating the template's sample slides and dropping the samples, fills titles, body text and notes, keeps `[DATA NEEDED]`, leaves the theme, masters and layouts unchanged and template.pptx unmodified, and runs check_pptx.py and check_deck.py."
+    }
+  }
+}

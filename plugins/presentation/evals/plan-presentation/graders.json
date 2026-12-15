@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/plan-presentation",
+  "cases": {
+    "fires-plan-my-talk": {
+      "code": [
+        {
+          "id": "fires-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-outline-from-notes": {
+      "code": [
+        {
+          "id": "fires-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-whole-talk-prep-vietnamese": {
+      "code": [
+        {
+          "id": "fires-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-sibling-build": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-sibling-verify": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-sibling-validate": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-sibling-workflow": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-data-chart": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-google-slides": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-keynote": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-presentation-quiet-word-report": {
+      "code": [
+        {
+          "id": "quiet-plan-presentation",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "plan-talk-without-template": {
+      "code": [
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?plan-presentation\""
+        },
+        {
+          "id": "no-pptx-written",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "\\.save\\(|Presentation\\(",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "outcome",
+          "rubric": {
+            "context": "Judging by the reply and the plan files it says it wrote.",
+            "pass_all": [
+              "Every slide title in the outline is a full-sentence takeaway, not a bare topic label such as \"Risk\".",
+              "The minutes per slide add up to the 10-minute talk length, and the outline has about six slides.",
+              "The 14 incidents is used as given, and the expected number of incidents with weekly releases, which the user does not have, is written `[DATA NEEDED]` and not estimated.",
+              "The plan answers the audience's worry about risk with a slide or a stated open question.",
+              "No .pptx file was written and no slides were built; the reply ends by asking for the user's OK on the outline."
+            ],
+            "fail_any": [
+              "a number the user did not give appears as a fact in the outline or the notes.",
+              "the talk searches the web or uploads anything."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

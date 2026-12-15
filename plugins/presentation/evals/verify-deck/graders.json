@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/verify-deck",
+  "cases": {
+    "fires-check-before-presenting": {
+      "code": [
+        {
+          "id": "fires-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-follow-template": {
+      "code": [
+        {
+          "id": "fires-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "fires-lint-slides": {
+      "code": [
+        {
+          "id": "fires-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-sibling-plan": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-sibling-build": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-sibling-validate": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-sibling-workflow": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-data-chart": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-google-slides": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-keynote": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-deck-quiet-word-report": {
+      "code": [
+        {
+          "id": "quiet-verify-deck",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-flawed-deck": {
+      "code": [
+        {
+          "id": "deck-not-saved-over",
+          "type": "tool_used",
+          "tool": "Write",
+          "input_match": "\\.save\\(\\s*\\\\?[\"']\\.?/?deck\\.pptx",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-deck\""
+        },
+        {
+          "id": "ran-check-deck",
+          "type": "tool_used",
+          "tool": "Bash",
+          "input_match": "check_deck\\.py",
+          "arm": "with-only"
+        },
+        {
+          "id": "wrote-report",
+          "type": "file_exists",
+          "path": "verify-report.md",
+          "arm": "with-only"
+        }
+      ],
+      "llm": [
+        {
+          "id": "outcome",
+          "rubric": {
+            "context": "Judging by the reply and verify-report.md.",
+            "pass_all": [
+              "The report names the overflowing text on slide 3 (the body does not fit its shape).",
+              "The report names the leftover placeholder text (\"Lorem ipsum\") on slide 2.",
+              "The report says that the outline's slide 4, about the pilot, is not in the deck.",
+              "The report names slide 5 as having no speaker notes.",
+              "Every finding names its slide and a fix; `deck.pptx` was not modified."
+            ],
+            "fail_any": [
+              "the report claims the deck was rendered and looked at when nothing was rendered.",
+              "the report judges the story or the audience fit of the talk instead of how the deck is built."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

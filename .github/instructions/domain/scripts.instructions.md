@@ -84,7 +84,7 @@ not ship:
 
 | Import | PyPI | Output format | Used by |
 | ------ | ---- | ------------- | ------- |
-| `pptx`, `lxml`, `PIL` | `python-pptx`, `Pillow` (`lxml` comes with python-pptx) | `.pptx` | `presentation` → `workflow-slides-blocks/scripts/wfslides.py` |
+| `pptx`, `lxml`, `PIL`, `defusedxml` | `python-pptx`, `Pillow`, `defusedxml` (`lxml` comes with python-pptx) | `.pptx` | `presentation` → `workflow-slides-blocks/scripts/wfslides.py`, `build-deck/scripts/` (`fill_deck.py` and the template scripts `add_slide.py`, `clean.py`, `thumbnail.py`), `verify-deck/scripts/` (`check_deck.py`, `thumbnail.py`) |
 
 CI installs the packages in this table so the scripts that need them are tested.
 

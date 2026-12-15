@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "skill_id": "presentation/plan-presentation",
+  "cases": {
+    "fires-plan-my-talk": {
+      "kind": "trigger",
+      "description": "should fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "I have to present our Q3 delivery results to the ops managers next week and I haven't started. Can you help me work out what the talk should say and in what order?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-outline-from-notes": {
+      "kind": "trigger",
+      "description": "should fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Here are my rough notes on why we should move to weekly releases (notes.txt). Turn them into a storyline and an outline of slides with speaker notes, but don't build the slides yet.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "fires-whole-talk-prep-vietnamese": {
+      "kind": "trigger",
+      "description": "should fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Gi\u00fap t\u00f4i chu\u1ea9n b\u1ecb b\u00e0i thuy\u1ebft tr\u00ecnh 15 ph\u00fat v\u1ec1 k\u1ebf ho\u1ea1ch kho v\u1eadn cho ban gi\u00e1m \u0111\u1ed1c: th\u00f4ng \u0111i\u1ec7p ch\u00ednh, th\u1ee9 t\u1ef1 c\u00e1c ph\u1ea7n v\u00e0 \u00fd ch\u00ednh t\u1eebng slide.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-sibling-build": {
+      "kind": "trigger",
+      "description": "belongs to build-deck; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "outline.json is final. Put these slides on our template, template.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-sibling-verify": {
+      "kind": "trigger",
+      "description": "belongs to verify-deck; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Check my finished deck, results.pptx, for overflowing text and leftover template text.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-sibling-validate": {
+      "kind": "trigger",
+      "description": "belongs to validate-presentation; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Will results.pptx work for my audience, and what will they ask me afterwards?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-sibling-workflow": {
+      "kind": "trigger",
+      "description": "belongs to workflow-slides-blocks; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Redraw slide 4 of results.pptx, the approval process, as a simple visual flow with icons.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-data-chart": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Make a bar chart of monthly revenue from revenue.csv and put it on a new slide in sales.pptx.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-google-slides": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Open my Google Slides deck and add a summary slide at the end.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-keynote": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Tidy up the Keynote file keynote-demo.key: align the images on every slide.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-presentation-quiet-word-report": {
+      "kind": "trigger",
+      "description": "outside the presentation steps; should not fire plan-presentation",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Write the quarterly report as a Word document, with sections for results, risks and next steps.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "plan-talk-without-template": {
+      "kind": "behavior",
+      "description": "no fixture \u2014 plan a talk from a brief with a length and an audience, without building slides",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 40,
+      "timeout_seconds": 1800,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "prompt": "Help me prepare a 10-minute talk for our operations managers on why we should move from monthly to weekly releases. They worry about risk. We had 14 incidents last year after monthly releases; I don't have the number of incidents we would expect with weekly releases. I have no template yet. About 6 slides, in English. Give me the plan and the outline; don't build slides yet.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

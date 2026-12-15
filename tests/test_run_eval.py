@@ -1656,9 +1656,9 @@ class RealSituations(unittest.TestCase):
                     found.append(("%s/%s" % (plugin, entry["name"]), situation))
         return found
 
-    def test_the_repository_has_fifteen_fixture_and_eight_git_situations(self):
+    def test_the_repository_has_eighteen_fixture_and_eight_git_situations(self):
         kinds = [s["type"] for _, s in self.situations()]
-        self.assertEqual((kinds.count("fixture"), kinds.count("git")), (15, 8))
+        self.assertEqual((kinds.count("fixture"), kinds.count("git")), (18, 8))
 
     def test_a_fixture_situation_is_the_fixture_minus_its_excluded_files(self):
         for name, situation in self.situations():

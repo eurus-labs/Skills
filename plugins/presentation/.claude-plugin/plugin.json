@@ -1,14 +1,18 @@
 {
   "name": "presentation",
-  "description": "Make or refine simple, visual PowerPoint slides: workflows, processes, before/after and operating models drawn as framed blocks of icon-and-label nodes in 2\u20133 colours, built on the user's own .pptx with its theme kept. Requires python-pptx and Pillow, which it never installs.",
-  "version": "0.1.4",
+  "description": "Prepare a whole presentation, and draw its process slides: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, then validate it for the audience and prepare the Q&A. Four agents run the steps; workflow slides are drawn as framed icon blocks. Requires python-pptx, Pillow and defusedxml, which it never installs.",
+  "version": "0.2.0",
   "keywords": [
     "presentation",
     "slides",
     "pptx",
     "powerpoint",
     "workflow",
-    "diagram"
+    "diagram",
+    "outline",
+    "template",
+    "speaker-notes",
+    "qa"
   ],
   "author": {
     "name": "eurus-labs"
@@ -16,6 +20,10 @@
   "repository": "https://github.com/eurus-labs/Skills",
   "license": "MIT",
   "skills": [
+    "./skills/build-deck/",
+    "./skills/plan-presentation/",
+    "./skills/validate-presentation/",
+    "./skills/verify-deck/",
     "./skills/workflow-slides-blocks/"
   ]
 }
