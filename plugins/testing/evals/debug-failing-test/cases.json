@@ -73,6 +73,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "pytest"
+        ]
+      },
       "prompt": "tests/test_pricing.py::test_discounted_order_with_shipping is failing. Fix it.",
       "situation": {
         "type": "fixture",

@@ -27,7 +27,9 @@ the tools the case allows (Claude) or any command (Copilot, `--allow-all-tools`)
 repository, confined to it (plan 35): the file tools reach only that folder and, on the with arm only, a throwaway
 copy of the plugin (the without arm gets none, so the baseline cannot find the skill). A case that allows Bash runs it in
 the host's OS sandbox, with no network, and with your home folder, the system temp folder and the mounted drives
-unreadable; the agent gets its own temp folder (`TMPDIR`, `CLAUDE_CODE_TMPDIR`; Copilot gets it with `--add-dir`). On Claude
+unreadable (Claude re-opens the agent Python's own folders, the PATH folders below home and each `--sandbox-read`
+folder, plan 49; a case's `requires` commands and Python modules are checked before any call, so a missing one refuses
+the run instead of costing it); the agent gets its own temp folder (`TMPDIR`, `CLAUDE_CODE_TMPDIR`; Copilot gets it with `--add-dir`). On Claude
 the sandboxed Bash cannot write to the plugin copy (`denyWrite`). For a sandboxed Copilot run the runner writes
 `.github/copilot/settings.json` in the workspace to turn the sandbox's network off; whether Copilot honours that file is
 UNVERIFIED. A plugin with a symlink that leaves its folder is refused before any call. A Copilot case without Bash gets
@@ -67,6 +69,8 @@ RAW_CAP = 2000         # characters of a bad judge reply kept in the error
 MAX_COST_LIMIT = 50
 IS_WINDOWS = os.name == "nt"
 POLL = 0.25            # seconds between looks at the stop file while a child runs
+SANDBOX_READ = []      # the real paths of the --sandbox-read folders of this invocation
+PYTHON_QUERY = {}      # interpreter path -> [user site-packages, prefix, base prefix], asked once per invocation
 STOP = {"file": None}  # the --stop-file path; its existence asks the runner to stop and save a partial result
 GIT_ENV = {"GIT_AUTHOR_NAME": "Eval Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "Eval Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
@@ -584,6 +588,109 @@ def sandbox_problem(host):
     return None
 
 
+PIP_NAMES = {"pptx": "python-pptx", "PIL": "Pillow"}  # import name -> package name, where they differ
+MODULE_QUERY = ("import importlib.util, json, sys\n"
+                "out = {}\n"
+                "for name in sys.argv[1:]:\n"
+                "    try:\n"
+                "        spec = importlib.util.find_spec(name)\n"
+                "    except Exception:\n"
+                "        spec = None\n"
+                "    out[name] = (spec.origin or '') if spec else None\n"
+                "print(json.dumps(out))\n")
+
+
+def check_sandbox_read(values):
+    """The real paths of the `--sandbox-read` folders. Each must be an existing folder that is neither the home folder
+    nor a folder containing it."""
+    paths = []
+    for value in values:
+        if not os.path.isdir(value):
+            raise Refused("--sandbox-read %s is not an existing folder" % value)
+        real = os.path.realpath(value)
+        if is_home_or_parent(real):
+            raise Refused("--sandbox-read %s is your home folder or a folder that contains it; name the folder "
+                          "that holds the tool, not the home folder" % value)
+        if real not in paths:
+            paths.append(real)
+    return paths
+
+
+def denied_read_roots():
+    """`shared_read_denials()` as real paths (`~/` is the home folder)."""
+    home = home_folder()
+    return [home if d == "~/" else os.path.realpath(d) for d in shared_read_denials()]
+
+
+def outside_the_sandbox(path):
+    """True when the real path of `path` lies under a `denyRead` root and outside every re-opened folder."""
+    real = os.path.realpath(path)
+
+    def under(root):
+        return real == root or real.startswith(root.rstrip(os.sep) + os.sep)
+
+    return any(under(d) for d in denied_read_roots()) and not any(under(a) for a in sandbox_read_roots())
+
+
+def find_modules(names):
+    """`{name: origin or None}` for each module, asked of the agent's interpreter (`None`: not importable). Without
+    an interpreter every module is missing."""
+    python = agent_python()
+    if not python:
+        return {n: None for n in names}
+    try:
+        done = subprocess.run([python, "-c", MODULE_QUERY] + list(names), capture_output=True, text=True, timeout=30)
+        found = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 else {}
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        found = {}
+    return {n: found.get(n) for n in names}
+
+
+def requires_problems(chosen, sandbox_on):
+    """What the selected cases that allow Bash need and the agent's Bash lacks, as `[(case, [reason, ...])]` and the
+    folders that `--sandbox-read` could open. Commands are looked up on PATH, modules with the agent's interpreter;
+    with the sandbox on, one under a `denyRead` root and outside every re-opened folder counts as missing too."""
+    wanted = {m for e in chosen if needs_bash(e["cases"]) for m in e["cases"].get("requires", {}).get("python_modules", [])}
+    modules = find_modules(sorted(wanted)) if wanted else {}
+    problems, folders = [], []
+    for entry in chosen:
+        case = entry["cases"]
+        requires = case.get("requires")
+        if not requires or not needs_bash(case):
+            continue
+        lacks = []
+        for command in requires.get("commands", []):
+            found = shutil.which(command)
+            if not found:
+                lacks.append("command `%s` is not on PATH" % command)
+            elif sandbox_on and outside_the_sandbox(found):
+                lacks.append("command `%s` is outside what the sandbox can read (%s)" % (command, os.path.realpath(found)))
+                folders.append(os.path.dirname(os.path.realpath(found)))
+        for module in requires.get("python_modules", []):
+            origin = modules.get(module)
+            if origin is None:
+                lacks.append("python module `%s` is not installed for %s" % (module, agent_python() or "any python"))
+            elif sandbox_on and origin and os.path.isabs(origin) and outside_the_sandbox(origin):
+                lacks.append("python module `%s` is outside what the sandbox can read (%s)" % (module, os.path.realpath(origin)))
+                folders.append(os.path.dirname(os.path.realpath(origin)))
+        if lacks:
+            problems.append((entry["name"], lacks))
+    return problems, list(dict.fromkeys(folders))
+
+
+def requires_message(problems, folders):
+    lines = ["%d selected case(s) need something the agent's Bash cannot use:" % len(problems)]
+    lines += ["  %s: %s" % (name, "; ".join(lacks)) for name, lacks in problems]
+    missing = [m for _, lacks in problems for l in lacks for m in re.findall(r"python module `([^`]+)` is not installed", l)]
+    if missing:
+        packages = " ".join(dict.fromkeys(PIP_NAMES.get(m, m) for m in missing))
+        lines.append("Install the modules with: python3 -m pip install %s" % packages)
+    if folders:
+        lines.append("Re-open what is unreadable with: " + " ".join("--sandbox-read %s" % f for f in folders))
+    lines.append("Nothing was run.")
+    return "\n".join(lines)
+
+
 def needs_bash(case):
     return "Bash" in case["allowed_tools"]
 
@@ -702,6 +809,75 @@ def user_site_packages():
     return os.path.realpath(path) if isinstance(path, str) and os.path.isdir(path) else None
 
 
+def agent_python():
+    """The interpreter the agent's Bash will run: the first of `python3`, `python` on PATH, or None."""
+    for name in ("python3", "python"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def python_prefixes():
+    """`site.getusersitepackages()`, `sys.prefix` and `sys.base_prefix` of the agent's interpreter, asked once per
+    invocation with one subprocess (no shell, with a timeout). Any failure gives an empty list: those entries are
+    left out and it is not an error by itself."""
+    python = agent_python()
+    if not python:
+        return []
+    if python not in PYTHON_QUERY:
+        code = "import json, site, sys; print(json.dumps([site.getusersitepackages(), sys.prefix, sys.base_prefix]))"
+        try:
+            done = subprocess.run([python, "-c", code], capture_output=True, text=True, timeout=15)
+            found = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 else []
+            PYTHON_QUERY[python] = [p for p in found if isinstance(p, str) and p]
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            PYTHON_QUERY[python] = []
+    return PYTHON_QUERY[python]
+
+
+def home_folder():
+    return os.path.realpath(os.path.expanduser("~"))
+
+
+def is_home_or_parent(path, home=None):
+    """True for the home folder itself or a folder that contains it."""
+    home = home or home_folder()
+    return home == path or home.startswith(path.rstrip(os.sep) + os.sep)
+
+
+def keep_readable(paths):
+    """Real paths of the existing folders in `paths`, in order, without repeats, and never the home folder itself or a
+    folder that contains it."""
+    home, kept = home_folder(), []
+    for path in paths:
+        if not path or not os.path.isdir(path):
+            continue
+        real = os.path.realpath(path)
+        if real not in kept and not is_home_or_parent(real, home):
+            kept.append(real)
+    return kept
+
+
+def path_folders_under_home():
+    """The folders on PATH that exist and lie strictly below the home folder (`~/.local/bin`, an nvm `bin`)."""
+    home = home_folder()
+    folders = []
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        if entry and os.path.isdir(entry):
+            real = os.path.realpath(entry)
+            if real.startswith(home + os.sep):
+                folders.append(real)
+    return folders
+
+
+def sandbox_read_roots():
+    """What Bash may read inside the denied home folder besides the workspace: the runner's own user site-packages,
+    the agent interpreter's user site-packages, `sys.prefix` and `sys.base_prefix`, the PATH folders below home and the
+    `--sandbox-read` folders (plan 49). Whole tool roots such as `~/.local` are never opened."""
+    return keep_readable([user_site_packages()] + python_prefixes() + path_folders_under_home() + SANDBOX_READ)
+
+
 def shared_read_denials():
     """The shared places the sandbox leaves readable by default and a run must not read: the home folder, the system
     temp folder (other runs' workspaces and other apps' files live there) and the mounted drives (`/mnt` and `/media`
@@ -714,19 +890,18 @@ def shared_read_denials():
 
 def claude_settings(workspace, plugin_copy, sandbox, temp=None):
     """The `--settings` object, with absolute paths. The `permissions` block confines Read, Glob and Grep to the
-    workspace and the plugin copy; the `sandbox` block (left out when `sandbox` is false) confines Bash. The without
+    workspace, the plugin copy and the run's temp folder; the `sandbox` block (left out when `sandbox` is false) confines Bash. The without
     arm passes `plugin_copy=None`: it has no copy, so the baseline cannot find the skill. `temp` is the run's own
     temp folder, readable by Bash. On the with arm the copy is also in `denyWrite`."""
     workspace = os.path.realpath(workspace)
     permissions = {"blockReadsOutsideWorkingDirectories": True}
-    copies = []
-    if plugin_copy:
-        copies = [os.path.realpath(plugin_copy)]
-        permissions["additionalDirectories"] = copies
+    copies = [os.path.realpath(plugin_copy)] if plugin_copy else []
+    temps = [os.path.realpath(temp)] if temp else []
+    if copies or temps:  # the file tools reach the run's temp folder, as Bash does (plan 49)
+        permissions["additionalDirectories"] = copies + temps
     settings = {"permissions": permissions}
     if sandbox:
-        packages = user_site_packages()
-        readable = [workspace] + copies + ([os.path.realpath(temp)] if temp else []) + ([packages] if packages else [])
+        readable = list(dict.fromkeys([workspace] + copies + temps + sandbox_read_roots()))
         settings["sandbox"] = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
                                "autoAllowBashIfSandboxed": True,
                                "filesystem": {"denyRead": shared_read_denials(), "allowRead": readable},
@@ -1385,6 +1560,10 @@ def main(argv=None):
                         help="run cases that allow Bash without the OS sandbox, as you, with your whole home folder "
                              "readable; the file-tool confinement stays. Needed where the sandbox cannot start "
                              "(native Windows, Linux without bwrap and socat)")
+    parser.add_argument("--sandbox-read", dest="sandbox_read", action="append", default=[], metavar="DIR",
+                        help="Claude only: also let a sandboxed Bash read this folder (an existing folder, not your "
+                             "home folder or a parent of it); repeat it for several. For a tool the runner cannot "
+                             "find, such as a pyenv shim's `~/.pyenv/libexec`")
     parser.add_argument("--stop-file", metavar="PATH",
                         help="stop, killing the host and saving a partial result, once this file exists "
                              "(the Skill Manager's Stop; a Windows terminate() cannot signal)")
@@ -1408,6 +1587,7 @@ def run(args):
         raise Refused("--arms is `with` or `with,without`")
     if args.effort and args.host != "copilot":
         raise Refused("--reasoning-effort is for --host copilot")
+    SANDBOX_READ[:] = check_sandbox_read(args.sandbox_read)
     chosen = select_cases(entries, args.case, args.tag)
     if not chosen:
         raise Refused("no eval case of %s matches" % plugin)
@@ -1417,6 +1597,9 @@ def run(args):
         raise Refused("%s, and %d selected case(s) allow Bash: %s.\nNothing was run. Use WSL2, macOS or Linux with "
                       "bwrap and socat, or pass --no-sandbox to run them unsandboxed, as you, with your home folder "
                       "readable." % (problem, len(blocked), ", ".join(blocked)))
+    problems, folders = requires_problems(chosen, args.host == "claude" and not args.no_sandbox)
+    if problems:
+        raise Refused(requires_message(problems, folders))
     check_links(plugin_dir, repo)
     if args.host == "copilot" and not args.no_sandbox:
         clash = [e["name"] for e in chosen if needs_bash(e["cases"]) and copilot_settings_in(e["cases"]["situation"], repo)]
@@ -1446,7 +1629,7 @@ def run(args):
     ctx = {"claude": claude, "judge_model": args.judge_model, "budget": Budget(args.max_cost_usd)}
     doc = {"schemaVersion": SCHEMA_VERSION, "host": args.host, "runner": "run_eval", "model": args.model,
            "reasoningEffort": args.effort, "judgeModel": args.judge_model, "costUsd": 0.0, "partial": False,
-           "partialReason": None, "suite": {"plugins": [{"name": plugin}]}, "aggregates": {}, "cases": [],
+           "partialReason": None, "suite": {"plugins": [{"name": plugin}], "sandboxReadCount": len(SANDBOX_READ)}, "aggregates": {}, "cases": [],
            "startedAt": started}
     if args.host == "copilot":
         doc["costNote"] = COPILOT_NOTE

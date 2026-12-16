@@ -91,6 +91,12 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "python_modules": [
+          "pptx",
+          "PIL"
+        ]
+      },
       "prompt": "Slide 2 in deck.pptx is a wall of text. Turn it into a simple visual workflow slide. Keep the rest of the deck as it is.",
       "situation": {
         "type": "fixture",
