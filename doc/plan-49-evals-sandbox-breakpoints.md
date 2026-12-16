@@ -1,6 +1,6 @@
 # Plan 49 — Fix the places where the eval sandbox breaks Bash cases
 
-Status: approved
+Status: implemented
 Date: 2026-12-16
 Branch: `fix/evals-sandbox-breakpoints`
 Baseline: `main` at `496b6ecbeb138aeca68a9da9fb35ee5dddca8cb0`
