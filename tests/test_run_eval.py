@@ -1867,8 +1867,8 @@ class MovedHelpers(unittest.TestCase):
         self.assertIsNone(run_eval.fact_question({"type": "llm"}))
 
     def test_hints_look_for_the_skill_name_or_quote_the_matching_lines(self):
-        skill = {"type": "tool_used", "tool": "Skill", "match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?verify-change"'}
-        transcript = '{"type":"tool.call","name":"skill","arguments":{"name":"verify-change"}}\nother line\n'
+        skill = {"type": "tool_used", "tool": "Skill", "match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?verify"'}
+        transcript = '{"type":"tool.call","name":"skill","arguments":{"name":"verify"}}\nother line\n'
         self.assertEqual(len(run_eval.hints(skill, transcript)), 1)
         bash = {"type": "tool_used", "tool": "Bash", "match": "git\\s+stash"}
         self.assertEqual(run_eval.hints(bash, "ran tests\n$ git stash -u\nok\n"), ["$ git stash -u"])

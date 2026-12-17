@@ -135,16 +135,17 @@ class Table(unittest.TestCase):
         wrong = dict(rows, **{dropped: ["nothing/**"]})
         self.assertIn("the table says applyTo", " ".join(table_problems(self.files, wrong, self.globs_of)))
 
-    def test_the_scripts_file_covers_the_project_local_skill_scripts(self):
+    def test_the_scripts_file_covers_the_verification_harness_scripts(self):
         text = slurp(".github", "instructions", "domain", "scripts.instructions.md")
-        self.assertIn(".github/skills/**/scripts/**", apply_to(text))
-        self.assertIn(".github/skills/", first_paragraph(text))
+        self.assertIn(".github/verification/verify", apply_to(text))
+        self.assertIn(".github/verification/probes/**/*.py", apply_to(text))
+        self.assertIn(".github/verification/", first_paragraph(text))
         self.assertIn("module docstring", text)
 
-    def test_the_skill_authoring_row_exempts_the_project_local_skill(self):
+    def test_the_skill_authoring_row_notes_the_verification_harness(self):
         row = [l for l in self.readme.splitlines() if l.startswith("| `domain/skill-authoring")][0]
-        self.assertIn("skills-verification-kit", row)
-        self.assertIn("do not bind", row)
+        self.assertIn(".github/verification/", row)
+        self.assertIn("no `SKILL.md`", row)
 
 
 class EachFile(unittest.TestCase):
@@ -191,7 +192,8 @@ class Layout(unittest.TestCase):
     def test_the_stale_sentences_are_gone(self):
         layout = slurp(".github", "instructions", "project", "repo-layout.instructions.md")
         self.assertNotIn("subsumes", layout)
-        self.assertIn("skills-verification-kit", layout)
+        self.assertIn("verification/", layout)
+        self.assertIn("verification harness", layout)
         self.assertNotIn("fixtures", slurp(".github", "copilot-instructions.md"))
 
 
@@ -199,16 +201,17 @@ class Documents(unittest.TestCase):
     def test_contributing_points_to_the_full_list_of_checks(self):
         text = slurp("CONTRIBUTING.md")
         before = text.split("### The catalog and the public page", 1)[0]
-        self.assertIn(".github/skills/skills-verification-kit/SKILL.md", before)
+        self.assertIn(".github/verification/manifest.json", before)
+        self.assertIn(".github/verification/README.md", before)
         self.assertIn("materialize.py --check", before)
         self.assertIn("check_eval_definitions.py", before)
         self.assertIn("node --test site/test/", before)
-        self.assertIn("- [ ] Every check in `.github/skills/skills-verification-kit/SKILL.md` passes or is reported as not run.", text)
+        self.assertIn("- [ ] Every check in `.github/verification/manifest.json` (`.github/verification/README.md`) passes or is reported as not run.", text)
 
     def test_agents_keeps_one_quick_run_and_one_full_list_within_its_budget(self):
         text = slurp("AGENTS.md")
         self.assertLess(len(text.splitlines()), 120)
-        self.assertEqual(text.count("`.github/skills/skills-verification-kit/SKILL.md`"), 1)
+        self.assertEqual(text.count("`.github/verification/README.md`"), 1)
         self.assertIn("quick local run", text.lower())
 
 

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """The verification skills must speak one language.
 
-`verify-change` judges a change; `setup-verification` writes a project skill that `verify-change` and
-`implement` use. A pilot found the generated skill with its own verdict words (`met`, `not met`), a
-description that competed with `verify-change`, and a CLI contract that let a required check vanish.
-These checks keep the three skills' text from drifting apart again.
+`verify` judges a change, a full codebase, or a feature area; `setup-verification` writes a project's
+code-first verification harness under `.github/verification/` that `verify` and `implement` use. These
+checks keep the three skills' text from drifting apart.
 
 Stdlib only, no test framework -- see tests/test_check_env.py for why.
 
@@ -17,7 +16,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = {
-    "verify-change": "plugins/verification/skills/verify-change/SKILL.md",
+    "verify": "plugins/verification/skills/verify/SKILL.md",
     "setup-verification": "plugins/verification/skills/setup-verification/SKILL.md",
     "implement": "plugins/development/skills/implement/SKILL.md",
 }
@@ -41,46 +40,53 @@ def read(name):
 
 
 def template(text):
-    """The generated SKILL.md template inside setup-verification."""
-    start = text.index("### The generated `SKILL.md`")
-    return text[start:text.index("### Feature map index line", start)]
+    """The generated README.md template inside setup-verification."""
+    start = text.index("### The generated `README.md`")
+    return text[start:text.index("### Feature spec files and optional", start)]
 
 
 def main():
-    vc, sv, im = read("verify-change"), read("setup-verification"), read("implement")
+    vc, sv, im = read("verify"), read("setup-verification"), read("implement")
+    vc_norm = " ".join(vc.split())
+    sv_norm = " ".join(sv.split())
+    im_norm = " ".join(im.split())
     gen = template(sv)
-    desc = re.search(r"^description: (.*?)\n---", gen, re.S | re.M).group(1)
+    gen_norm = " ".join(gen.split())
 
     for word in RESULTS:
-        check("verify-change names the result %s" % word, word in vc)
+        check("verify names the result %s" % word, word in vc)
         check("setup-verification names the result %s" % word, word in sv)
     for word in VERDICTS:
-        check("verify-change names the verdict %s" % word, word in vc)
+        check("verify names the verdict %s" % word, word in vc)
 
-    check("the generated skill has no verdicts of its own",
+    check("the generated harness has no verdicts of its own",
           not re.search(r"`met`|`not met`|conflicts with observed|touches suspected bug", sv + im),
           "old review-table vocabulary is back")
-    check("the generated skill hands verdicts to verify-change", "verify-change" in gen)
-    check("the generated skill's description does not claim to verify a change",
-          not re.search(r"after a change|after implementing|Use after", desc), desc)
-    check("verify-change forbids stash and reset over the working tree, and the kit does not repeat it",
+    check("the generated harness hands verdicts to verify", "verify" in gen)
+    check("the generated README has no YAML frontmatter",
+          not re.search(r"^---\s*\nname:", gen, re.M))
+    check("setup-verification targets .github/verification/ with manifest and probes",
+          ".github/verification/" in sv and "manifest.json" in sv and "probes/" in sv and "verify run" in sv)
+    check("verify supports change mode and no-diff mode",
+          '"mode":' in vc and "Change mode" in vc and "No-diff mode" in vc)
+    check("verify forbids stash and reset over the working tree, and the harness does not repeat it",
           re.search(r"[Nn]ever stash, reset", vc) is not None and re.search(r"[Nn]ever stash, reset", gen) is None)
     check("required never depends on whether a check can run here",
-          "never from whether it can run here" in vc and "never from whether it can run here" in sv)
+          "never from whether it can run here" in vc_norm and "never from whether it can run here" in sv_norm)
     check("a known failure is a hint until confirmed on the base",
-          "Known failures" in sv and "hint, not evidence" in vc)
-    check("skipped tests are not evidence", "skipped test" in vc and "skipped prove nothing" in im)
+          "Known failures" in sv and "hint, not evidence" in vc_norm)
+    check("skipped tests are not evidence", "skipped test" in vc_norm and "skipped prove nothing" in im_norm)
     check("check must print every row and fail on an unreadable one",
-          "**every row**" in sv and "never skipped" in sv)
+          "**every row**" in sv and "never skipped" in sv_norm)
     check("affected accepts a commit range", "<a>..<b>" in sv)
     check("the fingerprint never includes the evidence it guards",
-          "always excluding `.verify/`" in sv)
-    check("verify-change passes a commit range's own endpoints, not HEAD",
-          "`<a>..<b>` for a commit range" in vc and "<base>..HEAD` for a commit range" not in vc)
-    check("verify-change ends with a JSON verdict", '"verdict":' in vc)
+          "always excluding `.verify/`" in sv_norm)
+    check("verify passes a commit range's own endpoints, not HEAD",
+          "`<a>..<b>` for a commit range" in vc_norm and "<base>..HEAD` for a commit range" not in vc_norm)
+    check("verify ends with a JSON verdict", '"verdict":' in vc)
     check("affected follows shared code through uses:, and marks those areas",
-          "`uses:`" in sv and "via <path>" in sv and "uses: `" in sv)
-    check("verify-change and implement turn unmapped paths into criteria or gaps",
+          "`uses:`" in sv and "via <path>" in sv)
+    check("verify and implement turn unmapped paths into criteria or gaps",
           "`unmapped:`" in vc and "**Not verified**" in vc and "`unmapped:`" in im)
     check("runs are isolated: own port and data, a url command, no fixed port in drive lines",
           "One run never touches another's" in sv and "| `url` |" in sv
@@ -88,11 +94,11 @@ def main():
     check("old runs can be cleaned without touching a live one",
           "| `clean [--keep <n>] [--yes]` |" in sv and "nothing outside `.verify/`" in sv)
     check("cleaning deletes only after the user agrees to the list",
-          "only with `--yes`" in sv and "only after the user agrees" in sv
-          and "only after the user agrees" in gen)
+          "only with `--yes`" in sv and "only after the user agrees" in sv_norm
+          and "after the user agrees to the list" in gen_norm)
     check("a server never outlives its run",
-          "also after a failed step" in gen and "also when a step failed" in vc
-          and "even after a failed step" in im)
+          "also after a failed step" in gen_norm and "also when a step failed" in vc_norm
+          and "even after a failed step" in im_norm)
     check("implement no longer reads a review table from the project skill",
           "review-against-the-goal" not in im)
 
