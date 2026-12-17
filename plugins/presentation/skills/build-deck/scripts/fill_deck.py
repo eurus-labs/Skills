@@ -19,8 +19,10 @@ colours and bullets are kept; the script never assigns text_frame.text. It never
 masters or layouts. The input deck is not modified: the result is written to --out.
 
 Exit 0 when every entry was filled; 1 when the file was written but something did not fit (no body
-placeholder for body text, no notes written); 2 on a bad argument, an unreadable file, or a slide
-number or layout name that does not exist (the message lists what exists; nothing is written).
+placeholder for body text, or an entry with no speaker notes, so none were written), each printed as a
+`WARN slide <n>: ...` line, <n> being the slide's position in the written deck (outline order); 2 on a
+bad argument, an unreadable file, or a slide number or layout name that does not exist (the message lists
+what exists; nothing is written).
 """
 import argparse
 import copy
@@ -161,10 +163,13 @@ def fill_slide(slide, entry, number):
         for slot, spare in enumerate(bodies):
             if slot not in filled:
                 set_paragraphs(spare.text_frame, [])
-    notes = entry.get("notes")
-    if notes:
-        set_paragraphs(slide.notes_slide.notes_text_frame,
-                       [(line, 0) for line in str(notes).split("\n") if line.strip()])
+    # Speaker notes: a missing, empty or blank-only `notes` writes nothing and is reported, because a
+    # talk slide without notes leaves the presenter without a script (verify-deck flags it as NO_NOTES).
+    lines = [line for line in str(entry.get("notes") or "").split("\n") if line.strip()]
+    if lines:
+        set_paragraphs(slide.notes_slide.notes_text_frame, [(line, 0) for line in lines])
+    else:
+        problems.append("slide %d: the outline gives no speaker notes, so none were written" % number)
     return problems
 
 

@@ -3,7 +3,7 @@
 The `presentation` plugin: `workflow-slides-blocks`, which makes or refines a workflow slide on the user's own `.pptx`, and four steps that prepare a whole talk (`plan-presentation`, `build-deck`, `verify-deck`, `validate-presentation`) with four agents (`presentation-orchestrator`, `-planner`, `-builder`, `-reviewer`). `python-pptx`, Pillow and `defusedxml` are a named, declared requirement; the plugin never installs them.
 
 ## Sub-features
-- fill-deck: `build-deck/scripts/fill_deck.py <deck> <outline.json> --out <file>` writes an outline's text and notes into slides with `run.text`; an unknown slide number or layout exits 2 and lists what exists.
+- fill-deck: `build-deck/scripts/fill_deck.py <deck> <outline.json> --out <file>` writes an outline's text and notes into slides with `run.text`; an unknown slide number or layout exits 2 and lists what exists; an entry with missing, empty or blank notes is a `WARN slide <n>` line and exit 1, the deck still written.
 - check-deck: `verify-deck/scripts/check_deck.py <deck> [--outline outline.json]` prints `WARN <CODE> slide <n>` for overflow, bullets, words, font size, leftovers, missing notes and outline mismatches; exit 1 on any warning.
 - template-scripts: `build-deck/scripts/add_slide.py`, `clean.py` and `thumbnail.py`, adapted from Apache-2.0 work (see `THIRD_PARTY_NOTICES.md`), duplicate template slides, drop orphans and render a grid.
 - agents: `plugins/presentation/agents/*.agent.md`, checked by `tools/validate.py` and by `claude plugin validate plugins/presentation`.
