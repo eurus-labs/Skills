@@ -245,8 +245,9 @@ your own machine and what it reads lands in the saved transcript.
 - **Bash runs in the operating system's sandbox** (a case whose `allowed_tools` include `Bash`). It reads only the
   workspace, the copy (with arm), the run's own temp folder, system locations and, on Claude, the agent's own Python
   and tools: your user site-packages (`site.getusersitepackages()`, because skills such as `workflow-slides-blocks`
-  import `python-pptx` from there), and, for the first of `python3`, `python` on `PATH`, its user site-packages,
-  `sys.prefix` and `sys.base_prefix`, plus every `PATH` folder that lies below your home folder (`~/.local/bin`, an
+  import `python-pptx` from there), and, for the first of `python3`, `python` on `PATH` that can be run (one that fails a trivial
+  query, such as the Microsoft Store `python3` stub on Windows, is skipped), its user site-packages, `sys.prefix` and
+  `sys.base_prefix`, plus every `PATH` folder that lies below your home folder (`~/.local/bin`, an
   `nvm` `bin`). Whole tool roots such as `~/.local` or `~/.pyenv` stay closed, because they hold other apps' data;
   `--sandbox-read` opens one more folder when you need it. It cannot read the rest of your home folder, the system temp folder (where other runs' workspaces and
   other apps' files live), or the drives mounted under `/mnt` and `/media` (Linux, where WSL mounts the Windows drives)

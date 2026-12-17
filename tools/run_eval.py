@@ -70,6 +70,7 @@ MAX_COST_LIMIT = 50
 IS_WINDOWS = os.name == "nt"
 POLL = 0.25            # seconds between looks at the stop file while a child runs
 SANDBOX_READ = []      # the real paths of the --sandbox-read folders of this invocation
+PYTHON_USABLE = {}     # candidate interpreter path -> whether it can be run, asked once per invocation
 PYTHON_QUERY = {}      # interpreter path -> [user site-packages, prefix, base prefix], asked once per invocation
 STOP = {"file": None}  # the --stop-file path; its existence asks the runner to stop and save a partial result
 GIT_ENV = {"GIT_AUTHOR_NAME": "Eval Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -810,10 +811,21 @@ def user_site_packages():
 
 
 def agent_python():
-    """The interpreter the agent's Bash will run: the first of `python3`, `python` on PATH, or None."""
+    """The interpreter the agent's Bash will run: the first of `python3`, `python` on PATH that can be run, or None.
+    A candidate counts only when `-c` with a trivial query exits 0 within a timeout (no shell); one that cannot be
+    run, such as the Microsoft Store `python3` stub on Windows, is skipped for the next. Each candidate is tried once
+    per invocation (`PYTHON_USABLE`)."""
     for name in ("python3", "python"):
         found = shutil.which(name)
-        if found:
+        if not found:
+            continue
+        if found not in PYTHON_USABLE:
+            try:
+                done = subprocess.run([found, "-c", "import sys"], capture_output=True, text=True, timeout=15)
+                PYTHON_USABLE[found] = done.returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                PYTHON_USABLE[found] = False
+        if PYTHON_USABLE[found]:
             return found
     return None
 
