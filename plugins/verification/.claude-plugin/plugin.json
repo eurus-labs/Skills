@@ -1,7 +1,7 @@
 {
   "name": "verification",
-  "description": "Set up a repository's own verification \u2014 its build, lint, static analysis, and test checks with pass/fail criteria, a feature map, and evidence capture \u2014 and verify any existing change against its goal, with evidence for every check and criterion and one honest verdict.",
-  "version": "0.4.0",
+  "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — and verify changes, the full codebase, or specific feature areas with evidence and one honest verdict.",
+  "version": "0.5.0",
   "keywords": [
     "verification",
     "build",
@@ -18,6 +18,6 @@
   "license": "MIT",
   "skills": [
     "./skills/setup-verification/",
-    "./skills/verify-change/"
+    "./skills/verify/"
   ]
 }

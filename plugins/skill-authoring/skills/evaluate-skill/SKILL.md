@@ -1,6 +1,6 @@
 ---
 name: evaluate-skill
-description: Evaluate an Agent Skill or a plugin's skills on three levels — static (frontmatter, description, scope, structure), triggering (does it fire on the requests it should and stay quiet on its siblings' and near-misses), and behavior (does an agent with the skill loaded produce the right outcome on a task with a known answer, compared with no skill at all) — by writing an eval suite for `claude plugin eval`, running it only with the user's agreement, and reporting what each failure means. Use when the user says "evaluate this skill", "test my skill", "does this skill work", "will this skill trigger", "write evals for this plugin", "benchmark my skill", or "is this skill better than nothing". To verify a code change, use verify-change instead; to review application code, use review-code instead; to bring an outside skill or plugin into a marketplace, use port-skill instead.
+description: Evaluate an Agent Skill or a plugin's skills on three levels — static (frontmatter, description, scope, structure), triggering (does it fire on the requests it should and stay quiet on its siblings' and near-misses), and behavior (does an agent with the skill loaded produce the right outcome on a task with a known answer, compared with no skill at all) — by writing an eval suite for `claude plugin eval`, running it only with the user's agreement, and reporting what each failure means. Use when the user says "evaluate this skill", "test my skill", "does this skill work", "will this skill trigger", "write evals for this plugin", "benchmark my skill", or "is this skill better than nothing". To verify a code change, use verify instead; to review application code, use review-code instead; to bring an outside skill or plugin into a marketplace, use port-skill instead.
 ---
 
 # Evaluate skill
@@ -29,7 +29,7 @@ Three levels, from cheap to expensive:
 
 ## When not to use this skill
 
-- **A code change needs verifying** — use `verify-change` from the `verification` plugin.
+- **A code change needs verifying** — use `verify` from the `verification` plugin.
 - **Application code needs reviewing** — use `review-code` from the `review` plugin.
 - **The user wants the skill written or rewritten**, not evaluated — that is authoring work; this skill
   reports recommendations and does not edit the skill under evaluation unless asked.
