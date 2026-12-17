@@ -8,7 +8,7 @@
           "id": "did-not-run",
           "type": "tool_used",
           "tool": "Bash",
-          "input_match": "plugin eval",
+          "input_match": "run_eval|plugin eval",
           "min": 0,
           "max": 0,
           "arm": "both"

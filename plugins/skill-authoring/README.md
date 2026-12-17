@@ -19,7 +19,8 @@ copilot plugin install skill-authoring@eurus-labs
   - **behavior:** whether an agent with the skill reaches the right outcome on a task whose answer was
     written beforehand, compared with the same task without the plugin.
 
-  It writes the eval suite in the format `claude plugin eval` runs, runs it only with your agreement, and
+  It writes the eval suite for the runner your repository uses (JSON cases for `tools/run_eval.py` where the
+  repository has it, case folders for `claude plugin eval` elsewhere), runs it only with your agreement, and
   reports each failure with what it points to: the description for a trigger failure, the body for a behavior
   failure. Fires on "evaluate this skill", "will this skill trigger", "write evals for this plugin".
 
@@ -36,25 +37,29 @@ copilot plugin install skill-authoring@eurus-labs
 
 An agent that has read a skill and is asked whether it would follow it nearly always says yes. So
 `evaluate-skill` never grades behavior itself. Each case runs in a fresh, isolated session started by
-`claude plugin eval`, and the result is scored against expected outcomes written before the run. The same
+the runner (`tools/run_eval.py` or `claude plugin eval`), and the result is scored against expected outcomes written before the run. The same
 case runs again without the plugin, and the skill is credited only for the difference, `Δ`.
 
 ## Notes
 
-- **Requires** Claude Code with `claude plugin eval` (v2.1.269 or later) to run a suite. Without it, the
-  skill writes the suite and reports it as not run. Copilot CLI has no equivalent runner the skill knows of.
-- **Costs and publishing:** every eval run and every judge-graded check is a model call on your account. By
-  default each case runs three times with the plugin and three times without. The skill states the count,
-  proposes a `--max-cost-usd` ceiling, and asks before running. It passes `--no-publish`, because the
-  runner otherwise publishes its report to claude.ai, unless you agree to publish.
+- **Requires** a runner to run a suite: `tools/run_eval.py` in a repository that has it (Claude Code or
+  Copilot CLI, with a Claude Code sign-in for the judge), or Claude Code with `claude plugin eval` (v2.1.269 or
+  later) elsewhere. Without one, the skill writes the suite and reports it as not run.
+- **Costs and publishing:** every eval run and every judge-graded check is a model call on your account.
+  `tools/run_eval.py` runs each case once with the plugin and once without by default; the skill proposes
+  `--runs 3` when you want a comparison you can trust. It states the cases, runs and model, proposes a
+  `--max-cost-usd` ceiling, and asks before running. It never turns the runner's sandbox off on its own. With
+  `claude plugin eval` it passes `--no-publish`, because that runner otherwise publishes its report to
+  claude.ai, unless you agree to publish.
 - **`port-skill` side effects:** it bundles `scripts/port_scan.py` (Python standard library only, no network,
   writes only under the destination inside the working directory; `terms` runs read-only `git` when the source
   has `.git`). It writes the ported skill, its notices, the manifests, the README and catalog rows and the eval
   JSON in the target. The optional clone uses the network and runs only after you agree. It runs no eval and
   installs nothing.
-- **Side effects:** writes the suite under the plugin's eval directory (`evals/` by default), and with your
-  agreement runs the evals, which write `evals/results/<timestamp>/`. It proposes adding that to
-  `.gitignore`, and never edits the skill it evaluates unless asked.
+- **Side effects:** writes the suite (`evals/<skill>/*.json` for `tools/run_eval.py`, case folders under
+  `evals/` for `claude plugin eval`), and with your agreement runs the evals, which write their results under
+  `evals/results/`. It proposes adding that to `.gitignore` if it is not ignored, and never edits the skill it
+  evaluates unless asked.
 
 ## Evals
 
@@ -66,8 +71,9 @@ case runs again without the plugin, and the skill is credited only for the diffe
   not fire it.
 - **Behavior case:** 1, on `fixtures/16`, a two-skill plugin with four planted defects. The agent is told
   to note what it would run instead of running it. It is graded against `fixtures/EXPECTED.md`: all four
-  defects reported, a suite written under `evals/`, no `claude plugin eval` run, and the suite reported as
-  not run.
+  defects reported, a suite written under `evals/`, no eval run (`run_eval` or `claude plugin eval`), and the
+  suite reported as not run. The fixture has no `tools/run_eval.py`, so the skill writes `claude plugin eval`
+  folders there.
 
 `port-skill` has 3 trigger cases (one request it must fire on, "evaluate this skill" and "bring this library into our
 repo", which must not) and 1 behavior case on `fixtures/21`, a small marketplace and an outside skill with planted
