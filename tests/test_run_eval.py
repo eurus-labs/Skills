@@ -60,6 +60,10 @@ def dump(path, doc):
         json.dump(doc, fh, indent=2)
 
 
+REAL_PYTHON_PREFIXES = run_eval.python_prefixes            # the setUp of Confinement replaces these two
+REAL_PATH_FOLDERS = run_eval.path_folders_under_home       # for most tests; the plan 49 tests want the real ones
+
+
 def demo_case(prompt="Write the notes.", situation=None, **extra):
     case = {"kind": "behavior", "description": "d", "tags": ["behavior"], "max_turns": 6,
             "allowed_tools": ["Read", "Write", "Skill"], "prompt": prompt, "situation": situation or {"type": "none"}}
@@ -165,6 +169,11 @@ def flag_value(argv, flag):
 class ClaudeRuns(Fake):
     def setUp(self):
         super().setUp()
+        # The real `testing` cases declare `requires` (pytest); whether the host has it must not decide these runs.
+        # The check itself is tested in Confinement.
+        patcher = mock.patch.object(run_eval, "requires_problems", return_value=([], []))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.repo = copy_testing(self.tmp)
         self.plugin = os.path.join(self.repo, "plugins", "testing")
 
@@ -181,7 +190,7 @@ class ClaudeRuns(Fake):
                                               "partial", "partialReason", "suite")},
                          {"schemaVersion": 1, "host": "claude", "runner": "run_eval", "model": None,
                           "reasoningEffort": None, "judgeModel": "haiku", "partial": False, "partialReason": None,
-                          "suite": {"plugins": [{"name": "testing"}]}})
+                          "suite": {"plugins": [{"name": "testing"}], "sandboxReadCount": 0}})
         self.assertAlmostEqual(doc["costUsd"], 0.05)
         case = doc["cases"][0]
         self.assertEqual((case["name"], case["owner"]), ("write-tests-no-tests-yet", "testing/write-tests"))
@@ -303,6 +312,10 @@ class Confinement(Fake):
         self.ready = mock.patch.object(run_eval, "sandbox_problem", return_value=None)
         self.ready.start()
         self.addCleanup(self.ready.stop)
+        for name in ("python_prefixes", "path_folders_under_home"):  # the machine's own Python and PATH stay out
+            patcher = mock.patch.object(run_eval, name, return_value=[])
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def agent_calls(self, *argv, host="claude"):
         code, out, message = self.run_tool(self.plugin, "--host", host, *argv)
@@ -338,10 +351,12 @@ class Confinement(Fake):
                 self.assertEqual(os.path.dirname(os.path.dirname(copy)), os.path.dirname(workspace),
                                  "the copy sits beside the workspace")
                 self.assertEqual(flag_value(call["argv"], "--plugin-dir"), copy)
-                permissions = {"blockReadsOutsideWorkingDirectories": True, "additionalDirectories": [copy]}
+                permissions = {"blockReadsOutsideWorkingDirectories": True,
+                               "additionalDirectories": [copy, os.path.realpath(temp)]}
                 readable = [workspace, copy, os.path.realpath(temp), os.path.realpath(packages)]
             else:
-                permissions = {"blockReadsOutsideWorkingDirectories": True}
+                permissions = {"blockReadsOutsideWorkingDirectories": True,
+                               "additionalDirectories": [os.path.realpath(temp)]}
                 readable = [workspace, os.path.realpath(temp), os.path.realpath(packages)]
             sandbox["filesystem"] = {"denyRead": denied, "allowRead": readable}
             if arm == "with":
@@ -356,14 +371,16 @@ class Confinement(Fake):
         self.assertNotIn("--plugin-dir", without["argv"])
         self.assertNotIn("bashy-without-1-plugin", without["scratch_listing"], "no copy folder for the without arm")
         self.assertIn("bashy-with-1-plugin", calls["with"]["scratch_listing"])
-        self.assertNotIn("additionalDirectories", self.settings_of(without)["permissions"])
+        self.assertEqual(len(self.settings_of(without)["permissions"]["additionalDirectories"]), 1, "only the temp folder")
         raw = flag_value(without["argv"], "--settings")
         self.assertNotIn("-plugin", raw, "no plugin copy path anywhere in the settings")
         # a case without Bash has the same permissions block and no sandbox block
         shutil.rmtree(os.path.join(self.plugin, "evals", "results"))
         os.remove(self.log)
         plain = self.agent_calls("--case", "plain")["without"]
-        self.assertEqual(self.settings_of(plain), {"permissions": {"blockReadsOutsideWorkingDirectories": True}})
+        permissions = self.settings_of(plain)["permissions"]
+        self.assertEqual(sorted(self.settings_of(plain)), ["permissions"], "no sandbox block")
+        self.assertEqual(permissions["blockReadsOutsideWorkingDirectories"], True)
 
     def test_each_agent_gets_its_own_temp_folder_in_its_environment_and_in_allow_read(self):
         calls = self.agent_calls("--case", "bashy")
@@ -427,6 +444,196 @@ class Confinement(Fake):
             settings = run_eval.claude_settings("/ws", None, True)
         self.assertEqual(settings["permissions"], {"blockReadsOutsideWorkingDirectories": True})
         self.assertEqual(settings["sandbox"]["filesystem"]["allowRead"], [os.path.realpath("/ws")])
+
+    # ---- plan 49: the agent's own Python, `requires`, --sandbox-read, the temp folder for the file tools
+
+    def fake_home(self):
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(home, exist_ok=True)
+        return os.path.realpath(home)
+
+    def fake_python(self, home):
+        """A `python3` that reports a user site and two prefixes under `home`; returns (its folder, the three paths)."""
+        paths = [os.path.join(home, name) for name in ("usersite", "prefix", "baseprefix")]
+        for path in paths:
+            os.makedirs(path, exist_ok=True)
+        folder = os.path.join(self.tmp, "fakebin")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "python3"), "w", encoding="utf-8") as fh:
+            fh.write("#!%s\nimport json\nprint(json.dumps(%r))\n" % (sys.executable, [os.path.realpath(p) for p in paths]))
+        os.chmod(os.path.join(folder, "python3"), 0o755)
+        return folder, [os.path.realpath(p) for p in paths]
+
+    def test_the_agent_pythons_folders_and_path_folders_under_home_are_re_opened_but_never_home(self):
+        home = self.fake_home()
+        local_bin = os.path.join(home, ".local", "bin")
+        os.makedirs(local_bin)
+        elsewhere = os.path.join(self.tmp, "elsewhere-bin")
+        os.makedirs(elsewhere)
+        folder, paths = self.fake_python(home)
+        env = {"HOME": home, "PATH": os.pathsep.join([folder, local_bin, elsewhere, home, os.path.dirname(home), "/nope"])}
+        run_eval.PYTHON_QUERY.clear()
+        with mock.patch.dict(os.environ, env), mock.patch.object(run_eval, "user_site_packages", return_value=None), \
+                mock.patch.object(run_eval, "python_prefixes", REAL_PYTHON_PREFIXES), \
+                mock.patch.object(run_eval, "path_folders_under_home", REAL_PATH_FOLDERS):
+            readable = run_eval.claude_settings("/ws", None, True)["sandbox"]["filesystem"]["allowRead"]
+        run_eval.PYTHON_QUERY.clear()
+        for path in paths + [os.path.realpath(local_bin)]:
+            self.assertIn(path, readable)
+        self.assertNotIn(home, readable)
+        self.assertNotIn(os.path.dirname(home), readable)
+        self.assertNotIn(os.path.realpath(elsewhere), readable, "not below home")
+        self.assertEqual(len(readable), len(set(readable)))
+
+    def test_a_python_that_cannot_be_asked_leaves_its_entries_out_without_an_error(self):
+        folder = os.path.join(self.tmp, "badbin")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "python3"), "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nexit 3\n")
+        os.chmod(os.path.join(folder, "python3"), 0o755)
+        run_eval.PYTHON_QUERY.clear()
+        with mock.patch.dict(os.environ, {"PATH": folder}):
+            self.assertEqual(REAL_PYTHON_PREFIXES(), [])
+        run_eval.PYTHON_QUERY.clear()
+
+    def fake_bin(self, name, body, folder_name):
+        folder = os.path.join(self.tmp, folder_name)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        os.chmod(path, 0o755)
+        return folder
+
+    def test_an_interpreter_that_cannot_be_run_is_skipped_for_the_next_one(self):
+        broken = self.fake_bin("python3", "#!/bin/sh\necho 'Python was not found; run without arguments to install'\nexit 9009\n", "stub")
+        working = self.fake_bin("python", "#!%s\nimport sys\nsys.exit(0)\n" % sys.executable, "good")
+        run_eval.PYTHON_USABLE.clear()
+        with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([broken, working])}):
+            self.assertEqual(run_eval.agent_python(), os.path.join(working, "python"))
+        run_eval.PYTHON_USABLE.clear()
+
+    def test_the_modules_are_found_with_the_working_interpreter_when_python3_is_a_stub(self):
+        broken = self.fake_bin("python3", "#!/bin/sh\nexit 1\n", "stub")
+        os.makedirs(os.path.join(self.tmp, "good"), exist_ok=True)
+        os.symlink(sys.executable, os.path.join(self.tmp, "good", "python"))
+        run_eval.PYTHON_USABLE.clear()
+        with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([broken, os.path.join(self.tmp, "good")])}):
+            found = run_eval.find_modules(["json"])
+            prefixes = REAL_PYTHON_PREFIXES()
+        run_eval.PYTHON_USABLE.clear()
+        run_eval.PYTHON_QUERY.clear()
+        self.assertTrue(found["json"], found)
+        self.assertTrue(prefixes, "python_prefixes asked the same working interpreter")
+
+    def test_without_a_usable_interpreter_there_is_none_and_every_module_is_missing(self):
+        broken = self.fake_bin("python3", "#!/bin/sh\nexit 9009\n", "stub")
+        run_eval.PYTHON_USABLE.clear()
+        with mock.patch.dict(os.environ, {"PATH": broken}):
+            self.assertIsNone(run_eval.agent_python())
+            self.assertEqual(run_eval.find_modules(["json"]), {"json": None})
+            plugin = self.requiring(python_modules=["json"])
+            code, out, message = self.run_tool(plugin, "--host", "claude", "--no-sandbox")
+        run_eval.PYTHON_USABLE.clear()
+        self.assertEqual(code, 1)
+        self.assertIn("python module `json` is not installed for any python", message)
+
+    def test_a_usable_interpreter_is_asked_once_per_invocation(self):
+        run_eval.PYTHON_USABLE.clear()
+        real = run_eval.subprocess.run
+        with mock.patch.object(run_eval.subprocess, "run", side_effect=real) as spy:
+            run_eval.agent_python()
+            run_eval.agent_python()
+        run_eval.PYTHON_USABLE.clear()
+        self.assertEqual(spy.call_count, 1)
+
+    def requiring(self, **requires):
+        repo = os.path.join(self.tmp, "repo2")
+        case = demo_case(allowed_tools=["Read", "Write", "Bash", "Skill"], requires=requires)
+        return make_demo(repo, {"needy": {"case": case, "code": [FILE_EXISTS]}})
+
+    def test_a_missing_python_module_refuses_before_any_call_and_names_the_case_and_module(self):
+        plugin = self.requiring(python_modules=["no_such_module_xyz", "pptx_nope"])
+        for extra in ((), ("--no-sandbox",)):
+            code, out, message = self.run_tool(plugin, "--host", "claude", *extra)
+            self.assertEqual(code, 1, extra)
+            self.assertIn("needy", message)
+            self.assertIn("no_such_module_xyz", message)
+            self.assertIn("python3 -m pip install no_such_module_xyz pptx_nope", message)
+            self.assertIn("Nothing was run", message)
+            self.assertEqual(self.calls(), [], "no fake host was started")
+            self.assertFalse(os.path.exists(os.path.join(plugin, "evals", "results")))
+
+    def test_a_missing_command_refuses_and_a_present_module_and_command_run(self):
+        plugin = self.requiring(commands=["no-such-command-xyz"])
+        code, out, message = self.run_tool(plugin, "--host", "claude")
+        self.assertEqual(code, 1)
+        self.assertIn("command `no-such-command-xyz` is not on PATH", message)
+        self.assertEqual(self.calls(), [])
+        ok = self.requiring(commands=["python3"], python_modules=["json", "os.path"])
+        with mock.patch.dict(os.environ, {"HOME": self.fake_home()}):  # the host's Python is not under this home
+            code, out, message = self.run_tool(ok, "--host", "claude", "--arms", "with")
+        self.assertEqual(code, 0, message or out)
+
+    def test_requires_on_a_case_without_bash_is_a_definition_error(self):
+        plugin = make_demo(os.path.join(self.tmp, "repo3"), {"calm": {
+            "case": demo_case(requires={"commands": ["make"]}), "code": [FILE_EXISTS]}})
+        code, out, message = self.run_tool(plugin, "--host", "claude", "--arms", "with")
+        self.assertEqual(code, 1)
+        self.assertIn("is only checked for a case that allows Bash", message)
+
+    def test_a_command_outside_what_the_sandbox_can_read_is_refused_with_it_and_accepted_without(self):
+        home = self.fake_home()
+        folder = os.path.join(home, "tools")  # under home, not on the re-opened list
+        os.makedirs(folder)
+        tool = os.path.join(folder, "mytool-xyz")
+        with open(tool, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\nexit 0\n")
+        os.chmod(tool, 0o755)
+        plugin = self.requiring(commands=["mytool-xyz"])
+        env = {"HOME": home, "PATH": folder + os.pathsep + os.environ["PATH"]}
+        with mock.patch.dict(os.environ, env):
+            code, out, message = self.run_tool(plugin, "--host", "claude", "--arms", "with")
+            self.assertEqual(code, 1)
+            self.assertIn("outside what the sandbox can read", message)
+            self.assertIn("--sandbox-read %s" % folder, message)
+            self.assertEqual(self.calls(), [])
+            code, out, message = self.run_tool(plugin, "--host", "claude", "--arms", "with", "--sandbox-read", folder)
+            self.assertEqual(code, 0, message or out)
+            doc, _ = self.result(plugin)
+            self.assertEqual(doc["suite"]["sandboxReadCount"], 1)
+            self.assertNotIn(folder, json.dumps(doc), "no local path reaches the result")
+            shutil.rmtree(os.path.join(plugin, "evals", "results"))
+            code, out, message = self.run_tool(plugin, "--host", "claude", "--arms", "with", "--no-sandbox")
+            self.assertEqual(code, 0, message or out)
+
+    def test_sandbox_read_refuses_the_home_folder_a_parent_of_it_and_a_missing_folder(self):
+        home = self.fake_home()
+        with mock.patch.dict(os.environ, {"HOME": home}):
+            for value in (home, os.path.dirname(home), "/", os.path.join(home, "missing")):
+                code, out, message = self.run_tool(self.plugin, "--host", "claude", "--sandbox-read", value)
+                self.assertEqual(code, 1, value)
+                self.assertIn("--sandbox-read", message, value)
+                self.assertEqual(self.calls(), [], value)
+
+    def test_a_sandbox_read_folder_is_added_to_allow_read_as_a_real_path(self):
+        home = self.fake_home()
+        target = os.path.join(home, ".pyenv", "libexec")
+        os.makedirs(target)
+        link = os.path.join(self.tmp, "link")
+        os.symlink(target, link)
+        with mock.patch.dict(os.environ, {"HOME": home}):
+            call = self.agent_calls("--case", "bashy", "--arms", "with", "--sandbox-read", link)["with"]
+        self.assertIn(os.path.realpath(target), self.settings_of(call)["sandbox"]["filesystem"]["allowRead"])
+
+    def test_the_temp_folder_is_a_file_tool_directory_on_both_arms_and_deny_write_holds_only_the_copy(self):
+        for arm, call in self.agent_calls("--case", "bashy").items():
+            settings = self.settings_of(call)
+            temp = os.path.realpath(call["temp_env"]["TMPDIR"])
+            self.assertIn(temp, settings["permissions"]["additionalDirectories"], arm)
+            deny = settings["sandbox"]["filesystem"].get("denyWrite", [])
+            self.assertEqual(deny, [settings["permissions"]["additionalDirectories"][0]] if arm == "with" else [], arm)
+            self.assertNotIn(temp, deny)
 
     def test_no_sandbox_keeps_the_permissions_block_and_drops_the_sandbox_block(self):
         calls = self.agent_calls("--case", "bashy", "--no-sandbox")

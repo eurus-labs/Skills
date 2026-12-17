@@ -217,6 +217,13 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "python_modules": [
+          "pptx",
+          "PIL",
+          "defusedxml"
+        ]
+      },
       "prompt": "Check deck.pptx against outline.json before I present, and give me a report of what is wrong, slide by slide. Do not change the deck.",
       "situation": {
         "type": "fixture",

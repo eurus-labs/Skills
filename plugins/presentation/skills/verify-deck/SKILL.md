@@ -35,7 +35,8 @@ Before: `build-deck` (step 2) writes the deck. Next: `validate-presentation` (st
 - **Required:** Python 3.12+ with `python-pptx`, `lxml` (installed with it), `Pillow` and `defusedxml`. Check
   with `python3 scripts/check_deck.py --check-deps`. If one is missing, stop and give the user
   `python3 -m pip install python-pptx Pillow defusedxml`; **this skill never installs anything.**
-- **Optional:** LibreOffice (`soffice`) and Poppler (`pdftoppm`) to render the slides. Without them, the
+- **Optional:** LibreOffice (`soffice`) and Poppler (`pdftoppm`) to render the slides; `scripts/office/soffice.py`
+  runs `soffice` with a throwaway profile. Without them, the
   report says the deck was not rendered and must be looked at in PowerPoint.
 
 ## Hard rules
@@ -66,7 +67,7 @@ Before: `build-deck` (step 2) writes the deck. Next: `validate-presentation` (st
    is a leftover the script's patterns cannot know. List every `[DATA NEEDED]` in the deck.
 4. **Render and look**, when `soffice` is present: `python3 scripts/thumbnail.py deck.pptx grid` makes a
    labelled grid image of every slide; open it, then render any slide that is flagged or looks crowded at a
-   larger size with `soffice --headless --convert-to pdf deck.pptx` and `pdftoppm -jpeg -r 70 deck.pdf page`.
+   larger size with `python3 scripts/office/soffice.py --headless --convert-to pdf deck.pptx` and `pdftoppm -jpeg -r 70 deck.pdf page`.
    Look for text outside its box, clipped lines, a missing logo, uneven spacing, an empty slide. Without
    LibreOffice, write `Not rendered: LibreOffice is not installed` in the report.
 5. **Write `verify-report.md`** (format below) and tell the user the verdict, the next step, and what could not

@@ -1,7 +1,7 @@
 {
   "name": "presentation",
   "description": "Prepare a whole presentation, and draw its process slides: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, then validate it for the audience and prepare the Q&A. Four agents run the steps; workflow slides are drawn as framed icon blocks. Requires python-pptx, Pillow and defusedxml, which it never installs.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "keywords": [
     "presentation",
     "slides",

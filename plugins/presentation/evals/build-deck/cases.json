@@ -217,6 +217,13 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "python_modules": [
+          "pptx",
+          "PIL",
+          "defusedxml"
+        ]
+      },
       "prompt": "outline.json is approved. Build the deck from it on our company template, template.pptx. Keep the template's look and do not change template.pptx itself.",
       "situation": {
         "type": "fixture",

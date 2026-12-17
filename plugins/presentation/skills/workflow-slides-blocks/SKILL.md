@@ -47,8 +47,9 @@ Principles, in priority order:
 - **Required:** Python 3.12+ with `python-pptx`, `lxml` (installed with it) and `Pillow`. Check with
   `python3 scripts/wfslides.py --check-deps`. If any is missing, stop and give the user the command
   `python3 -m pip install python-pptx Pillow`; **this skill never installs anything.**
-- **Optional:** LibreOffice (`soffice`) and Poppler (`pdftoppm`) to render the slide and look at it. Without
-  them, say the slide was not rendered and must be checked in PowerPoint.
+- **Optional:** LibreOffice (`soffice`), Poppler (`pdftoppm`) and `defusedxml` to render the slide and look at it
+  (`scripts/office/soffice.py` runs `soffice` with a throwaway profile and needs `defusedxml` to cut outside links).
+  Without them, say the slide was not rendered and must be checked in PowerPoint.
 
 `scripts/slide_text.py` and `scripts/check_pptx.py` use the standard library only, so they run before the
 requirement check.
@@ -148,7 +149,7 @@ Say in the reply which set was used.
 
 1. **Check the requirements** (above). Copy the deck into a working folder (hard rule 1).
 2. **Read everything.** `python3 scripts/slide_text.py deck.pptx` prints each slide's text, its SmartArt text
-   and its notes. Render it when you can — `soffice --headless --convert-to pdf deck.pptx`, then
+   and its notes. Render it when you can — `python3 scripts/office/soffice.py --headless --convert-to pdf deck.pptx`, then
    `pdftoppm -jpeg -r 70 deck.pdf page` — and look at every page.
 3. **Write the scope card** (output format). Ask only when the order of the flow or the scope is genuinely
    ambiguous; otherwise state the assumption and build.

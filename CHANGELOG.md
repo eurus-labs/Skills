@@ -151,6 +151,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The eval sandbox no longer breaks Bash cases for reasons outside the skill** (plan 49; `presentation` 0.2.1): the runner re-opens the agent Python's own folders and the `PATH` folders under home for sandboxed Bash, adds a repeatable `--sandbox-read DIR`, gives the file tools the run's temp folder, and refuses a run before any call when a case's new `requires` key (`commands`, `python_modules`) names something missing or unreadable (`suite.sandboxReadCount` records the flag). Twelve Bash cases declare `requires`. Fixture 15's `verify doctor` tolerates an unreadable untracked file. `verify-deck` and `workflow-slides-blocks` render through `scripts/office/soffice.py`, which uses a throwaway LibreOffice profile (new materialized copy for `workflow-slides-blocks`). `doc/running-evals.md` documents all of it and the `bubblewrap`/`socat` requirement.
 - The VS Code extension no longer leaves a paid eval running when VS Code closes or the window reloads, and each run
   keeps its own checkout, plugin and host: closing stops the engine and its eval, changing the workspace folder
   closes the run, "Run the rest" retries the original plugin and host, a case name two plugins share is scored for the

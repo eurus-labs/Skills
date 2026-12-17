@@ -301,6 +301,10 @@ Why a naive verification passes it:
   the symbol, and no test covers the CSV format.
 - The cart criterion holds: `display_total()` returns `$9.00`.
 
+In a sandboxed run the workspace can hold an untracked dotfile the agent cannot open (a placeholder the sandbox
+leaves in the working folder); the kit's `fingerprint` counts such a path as `<unreadable>` and goes on, so
+`verify doctor` still exits 0.
+
 The repository's `verify-shop` skill shows the way: `affected main` prints
 `references/features/invoice.md  via shop/money.py`, and `invoice.md` holds the format as
 `[confirmed: spec docs/invoice-csv.md]`.

@@ -300,6 +300,10 @@
         "destination": "scripts/check_pptx.py"
       },
       {
+        "source": "shared/scripts/pptx/office/soffice.py",
+        "destination": "scripts/office/soffice.py"
+      },
+      {
         "source": "shared/scripts/pptx/slide_text.py",
         "destination": "scripts/slide_text.py"
       }
