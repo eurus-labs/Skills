@@ -46,8 +46,8 @@ Three levels, from cheap to expensive:
    test can read.
 3. **Running costs the user money; ask first.** Every run is a model call on their account, and every `llm`
    grader adds a judge call. `tools/run_eval.py` runs each case **once** with the plugin and once without by
-   default; a case's `runs` field or `--runs <n>` raises that. One run per arm is a smoke test: a trigger
-   result is 1/1 or 0/1. Propose `--runs 3` when the user wants a comparison they can trust, and price it.
+   default. A case's `runs` field sets its own count, and `--runs <n>` replaces every case's count, lower or
+   higher. One run per arm is a smoke test: a trigger result is 1/1 or 0/1. Propose `--runs 3` when the user wants a comparison they can trust, and price it.
    Before running, state the case count, the arms, the runs per arm, the agent model, that every run bills
    their account, and a proposed `--max-cost-usd` ceiling, and get their agreement. With no one to ask, write
    the suite and report it `not run`.
