@@ -169,6 +169,11 @@ def flag_value(argv, flag):
 class ClaudeRuns(Fake):
     def setUp(self):
         super().setUp()
+        # The real `testing` cases declare `requires` (pytest); whether the host has it must not decide these runs.
+        # The check itself is tested in Confinement.
+        patcher = mock.patch.object(run_eval, "requires_problems", return_value=([], []))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.repo = copy_testing(self.tmp)
         self.plugin = os.path.join(self.repo, "plugins", "testing")
 
