@@ -1,0 +1,579 @@
+{
+  "schema_version": 1,
+  "name": "skills",
+  "checks": [
+    {
+      "name": "plantuml",
+      "kind": "presence",
+      "command": "plantuml -version",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: PlantUML, so Diagram as Code rendering is exercised",
+      "passes": "exit 0"
+    },
+    {
+      "name": "sphinx",
+      "kind": "presence",
+      "command": "sphinx-build --version && python3 -c \"import myst_parser, sphinxcontrib.plantuml\"",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Sphinx and MyST, so the build harness is actually exercised",
+      "passes": "exit 0"
+    },
+    {
+      "name": "pptx-py312",
+      "kind": "presence",
+      "command": "python3.12 -c \"import pptx, PIL, defusedxml\"",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: python-pptx, Pillow and defusedxml, the named file-format requirement",
+      "passes": "exit 0"
+    },
+    {
+      "name": "pptx-py313",
+      "kind": "presence",
+      "command": "python3.13 -c \"import pptx, PIL, defusedxml\"",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: python-pptx, Pillow and defusedxml, the named file-format requirement",
+      "passes": "exit 0"
+    },
+    {
+      "name": "ssh-keygen",
+      "kind": "presence",
+      "command": "command -v ssh-keygen",
+      "applies": "always",
+      "required": true,
+      "required_source": "rule tests/test_approvals.py: it signs approvals with ssh-keygen",
+      "passes": "exit 0"
+    },
+    {
+      "name": "compile-py312",
+      "kind": "build",
+      "command": "python3.12 -m compileall -q tools shared plugins",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Every script compiles",
+      "passes": "exit 0"
+    },
+    {
+      "name": "compile-py313",
+      "kind": "build",
+      "command": "python3.13 -m compileall -q tools shared plugins",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Every script compiles",
+      "passes": "exit 0"
+    },
+    {
+      "name": "validate-py312",
+      "kind": "static analysis",
+      "command": "python3.12 tools/validate.py",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Structural validation",
+      "passes": "exit 0, prints `OK`"
+    },
+    {
+      "name": "validate-py313",
+      "kind": "static analysis",
+      "command": "python3.13 tools/validate.py",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Structural validation",
+      "passes": "exit 0, prints `OK`"
+    },
+    {
+      "name": "materialize-py312",
+      "kind": "static analysis",
+      "command": "python3.12 tools/materialize.py --check",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: No drift between shared/ and its materialized copies",
+      "passes": "exit 0"
+    },
+    {
+      "name": "materialize-py313",
+      "kind": "static analysis",
+      "command": "python3.13 tools/materialize.py --check",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: No drift between shared/ and its materialized copies",
+      "passes": "exit 0"
+    },
+    {
+      "name": "eval-defs-py312",
+      "kind": "static analysis",
+      "command": "python3.12 tools/check_eval_definitions.py",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Eval definitions are valid and equal their native files",
+      "passes": "exit 0"
+    },
+    {
+      "name": "eval-defs-py313",
+      "kind": "static analysis",
+      "command": "python3.13 tools/check_eval_definitions.py",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Eval definitions are valid and equal their native files",
+      "passes": "exit 0"
+    },
+    {
+      "name": "detect-stack-py312",
+      "kind": "smoke",
+      "command": "python3.12 shared/scripts/detect_stack.py fixtures/02-wrong-test",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Detection script runs and is scoped",
+      "passes": "exit 0"
+    },
+    {
+      "name": "detect-stack-py313",
+      "kind": "smoke",
+      "command": "python3.13 shared/scripts/detect_stack.py fixtures/02-wrong-test",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Detection script runs and is scoped",
+      "passes": "exit 0"
+    },
+    {
+      "name": "tests-py312",
+      "kind": "tests",
+      "command": "status=0; for test in tests/test_*.py; do echo \"== $test\"; python3.12 \"$test\" || status=1; done; exit $status",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Every behavioural test",
+      "passes": "exit 0, every file ran; skipped tests listed"
+    },
+    {
+      "name": "tests-py313",
+      "kind": "tests",
+      "command": "status=0; for test in tests/test_*.py; do echo \"== $test\"; python3.13 \"$test\" || status=1; done; exit $status",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI validate: Every behavioural test",
+      "passes": "exit 0, every file ran; skipped tests listed"
+    },
+    {
+      "name": "site-tests-node18",
+      "kind": "tests",
+      "command": "node --test site/test/",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI site: Site tests",
+      "passes": "exit 0, at least one test ran"
+    },
+    {
+      "name": "site-tests-node22",
+      "kind": "tests",
+      "command": "node --test site/test/",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI site: Site tests",
+      "passes": "exit 0, at least one test ran"
+    },
+    {
+      "name": "pages-site",
+      "kind": "build",
+      "command": "python3.12 tools/build_site.py --out \"$VERIFY_RUN/pages-site-$$\"",
+      "applies": "always",
+      "required": true,
+      "required_source": "CI pages_site: Assemble the site",
+      "passes": "exit 0"
+    },
+    {
+      "name": "tlc",
+      "kind": "static analysis",
+      "command": "cd .github/verification/specs && java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -metadir \"$VERIFY_RUN/tlc-states\" -config HandoffProtocol.cfg HandoffProtocol && java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -metadir \"$VERIFY_RUN/tlc-states\" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 | grep \"Invariant PullRequestOnlyAfterReviewPassed is violated\" && java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -metadir \"$VERIFY_RUN/tlc-states\" -config HandoffProtocolLatePushMutant.cfg HandoffProtocol 2>&1 | grep \"Invariant PlannerNeverPushesAfterApproval is violated\"",
+      "applies": [
+        ".github/verification/specs/**",
+        "plugins/reasoning/skills/coder-handoff/SKILL.md"
+      ],
+      "required": true,
+      "required_source": "CI handoff_spec: Model check the hand-off protocol",
+      "passes": "exit 0: the model has no error, one mutant violates `PullRequestOnlyAfterReviewPassed` and the other violates `PlannerNeverPushesAfterApproval`; `not run` without `java` or without `TLA2TOOLS_JAR` naming tla2tools.jar v1.7.4 (SHA-256 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`)"
+    },
+    {
+      "name": "catalog-fresh",
+      "kind": "static analysis",
+      "command": "python3 tools/build_catalog.py --check",
+      "applies": "always",
+      "required": true,
+      "required_source": "rule CONTRIBUTING.md: the catalog and the public page",
+      "passes": "exit 0; `catalog.json` is up to date"
+    },
+    {
+      "name": "archive-check",
+      "kind": "static analysis",
+      "command": "python3 tools/archive_eval_results.py --check",
+      "applies": "always",
+      "required": true,
+      "required_source": "rule CONTRIBUTING.md: keep a run in the repository",
+      "passes": "exit 0"
+    }
+  ],
+  "areas": [
+    {
+      "name": "marketplace-structure",
+      "file": "marketplace-structure.md",
+      "summary": "manifests, frontmatter, links, budgets and the structural validator.",
+      "owns": [
+        ".claude-plugin/marketplace.json",
+        ".github/plugin/marketplace.json",
+        "plugins/_template/**",
+        "tools/validate.py",
+        "README.md",
+        "tests/test_validate_cli.py",
+        "tests/test_validate_merge_markers.py",
+        "tests/test_validate_rules.py",
+        "tests/test_validate_agents.py",
+        "tests/test_instructions.py",
+        "tests/test_claude_manifest.py",
+        "tests/test_claude_marketplace.py"
+      ],
+      "uses": [
+        "plugins/*/.github/plugin/plugin.json",
+        "plugins/*/.claude-plugin/plugin.json",
+        "plugins/*/README.md",
+        "plugins/*/skills/*/SKILL.md"
+      ]
+    },
+    {
+      "name": "shared-materialization",
+      "file": "shared-materialization.md",
+      "summary": "shared sources copied into the skills that bundle them.",
+      "owns": [
+        "shared/**",
+        "tools/materialize.py",
+        "tests/test_materialize.py"
+      ],
+      "uses": [
+        "plugins/*/skills/*/scripts/**",
+        "plugins/*/skills/*/references/framework-detection.md",
+        "plugins/*/skills/*/references/review-standard.md"
+      ]
+    },
+    {
+      "name": "catalog-and-site",
+      "file": "catalog-and-site.md",
+      "summary": "the generated catalog and the public page.",
+      "owns": [
+        "catalog.json",
+        "tools/build_catalog.py",
+        "tools/featured.json",
+        "tools/build_site.py",
+        "site/**",
+        "tests/test_build_catalog.py",
+        "tests/test_build_site.py"
+      ],
+      "uses": [
+        ".github/plugin/marketplace.json",
+        "plugins/*/.github/plugin/plugin.json",
+        "plugins/*/evals/**"
+      ]
+    },
+    {
+      "name": "evals",
+      "file": "evals.md",
+      "summary": "eval definitions, the runner, the archive and the board.",
+      "owns": [
+        "plugins/*/evals/**",
+        "tools/check_eval_definitions.py",
+        "tools/run_eval.py",
+        "tools/archive_eval_results.py",
+        "tools/build_eval_board.py",
+        "tools/eval_schemas/**",
+        "fixtures/README.md",
+        "fixtures/EXPECTED.md",
+        "doc/running-evals.md",
+        "doc/eval-results.md",
+        "doc/e2e-evaluation.md",
+        "tests/test_check_eval_definitions.py",
+        "tests/test_run_eval.py",
+        "tests/test_archive_eval_results.py",
+        "tests/test_eval_board.py",
+        "tests/data/run_eval/**",
+        "tests/results_guard.py"
+      ],
+      "uses": [
+        "fixtures/**"
+      ]
+    },
+    {
+      "name": "skill-manager",
+      "file": "skill-manager.md",
+      "summary": "the local web app for plugins, evals and reviews.",
+      "owns": [
+        "tools/skill_manager.py",
+        "tests/test_skill_manager.py",
+        "doc/skill-manager-redesign.md"
+      ],
+      "uses": [
+        "tools/build_catalog.py",
+        "tools/build_eval_board.py",
+        "tools/run_eval.py",
+        "tools/archive_eval_results.py",
+        "tests/results_guard.py",
+        "plugins/*/evals/**"
+      ]
+    },
+    {
+      "name": "internal-export",
+      "file": "internal-export.md",
+      "summary": "the internal copy of this repository.",
+      "owns": [
+        "tools/export_internal.py",
+        "tools/configure.py",
+        "tools/internal_export.json",
+        "tools/internal/**",
+        "doc/internal-export.md",
+        "tests/test_export_internal.py",
+        "tests/test_configure.py"
+      ],
+      "uses": [
+        "tools/validate.py",
+        "tools/materialize.py",
+        "tools/build_catalog.py",
+        "tools/archive_eval_results.py",
+        "tools/check_eval_definitions.py"
+      ]
+    },
+    {
+      "name": "ci-and-rules",
+      "file": "ci-and-rules.md",
+      "summary": "CI, the written rules and the ignore list.",
+      "owns": [
+        ".github/workflows/**",
+        ".github/instructions/**",
+        ".github/copilot-instructions.md",
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        ".gitignore"
+      ],
+      "uses": []
+    },
+    {
+      "name": "verification-harness",
+      "file": "verification-harness.md",
+      "summary": "this verification harness, its manifest, executable probes and CLI.",
+      "owns": [
+        ".github/verification/**",
+        "tests/test_verification_kit.py",
+        "tests/test_handoff_spec.py"
+      ],
+      "uses": [
+        ".github/workflows/**",
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        "tests/test_approvals.py",
+        "tools/build_site.py",
+        "tools/skill_manager.py"
+      ]
+    },
+    {
+      "name": "plugin-development",
+      "file": "plugin-development.md",
+      "summary": "implement and port-repository.",
+      "owns": [
+        "plugins/development/**",
+        "fixtures/19-*/**",
+        "fixtures/20-*/**",
+        "tests/test_port_scan.py"
+      ],
+      "uses": [
+        "shared/scripts/port_scan.py"
+      ]
+    },
+    {
+      "name": "plugin-docs",
+      "file": "plugin-docs.md",
+      "summary": "document-codebase and its pipeline of scripts.",
+      "owns": [
+        "plugins/docs/**",
+        "tests/contracts/**",
+        "tests/component_scripts.py",
+        "tests/scope_fixture.py",
+        "tests/test_analysis_depth.py",
+        "tests/test_analysis_validation.py",
+        "tests/test_annotate_import_usage.py",
+        "tests/test_approvals.py",
+        "tests/test_architecture.py",
+        "tests/test_assemble_list.py",
+        "tests/test_asserted_basis.py",
+        "tests/test_assets.py",
+        "tests/test_audit_edition.py",
+        "tests/test_authored_pages.py",
+        "tests/test_brevity_exception.py",
+        "tests/test_build_dir.py",
+        "tests/test_build_files.py",
+        "tests/test_checkpoint_decisions.py",
+        "tests/test_checkpoint_input_binding.py",
+        "tests/test_class_graph.py",
+        "tests/test_*_findings.py",
+        "tests/test_composition_health.py",
+        "tests/test_contracts.py",
+        "tests/test_derive_claims.py",
+        "tests/test_diagram_states.py",
+        "tests/test_diagrams.py",
+        "tests/test_document_analysis.py",
+        "tests/test_document_pipeline.py",
+        "tests/test_extract_config.py",
+        "tests/test_findings_registry.py",
+        "tests/test_flow_diagrams.py",
+        "tests/test_flow_document.py",
+        "tests/test_flows.py",
+        "tests/test_manual_preset.py",
+        "tests/test_manual_preset_case.py",
+        "tests/test_migrate_build.py",
+        "tests/test_navigation.py",
+        "tests/test_operations.py",
+        "tests/test_operations_homes.py",
+        "tests/test_orientation.py",
+        "tests/test_outside_in.py",
+        "tests/test_p4_checkpoint.py",
+        "tests/test_pipeline.py",
+        "tests/test_pipeline_end_to_end.py",
+        "tests/test_product_scope.py",
+        "tests/test_project_integration.py",
+        "tests/test_prose.py",
+        "tests/test_publish_workflow.py",
+        "tests/test_quality_gate.py",
+        "tests/test_query_graph.py",
+        "tests/test_readability.py",
+        "tests/test_release_hygiene.py",
+        "tests/test_render_formats.py",
+        "tests/test_review_scope_schema.py",
+        "tests/test_scan_repo.py",
+        "tests/test_scope_pipeline.py",
+        "tests/test_sphinx_support.py",
+        "tests/test_status.py",
+        "tests/test_templates.py",
+        "tests/test_validate_index.py",
+        "tests/test_verify_doc.py",
+        "tests/test_write_conf.py"
+      ],
+      "uses": [
+        "shared/scripts/analyze/**",
+        "shared/scripts/check/**",
+        "shared/scripts/document/**",
+        "shared/scripts/publish/**",
+        "shared/scripts/render/**",
+        "shared/scripts/review/**",
+        "shared/scripts/survey/**",
+        "shared/scripts/build_dir.py",
+        "shared/scripts/draft_artifact.py",
+        "shared/scripts/findings.py",
+        "shared/scripts/migrate_build.py",
+        "shared/scripts/pipeline.py"
+      ]
+    },
+    {
+      "name": "plugin-planning",
+      "file": "plugin-planning.md",
+      "summary": "requirements analysis, software requirements and epics.",
+      "owns": [
+        "plugins/planning/**",
+        "fixtures/17-*/**",
+        "fixtures/18-*/**",
+        "tests/test_requirements_script.py"
+      ],
+      "uses": [
+        "shared/scripts/requirements/**"
+      ]
+    },
+    {
+      "name": "plugin-presentation",
+      "file": "plugin-presentation.md",
+      "summary": "preparing a talk and drawing workflow slides, built with python-pptx.",
+      "owns": [
+        "plugins/presentation/**",
+        "fixtures/09-*/**",
+        "fixtures/22-*/**",
+        "fixtures/23-*/**",
+        "tests/test_workflow_slides.py",
+        "tests/test_presentation_prep.py",
+        "tests/data/make_company_template.py",
+        "tests/data/make_flawed_deck.py"
+      ],
+      "uses": [
+        "shared/scripts/pptx/**"
+      ]
+    },
+    {
+      "name": "plugin-reasoning",
+      "file": "plugin-reasoning.md",
+      "summary": "design-solution, write-plan and coder-handoff.",
+      "owns": [
+        "plugins/reasoning/**"
+      ],
+      "uses": []
+    },
+    {
+      "name": "plugin-review",
+      "file": "plugin-review.md",
+      "summary": "review-code, review-ui and setup-review-rules.",
+      "owns": [
+        "plugins/review/**",
+        "fixtures/04-*/**",
+        "fixtures/05-*/**"
+      ],
+      "uses": [
+        "shared/scripts/detect_stack.py",
+        "shared/references/review-standard.md"
+      ]
+    },
+    {
+      "name": "plugin-skill-authoring",
+      "file": "plugin-skill-authoring.md",
+      "summary": "evaluate-skill and port-skill.",
+      "owns": [
+        "plugins/skill-authoring/**",
+        "fixtures/16-*/**",
+        "fixtures/21-*/**"
+      ],
+      "uses": [
+        "shared/scripts/port_scan.py"
+      ]
+    },
+    {
+      "name": "plugin-testing",
+      "file": "plugin-testing.md",
+      "summary": "write-tests, review-tests and debug-failing-test.",
+      "owns": [
+        "plugins/testing/**",
+        "fixtures/01-*/**",
+        "fixtures/02-*/**",
+        "fixtures/03-*/**",
+        "tests/test_check_env.py"
+      ],
+      "uses": [
+        "shared/scripts/detect_stack.py",
+        "shared/references/framework-detection.md"
+      ]
+    },
+    {
+      "name": "plugin-verification",
+      "file": "plugin-verification.md",
+      "summary": "setup-verification and verify.",
+      "owns": [
+        "plugins/verification/**",
+        "fixtures/07-*/**",
+        "fixtures/08-*/**",
+        "fixtures/10-*/**",
+        "fixtures/11-*/**",
+        "fixtures/12-*/**",
+        "fixtures/13-*/**",
+        "fixtures/14-*/**",
+        "fixtures/15-*/**",
+        "tests/test_verification_contract.py"
+      ],
+      "uses": []
+    }
+  ],
+  "intentionally_unmapped": [
+    "doc/plan-*.md",
+    "CHANGELOG.md",
+    "LICENSE*"
+  ]
+}

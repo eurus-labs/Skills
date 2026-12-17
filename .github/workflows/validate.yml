@@ -165,7 +165,7 @@ jobs:
         env:
           VERIFY_RUN: ${{ runner.temp }}
         run: |
-          cd .github/skills/skills-verification-kit/specs
+          cd .github/verification/specs
           java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocol.cfg HandoffProtocol
           java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 | grep "Invariant PullRequestOnlyAfterReviewPassed is violated"
           java -cp "$TLA2TOOLS_JAR" tlc2.TLC -metadir "$VERIFY_RUN/tlc-states" -config HandoffProtocolLatePushMutant.cfg HandoffProtocol 2>&1 | grep "Invariant PlannerNeverPushesAfterApproval is violated"
