@@ -496,6 +496,57 @@ class Confinement(Fake):
             self.assertEqual(REAL_PYTHON_PREFIXES(), [])
         run_eval.PYTHON_QUERY.clear()
 
+    def fake_bin(self, name, body, folder_name):
+        folder = os.path.join(self.tmp, folder_name)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        os.chmod(path, 0o755)
+        return folder
+
+    def test_an_interpreter_that_cannot_be_run_is_skipped_for_the_next_one(self):
+        broken = self.fake_bin("python3", "#!/bin/sh\necho 'Python was not found; run without arguments to install'\nexit 9009\n", "stub")
+        working = self.fake_bin("python", "#!%s\nimport sys\nsys.exit(0)\n" % sys.executable, "good")
+        run_eval.PYTHON_USABLE.clear()
+        with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([broken, working])}):
+            self.assertEqual(run_eval.agent_python(), os.path.join(working, "python"))
+        run_eval.PYTHON_USABLE.clear()
+
+    def test_the_modules_are_found_with_the_working_interpreter_when_python3_is_a_stub(self):
+        broken = self.fake_bin("python3", "#!/bin/sh\nexit 1\n", "stub")
+        os.makedirs(os.path.join(self.tmp, "good"), exist_ok=True)
+        os.symlink(sys.executable, os.path.join(self.tmp, "good", "python"))
+        run_eval.PYTHON_USABLE.clear()
+        with mock.patch.dict(os.environ, {"PATH": os.pathsep.join([broken, os.path.join(self.tmp, "good")])}):
+            found = run_eval.find_modules(["json"])
+            prefixes = REAL_PYTHON_PREFIXES()
+        run_eval.PYTHON_USABLE.clear()
+        run_eval.PYTHON_QUERY.clear()
+        self.assertTrue(found["json"], found)
+        self.assertTrue(prefixes, "python_prefixes asked the same working interpreter")
+
+    def test_without_a_usable_interpreter_there_is_none_and_every_module_is_missing(self):
+        broken = self.fake_bin("python3", "#!/bin/sh\nexit 9009\n", "stub")
+        run_eval.PYTHON_USABLE.clear()
+        with mock.patch.dict(os.environ, {"PATH": broken}):
+            self.assertIsNone(run_eval.agent_python())
+            self.assertEqual(run_eval.find_modules(["json"]), {"json": None})
+            plugin = self.requiring(python_modules=["json"])
+            code, out, message = self.run_tool(plugin, "--host", "claude", "--no-sandbox")
+        run_eval.PYTHON_USABLE.clear()
+        self.assertEqual(code, 1)
+        self.assertIn("python module `json` is not installed for any python", message)
+
+    def test_a_usable_interpreter_is_asked_once_per_invocation(self):
+        run_eval.PYTHON_USABLE.clear()
+        real = run_eval.subprocess.run
+        with mock.patch.object(run_eval.subprocess, "run", side_effect=real) as spy:
+            run_eval.agent_python()
+            run_eval.agent_python()
+        run_eval.PYTHON_USABLE.clear()
+        self.assertEqual(spy.call_count, 1)
+
     def requiring(self, **requires):
         repo = os.path.join(self.tmp, "repo2")
         case = demo_case(allowed_tools=["Read", "Write", "Bash", "Skill"], requires=requires)
@@ -520,7 +571,8 @@ class Confinement(Fake):
         self.assertIn("command `no-such-command-xyz` is not on PATH", message)
         self.assertEqual(self.calls(), [])
         ok = self.requiring(commands=["python3"], python_modules=["json", "os.path"])
-        code, out, message = self.run_tool(ok, "--host", "claude", "--arms", "with")
+        with mock.patch.dict(os.environ, {"HOME": self.fake_home()}):  # the host's Python is not under this home
+            code, out, message = self.run_tool(ok, "--host", "claude", "--arms", "with")
         self.assertEqual(code, 0, message or out)
 
     def test_requires_on_a_case_without_bash_is_a_definition_error(self):
