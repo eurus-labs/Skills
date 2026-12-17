@@ -276,7 +276,7 @@ def probe_plugin_reasoning(cli, root, run_path):
 def probe_plugin_review(cli, root, run_path):
     return _run_steps(
         cli, root, run_path, "plugin-review",
-        [("detect-stack", [sys.executable, "shared/scripts/detect_stack.py", "fixtures/04-missing-tests"])],
+        [("detect-stack", [sys.executable, "shared/scripts/detect_stack.py", "fixtures/04-security"])],
     )
 
 
