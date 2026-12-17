@@ -130,6 +130,7 @@ python3 tools/run_eval.py plugins/verification --host copilot --case 'verify-cha
 | `--max-cost-usd` | one ceiling for the whole run, default 2, at most 50 |
 | `--keep` | keep the scratch workspaces |
 | `--no-sandbox` | run cases that allow Bash without the OS sandbox, as you; see [What the agent can reach](#what-the-agent-can-reach) |
+| `--sandbox-read DIR` | Claude only, repeatable: also let a sandboxed Bash read this existing folder (stored as its real path; your home folder, a parent of it or a missing folder is refused before any call). For what the runner cannot find, such as a pyenv shim's `~/.pyenv/libexec`. The result records only how many were given (`suite.sandboxReadCount`), not the paths |
 
 It refuses a plugin with no eval JSON ("no eval cases"), and it runs `check_eval_definitions` on the plugin first and
 refuses to start on any error. It asks nothing while it runs: every question goes to the Review screen afterwards.
@@ -233,29 +234,43 @@ your own machine and what it reads lands in the saved transcript.
   agent does to plugin files touches the copy, and the answer keys and earlier results stay out of reach. **The without
   arm gets no copy at all**: no folder is made, and its settings and flags name none, so the baseline cannot find or read
   the skill.
-- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace and, on the with arm, that copy.
-  - Claude Code: `--settings` carries `permissions.blockReadsOutsideWorkingDirectories: true` and, on the with arm, the
-    copy as an additional directory (read only). Edit and Write outside the workspace are refused by
+- **The file tools** (Read, Glob, Grep, Edit, Write) reach only the workspace, the run's own temp folder (so a skill
+  can write and read its report in `$TMPDIR`, as Bash does) and, on the with arm, that copy.
+  - Claude Code: `--settings` carries `permissions.blockReadsOutsideWorkingDirectories: true` and, on both arms, the
+    run's temp folder (and on the with arm the copy) as additional directories; the copy is read only. Edit and Write outside the workspace are refused by
     `--permission-mode dontAsk`.
   - Copilot CLI: `--disallow-temp-dir` drops the system temp folder, `--add-dir <run temp folder>` gives the agent its
     own temp folder back (both arms), `--add-dir <copy>` adds the copy (with arm), and `--allow-all-paths` is never
     passed.
 - **Bash runs in the operating system's sandbox** (a case whose `allowed_tools` include `Bash`). It reads only the
-  workspace, the copy (with arm), the run's own temp folder, system locations and your Python user site-packages
-  (`site.getusersitepackages()`, when it exists, because skills such as `workflow-slides-blocks` import `python-pptx`
-  from there). It cannot read the rest of your home folder, the system temp folder (where other runs' workspaces and
+  workspace, the copy (with arm), the run's own temp folder, system locations and, on Claude, the agent's own Python
+  and tools: your user site-packages (`site.getusersitepackages()`, because skills such as `workflow-slides-blocks`
+  import `python-pptx` from there), and, for the first of `python3`, `python` on `PATH` that can be run (one that fails a trivial
+  query, such as the Microsoft Store `python3` stub on Windows, is skipped), its user site-packages, `sys.prefix` and
+  `sys.base_prefix`, plus every `PATH` folder that lies below your home folder (`~/.local/bin`, an
+  `nvm` `bin`). Whole tool roots such as `~/.local` or `~/.pyenv` stay closed, because they hold other apps' data;
+  `--sandbox-read` opens one more folder when you need it. It cannot read the rest of your home folder, the system temp folder (where other runs' workspaces and
   other apps' files live), or the drives mounted under `/mnt` and `/media` (Linux, where WSL mounts the Windows drives)
   or `/Volumes` (macOS). It writes only to the workspace and its temp folder, and has no network. For Claude Code the
   `sandbox` block of `--settings` sets `enabled`, `failIfUnavailable`, `allowUnsandboxedCommands: false`,
   `filesystem.denyRead` (`~/`, the real path of `tempfile.gettempdir()`, and the mount folders above that exist on this
   machine; a missing path is left out because it is not known whether the sandbox tolerates one) with an `allowRead`
-  list (workspace, copy on the with arm, the run's temp folder, user site-packages), and `network.allowedDomains: []`.
+  list (workspace, copy on the with arm, the run's temp folder, and the Python and `PATH` folders above), and
+  `network.allowedDomains: []`.
   Each run gets its own temp folder, `<scratch>/<run>-tmp` beside the workspace, and the agent's `TMPDIR`, `TMP`,
   `TEMP` and (Claude Code) `CLAUDE_CODE_TMPDIR` name it, so the sandbox's own temp files and the agent's scratch work
   land in a place that is re-opened. `CLAUDE_CODE_TMPDIR` is not listed in `claude --help`; it is unverified here that
   Claude honors it, and that the sandbox starts with the system temp folder denied. For Copilot the flag is `--sandbox`,
   and what Copilot's sandbox can read outside the workspace is unverified: it has no settings object, and the runner
   invents no flag for it.
+- **A case says what its Bash needs, and the runner checks it first.** A case may carry `requires`:
+  `{"commands": ["pytest"], "python_modules": ["pptx", "PIL"]}`. Before any call, for every selected case that allows
+  Bash, each command is looked up on `PATH` and each module with the agent's Python. With the sandbox on (Claude), one
+  that lies under a denied folder and outside every re-opened one counts as missing too ("outside what the sandbox
+  can read"). Anything missing refuses the whole invocation, naming each case and what it lacks, with
+  `python3 -m pip install <packages>` for modules and `--sandbox-read <folder>` for unreadable ones. The check runs
+  with `--no-sandbox` too (without the readability part), so a score never depends on whether the agent managed to
+  install something. The runner never installs packages and never opens the network for it.
 - **The plugin copy is read-only for Bash on Claude.** The copy is an additional directory, which Claude's sandbox
   also counts as writable, so the with arm's `sandbox.filesystem` carries `denyWrite: [<copy>]`. The without arm has
   no copy and no entry.
@@ -277,8 +292,9 @@ your own machine and what it reads lands in the saved transcript.
 - **A Copilot case without Bash runs with `--deny-tool shell`.** Under `--allow-all-tools` it could otherwise still run
   shell commands, unsandboxed. The form comes from `copilot --help` (`--deny-tool [<tools>...]`, "Deny rules win over
   every allow") and is checked against `--help` only, not a real run.
-- **Platform requirements.** Claude Code's sandbox needs macOS, Linux with `bwrap` and `socat` on `PATH`, or WSL2; native
-  Windows has none. Copilot's needs `bwrap` on Linux; on macOS and Windows the runner leaves the check to Copilot.
+- **Platform requirements.** Claude Code's sandbox needs macOS, Linux with `bwrap` and `socat` on `PATH`
+  (`sudo apt install bubblewrap socat`), or WSL2; native Windows has none. Copilot's
+  needs `bwrap` on Linux; on macOS and Windows the runner leaves the check to Copilot.
   Where the sandbox cannot start, the runner refuses the whole invocation before any call, naming each selected case
   that allows Bash. A case without Bash needs no OS sandbox and runs on every host.
 - **`--no-sandbox`** runs the Bash cases anyway, unsandboxed, as you: the agent can read your whole home folder
@@ -379,7 +395,7 @@ evals in the JSON only: no plugin has a `prompt.md`, `case.yaml`, `scaffold.sh` 
 
 | File | Holds | Schema |
 | ---- | ----- | ------ |
-| `cases.json` | per case: `kind` (`trigger` or `behavior`), `description`, `tags`, `max_turns`, optional `timeout_seconds`, `allowed_tools`, the exact `prompt`, and the `situation` it starts in: `none`, a `fixture` folder (minus `exclude`), or a `git` repository built from a `base` and a `change` | `tools/eval_schemas/cases.schema.json` |
+| `cases.json` | per case: `kind` (`trigger` or `behavior`), `description`, `tags`, `max_turns`, optional `timeout_seconds`, `allowed_tools`, optional `requires` (`commands` and `python_modules` the case's Bash needs, checked before any call), the exact `prompt`, and the `situation` it starts in: `none`, a `fixture` folder (minus `exclude`), or a `git` repository built from a `base` and a `change` | `tools/eval_schemas/cases.schema.json` |
 | `graders.json` | per case: `code` graders (`tool_used`, `regex`, `file_exists`), `llm` graders (a `rubric`) and `human` graders (a `question` and a `rubric`) | `graders.schema.json` |
 | `expected.json` | per case: `risk` (`standard` or `top`), `related_skill_ids` and `expected`, one to three sentences on what a correct run does | `expected.schema.json` |
 
@@ -456,7 +472,8 @@ English and Vietnamese. Add result files from elsewhere with `--results [plugin=
 | `not logged in` in a run, or a Claude error before any case | Sign in to Claude Code (`claude`, then `/login`) in the same shell, and run again. |
 | A case scores `1.00` and has an `error:` | The run never started. A grader that asks for silence passes on a dead agent. Fix the error; do not read the score. |
 | `copilot exited 1` right away, or the check prompt fails (`checking that copilot runs ...`) | Copilot refused to start. Read the lines printed under it. Usually the model is not on your plan (use a name from `/model`), the model has no such `--reasoning-effort` (leave it out), or you are signed out (`copilot login`). |
-| A `testing` behavior case fails with the plugin because `pip install pytest` was blocked | The sandbox has no network, so a run cannot install the test runner, and the skill will not write tests it cannot run. Install the fixture's runner (`python3 -m pip install pytest`) for the Python the runs use, then rerun. |
+| The run is refused with `need something the agent's Bash cannot use` | A case's `requires` is not met. Install what it names (`python3 -m pip install <packages>`; the sandbox has no network, so a run cannot install the test runner or `python-pptx` itself), or, for "outside what the sandbox can read", pass `--sandbox-read <folder>` or `--no-sandbox`. Nothing was run. |
+| `--sandbox-read` is refused | The folder must exist and must not be your home folder or a parent of it. Name the folder that holds the tool. |
 | The eval board or skill manager shows no results for runs made on another machine, such as a cloud session | `plugins/*/evals/results/` is git-ignored, so results stay on the machine that ran them. Archive them: `python3 tools/archive_eval_results.py <folder holding plugins/*/evals/results/*>` copies the two files, with local paths scrubbed, to `plugins/<plugin>/evals/archive/`, which both the board and an open skill manager read (see [Recording a run](#recording-a-run)). Or copy the `plugins/<plugin>/evals/results/<timestamp>/` folders, at least `aggregate-result.json`, into the same paths in your checkout. The static board needs a rebuild, and can take the files without copying: `python3 tools/build_eval_board.py --results <plugin>=<file>`. Record runs worth keeping in `doc/eval-results.md`. |
 | Board shows `untrusted` | The run was partial, errored, or had a skipped grader. Rerun, or grade the skipped graders. |
 | Board shows `awaiting review` | A `run_eval.py` run has graders no person has decided. Open the Review tab of the skill manager. The score stays untrusted until every one is decided, and the run cannot be archived before. |

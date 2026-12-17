@@ -73,6 +73,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "pytest"
+        ]
+      },
       "prompt": "Write tests for inventory.py.",
       "situation": {
         "type": "fixture",

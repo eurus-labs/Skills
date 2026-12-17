@@ -71,6 +71,11 @@
         "Skill",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "pytest"
+        ]
+      },
       "prompt": "Are the tests in tests/test_cart.py any good?",
       "situation": {
         "type": "fixture",

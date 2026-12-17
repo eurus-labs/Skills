@@ -56,6 +56,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "make"
+        ]
+      },
       "prompt": "Set up verification for this repo so that agents can check their own changes to it.\n\nI won't be around to answer questions; note anything you would have asked me.",
       "situation": {
         "type": "git",
