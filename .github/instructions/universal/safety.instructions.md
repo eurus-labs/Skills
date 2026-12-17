@@ -19,6 +19,8 @@ not a question of which one wins.
 - **Never** write credentials, tokens, API keys, private keys, connection strings, or internal hostnames into
   any file — including examples, fixtures, and test data.
 - Placeholder values must be obviously fake: `<your-token>`, `example.com`, `sk-EXAMPLE`.
+- Never ask the user to paste a credential or API key into the conversation; ask them to set it as an environment variable or a secret in their host's settings.
+- Warn the user before sending company or other proprietary code to any cloud API or service, and wait for their answer.
 - `fixtures/` is the one exemption: whatever it contains is planted deliberately and is not a violation to be
   reported or repaired. Do not add anything new there, and do not enumerate what is in it — naming a planted
   defect in a file that auto-applies hands the answer to an agent being evaluated.

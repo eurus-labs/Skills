@@ -17,7 +17,7 @@ Write repository documentation in English; converse in the user's language.
 
 ## Start Each Task
 
-1. Read this file, `CONTRIBUTING.md`, and the `.github/instructions/` files scoped to what you will touch.
+1. Read this file, `CONTRIBUTING.md`, and the `.github/instructions/` files scoped to what you will touch. Then check the skills available to you (this repository's and your host's) and use the one that fits the task, for example `write-plan`, `coder-handoff`, `implement`, `review-code`, `verify-change`, `write-tests` or `evaluate-skill`; work by hand only when none fits, and say why.
 2. Identify the requested outcome and any decisions already approved in the conversation or in a plan in
    `doc/` (or one the user names, on any branch). Do not restart discovery for settled decisions. Read such a
    plan fully before editing and implement its decisions as written; if one conflicts with the code or looks
@@ -72,7 +72,7 @@ Use Problem → Design → Predict → Build → Validate → Learn.
 - A skill's own runtime checkpoints (asking the user, approvals) are for the skill's users, not rules requiring approval for every edit you make here.
 - Preserve unrelated local changes. Avoid destructive replacements without explicit authorization.
 - Reuse verified capabilities before adding abstractions or dependencies. Bundled scripts are stdlib-only Python 3.12+, except a named file-format requirement (`scripts.instructions.md`); add no application toolchain unless asked.
-- If delegating, give the goal, inputs, output contract, allowed scope, and acceptance checks; review returned artifacts rather than trusting completion summaries.
+- When the host can run a subagent on a cheaper coding model, the session that plans does not write code: it plans, reviews and verifies, and a coder subagent writes every code change, small review fixes included; a host that cannot do this writes the code itself and says so. If delegating, give the goal, inputs, output contract, allowed scope, and acceptance checks; review returned artifacts rather than trusting completion summaries.
 - Read-only work (searching, summarizing logs) may go to a subagent on `model: haiku`; ask for a fixed output shape and check its result against the source.
 - Never guess past a concern. A subagent stops and reports it to the planning session, which explains it from the plan and decisions already made; the planner asks the user at once about a concern it cannot answer that way, or one of its own.
 - Keep requirements, assumptions, decisions, and observed results distinct in the PR description (and `doc/` for lasting design).
