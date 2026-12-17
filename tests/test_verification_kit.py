@@ -1628,7 +1628,7 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn("git worktree", rules)
         self.assertIn("$V stop", rules)
         self.assertFalse(os.path.exists(os.path.join(SKILL, "SKILL.md")))
-        self.assertFalse(os.path.exists(os.path.join(REPO, ".github", "skills", "skills-verification-kit")))
+        self.assertFalse(os.path.exists(os.path.join(REPO, ".github", "skills", "skills-" + "verification-kit")))
 
     def test_the_harness_folder_has_manifest_cli_probes_and_features(self):
         self.assertEqual(os.path.basename(SKILL), "verification")

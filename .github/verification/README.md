@@ -9,9 +9,11 @@ What the CLI does: `check` runs the commands declared in `manifest.json`, `run` 
 an ephemeral port, `probe` drives `tools/skill_manager.py` read-only with its token kept in memory only, `capture`
 records command output or screenshots (via Playwright or headless Chrome/Chromium on `PATH`), and `explore` walks an
 area's `## States` in a temporary `git worktree` of `HEAD` under `.verify/explore-<area>-<seed>/` with a scrubbed
-environment (refusing new or changed commands against `origin/main` unless `--trust` is passed). It writes only to
-`.verify/` at the repository root (git-ignored) and build outputs of the commands it runs. It reaches no network,
-installs nothing, never runs an eval, and never calls a Skill Manager POST endpoint.
+environment (refusing new or changed commands against `origin/main` unless `--trust` is passed). It writes captures to
+`.verify/` at the repository root (git-ignored) and build outputs of the commands it runs (`run internal-export`
+creates and deletes a temporary export folder in the system temp directory outside the repository, as
+`tools/export_internal.py` requires). It reaches no network, installs nothing, never runs an eval, and never calls a
+Skill Manager POST endpoint.
 
 ## Rules
 

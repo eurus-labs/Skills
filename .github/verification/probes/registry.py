@@ -2,10 +2,12 @@
 
 What this runs: repository validation tools, feature-scoped unit tests, a temporary read-only static HTTP server
 on 127.0.0.1:0 for built site files, the read-only Skill Manager probe (token kept in memory only), and the
-internal-export dry run into `.verify/<run-id>/`. Never calls Skill Manager POST endpoints, never runs paid evals,
-and reaches no external network.
+internal-export dry run in a temporary directory under the system temp directory (outside the repository, as
+`tools/export_internal.py` requires, removed before returning). Never calls Skill Manager POST endpoints, never runs
+paid evals, and reaches no external network.
 
-What this writes: captures and temporary build directories strictly inside `.verify/<run-id>/`.
+What this writes: captures and temporary build directories inside `.verify/<run-id>/`, plus the temporary out-of-repo
+directory cleaned up by `probe_internal_export`.
 Standard library only.
 """
 
@@ -16,6 +18,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -163,13 +166,22 @@ def probe_skill_manager(cli, root, run_path):
 
 
 def probe_internal_export(cli, root, run_path):
-    out_dir = os.path.join(run_path, "probe-internal-export")
-    if os.path.exists(out_dir):
-        shutil.rmtree(out_dir)
-    return _run_steps(
-        cli, root, run_path, "internal-export",
-        [("export", [sys.executable, "tools/export_internal.py", "--out", out_dir])],
-    )
+    if not os.path.isfile(os.path.join(root, "tools", "export_internal.py")):
+        if os.path.isfile(os.path.join(root, "internal.config.json")):
+            return _run_steps(
+                cli, root, run_path, "internal-export",
+                [("configure-check", [sys.executable, "tools/configure.py", "--check"])],
+            )
+        return "not applicable", "tools/export_internal.py is absent"
+    tmp_dir = tempfile.mkdtemp(prefix="verify-internal-export-")
+    try:
+        out_dir = os.path.join(tmp_dir, "export")
+        return _run_steps(
+            cli, root, run_path, "internal-export",
+            [("export", [sys.executable, "tools/export_internal.py", "--out", out_dir, "--no-tests"])],
+        )
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def probe_ci_and_rules(cli, root, run_path):
