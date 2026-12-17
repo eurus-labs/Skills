@@ -101,13 +101,15 @@ def parse_area_file(text):
     return owns, uses
 
 
-def _merge_features_dir(features, source_prefix, skill_label, areas, skills, sources):
-    root_files = sorted(n for n in os.listdir(features) if n.endswith(".md"))
-    if not root_files:
-        return False
+def _merge_features_dir(root_real, features, source_prefix, skill_label, areas, skills, sources):
+    """Read one `features/` folder into `areas`; only files that resolve inside the repository are read."""
+    files = sorted(n for n in os.listdir(features) if n.endswith(".md")
+                   and contained(root_real, os.path.join(features, n)))
+    if not files:
+        return
     skills.append(skill_label)
     listed = set()
-    if "README.md" in root_files:
+    if "README.md" in files:
         sources.append("%s/README.md" % source_prefix)
         for name, target, owns, uses in parse_index(read_text(os.path.join(features, "README.md"))):
             listed.add(os.path.basename(target))
@@ -115,12 +117,12 @@ def _merge_features_dir(features, source_prefix, skill_label, areas, skills, sou
                                            "file": target, "owns": [], "uses": []})
             own_file = os.path.join(features, os.path.basename(target))
             extra_owns, extra_uses = ([], [])
-            if os.path.isfile(own_file):
+            if os.path.isfile(own_file) and contained(root_real, own_file):
                 extra_owns, extra_uses = parse_area_file(read_text(own_file))
             for key, values in (("owns", owns + extra_owns),
                                 ("uses", uses + extra_uses)):
                 area[key].extend(v for v in values if v not in area[key])
-    for name in root_files:
+    for name in files:
         if name == "README.md" or name in listed:
             continue
         owns, uses = parse_area_file(read_text(os.path.join(features, name)))
@@ -131,7 +133,6 @@ def _merge_features_dir(features, source_prefix, skill_label, areas, skills, sou
             area["owns"].extend(v for v in owns if v not in area["owns"])
             area["uses"].extend(v for v in uses if v not in area["uses"])
             sources.append("%s/%s" % (source_prefix, name))
-    return bool(areas)
 
 
 def _read_harness(root, root_real, areas, skills, sources):
@@ -163,7 +164,7 @@ def _read_harness(root, root_real, areas, skills, sources):
                 return
     features = os.path.join(harness, "features")
     if os.path.isdir(features) and contained(root_real, features):
-        _merge_features_dir(features, "%s/features" % HARNESS_DIR, HARNESS_DIR, areas, skills, sources)
+        _merge_features_dir(root_real, features, "%s/features" % HARNESS_DIR, HARNESS_DIR, areas, skills, sources)
 
 
 def read_map(root):
@@ -201,38 +202,9 @@ def _read_skills(root, root_real, kind, areas, skills, sources):
             if not (is_kit(skill, kind) and os.path.isdir(features)
                     and contained(root_real, features)):
                 continue
-            files = sorted(n for n in os.listdir(features) if n.endswith(".md")
-                           and contained(root_real, os.path.join(features, n)))
-            if not files:
-                continue
             relative = "%s/%s" % (skills_dir, skill)
-            skills.append(relative)
-            listed = set()
-            if "README.md" in files:
-                sources.append("%s/references/features/README.md" % relative)
-                for name, target, owns, uses in parse_index(
-                        read_text(os.path.join(features, "README.md"))):
-                    listed.add(os.path.basename(target))
-                    area = areas.setdefault(name, {"name": name, "skill": relative,
-                                                   "file": target, "owns": [], "uses": []})
-                    own_file = os.path.join(features, os.path.basename(target))
-                    extra_owns, extra_uses = ([], [])
-                    if os.path.isfile(own_file) and contained(root_real, own_file):
-                        extra_owns, extra_uses = parse_area_file(read_text(own_file))
-                    for key, values in (("owns", owns + extra_owns),
-                                        ("uses", uses + extra_uses)):
-                        area[key].extend(v for v in values if v not in area[key])
-            for name in files:
-                if name == "README.md" or name in listed:
-                    continue
-                owns, uses = parse_area_file(read_text(os.path.join(features, name)))
-                if owns or uses:
-                    stem = name[:-3]
-                    area = areas.setdefault(stem, {"name": stem, "skill": relative,
-                                                   "file": name, "owns": [], "uses": []})
-                    area["owns"].extend(v for v in owns if v not in area["owns"])
-                    area["uses"].extend(v for v in uses if v not in area["uses"])
-                    sources.append("%s/references/features/%s" % (relative, name))
+            _merge_features_dir(root_real, features, "%s/references/features" % relative, relative,
+                                areas, skills, sources)
 
 
 def main():

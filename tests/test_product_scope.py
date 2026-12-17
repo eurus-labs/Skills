@@ -966,6 +966,27 @@ class FeatureMapReading(unittest.TestCase):
             self.assertEqual(found["areas"][0]["owns"], ["src/orders/**"])
             self.assertEqual(found["areas"][0]["uses"], ["src/db.py"])
 
+    @unittest.skipIf(not hasattr(os, "symlink"), "needs symlinks")
+    def test_harness_feature_files_linked_outside_the_repository_are_not_read(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            leak = os.path.join(outside, "leak.md")
+            with open(leak, "w", encoding="utf-8") as fh:
+                fh.write("- owns: `secret/**`\n- uses: `secret.py`\n")
+            features = os.path.join(tmp, ".github", "verification", "features")
+            os.makedirs(features)
+            os.symlink(leak, os.path.join(features, "leak.md"))
+            # An unlisted file linked outside gives no area at all.
+            self.assertIsNone(read_feature_map.read_map(tmp))
+            # A listed file linked outside keeps the index line, never the outside file's globs.
+            os.symlink(leak, os.path.join(features, "orders.md"))
+            with open(os.path.join(features, "README.md"), "w", encoding="utf-8") as fh:
+                fh.write("- [orders](orders.md) — owns: `src/orders/**`.\n")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual([a["name"] for a in found["areas"]], ["orders"])
+            self.assertEqual(found["areas"][0]["owns"], ["src/orders/**"])
+            self.assertEqual(found["areas"][0]["uses"], [])
+            self.assertNotIn(".github/verification/features/leak.md", found["sources"])
+
     def test_unrelated_github_folder_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
             other = os.path.join(tmp, ".github", "not-verification")
