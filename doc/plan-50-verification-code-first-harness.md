@@ -1,6 +1,6 @@
 # Plan 50 — Code-first repository verification harness and unified `verify` skill
 
-Status: draft
+Status: approved
 Date: 2026-12-17
 Branch: `refactor/verification-code-first-harness`
 Baseline: `main` at `a1fa803f4df4d68b2a810ba95beb51864d8785f2`
