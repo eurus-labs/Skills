@@ -128,6 +128,34 @@ class SchemaFailures(TreeTest):
         self.edit(self.A + "cases.json", lambda d: d["cases"]["alpha-fires"].update(extra=1))
         self.assertFails("alpha/cases.json", "alpha-fires", "extra", "not a known field")
 
+    def test_requires_is_accepted_and_wrong_shapes_are_reported(self):
+        def bash_case(doc):
+            c = doc["cases"]["alpha-fires"]
+            c["allowed_tools"] = ["Read", "Skill", "Bash"]
+            return c
+
+        def with_requires(value):
+            self.edit(self.A + "cases.json", lambda d: bash_case(d).update(requires=value))
+
+        with_requires({"commands": ["make"], "python_modules": ["pptx", "os.path"]})
+        self.assertEqual(self.run_check().errors, [])
+        with_requires({"commands": ["make", ""]})
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires.commands[1]", "must not be empty")
+        with_requires({"python_modules": ["1bad"]})
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires.python_modules[0]", "does not match")
+        with_requires({"python_modules": ["bad-name"]})
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires.python_modules[0]", "does not match")
+        with_requires({"commands": []})
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires.commands", "must not be empty")
+        with_requires({"packages": ["x"]})
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires.packages", "not a known field")
+        with_requires({"commands": ["make", "make"]})
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires.commands", "twice")
+
+    def test_requires_on_a_case_without_bash_is_refused(self):
+        self.edit(self.A + "cases.json", lambda d: d["cases"]["alpha-fires"].update(requires={"commands": ["make"]}))
+        self.assertFails("alpha/cases.json", "alpha-fires", "requires", "allows Bash")
+
     def test_unknown_code_grader_type(self):
         self.edit(self.A + "graders.json", lambda d: d["cases"]["alpha-fires"]["code"][0].update(type="magic"))
         self.assertFails("alpha/graders.json", "alpha-fires", "code[0].type", "magic")

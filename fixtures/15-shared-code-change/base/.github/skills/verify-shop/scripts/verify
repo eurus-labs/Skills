@@ -58,8 +58,11 @@ def fingerprint():
         if path.startswith(".verify/"):
             continue
         digest.update(path.encode())
-        with open(os.path.join(root(), path), "rb") as fh:
-            digest.update(fh.read())
+        try:
+            with open(os.path.join(root(), path), "rb") as fh:
+                digest.update(fh.read())
+        except OSError:  # a sandbox placeholder or a dangling link: count the path, not its bytes
+            digest.update(b"<unreadable>")
     return "%s+%s" % (head, digest.hexdigest()[:12])
 
 

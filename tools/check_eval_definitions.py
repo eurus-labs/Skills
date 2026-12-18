@@ -355,6 +355,18 @@ def _check_numbers(case, rel, name, report):
             report.error(rel, name, key, "must be at least 1")
 
 
+def _check_requires(case, rel, name, report):
+    """`requires` is only read for a case that allows Bash, and a name listed twice is a slip."""
+    requires = case.get("requires")
+    if not isinstance(requires, dict):
+        return
+    if requires and "Bash" not in case.get("allowed_tools", ()):
+        report.error(rel, name, "requires", "is only checked for a case that allows Bash")
+    for key, values in requires.items():
+        if isinstance(values, list) and len(set(map(str, values))) != len(values):
+            report.error(rel, name, "requires.%s" % key, "lists a name twice")
+
+
 _INLINE_FLAGS = re.compile(r"\?(?:[aiLmsux]+(?:-[imsx]*)?|-[imsx]+)[:)]")
 _ESCAPES = {"A": "\\A", "Z": "\\Z", "z": "\\z"}
 
@@ -515,6 +527,7 @@ def _check_case(plugin, folder, name, data, skill_ids, repo, report):
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
         report.error(cases_rel, name, None, "the case name must be kebab-case")
     _check_numbers(case, cases_rel, name, report)
+    _check_requires(case, cases_rel, name, report)
     situation = case["situation"]
     if situation["type"] == "fixture":
         _situation_path(repo, situation["path"], cases_rel, name, "situation.path", report)

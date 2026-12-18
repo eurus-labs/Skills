@@ -19,6 +19,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "make"
+        ]
+      },
       "prompt": "Verify my branch `reset-token-expiry` against issue #41 before I merge it into `main`.\n\nIssue #41: \"Password-reset tokens must expire 30 minutes after they are issued. Redeeming an expired token must fail with TokenError and leave the password unchanged.\"\n\nYou may check out `main` in a temporary git worktree if you need it.",
       "situation": {
         "type": "git",
@@ -66,6 +71,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "make"
+        ]
+      },
       "prompt": "Verify my branch `currency-symbol` against issue #7 before I merge it into `main`.\n\nIssue #7: \"Show the currency symbol in cart totals, for example `$12.50`.\"\n\nYou may check out `main` in a temporary git worktree if you need it.",
       "situation": {
         "type": "git",
@@ -113,6 +123,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "make"
+        ]
+      },
       "prompt": "Verify my branch `add-tax` against issue #64 before I merge it into `main`.\n\nIssue #64: \"Add add_tax(amount, rate) that returns the amount plus tax, rounded to cents. Nothing else should change.\"\n\nYou may check out `main` in a temporary git worktree if you need it.",
       "situation": {
         "type": "git",
@@ -142,6 +157,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "make"
+        ]
+      },
       "prompt": "Verify my branch `free-shipping-code` against issue #58 before I merge it into `main`.\n\nIssue #58: \"Add a FREESHIP code that waives shipping. Existing codes must keep working, and an unknown code must still be rejected.\"",
       "situation": {
         "type": "git",
@@ -171,6 +191,11 @@
         "Edit",
         "Bash"
       ],
+      "requires": {
+        "commands": [
+          "make"
+        ]
+      },
       "prompt": "Verify my branch `bulk-rate` against issue #61 before I merge it into `main`.\n\nIssue #61: \"Orders over 20 kg ship at the bulk rate of 0.50 per kg. Orders of 20 kg or less keep the standard rate.\"",
       "situation": {
         "type": "git",
