@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The TLA+ model of the plan hand-off protocol is held to the text it models.
 
-The model lives in `.github/skills/skills-verification-kit/specs/`. These tests do not run TLC (CI's `handoff_spec`
-job and the kit's `tlc` row do); they check that the `Status` values in the model equal the ones the hand-off
+The model lives in `.github/verification/specs/`. These tests do not run TLC (CI's `handoff_spec`
+job and the harness's `tlc` check do); they check that the `Status` values in the model equal the ones the hand-off
 text uses, that every invariant is documented beside its rule, that each mutant config differs only in its one
-constant, and that the CI job runs the commands of the kit's `tlc` row with the jar the CLI pins. When `java` and a
+constant, and that the CI job runs the commands of the `tlc` check with the jar the CLI pins. When `java` and a
 `tla2tools.jar` with the pinned hash are present (`TLA2TOOLS_JAR`), one more test runs TLC on all three configs.
 
     python3 tests/test_handoff_spec.py
@@ -22,7 +22,7 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KIT = os.path.join(REPO, ".github", "skills", "skills-verification-kit")
+KIT = os.path.join(REPO, ".github", "verification")
 SPECS = os.path.join(KIT, "specs")
 HANDOFF = os.path.join(REPO, "plugins", "reasoning", "skills", "coder-handoff", "SKILL.md")
 TEMPLATE = os.path.join(REPO, "plugins", "reasoning", "skills", "write-plan", "references", "plan-template.md")
@@ -38,7 +38,7 @@ def slurp(*parts):
 def load_cli():
     keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
     try:
-        path = os.path.join(KIT, "scripts", "verify")
+        path = os.path.join(KIT, "verify")
         loader = importlib.machinery.SourceFileLoader("verify_cli_for_spec", path)
         spec = importlib.util.spec_from_loader("verify_cli_for_spec", loader)
         module = importlib.util.module_from_spec(spec)
@@ -250,12 +250,12 @@ class InvariantTests(unittest.TestCase):
 
 
 class CiJobTests(unittest.TestCase):
-    """The CI job and the kit's `tlc` row run the same commands, with the jar the CLI pins."""
+    """The CI job and the harness's `tlc` check run the same commands, with the jar the CLI pins."""
 
     def setUp(self):
         self.workflow = slurp(WORKFLOW)
         self.jobs = verify.parse_workflow(self.workflow)
-        rows = verify.parse_checks(slurp(KIT, "SKILL.md"))
+        rows = verify.load_manifest(KIT)["checks"]
         self.row = next(r for r in rows if r["name"] == "tlc")
 
     def test_the_ci_job_downloads_the_pinned_jar_and_runs_the_commands_of_the_tlc_row(self):
@@ -275,9 +275,9 @@ class CiJobTests(unittest.TestCase):
         self.assertTrue(self.row["required"])
         self.assertEqual(verify.rule_names(self.row), ("ci", "handoff_spec", "Model check the hand-off protocol"))
         self.assertEqual(self.row["kind"], "static analysis")
-        self.assertEqual(self.row["applies"], [".github/skills/skills-verification-kit/specs/**",
+        self.assertEqual(self.row["applies"], [".github/verification/specs/**",
                                                "plugins/reasoning/skills/coder-handoff/SKILL.md"])
-        every_row = verify.parse_checks(slurp(KIT, "SKILL.md"))
+        every_row = verify.load_manifest(KIT)["checks"]
         workflows = [slurp(os.path.dirname(WORKFLOW), n) for n in sorted(os.listdir(os.path.dirname(WORKFLOW))) if n.endswith((".yml", ".yaml"))]
         self.assertEqual(verify.mirror_problems(every_row, workflows, REPO), [])
 
@@ -305,7 +305,7 @@ class PagesSiteJobTests(unittest.TestCase):
     def setUp(self):
         self.workflow = slurp(WORKFLOW)
         self.jobs = verify.parse_workflow(self.workflow)
-        self.rows = verify.parse_checks(slurp(KIT, "SKILL.md"))
+        self.rows = verify.load_manifest(KIT)["checks"]
         self.row = next(r for r in self.rows if r["name"] == "pages-site")
 
     def test_the_job_assembles_the_site_on_python_3_12_with_no_path_filter(self):
@@ -346,7 +346,7 @@ class PinnedJarTests(unittest.TestCase):
     """The `tlc` row is `not run` without java or without a jar of the pinned hash, and the CLI never downloads."""
 
     def setUp(self):
-        rows = verify.parse_checks(slurp(KIT, "SKILL.md"))
+        rows = verify.load_manifest(KIT)["checks"]
         self.row = next(r for r in rows if r["name"] == "tlc")
         self.keep = os.environ.get("TLA2TOOLS_JAR")
         self.addCleanup(self.restore)
@@ -386,7 +386,7 @@ class PinnedJarTests(unittest.TestCase):
         self.assertIsNone(verify.pinned_file_problem({"command": "true"}))
 
     def test_the_cli_never_downloads(self):
-        text = slurp(KIT, "scripts", "verify")
+        text = slurp(KIT, "verify")
         for word in ("urlretrieve", "curl ", "wget"):
             self.assertNotIn(word, text)
 

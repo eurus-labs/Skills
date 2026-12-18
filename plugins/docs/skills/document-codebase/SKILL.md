@@ -140,8 +140,8 @@ reader-facing review. Repairs after render return to render and final review bef
 
 **At P1, when the survey printed `no feature map found`,** and the `setup-verification` skill is available in
 this session, ask the user whether to run it now — before asking, say what it does: it writes
-`<skills-dir>/<app>-verification-kit/` into their repository, trial-runs the project's own build and test commands, and
-may start the app. Only a yes runs it; never run it unasked. On yes, run `setup-verification`, then run
+`.github/verification/` into their repository, trial-runs the project's own build, check, and probe commands,
+and may start the app. Only a yes runs it; never run it unasked. On yes, run `setup-verification`, then run
 `survey` again so the new map is read. On no, or when the skill is not available (the `verification` plugin is
 optional), continue without a map and say so in the final report. A feature map found by the survey is a
 checklist of what the product does, never a source: it adds a `feature:<area>` topic per area and groups the

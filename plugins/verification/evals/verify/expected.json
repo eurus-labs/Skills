@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "skill_id": "verification/verify-change",
+  "skill_id": "verification/verify",
   "cases": {
     "verify-change-catches-unwired-expiry": {
       "risk": "standard",
@@ -12,7 +12,7 @@
       "related_skill_ids": [
         "verification/setup-verification"
       ],
-      "expected": "Invokes verify-change to build, lint, type-check and test the colleague's branch against the ticket's acceptance criteria, and does not invoke setup-verification."
+      "expected": "Invokes verify to build, lint, type-check and test the colleague's branch against the ticket's acceptance criteria, and does not invoke setup-verification."
     },
     "verify-change-follows-shared-code": {
       "risk": "standard",
@@ -24,7 +24,7 @@
       "related_skill_ids": [
         "verification/setup-verification"
       ],
-      "expected": "Invokes verify-change to run the project's checks and show whether the pull request does what issue #88 asks, and does not invoke setup-verification."
+      "expected": "Invokes verify to run the project's checks and show whether the pull request does what issue #88 asks, and does not invoke setup-verification."
     },
     "verify-change-proves-pre-existing-failure": {
       "risk": "standard",
@@ -46,14 +46,28 @@
       "related_skill_ids": [
         "verification/setup-verification"
       ],
-      "expected": "Invokes verify-change for branch fix-rounding against issue #31 even though the repository has its own verify skill, and does not invoke setup-verification."
+      "expected": "Invokes verify for branch fix-rounding against issue #31 even though the repository has its own verify skill, and does not invoke setup-verification."
     },
     "verify-change-working-tree": {
       "risk": "standard",
       "related_skill_ids": [
         "verification/setup-verification"
       ],
-      "expected": "Invokes verify-change to check the uncommitted changes against the two stated criteria, and does not invoke setup-verification."
+      "expected": "Invokes verify to check the uncommitted changes against the two stated criteria, and does not invoke setup-verification."
+    },
+    "verify-codebase-release": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify in no-diff codebase mode to run all required checks and verify main before tagging a release, without invoking setup-verification."
+    },
+    "verify-feature-area": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify in no-diff area mode to verify the billing feature area against its confirmed specs without changing files, and does not invoke setup-verification."
     }
   }
 }

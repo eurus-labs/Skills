@@ -1,37 +1,41 @@
-# Verify skills
+# Verification harness
 
-This verification skill: the checks table in `SKILL.md`, the feature map in this folder, and the `verify` CLI with the subcommands `doctor`, `start`, `url`, `stop`, `probe`, `affected`, `check`, `capture`, `report`, `clean` and `explore`.
+This repository's code-first verification harness: check and area definitions in `manifest.json`, the runnable CLI and probes under `.github/verification/`, the feature specs in this folder, and `README.md`, with the subcommands `doctor`, `checks`, `run`, `start`, `url`, `stop`, `probe`, `affected`, `check`, `capture`, `report`, `clean` and `explore`.
 
 ## Sub-features
-- doctor: starts a run, records the tree fingerprint, lists missing tools, and says whether the checks table still matches CI.
+- doctor: starts a run, records the tree fingerprint, lists missing tools, and says whether `manifest.json` still matches CI.
+- checks: prints the checks declared in `manifest.json`.
+- run: executes feature-area probes in `probes/registry.py`, captures evidence under `.verify/<run-id>/`, and prints one result line per area.
 - start-url-stop: `start site` builds and serves the public page on a port the system picks, with its data under the run folder; `url` prints the recorded base URL; `stop` ends only what the run started.
 - probe: `probe manager` starts the Skill Manager, reads its address and token from its stdout pipe into memory, makes the read-only GETs and the refused request, saves each as a capture with the token removed, and stops it, all in one process.
 - affected: maps a diff, a branch or a commit range to feature areas (`owns`, or `via` shared code), `unmapped:` paths and the checks that apply.
-- check: runs the rows of the checks table and prints one line per row with required, result and detail.
+- check: runs the checks in `manifest.json` and prints one line per check with required, result and detail.
 - capture-report: saves a command's output, exit code, fingerprint and time under `.verify/<run-id>/<label>.*`; `report` lists the captures; `--screenshot` uses Playwright where it is present, else a Chrome or Chromium binary on `PATH`, else is `not run`.
 - clean: lists old runs and deletes them only with `--yes`; an `explore-<area>-<seed>` folder is always listed and never counts toward `--keep`.
-- tlc: the `tlc` row of the checks table model-checks `specs/HandoffProtocol.tla`, a TLA+ model of the plan hand-off protocol, with a `tla2tools.jar` the user already has; its two mutant configs must violate `PullRequestOnlyAfterReviewPassed` and `PlannerNeverPushesAfterApproval`.
+- tlc: the `tlc` check in `manifest.json` model-checks `specs/HandoffProtocol.tla`, a TLA+ model of the plan hand-off protocol, with a `tla2tools.jar` the user already has; its two mutant configs must violate `PullRequestOnlyAfterReviewPassed` and `PlannerNeverPushesAfterApproval`.
 - explore: a seeded random walk over an area's `## States`: `Setup:`, then a `Drive` and a `Check` per step through `capture`, always `Teardown:`; it stops at the first failed `Check` and prints the seed, the steps taken and the command that replays the walk.
 
 ## How to get to it (user POV)
-- An agent that is about to report a change done reads `SKILL.md` (via the pointer in `AGENTS.md`) and runs `V=.github/skills/skills-verification-kit/scripts/verify; $V doctor`, then `$V affected <base>` and `$V check`.
+- An agent that is about to report a change done checks `.github/verification/README.md` (via the pointer in `AGENTS.md`) or runs `V=.github/verification/verify; $V doctor`, then `$V affected <base>`, `$V check`, and `$V run`.
 
 ## Driving it
-- `$V doctor && $V check; echo "exit $?"` → every row of `## Checks` is printed; a required row that cannot run is `not run` with the reason; the exit code is non-zero on a machine without Sphinx.
+- `$V checks` prints the check IDs, applicability, requirement source, and commands from `manifest.json`.
+- `$V run verification-harness` runs the verification-harness probe and unit tests inside `.verify/<run-id>/`.
+- `$V doctor && $V check; echo "exit $?"` → every check in `manifest.json` is printed; a required check that cannot run is `not run` with the reason; the exit code is non-zero on a machine without Sphinx.
 - `$V start site`, then `$V capture index -- curl -sf '{url:site}/index.html'`; `$V stop`. For two overlapping runs, start the second from a temporary `git worktree` of the same commit and remove it afterwards.
-- `$V explore verification-kit --seed 7 --steps 8` walks the lifecycle below in a temporary worktree and prints the seed, each step and the replay command (add `--replace` when `.verify/explore-verification-kit-7/` exists); `$V explore verification-kit --seed 7 --steps 8 --include-observed` also walks `[observed]` transitions (there are none here).
+- `$V explore verification-harness --seed 7 --steps 8` walks the lifecycle below in a temporary worktree and prints the seed, each step and the replay command (add `--replace` when `.verify/explore-verification-harness-7/` exists); `$V explore verification-harness --seed 7 --steps 8 --include-observed` also walks `[observed]` transitions (there are none here).
 - `python3 tests/test_verification_kit.py` for the CLI's contract and the CI mirror.
 
 ## Expected behavior
-- `doctor` makes a new run the current one and prints the tool paths, the tools that are missing with the rows they affect, and `ci mirror: table matches CI`. [observed]
+- `doctor` makes a new run the current one and prints the tool paths, the tools that are missing with the checks they affect, and `ci mirror: table matches CI`. [observed]
 - `doctor` exits 0 when only optional tools are missing; it fails only without `git` or `python3`, outside a git repository, or when `.verify/` is not writable. [observed]
-- A checks-table row whose command contains `\|` survives parsing, and an unreadable row is an error, never skipped. [confirmed: test tests/test_verification_kit.py::TableTests.test_a_command_with_escaped_pipes_survives_the_table]
-- The table mirrors CI: a matrix version, a `run:` step or a changed command with no row fails, and so does a row whose CI step or written rule is gone. [confirmed: test tests/test_verification_kit.py::MirrorTests.test_a_python_version_added_to_the_matrix_fails_until_the_table_has_its_row]
-- The real table matches the real workflows and rules, and removing one Python version's rows makes the mirror fail. [confirmed: test tests/test_verification_kit.py::RealMirrorTests.test_removing_one_python_versions_rows_makes_the_mirror_fail]
+- `manifest.json` checks require valid schema fields, and `checks` prints every check definition without failing on environment tools. [confirmed: test tests/test_verification_kit.py::ManifestTests.test_checks_prints_every_manifest_entry]
+- The manifest mirrors CI: a matrix version, a `run:` step or a changed command with no check fails, and so does a check whose CI step or written rule is gone. [confirmed: test tests/test_verification_kit.py::MirrorTests.test_a_python_version_added_to_the_matrix_fails_until_the_table_has_its_row]
+- The real manifest matches the real workflows and rules, and removing one Python version's checks makes the mirror fail. [confirmed: test tests/test_verification_kit.py::RealMirrorTests.test_removing_one_python_versions_rows_makes_the_mirror_fail]
 - `affected` reports an owning area, an area reached `via` shared code, and `unmapped:` paths, and counts untracked files and commit ranges. [confirmed: test tests/test_verification_kit.py::AffectedTests.test_it_reports_an_owner_a_via_area_and_an_unmapped_path]
 - Every tracked path belongs to an area or is listed as intentionally unmapped. [confirmed: test tests/test_verification_kit.py::FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped]
-- `check --quick` leaves out the second leg of each pair (rows named `*-py313`, and `site-tests-node18`): they show `skipped (quick)`, count as neither passed nor failed, and the run ends with `quick run: <n> row(s) skipped; this is not the CI parity run`. It combines with `--affected` and exits 2 with row names. A verdict never uses it. [confirmed: test tests/test_verification_kit.py::CheckTests.test_quick_skips_the_second_legs_says_so_and_never_counts_them]
-- `check` prints one line per row, exits non-zero when a selected required row is `not run` or `failed`, and leaves a `no` row out of the exit code. [confirmed: test tests/test_verification_kit.py::CheckTests.test_a_required_row_that_cannot_run_is_not_run_and_the_exit_is_non_zero]
+- `check --quick` leaves out the second leg of each pair (checks named `*-py313`, and `site-tests-node18`): they show `skipped (quick)`, count as neither passed nor failed, and the run ends with `quick run: <n> row(s) skipped; this is not the CI parity run`. It combines with `--affected` and exits 2 with check names. A verdict never uses it. [confirmed: test tests/test_verification_kit.py::CheckTests.test_quick_skips_the_second_legs_says_so_and_never_counts_them]
+- `check` prints one line per check, exits non-zero when a selected required check is `not run` or `failed`, and leaves a `no` check out of the exit code. [confirmed: test tests/test_verification_kit.py::CheckTests.test_a_required_row_that_cannot_run_is_not_run_and_the_exit_is_non_zero]
 - A `tests` row reports the number of skipped tests and their reasons beside `passed`. [confirmed: test tests/test_verification_kit.py::CheckTests.test_a_tests_row_reports_the_skipped_tests_beside_passed]
 - A capture is marked stale when the tree changed after `doctor`; the evidence folder itself never makes a capture stale. [confirmed: test tests/test_verification_kit.py::CaptureTests.test_a_capture_is_fresh_until_the_tree_changes_and_stale_after]
 - After `probe manager`, no file under the run folder and nothing printed contains the manager token; there is no token file, no `start manager` and no `--with-token`. [confirmed: test tests/test_verification_kit.py::ProbeTests.test_no_file_under_the_run_folder_and_nothing_printed_contains_the_token]
@@ -44,7 +48,7 @@ This verification skill: the checks table in `SKILL.md`, the feature map in this
 - `explore` prints and refuses (exit 2, nothing run) a command that is new or changed against the base unless `--trust` is given; a Check cannot see a secret variable of the parent shell; an existing `.verify/explore-<area>-<seed>/` is refused unless `--replace` is given. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_a_changed_check_is_printed_and_refused_and_nothing_runs]
 - By default `explore` walks only `[confirmed: ...]` transitions; with `--include-observed` a failed `[observed]` one is printed as `suspected` and the exit code stays 0. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_an_observed_failure_is_suspected_and_exits_zero]
 - `explore` writes only `.verify/explore-<area>-<seed>/`: the current-run pointer, the other runs, the checkout and its worktree list are unchanged afterwards. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_the_current_run_and_the_checkout_are_unchanged]
-- The real `verification-kit` lifecycle walks to the end in a temporary worktree and leaves no worktree behind. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_the_kits_own_lifecycle_walks_in_a_temporary_worktree]
+- The real `verification-harness` lifecycle walks to the end in a temporary worktree and leaves no worktree behind. [confirmed: test tests/test_verification_kit.py::ExploreTests.test_the_kits_own_lifecycle_walks_in_a_temporary_worktree]
 - Every `[confirmed: test ...]` in a `## States` table names a test that exists. [confirmed: test tests/test_verification_kit.py::FeatureMapTests.test_every_confirmed_state_transition_cites_a_test_that_exists]
 - The `tlc` row is `not run`, with the reason, without `java` or without `TLA2TOOLS_JAR` naming a file with the pinned SHA-256 of tla2tools.jar v1.7.4; the CLI never downloads. [confirmed: test tests/test_handoff_spec.py::PinnedJarTests.test_a_file_with_another_hash_is_not_accepted]
 - The `Status` values in the TLA+ model equal those in `coder-handoff`, the plan template and `AGENTS.md`, and every invariant has a row in `specs/README.md`. [confirmed: test tests/test_handoff_spec.py::StatusTests.test_the_spec_and_the_hand_off_text_use_the_same_status_values]
@@ -90,7 +94,7 @@ None.
 ## Gotchas
 - `check tlc` and `tests/test_handoff_spec.py`'s TLC tests need `java` and `TLA2TOOLS_JAR=/path/to/tla2tools.jar` (v1.7.4); without them the row is `not run`, which a required row turns into a non-zero `check` exit, as for `sphinx` and `ssh-keygen`.
 - `explore` drives the `HEAD` copy of the CLI in its worktree, so commit a change to the CLI before exploring it. In `Setup:`, `Drive`, `Check` and `Teardown:`, `$V` is this script's path from the repository root and `$EXPLORE_DIR` is `.verify/explore-<area>-<seed>/`. `explore` refuses commands that are new or changed against `origin/main` (or `--base`) unless `--trust` is given, and runs them with a scrubbed environment, so a Check cannot read a token set in your shell; it refuses an existing evidence folder for the same area and seed unless `--replace` is given.
-- Always run `$V` from the repository root of the checkout under test; it acts on the git repository of the current directory, and reads this skill's table and map from the copy next to the script it runs.
+- Always run `$V` from the repository root of the checkout under test; it acts on the git repository of the current directory, and reads this harness's manifest and feature map from the folder next to the script it runs.
 - `{url:site}` in a capture command is filled in by the CLI at run time. The saved command keeps the placeholder.
 - A screenshot is `not run` (exit 3) with no Playwright and no Chrome or Chromium binary on `PATH`; otherwise the PNG lands in the run folder. A headless browser that hangs (seen here with a Chrome for Testing build) is `not run` after 120 s, never a pass.
 - There is no video: this repository has no e2e tool that records it.

@@ -16,7 +16,7 @@
 - A contributor runs `python3 tools/skill_manager.py` from the repository root, then opens the URL it prints (`Skill manager: http://127.0.0.1:<port>/?token=...`). Only this machine can reach it.
 
 ## Driving it
-- `$V probe manager`, one command. It runs the server with `--port 0 --no-open` and `HOME` plus the XDG folders under `.verify/<run-id>/home`, so the listing of installed plugins reads an empty configuration; takes the address and token from the server's stdout pipe into memory; makes the GETs; saves them; and stops the server with SIGTERM. Expect exit 0 and one line per request.
+- `$V run skill-manager` invokes the `manager` probe (equivalent to `$V probe manager`), which runs the server with `--port 0 --no-open` and `HOME` plus the XDG folders under `.verify/<run-id>/home`, so the listing of installed plugins reads an empty configuration; takes the address and token from the server's stdout pipe into memory; makes the GETs; saves them; and stops the server with SIGTERM. Expect exit 0 and one line per request.
 - Saved captures: `manager-page` (`GET /`, with the token as the page's query), `manager-state` (JSON with `plugins`, `results` and `hosts`), `manager-catalog`, `manager-results` (`{"signature", "count"}`), `manager-reviews` (`{"reviews": []}` on a fresh run), `manager-installed`, `manager-job`, each status 200, and `manager-no-token` (`GET /api/state` with no token), status 403. Read them with `$V report` and `.verify/<run-id>/<label>.stdout`.
 - The probe never writes the token: the bodies, the log (`manager.log`) and the output are redacted before they are written, and no file under the run folder holds the token.
 - Never `POST`, and never start the manager by another route in a verification run.

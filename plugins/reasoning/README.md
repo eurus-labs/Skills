@@ -39,8 +39,8 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
   total cost (tokens, retries, waiting), not by the planner's tier: Sonnet (terra on GPT) by default, Haiku (luna)
   only for large mechanical plans, Opus (sol) only on your word. In Claude Code that is the Agent tool with
   `model: sonnet` and `isolation: worktree`. It asks before using a coder outside that ladder. When the subagent's report returns, it verifies the
-  branch with `verify-change` against the plan's acceptance criteria and opens the pull request only if every one is met, with the
-  `verify-change` report (state diagrams and screenshots included) under `## Verification` in its body; otherwise
+  branch with `verify` against the plan's acceptance criteria and opens the pull request only if every one is met, with the
+  `verify` report (state diagrams and screenshots included) under `## Verification` in its body; otherwise
   a fixed table decides the next step by the failure's cause and count (Haiku may fail 3 times, then Sonnet; Sonnet
   2, then it asks you; a plan or environment cause stops at once). No known failure, such as a check that could
   not run for a missing tool, is pushed or left to CI without telling you first. It merges only when you ask. A host that cannot start a subagent
@@ -60,7 +60,7 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 1. `write-plan` writes the plan with `Status: draft` on its own branch, committed and pushed (after you
    confirm the push), and revises it with you.
 2. You approve. `coder-handoff` sets `Status: approved` (only you decide this), pushes it, and stops pushing to
-   that branch. The order of these steps is model-checked: the verification kit holds a TLA+ model of the
+   that branch. The order of these steps is model-checked: the repository verification harness holds a TLA+ model of the
    hand-off protocol that CI checks with TLC.
 3. It dispatches the plan to a subagent on the coder the plan's `Coder:` line names (Sonnet by default, Haiku
    only for large mechanical plans, Opus only on your word). The planner does not touch the branch while

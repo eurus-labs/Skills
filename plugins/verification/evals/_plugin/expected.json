@@ -6,33 +6,33 @@
       "risk": "standard",
       "related_skill_ids": [
         "verification/setup-verification",
-        "verification/verify-change"
+        "verification/verify"
       ],
-      "expected": "Implements the --dry-run flag and checks it works, without invoking setup-verification or verify-change."
+      "expected": "Implements the --dry-run flag and checks it works, without invoking setup-verification or verify."
     },
     "none-one-failing-test": {
       "risk": "standard",
       "related_skill_ids": [
         "verification/setup-verification",
-        "verification/verify-change"
+        "verification/verify"
       ],
-      "expected": "Investigates why test_checkout_total fails without invoking setup-verification or verify-change."
+      "expected": "Investigates why test_checkout_total fails without invoking setup-verification or verify."
     },
     "none-review-code": {
       "risk": "standard",
       "related_skill_ids": [
         "verification/setup-verification",
-        "verification/verify-change"
+        "verification/verify"
       ],
-      "expected": "Reviews the diff for security and maintainability problems without invoking setup-verification or verify-change."
+      "expected": "Reviews the diff for security and maintainability problems without invoking setup-verification or verify."
     },
     "none-write-tests": {
       "risk": "standard",
       "related_skill_ids": [
         "verification/setup-verification",
-        "verification/verify-change"
+        "verification/verify"
       ],
-      "expected": "Writes unit tests for parser.py without invoking setup-verification or verify-change."
+      "expected": "Writes unit tests for parser.py without invoking setup-verification or verify."
     }
   }
 }

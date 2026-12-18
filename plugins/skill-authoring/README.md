@@ -62,7 +62,7 @@ case runs again without the plugin, and the skill is credited only for the diffe
 `evaluate-skill`:
 
 - **Trigger cases:** 3. Two requests it must fire on ("will my skill trigger", "write evals for this
-  plugin"), and a request to check a code change before merging, which belongs to `verify-change` and must
+  plugin"), and a request to check a code change before merging, which belongs to `verify` and must
   not fire it.
 - **Behavior case:** 1, on `fixtures/16`, a two-skill plugin with four planted defects. The agent is told
   to note what it would run instead of running it. It is graded against `fixtures/EXPECTED.md`: all four

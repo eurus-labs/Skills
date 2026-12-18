@@ -128,7 +128,7 @@ Baseline: main at 3f9c2ab…
 Start only if Status is approved. Work and commit on that branch, follow the numbered Decisions as written,
 and stop and report on a conflict with a Decision or the Scope. Make your last commit change only the Status
 line to implemented, then push. Do not open or merge a pull request.
-End every run, finished or not, with `verify-change` (verification plugin) on your branch against the plan's
+End every run, finished or not, with `verify` (verification plugin) on your branch against the plan's
 acceptance criteria, and return its report (Markdown and JSON) as your final report, with the head sha. When
 you stop early, add one line `Stopped: <plan|environment|capacity> — <what you tried>`. List every check or
 criterion that is `not run` or `failed`, with the reason; never push past a known failure without naming it.
@@ -197,8 +197,8 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    if there is one. If that plugin is not installed, say which plugin provides it.
 4. **Read the report and the branch.** Fetch the branch and read `Status` at its head (rule 4). If it is
    `approved`, the run is unfinished: do not review; set its cause (rule 11) and go to step 6. Read the coder's
-   `verify-change` report as input only; it is never the verdict.
-5. **Verify every returned run yourself.** At `implemented`, run `verify-change` (verification plugin) on the
+   `verify` report as input only; it is never the verdict.
+5. **Verify every returned run yourself.** At `implemented`, run `verify` (verification plugin) on the
    branch against the plan's acceptance criteria, with the plan's own commands, whatever the coder reported. Keep
    its evidence per criterion and its report file (`verification-report.md`); the verdict is yours. Without the
    plugin, write the same tables by hand (checks, criteria with command, result and evidence, one verdict from
@@ -230,7 +230,7 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    starts on Sonnet at most two. A `plan` or `environment` stop resets nothing: after the user fixes it, the
    counters go on. A retry's prompt carries the gap list, and nothing else changes between runs (same plan, same
    criteria, same commands):
-   - the `criteria` and `checks` entries of your `verify-change` JSON whose result is not `passed`, verbatim,
+   - the `criteria` and `checks` entries of your `verify` JSON whose result is not `passed`, verbatim,
      with their evidence (a failing output excerpt of at most 20 lines);
    - for each, where you think the fix belongs (file and line when known), and the plan's answer when the coder
      raised a question the plan answers;
@@ -247,7 +247,7 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    accepted it by name (rule 12), open the pull request from the plan's branch to the default branch, with
    the repository's title and body rules (rule 7) and no session ids (rule 9). Put the verification under a
    `## Verification` heading in the body:
-   - The last `verify-change` report, JSON block included: the verdict, the checks table, the criteria table
+   - The last `verify` report, JSON block included: the verdict, the checks table, the criteria table
      and the `## Evidence` section, so a reviewer sees the state diagrams without reading the diff.
    - If the body would pass GitHub's 65,536-character limit, keep the summary, the checks table, the criteria
      table and the JSON block in the body, and say in it that the full evidence is in the comment or comments
@@ -255,7 +255,7 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
      screenshot list, and anything else cut) as one pull request comment, or as several only when one comment
      would also pass 65,536 characters. The report file's local path may be named too, but never as the only
      place the rest can be read.
-   - Without `verify-change`, write under `## Verification` that it was not installed and that each criterion
+   - Without `verify`, write under `## Verification` that it was not installed and that each criterion
      was checked by hand, with the evidence from step 5.
    - The `Coder runs` table of the Output format (run, model, outcome, verdict, cause, tokens, time), so the
      next choice of coder has data.

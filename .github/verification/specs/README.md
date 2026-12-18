@@ -11,7 +11,7 @@ invariants below in each state. Run it with a `tla2tools.jar` that you already h
 
 ```sh
 export TLA2TOOLS_JAR=/path/to/tla2tools.jar
-cd .github/skills/skills-verification-kit/specs
+cd .github/verification/specs
 java -cp "$TLA2TOOLS_JAR" tlc2.TLC -config HandoffProtocol.cfg HandoffProtocol        # No error has been found
 java -cp "$TLA2TOOLS_JAR" tlc2.TLC -config HandoffProtocolMutant.cfg HandoffProtocol   # Invariant ... is violated
 java -cp "$TLA2TOOLS_JAR" tlc2.TLC -config HandoffProtocolLatePushMutant.cfg HandoffProtocol   # Invariant ... is violated
@@ -25,7 +25,7 @@ targets as violated; if it does not, that invariant checks nothing:
 | `HandoffProtocolMutant.cfg` | `AllowEarlyPullRequest`: the planner may open the pull request at any time | `Invariant PullRequestOnlyAfterReviewPassed is violated` |
 | `HandoffProtocolLatePushMutant.cfg` | `AllowLatePlannerPush`: the planner may push after the approval push | `Invariant PlannerNeverPushesAfterApproval is violated` |
 
-CI runs all three in the `handoff_spec` job, after downloading the jar and checking its SHA-256. The kit's CLI never
+CI runs all three in the `handoff_spec` job, after downloading the jar and checking its SHA-256. The harness CLI never
 downloads: `check tlc` is `not run` unless `java` exists and `TLA2TOOLS_JAR` names a file with that hash.
 `tests/test_handoff_spec.py` holds the `Status` values and this table to the spec.
 
