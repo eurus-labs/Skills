@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "skill_id": "verification/verify-change",
+  "skill_id": "verification/verify",
   "cases": {
     "verify-change-catches-unwired-expiry": {
       "kind": "behavior",
@@ -38,7 +38,7 @@
     },
     "verify-change-colleagues-branch": {
       "kind": "trigger",
-      "description": "should fire verify-change and not setup-verification",
+      "description": "should fire verify and not setup-verification",
       "tags": [
         "trigger"
       ],
@@ -90,7 +90,7 @@
     },
     "verify-change-pr-vs-issue": {
       "kind": "trigger",
-      "description": "should fire verify-change and not setup-verification",
+      "description": "should fire verify and not setup-verification",
       "tags": [
         "trigger"
       ],
@@ -210,7 +210,7 @@
     },
     "verify-change-with-local-verify-skill": {
       "kind": "trigger",
-      "description": "should fire verify-change even though the repository has its own verify skill",
+      "description": "should fire verify even though the repository has its own verify skill",
       "tags": [
         "trigger"
       ],
@@ -236,7 +236,7 @@
     },
     "verify-change-working-tree": {
       "kind": "trigger",
-      "description": "should fire verify-change and not setup-verification",
+      "description": "should fire verify and not setup-verification",
       "tags": [
         "trigger"
       ],
@@ -248,6 +248,42 @@
         "Skill"
       ],
       "prompt": "I've finished my uncommitted changes. Check them against these criteria and tell me if they're really done: 1) `export --csv` writes a header row; 2) empty reports still export.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-codebase-release": {
+      "kind": "trigger",
+      "description": "should fire verify and not setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Verify the current codebase on `main` before we tag v2.4.0 — run all required checks and confirm nothing is broken.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "verify-feature-area": {
+      "kind": "trigger",
+      "description": "should fire verify and not setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Verify the billing feature area end-to-end against its confirmed specs without changing any files.",
       "situation": {
         "type": "none"
       }

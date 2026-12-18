@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Verification CLI for this repository: checks, feature areas and evidence.
+"""Verification harness CLI for this repository: checks, feature probes, and evidence.
 
-Run it from the repository root: `V=.github/skills/skills-verification-kit/scripts/verify`, then `$V doctor`, `$V check`.
+Run it from the repository root: `V=.github/verification/verify`, then `$V doctor`, `$V check`, `$V run`.
 It acts on the git repository of the current directory, so the same script runs inside a temporary worktree.
 
-What it runs: the commands in the `## Checks` table of this skill's SKILL.md, `git`, for `start`
-`tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for `capture --screenshot` Playwright or a Chrome or Chromium
-binary already on PATH, and for the `tlc` row `java`. It never runs an eval
-and never calls a Skill Manager POST endpoint.
+What it runs: the checks declared in `manifest.json`, executable area probes in `probes/registry.py`, `git`, for
+`start` `tools/build_site.py` and `python3 -m http.server`, for `probe` `tools/skill_manager.py`, for
+`capture --screenshot` Playwright or a Chrome or Chromium binary already on PATH, and for the `tlc` check `java`.
+It never runs an eval and never calls a Skill Manager POST endpoint.
 What it writes: `.verify/<run-id>/` at the repository root (git-ignored), and the build output of the commands
 it runs. Nothing else. The Skill Manager's token is held in memory only: it is never written to a file or printed.
 Servers: `start` serves the built page, and `probe` runs the Skill Manager for a moment, on 127.0.0.1 on a port the
 system picks.
-Network: none beyond 127.0.0.1. It installs nothing and downloads nothing: the `tlc` row uses a `tla2tools.jar`
+Network: none beyond 127.0.0.1. It installs nothing and downloads nothing: the `tlc` check uses a `tla2tools.jar`
 that `TLA2TOOLS_JAR` names, and is `not run` without one whose SHA-256 is the pinned one.
 Standard library only.
 """
@@ -20,6 +20,7 @@ Standard library only.
 import argparse
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import random
@@ -34,16 +35,18 @@ import time
 import urllib.error
 import urllib.request
 
-SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FEATURES = os.path.join(SKILL_DIR, "references", "features")
+HARNESS_DIR = os.path.dirname(os.path.abspath(__file__))
+MANIFEST = os.path.join(HARNESS_DIR, "manifest.json")
+FEATURES = os.path.join(HARNESS_DIR, "features")
+PROBES = os.path.join(HARNESS_DIR, "probes")
 EVIDENCE = ".verify"
 RESULTS = ("passed", "failed", "not applicable", "not run", "not requested", "skipped (quick)")
 ROW_TIMEOUT = 3600
-# Tool names a check command can need. A tool that is not on PATH makes the row `not run`.
+# Tool names a check command can need. A tool that is not on PATH makes the check `not run`.
 TOOLS = ("python3.12", "python3.13", "node", "plantuml", "sphinx-build", "ssh-keygen", "java")
 TOOL_RE = re.compile(r"(?<![\w.-])(python3\.\d+|node|plantuml|sphinx-build|ssh-keygen|java)(?![\w.-])")
-# A file a row needs that the CLI never downloads: the environment variable that names it, what it is and its
-# SHA-256. A row whose command names the variable is `not run` unless the variable names a file with this hash.
+# A file a check needs that the CLI never downloads: the environment variable that names it, what it is and its
+# SHA-256. A check whose command names the variable is `not run` unless the variable names a file with this hash.
 PINNED_FILES = {"TLA2TOOLS_JAR": ("tla2tools.jar v1.7.4", "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88")}
 
 
@@ -222,6 +225,105 @@ def row_needs(row):
     tools = sorted(set(TOOL_RE.findall(row["command"] or "")))
     match = re.search(r"-node(\d+)$", row["name"])
     return tools, (int(match.group(1)) if match else None)
+
+
+def load_manifest(harness_dir=HARNESS_DIR):
+    """Read and validate `manifest.json`; invalid or unreadable fields are an error (exit 2), never skipped."""
+    manifest_path = os.path.join(harness_dir, "manifest.json")
+    try:
+        with open(manifest_path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise Fail("unreadable manifest %s: %s" % (manifest_path, exc), 2)
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise Fail("manifest %s must be an object with schema_version 1" % manifest_path, 2)
+    raw_checks = data.get("checks")
+    raw_areas = data.get("areas")
+    unmapped_ok = data.get("intentionally_unmapped")
+    if not isinstance(raw_checks, list) or not raw_checks:
+        raise Fail("manifest %s must define a non-empty checks list" % manifest_path, 2)
+    if not isinstance(raw_areas, list):
+        raise Fail("manifest %s must define an areas list" % manifest_path, 2)
+    if not isinstance(unmapped_ok, list) or not all(isinstance(g, str) and g for g in unmapped_ok):
+        raise Fail("manifest %s must define intentionally_unmapped as a list of globs" % manifest_path, 2)
+
+    req_keys = ("name", "kind", "command", "applies", "required", "required_source", "passes")
+    rows, seen_checks = [], set()
+    for idx, entry in enumerate(raw_checks):
+        if not isinstance(entry, dict):
+            raise Fail("manifest check[%d] must be an object" % idx, 2)
+        missing = [k for k in req_keys if k not in entry]
+        if missing:
+            raise Fail("manifest check[%d] missing field(s): %s" % (idx, ", ".join(missing)), 2)
+        name = entry["name"]
+        if not isinstance(name, str) or not name.strip():
+            raise Fail("manifest check[%d] must have a non-empty name" % idx, 2)
+        name = name.strip()
+        if name in seen_checks:
+            raise Fail("the manifest lists check %r twice" % name, 2)
+        seen_checks.add(name)
+        kind, req_src, passes = entry["kind"], entry["required_source"], entry["passes"]
+        if (not isinstance(kind, str) or not kind.strip()
+                or not isinstance(req_src, str) or not req_src.strip()
+                or not isinstance(passes, str) or not passes.strip()):
+            raise Fail("manifest check %r has empty or non-string metadata" % name, 2)
+        cmd = entry["command"]
+        if cmd is not None:
+            if not isinstance(cmd, str):
+                raise Fail("manifest check %r command must be a string or null" % name, 2)
+            cmd = cmd.strip()
+            if cmd in ("—", "-", ""):
+                cmd = None
+        applies = entry["applies"]
+        if applies == "always":
+            parsed_applies, applies_text = None, "always"
+        elif isinstance(applies, list) and applies and all(isinstance(g, str) and g for g in applies):
+            parsed_applies = list(applies)
+            applies_text = ", ".join("`%s`" % g for g in applies)
+        else:
+            raise Fail("manifest check %r applies must be 'always' or a non-empty list of globs" % name, 2)
+        req = entry["required"]
+        if not isinstance(req, bool):
+            raise Fail("manifest check %r required must be a boolean" % name, 2)
+        rows.append({
+            "name": name, "kind": kind.strip(), "command": cmd,
+            "applies": parsed_applies, "applies_text": applies_text,
+            "required": req, "required_text": "%s (%s)" % ("yes" if req else "no", req_src),
+            "passes": passes,
+        })
+
+    area_keys = ("name", "file", "owns", "uses")
+    areas, seen_areas = [], set()
+    for idx, entry in enumerate(raw_areas):
+        if not isinstance(entry, dict):
+            raise Fail("manifest area[%d] must be an object" % idx, 2)
+        missing = [k for k in area_keys if k not in entry]
+        if missing:
+            raise Fail("manifest area[%d] missing field(s): %s" % (idx, ", ".join(missing)), 2)
+        aname, afile = entry["name"], entry["file"]
+        if not isinstance(aname, str) or not aname.strip() or not isinstance(afile, str) or not afile.strip():
+            raise Fail("manifest area[%d] must have non-empty name and file" % idx, 2)
+        aname = aname.strip()
+        if aname in seen_areas:
+            raise Fail("the manifest lists area %r twice" % aname, 2)
+        seen_areas.add(aname)
+        owns, uses = entry["owns"], entry["uses"]
+        if not isinstance(owns, list) or not all(isinstance(g, str) and g for g in owns):
+            raise Fail("manifest area %r owns must be a list of globs" % aname, 2)
+        if not isinstance(uses, list) or not all(isinstance(g, str) and g for g in uses):
+            raise Fail("manifest area %r uses must be a list of globs" % aname, 2)
+        areas.append({
+            "name": aname, "file": afile.strip(), "owns": list(owns), "uses": list(uses),
+            "summary": entry.get("summary", ""),
+        })
+
+    return {
+        "schema_version": 1,
+        "name": data.get("name", ""),
+        "checks": rows,
+        "areas": areas,
+        "intentionally_unmapped": list(unmapped_ok),
+    }
 
 
 # ----------------------------------------------------------------------------- the CI mirror
@@ -928,12 +1030,9 @@ def read_states(area, missing_ok=False):
     return parse_states(text, area["name"])
 
 
-def states_report():
-    """(areas with a `## States` section, problems) over the whole feature map."""
-    try:
-        areas, _ = parse_index(FEATURES)
-    except Fail:
-        return [], []
+def states_report(harness_dir=HARNESS_DIR):
+    """(areas with a `## States` section, problems) over the manifest areas."""
+    areas = load_manifest(harness_dir)["areas"]
     found, problems = [], []
     for area in areas:
         try:
@@ -960,7 +1059,8 @@ def cmd_doctor(args):
         os.remove(probe)
     except OSError as exc:
         problems.append("%s is not writable: %s" % (EVIDENCE, exc))
-    with_states, state_problems = states_report()
+    manifest = load_manifest(HARNESS_DIR)
+    with_states, state_problems = states_report(HARNESS_DIR)
     problems.extend(state_problems)
     if problems:
         raise Fail("; ".join(problems))
@@ -979,7 +1079,7 @@ def cmd_doctor(args):
     print("run %s" % run_id)
     print("tree %s at %s, %s" % (fp[:12], head, "uncommitted changes" if dirty else "clean"))
     print("build: none; this repository ships Python and static files. The fingerprint above is the stamp.")
-    rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
+    rows = manifest["checks"]
     needed = {}
     for row in rows:
         tools, want_node = row_needs(row)
@@ -1003,12 +1103,12 @@ def cmd_doctor(args):
                 with open(os.path.join(wf_dir, name), encoding="utf-8") as fh:
                     workflows.append(fh.read())
     drift = mirror_problems(rows, workflows, root) if workflows else []
-    print("ci mirror: %s" % ("table matches CI" if not drift else "DRIFT, the checks table no longer matches CI"))
+    print("ci mirror: %s" % ("table matches CI" if not drift else "DRIFT, manifest.json no longer matches CI"))
     for line in drift:
         print("  " + line)
     if with_states:
         print("states: %s; the diagram and the table agree (`explore <area>` walks them)" % ", ".join(with_states))
-    print("%d row(s) in the checks table; %d tool(s) missing here" % (len(rows), missing))
+    print("%d check(s) in manifest.json; %d tool(s) missing here" % (len(rows), missing))
 
 
 def cmd_start(args):
@@ -1102,9 +1202,8 @@ PROBE_GETS = (("manager-page", "/", "page"), ("manager-state", "/api/state", "ap
 MANAGER_LINE = re.compile(rb"Skill manager: http://127\.0\.0\.1:(\d+)/\?token=(\S+)")
 
 
-def cmd_probe(args):
-    root = repo_root()
-    run_id, run_path = current_run(root)
+def probe_manager(root, run_path, echo=False):
+    """Run tools/skill_manager.py on an ephemeral port, execute read-only GETs + 403 check, redact token, stop it."""
     wait = float(os.environ.get("VERIFY_PROBE_WAIT", "30"))
     home = os.path.join(run_path, "home")
     os.makedirs(home, exist_ok=True)
@@ -1137,12 +1236,20 @@ def cmd_probe(args):
     finally:
         stop_process(proc)
         reader.join(10)
-    for label, status, expected in results:
-        print("%-20s %s%s" % (label, status, "" if status == expected else " (expected %s)" % expected))
+    if echo:
+        for label, status, expected in results:
+            print("%-20s %s%s" % (label, status, "" if status == expected else " (expected %s)" % expected))
     bad = [label for label, status, expected in results if status != expected]
     if bad:
-        raise Fail("the probe of run %s failed: %s" % (run_id, ", ".join(bad)))
-    print("probe manager: %d requests, all as expected; the manager was stopped" % len(results))
+        raise Fail("the probe of run %s failed: %s" % (os.path.basename(run_path), ", ".join(bad)))
+    return results, "probe manager: %d requests, all as expected; the manager was stopped" % len(results)
+
+
+def cmd_probe(args):
+    root = repo_root()
+    _, run_path = current_run(root)
+    _, summary = probe_manager(root, run_path, echo=True)
+    print(summary)
 
 
 def probe_requests(root, run_path, port, token):
@@ -1223,7 +1330,8 @@ def cmd_affected(args):
     root = repo_root()
     base = args.base or default_base(root)
     paths = changed_paths(root, base)
-    areas, unmapped_ok = parse_index(FEATURES)
+    manifest = load_manifest(HARNESS_DIR)
+    areas, unmapped_ok = manifest["areas"], manifest["intentionally_unmapped"]
     hits, unmapped = map_paths(areas, unmapped_ok, paths)
     print("base %s: %d changed path(s)" % (base, len(paths)))
     by_name = {a["name"]: a for a in areas}
@@ -1238,9 +1346,87 @@ def cmd_affected(args):
         print("area %s: %s (%s)" % (name, feature, note))
     for path in unmapped:
         print("unmapped: %s" % path)
-    rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
+    rows = manifest["checks"]
     matching = [r["name"] + (" (required)" if r["required"] else "") for r in rows if row_applies(r, paths)[0]]
     print("checks: %s" % (", ".join(matching) or "none"))
+
+
+def cmd_checks(args):
+    manifest = load_manifest(HARNESS_DIR)
+    rows = manifest["checks"]
+    width = max((len(r["name"]) for r in rows), default=5)
+    kwidth = max((len(r["kind"]) for r in rows), default=4)
+    print("%-*s  %-*s  %-10s  %-8s  %s" % (width, "check", kwidth, "kind", "applies", "required", "command | required_source | passes"))
+    for row in rows:
+        cmd = row["command"] if row["command"] is not None else "—"
+        print("%-*s  %-*s  %-10s  %-8s  %s | %s | %s" % (
+            width, row["name"],
+            kwidth, row["kind"],
+            row["applies_text"],
+            "yes" if row["required"] else "no",
+            cmd,
+            row["required_text"],
+            row["passes"],
+        ))
+
+
+def load_probe_registry(harness_dir=HARNESS_DIR):
+    """Load `<harness_dir>/probes/registry.py` without emitting bytecode files."""
+    path = os.path.join(harness_dir, "probes", "registry.py")
+    if not os.path.isfile(path):
+        raise Fail("no probe registry at %s" % path, 2)
+    prev = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("_verification_probes_registry", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = prev
+    return module
+
+
+def cmd_run(args):
+    if args.affected is not None and args.areas:
+        raise Fail("--affected and area names ask for different sets; name the areas, or use --affected alone", 2)
+    root = repo_root()
+    manifest = load_manifest(HARNESS_DIR)
+    areas, unmapped_ok = manifest["areas"], manifest["intentionally_unmapped"]
+    valid_names = {a["name"] for a in areas}
+    unknown = [name for name in args.areas if name not in valid_names]
+    if unknown:
+        raise Fail("no such area: %s (areas: %s)" % (", ".join(unknown), ", ".join(a["name"] for a in areas)), 2)
+    run_id, run_path = current_run(root)
+    registry = load_probe_registry(HARNESS_DIR)
+    if args.areas:
+        selected = set(args.areas)
+    elif args.affected is not None:
+        base = args.affected or default_base(root)
+        paths = changed_paths(root, base)
+        hits, _ = map_paths(areas, unmapped_ok, paths)
+        selected = set(hits.keys())
+    else:
+        selected = set(valid_names)
+    cli_mod = sys.modules[__name__]
+    results = []
+    for area in areas:
+        name = area["name"]
+        if name not in selected:
+            results.append((name, "not requested", ""))
+            continue
+        print("running %s ..." % name, file=sys.stderr, flush=True)
+        result, detail = registry.run_area(name, cli_mod, root, run_path)
+        if result not in RESULTS:
+            raise Fail("probe for %r returned unknown result %r" % (name, result))
+        results.append((name, result, detail))
+    width = max((len(a["name"]) for a in areas), default=4)
+    print("probes of run %s" % run_id)
+    print("%-*s  %-14s  %s" % (width, "area", "result", "detail"))
+    for name, result, detail in results:
+        print("%-*s  %-14s  %s" % (width, name, result, detail))
+    bad = [name for name, result, _ in results if name in selected and result in ("failed", "not run")]
+    if bad:
+        raise Fail("probes not passed: %s" % ", ".join(bad))
 
 
 def second_leg(name):
@@ -1253,7 +1439,7 @@ def cmd_check(args):
         raise Fail("--quick and row names ask for different sets; name the rows, or use --quick alone", 2)
     root = repo_root()
     run_id, run_path = current_run(root)
-    rows = parse_checks(open(os.path.join(SKILL_DIR, "SKILL.md"), encoding="utf-8").read())
+    rows = load_manifest(HARNESS_DIR)["checks"]
     names = {r["name"] for r in rows}
     unknown = [n for n in args.names if n not in names]
     if unknown:
@@ -1467,7 +1653,7 @@ def new_commands(root, area, states, base):
 def cmd_explore(args):
     """A seeded random walk over one area's `## States`: Setup, then Drive and Check per step, always Teardown."""
     root = repo_root()
-    areas, _ = parse_index(FEATURES)
+    areas = load_manifest(HARNESS_DIR)["areas"]
     area = next((a for a in areas if a["name"] == args.area), None)
     if area is None:
         raise Fail("no feature area %r; areas: %s" % (args.area, ", ".join(a["name"] for a in areas)), 2)
@@ -1561,9 +1747,13 @@ def cmd_explore(args):
 # ----------------------------------------------------------------------------- entry point
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="verify", description="Verification CLI; run it from the repository root.")
+    parser = argparse.ArgumentParser(prog="verify", description="Verification harness CLI; run it from the repository root.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor", help="start a new run and check the tools, the tree and the CI mirror")
+    sub.add_parser("checks", help="print all checks declared in manifest.json")
+    run_p = sub.add_parser("run", help="run executable feature probes for selected or affected areas")
+    run_p.add_argument("areas", nargs="*")
+    run_p.add_argument("--affected", nargs="?", const="", default=None, metavar="BASE")
     start = sub.add_parser("start", help="build the public page and serve it on a free port")
     start.add_argument("what", nargs="?", choices=("site",))
     url = sub.add_parser("url", help="print the base URL the started site recorded")
@@ -1573,7 +1763,7 @@ def build_parser():
     sub.add_parser("stop", help="stop what this run started")
     affected = sub.add_parser("affected", help="map a diff to feature areas and checks")
     affected.add_argument("base", nargs="?")
-    check = sub.add_parser("check", help="run the checks table")
+    check = sub.add_parser("check", help="run the checks declared in manifest.json")
     check.add_argument("names", nargs="*")
     check.add_argument("--affected", nargs="?", const="", default=None, metavar="BASE")
     check.add_argument("--quick", action="store_true",
@@ -1606,10 +1796,11 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.cmd == "capture":
         args.command = command_tail
-    handlers = {"doctor": cmd_doctor, "start": cmd_start, "probe": cmd_probe, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
+    handlers = {"doctor": cmd_doctor, "checks": cmd_checks, "run": cmd_run,
+                "start": cmd_start, "probe": cmd_probe, "url": cmd_url, "stop": cmd_stop, "affected": cmd_affected,
                 "check": cmd_check, "capture": cmd_capture, "report": cmd_report, "clean": cmd_clean, "explore": cmd_explore}
     try:
-        if args.cmd == "check" and args.affected == "":
+        if args.cmd in ("check", "run") and args.affected == "":
             args.affected = default_base(repo_root())
         handlers[args.cmd](args)
     except Fail as exc:

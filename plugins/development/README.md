@@ -10,8 +10,8 @@ copilot plugin marketplace add eurus-labs/Skills
 copilot plugin install development@eurus-labs
 ```
 
-Pair it with `verification@eurus-labs`: `implement` uses the verification kit `setup-verification` writes
-for your repository when one exists. To write the plans `implement` builds, install `reasoning@eurus-labs` in
+Pair it with `verification@eurus-labs`: `implement` uses the verification harness `setup-verification` writes
+for your repository (`.github/verification/`, or legacy kits) when one exists. To write the plans `implement` builds, install `reasoning@eurus-labs` in
 a planning session; `implement` does not need it.
 
 ## Skills
@@ -38,7 +38,7 @@ a planning session; `implement` does not need it.
 | A design, advice, or comparison of approaches, no code | `design-solution`, in the `reasoning` plugin |
 | A plan written to a file for another session | `write-plan`, in the `reasoning` plugin |
 | An approved plan handed to a coder subagent and its branch reviewed | `coder-handoff`, in the `reasoning` plugin |
-| A change that already exists verified, without changing it | `verify-change`, in the `verification` plugin |
+| An existing change, codebase, or feature area verified without changing it | `verify`, in the `verification` plugin |
 | A review of changes | `review-code`, in the `review` plugin |
 
 ## Building a plan
@@ -72,8 +72,8 @@ port cannot hide: the notices name the source, and the code may still be recogni
 
 Verification lives inside `implement` and always runs: build, lint, static analysis, and tests where the
 project has them, plus evidence for every acceptance criterion. It does not depend on another plugin being
-installed. When the repository has a verification kit from `setup-verification`, `implement` follows it, and runs `explore` for an
-affected area that has state charts.
+installed. When the repository has a verification harness from `setup-verification`, `implement` runs its CLI
+directly (`check`, `run`, and `explore` for an affected area that has state charts).
 When it has none, `implement` recommends setting one up — only when the change touches runtime behavior, or
 when you are setting the repository up for these skills for the first time — and asks before running it.
 

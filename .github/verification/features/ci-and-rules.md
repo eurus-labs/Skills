@@ -12,7 +12,7 @@ The workflows that gate a pull request and the written rules that say how to wor
 - A contributor opens a pull request; the `validate`, `site`, `pages_site` and `handoff_spec` jobs run, and the `verify` job is the one check a branch ruleset requires. A contributor reads `AGENTS.md` and `CONTRIBUTING.md` before changing anything.
 
 ## Driving it
-- The checks table in `SKILL.md` mirrors these workflows; `$V doctor` prints `ci mirror: table matches CI` or the drift, and `python3 tests/test_verification_kit.py` fails on drift.
+- The checks in `.github/verification/manifest.json` mirror these workflows; `$V doctor` prints `ci mirror: table matches CI` or the drift, and `python3 tests/test_verification_kit.py` fails on drift.
 - `$V capture agents-lines -- wc -l AGENTS.md` → expect a count below 120.
 - `$V capture ignored -- git check-ignore -v .verify/x plugins/testing/evals/results/x eval-board.html` → expect all three listed.
 
@@ -32,7 +32,7 @@ The workflows that gate a pull request and the written rules that say how to wor
 None.
 
 ## Gotchas
-- A change to a workflow changes the checks table. Update `SKILL.md` in the same change; the mirror test fails until it matches.
+- A change to a workflow changes the harness checks. Update `.github/verification/manifest.json` in the same change; the mirror test fails until it matches.
 - The hooks, rulesets and branch protection are GitHub-side settings that no local command proves.
 - The repository rules say never to put session links or tool attribution in commits, pull requests or documents.
 - Decision, 2026-12-10: the page build is in the `verify` gate through the `pages_site` job of `validate.yml`, not by requiring `pages / build`: `pages.yml` has path filters, so on a pull request that leaves `site/**` alone it never reports, and a required check that never reports blocks the merge. `pages.yml` still deploys. [confirmed: user, 2026-12-10]

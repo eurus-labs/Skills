@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The verification-kit CLI: its table parser, the CI mirror, affected, capture, clean, check and the feature map.
+"""The verification harness CLI: manifest.json, CI mirror, affected, checks, run, capture, clean, check, explore.
 
-The CLI lives in `.github/skills/skills-verification-kit/scripts/verify`, so it is loaded by path. Tests that need a
-repository build a temporary git repository holding a copy of the script and a small synthetic skill, so no
-test touches `.verify/` of the real checkout. No network and no install; the start tests run the CLI's static-file
-server on 127.0.0.1 against a stub site builder, and stop it.
+The CLI lives in `.github/verification/verify`, so it is loaded by path. Tests that need a repository build a
+temporary git repository holding a copy of the script, manifest.json, and synthetic probes, so no test touches
+`.verify/` of the real checkout. No network and no install; the start tests run the CLI's static-file server
+on 127.0.0.1 against a stub site builder, and stop it.
 
-The checks table of the real SKILL.md is held to CI here: a `run:` step or matrix version of the workflows
-with no row, or a row whose command is gone from CI and from every written rule, fails.
+The checks in `.github/verification/manifest.json` are held to CI here: a `run:` step or matrix version of the
+workflows with no check, or a check whose command is gone from CI and from every written rule, fails.
 
     python3 tests/test_verification_kit.py
 """
@@ -26,9 +26,9 @@ import unittest
 import urllib.error
 import urllib.request
 
-REPO =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(REPO, ".github", "skills", "skills-verification-kit")
-SCRIPT = os.path.join(SKILL, "scripts", "verify")
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL = os.path.join(REPO, ".github", "verification")
+SCRIPT = os.path.join(SKILL, "verify")
 WORKFLOWS = os.path.join(REPO, ".github", "workflows")
 
 SECTIONS = ["Sub-features", "How to get to it (user POV)", "Driving it", "Expected behavior", "Suspected bugs",
@@ -40,7 +40,7 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid"
 
 
 def load_cli():
-    """The CLI as a module, without leaving a bytecode cache in the skill folder."""
+    """The CLI as a module, without leaving a bytecode cache in the harness folder."""
     keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
     try:
         loader = importlib.machinery.SourceFileLoader("verify_cli", SCRIPT)
@@ -66,48 +66,79 @@ def git(cwd, *args):
     return subprocess.run(["git", "-C", cwd] + list(args), capture_output=True, text=True, env=env, check=True).stdout
 
 
-def table(rows, header=None):
-    """A `## Checks` section with the given rows, each a tuple of the six cells, as Markdown."""
-    header = header or ("Check", "Kind", "Command", "Applies when", "Required", "Passes when")
-    lines = ["## Checks", "", "| " + " | ".join(header) + " |", "| " + " | ".join("---" for _ in header) + " |"]
-    for row in rows:
-        lines.append("| " + " | ".join(row) + " |")
-    return "\n".join(lines) + "\n"
+def chk(name, command, kind="static analysis", applies="always", required=True,
+        required_source="rule AGENTS.md: x", passes="exit 0"):
+    return {
+        "name": name,
+        "kind": kind,
+        "command": command,
+        "applies": applies,
+        "required": required,
+        "required_source": required_source,
+        "passes": passes,
+    }
 
 
-def row(name, command, kind="static analysis", applies="always", required="yes (rule AGENTS.md: x)", passes="exit 0"):
-    return (name, kind, "`%s`" % command, applies, required, passes)
+def load_manifest_checks(checks, areas=None, unmapped=None):
+    """Write a synthetic manifest.json into a temp dir and parse it through verify.load_manifest."""
+    with tempfile.TemporaryDirectory() as tmp:
+        payload = {
+            "schema_version": 1,
+            "name": "demo",
+            "checks": checks,
+            "areas": areas if areas is not None else [],
+            "intentionally_unmapped": unmapped if unmapped is not None else [],
+        }
+        with open(os.path.join(tmp, "manifest.json"), "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+        return verify.load_manifest(tmp)["checks"]
 
 
-class TableTests(unittest.TestCase):
-    def test_a_command_with_escaped_pipes_survives_the_table(self):
-        text = table([row("loop", 'for t in a b; do echo $t \\|\\| exit 1; done')])
-        rows = verify.parse_checks(text)
+class ManifestTests(unittest.TestCase):
+    def test_a_command_with_shell_pipes_works_in_manifest(self):
+        rows = load_manifest_checks([chk("loop", "for t in a b; do echo $t || exit 1; done")])
         self.assertEqual(rows[0]["command"], "for t in a b; do echo $t || exit 1; done")
         self.assertEqual(len(rows), 1)
 
-    def test_a_row_with_the_wrong_number_of_cells_is_an_error_not_skipped(self):
-        text = table([row("a", "true"), ("broken", "tests", "`true`", "always")])
-        with self.assertRaises(verify.Fail) as caught:
-            verify.parse_checks(text)
-        self.assertIn("unreadable checks row", str(caught.exception))
+    def test_invalid_or_missing_manifest_fields_are_an_error_not_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mpath = os.path.join(tmp, "manifest.json")
+            with open(mpath, "w", encoding="utf-8") as fh:
+                fh.write("{not json")
+            with self.assertRaises(verify.Fail) as caught:
+                verify.load_manifest(tmp)
+            self.assertEqual(caught.exception.code, 2)
 
-    def test_a_changed_header_and_a_repeated_name_are_errors(self):
-        with self.assertRaises(verify.Fail):
-            verify.parse_checks(table([row("a", "true")], header=("Check", "Kind", "Cmd", "Applies when", "Required", "Passes when")))
-        with self.assertRaises(verify.Fail):
-            verify.parse_checks(table([row("a", "true"), row("a", "false")]))
+        for bad in (
+            [chk("a", "true"), {"name": "broken", "kind": "tests", "command": "true"}],
+            [chk("a", "true"), chk("a", "false")],
+            [chk("bad-req", "true", required="yes")],
+            [chk("bad-applies", "true", applies=[])],
+        ):
+            with self.assertRaises(verify.Fail) as caught:
+                load_manifest_checks(bad)
+            self.assertEqual(caught.exception.code, 2)
 
-    def test_a_dash_command_is_a_kind_with_no_tool(self):
-        rows = verify.parse_checks(table([("lint", "lint", "—", "always", "no (none)", "the project has no linter")]))
+    def test_a_null_or_dash_command_is_a_kind_with_no_tool(self):
+        rows = load_manifest_checks([
+            chk("lint-null", None, kind="lint", required=False, required_source="none", passes="no linter"),
+            chk("lint-dash", "—", kind="lint", required=False, required_source="none", passes="no linter"),
+        ])
         self.assertIsNone(rows[0]["command"])
+        self.assertIsNone(rows[1]["command"])
 
-    def test_the_real_table_reads_and_every_row_cites_a_source(self):
-        with open(os.path.join(SKILL, "SKILL.md"), encoding="utf-8") as fh:
-            rows = verify.parse_checks(fh.read())
-        self.assertGreaterEqual(len(rows), 10)
+    def test_the_real_manifest_reads_and_every_check_cites_a_source(self):
+        rows = verify.load_manifest(SKILL)["checks"]
+        self.assertGreaterEqual(len(rows), 20)
         for each in rows:
             self.assertIsNotNone(verify.rule_names(each), each["name"])
+
+    def test_checks_prints_every_manifest_entry(self):
+        proc = subprocess.run([sys.executable, SCRIPT, "checks"], cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        for row in verify.load_manifest(SKILL)["checks"]:
+            self.assertIn(row["name"], proc.stdout)
+            self.assertIn(row["kind"], proc.stdout)
 
     def test_globs(self):
         self.assertTrue(verify.glob_match("site/**", "site/test/a.js"))
@@ -154,13 +185,13 @@ def synthetic_rows(py=("3.12", "3.13"), node=("18", "22")):
     rows = []
     for v in py:
         tag = v.replace(".", "")
-        rows.append(row("validate-py" + tag, "python3.%s tools/validate.py" % v.split(".")[1],
-                        required="yes (CI validate: Structural validation)"))
-        rows.append(row("thing-py" + tag, "python3.%s -c \"import thing\"" % v.split(".")[1], kind="presence",
-                        required="yes (CI validate: Tool install)"))
+        rows.append(chk("validate-py" + tag, "python3.%s tools/validate.py" % v.split(".")[1],
+                        required_source="CI validate: Structural validation"))
+        rows.append(chk("thing-py" + tag, "python3.%s -c \"import thing\"" % v.split(".")[1], kind="presence",
+                        required_source="CI validate: Tool install"))
     for v in node:
-        rows.append(row("site-node%s" % v, "node --test site/test/", kind="tests", required="yes (CI site: Site tests)"))
-    return verify.parse_checks(table(rows))
+        rows.append(chk("site-node%s" % v, "node --test site/test/", kind="tests", required_source="CI site: Site tests"))
+    return load_manifest_checks(rows)
 
 
 class MirrorTests(unittest.TestCase):
@@ -192,8 +223,8 @@ class MirrorTests(unittest.TestCase):
         self.assertTrue(any("A new check" in p and "no row" in p for p in found), found)
 
     def test_a_row_for_a_step_that_left_ci_fails(self):
-        rows = synthetic_rows() + verify.parse_checks(table([row("gone", "python3 tools/gone.py",
-                                                                required="yes (CI validate: Removed step)")]))
+        rows = synthetic_rows() + load_manifest_checks([chk("gone", "python3 tools/gone.py",
+                                                            required_source="CI validate: Removed step")])
         found = self.problems(rows, workflow())
         self.assertTrue(any("Removed step" in p for p in found), found)
 
@@ -223,14 +254,14 @@ class MirrorTests(unittest.TestCase):
 
     def test_a_package_whose_import_name_differs_is_matched_through_the_alias_table(self):
         text = workflow().replace("pip install thing", "pip install python-pptx Pillow")
-        rows = verify.parse_checks(table([
-            row("validate-py312", "python3.12 tools/validate.py", required="yes (CI validate: Structural validation)"),
-            row("validate-py313", "python3.13 tools/validate.py", required="yes (CI validate: Structural validation)"),
-            row("pptx-py312", 'python3.12 -c "import pptx, PIL"', kind="presence", required="yes (CI validate: Tool install)"),
-            row("pptx-py313", 'python3.13 -c "import pptx, PIL"', kind="presence", required="yes (CI validate: Tool install)"),
-            ("site-node18", "tests", "`node --test site/test/`", "always", "yes (CI site: Site tests)", "x"),
-            ("site-node22", "tests", "`node --test site/test/`", "always", "yes (CI site: Site tests)", "x"),
-        ]))
+        rows = load_manifest_checks([
+            chk("validate-py312", "python3.12 tools/validate.py", required_source="CI validate: Structural validation"),
+            chk("validate-py313", "python3.13 tools/validate.py", required_source="CI validate: Structural validation"),
+            chk("pptx-py312", 'python3.12 -c "import pptx, PIL"', kind="presence", required_source="CI validate: Tool install"),
+            chk("pptx-py313", 'python3.13 -c "import pptx, PIL"', kind="presence", required_source="CI validate: Tool install"),
+            chk("site-node18", "node --test site/test/", kind="tests", required_source="CI site: Site tests", passes="x"),
+            chk("site-node22", "node --test site/test/", kind="tests", required_source="CI site: Site tests", passes="x"),
+        ])
         self.assertEqual(self.problems(rows, text), [])
         weaker = [dict(r, command=r["command"].replace(", PIL", "")) for r in rows]
         self.assertTrue(any("Pillow" in p for p in self.problems(weaker, text)))
@@ -238,26 +269,25 @@ class MirrorTests(unittest.TestCase):
     def test_a_row_that_cites_a_rule_the_file_does_not_state_fails(self):
         with open(os.path.join(self.root, "RULES.md"), "w") as fh:
             fh.write("Run `python3 tools/one.py --check` before a pull request.\n")
-        good = verify.parse_checks(table([row("one", "python3 tools/one.py --check", required="yes (rule RULES.md: x)")]))
-        bad = verify.parse_checks(table([row("two", "python3 tools/two.py --check", required="yes (rule RULES.md: x)")]))
-        missing_file = verify.parse_checks(table([row("three", "true", required="yes (rule NOPE.md: x)")]))
+        good = load_manifest_checks([chk("one", "python3 tools/one.py --check", required_source="rule RULES.md: x")])
+        bad = load_manifest_checks([chk("two", "python3 tools/two.py --check", required_source="rule RULES.md: x")])
+        missing_file = load_manifest_checks([chk("three", "true", required_source="rule NOPE.md: x")])
         self.assertEqual(verify.mirror_problems(good, [], self.root), [])
         self.assertTrue(verify.mirror_problems(bad, [], self.root))
         self.assertTrue(verify.mirror_problems(missing_file, [], self.root))
 
     def test_a_row_that_cites_nothing_fails(self):
-        rows = verify.parse_checks(table([row("orphan", "true", required="yes")]))
+        rows = load_manifest_checks([chk("orphan", "true", required_source="manual")])
         self.assertTrue(verify.mirror_problems(rows, [], self.root))
 
 
 @unittest.skipUnless(os.path.isdir(WORKFLOWS), "the workflows are not in this tree")
 class RealMirrorTests(unittest.TestCase):
-    """The checks table of this skill against this repository's own workflows and rules."""
+    """The checks in manifest.json against this repository's own workflows and rules."""
 
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(SKILL, "SKILL.md"), encoding="utf-8") as fh:
-            cls.rows = verify.parse_checks(fh.read())
+        cls.rows = verify.load_manifest(SKILL)["checks"]
         cls.workflows = []
         for name in sorted(os.listdir(WORKFLOWS)):
             if name.endswith((".yml", ".yaml")):
@@ -374,36 +404,75 @@ except KeyboardInterrupt:
 '''
 
 
-class Sandbox(unittest.TestCase):
-    """A temporary git repository holding a copy of the CLI and a synthetic skill."""
+PROBES_STUB = '''\
+def run_area(area_name, cli, root, run_path):
+    if area_name == "skill-manager":
+        try:
+            _, summary = cli.probe_manager(root, run_path)
+        except cli.Fail as exc:
+            return "failed", str(exc)
+        return "passed", summary
+    if area_name in ("alpha", "beta"):
+        meta = cli.save_capture(
+            root, run_path, "probe-" + area_name, "true",
+            lambda: cli.run_command(["true"], root, run_path), [],
+        )
+        if meta["exit"] != 0:
+            return "failed", "capture failed"
+        return "passed", "%s probe passed" % area_name
+    return "not run", "no probe for %s" % area_name
+'''
 
-    SKILL_TEXT = "---\nname: verify-demo\n---\n\n# Verify demo\n\n" + table([
-        row("always-ok", "true", required="yes (rule AGENTS.md: x)"),
-        row("src-only", "true", applies="`src/**`", required="no (none)"),
-    ]) + "\n## Isolation\nx\n"
+
+class Sandbox(unittest.TestCase):
+    """A temporary git repository holding a copy of the CLI and a synthetic verification harness."""
+
+    DEFAULT_CHECKS = [
+        chk("always-ok", "true"),
+        chk("src-only", "true", applies=["src/**"], required=False, required_source="none"),
+    ]
+    DEFAULT_AREAS = [
+        {"name": "alpha", "file": "alpha.md", "summary": "the alpha area.",
+         "owns": ["src/a.py"], "uses": ["src/shared.py"]},
+        {"name": "beta", "file": "beta.md", "summary": "the beta area.",
+         "owns": ["src/b.py"], "uses": ["src/shared.py"]},
+    ]
+    DEFAULT_UNMAPPED = ["docs/ignored.md"]
     INDEX = ("# Feature map\n\n## Index\n\n"
              "- [alpha](alpha.md) — owns: `src/a.py` — uses: `src/shared.py` — the alpha area.\n"
-             "- [beta](beta.md) — owns: `src/b.py` — uses: `src/shared.py` — the beta area.\n\n"
-             "## Intentionally unmapped\n\n`docs/ignored.md`\n")
+             "- [beta](beta.md) — owns: `src/b.py` — uses: `src/shared.py` — the beta area.\n")
+
+    def set_manifest(self, checks=None, areas=None, unmapped=None, repo=None):
+        payload = {
+            "schema_version": 1,
+            "name": "demo",
+            "checks": self.DEFAULT_CHECKS if checks is None else checks,
+            "areas": self.DEFAULT_AREAS if areas is None else areas,
+            "intentionally_unmapped": self.DEFAULT_UNMAPPED if unmapped is None else unmapped,
+        }
+        self.write(".github/verification/manifest.json", json.dumps(payload, indent=2) + "\n", repo)
 
     def make_repo(self):
-        """A new temporary repository with the CLI, the synthetic skill and a stub site builder; returns (repo, cli)."""
+        """A new temporary repository with the CLI, synthetic harness, and stub builders; returns (repo, cli)."""
         repo = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, repo, True)
         git(repo, "init", "-q")
-        skill = os.path.join(repo, ".github", "skills", "verify-demo")
-        os.makedirs(os.path.join(skill, "scripts"))
-        os.makedirs(os.path.join(skill, "references", "features"))
-        shutil.copy(SCRIPT, os.path.join(skill, "scripts", "verify"))
-        self.write(".github/skills/verify-demo/SKILL.md", self.SKILL_TEXT, repo)
-        self.write(".github/skills/verify-demo/references/features/README.md", self.INDEX, repo)
+        harness = os.path.join(repo, ".github", "verification")
+        os.makedirs(os.path.join(harness, "probes"))
+        os.makedirs(os.path.join(harness, "features"))
+        shutil.copy(SCRIPT, os.path.join(harness, "verify"))
+        self.write(".github/verification/README.md", "# Demo harness\n\n## Isolation\nx\n", repo)
+        self.write(".github/verification/probes/__init__.py", "", repo)
+        self.write(".github/verification/probes/registry.py", PROBES_STUB, repo)
+        self.write(".github/verification/features/README.md", self.INDEX, repo)
+        self.set_manifest(repo=repo)
         self.write("tools/build_site.py", SITE_STUB, repo)
         self.write("tools/skill_manager.py", MANAGER_STUB, repo)
         for name in ("src/a.py", "src/b.py", "src/shared.py", "src/c.py", "docs/x.md", "docs/ignored.md"):
             self.write(name, "x = 1\n", repo)
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "base")
-        return repo, os.path.join(skill, "scripts", "verify")
+        return repo, os.path.join(harness, "verify")
 
     def setUp(self):
         self.repo, self.cli = self.make_repo()
@@ -456,11 +525,11 @@ class AffectedTests(Sandbox):
         self.assertIn("area beta:", out)
         self.assertNotIn("src/c.py", out)
 
-    def test_the_feature_index_is_required(self):
-        os.remove(os.path.join(self.repo, ".github/skills/verify-demo/references/features/README.md"))
+    def test_the_manifest_is_required(self):
+        os.remove(os.path.join(self.repo, ".github/verification/manifest.json"))
         proc = self.run_cli("affected", "HEAD")
         self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("no feature index", proc.stderr)
+        self.assertIn("unreadable manifest", proc.stderr)
 
 
 class CaptureTests(Sandbox):
@@ -743,12 +812,16 @@ class ExploreTests(Sandbox):
 
     def add_area(self, name, text, owns="src/c.py", on_base=True):
         """Write and commit an area. With `on_base` the committed state is also `origin/main`, so its commands are not new."""
-        features = ".github/skills/verify-demo/references/features/"
+        features = ".github/verification/features/"
         self.write(features + name + ".md", text)
-        index = slurp(os.path.join(self.repo, features + "README.md"))
-        line = "- [%s](%s.md) — owns: `%s` — the %s area.\n" % (name, name, owns, name)
-        index = index.replace("\n## Intentionally unmapped", line + "\n## Intentionally unmapped", 1) if line not in index else index
-        self.write(features + "README.md", index)
+        mpath = os.path.join(self.repo, ".github", "verification", "manifest.json")
+        manifest = json.loads(slurp(mpath))
+        if not any(a["name"] == name for a in manifest["areas"]):
+            manifest["areas"].append({
+                "name": name, "file": name + ".md", "summary": "the %s area." % name,
+                "owns": [owns], "uses": [],
+            })
+            self.write(".github/verification/manifest.json", json.dumps(manifest, indent=2) + "\n")
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "add " + name)
         if on_base:
@@ -855,18 +928,17 @@ class ExploreTests(Sandbox):
         self.assertEqual(run_files, ["fingerprint"], "no capture of the walk lands in the current run")
 
     def test_the_kits_own_lifecycle_walks_in_a_temporary_worktree(self):
-        shutil.copy(os.path.join(SKILL, "references", "features", "verification-kit.md"),
-                    os.path.join(self.repo, ".github", "skills", "verify-demo", "references", "features", "verification-kit.md"))
-        self.add_area("verification-kit", slurp(os.path.join(SKILL, "references", "features", "verification-kit.md")))
+        harness_doc = os.path.join(SKILL, "features", "verification-harness.md")
+        self.add_area("verification-harness", slurp(harness_doc))
         self.addCleanup(subprocess.run, ["git", "-C", self.repo, "worktree", "prune"], capture_output=True)
         before = git(self.repo, "worktree", "list")
-        proc = self.run_cli("explore", "verification-kit", "--seed", "7", "--steps", "10")
+        proc = self.run_cli("explore", "verification-harness", "--seed", "7", "--steps", "10")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(len(self.steps(proc.stdout)), 10, proc.stdout)
         self.assertIn("seed: 7", proc.stdout)
         self.assertEqual(git(self.repo, "worktree", "list"), before, "the temporary worktree is removed")
-        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-verification-kit-7", "wt")))
-        again = self.run_cli("explore", "verification-kit", "--seed", "7", "--steps", "10", "--replace", ok=True)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".verify", "explore-verification-harness-7", "wt")))
+        again = self.run_cli("explore", "verification-harness", "--seed", "7", "--steps", "10", "--replace", ok=True)
         self.assertEqual(self.steps(again.stdout), self.steps(proc.stdout))
 
     def test_clean_lists_a_walk_folder_and_it_does_not_count_toward_keep(self):
@@ -1244,8 +1316,8 @@ class ProbeTests(Sandbox):
 
 
 class CheckTests(Sandbox):
-    def set_table(self, rows):
-        self.write(".github/skills/verify-demo/SKILL.md", "---\nname: verify-demo\n---\n\n" + table(rows))
+    def set_table(self, checks):
+        self.set_manifest(checks=checks, areas=[], unmapped=[])
 
     def test_it_prints_one_line_per_row_and_exits_zero_when_every_required_row_passed(self):
         self.run_cli("doctor", ok=True)
@@ -1256,7 +1328,7 @@ class CheckTests(Sandbox):
 
     def quick_table(self, failing=None):
         def marker(name):
-            return row(name, 'python3 -c "open(\'ran-%s\', \'w\').close(); raise SystemExit(%d)"' % (name, 1 if name == failing else 0))
+            return chk(name, 'python3 -c "open(\'ran-%s\', \'w\').close(); raise SystemExit(%d)"' % (name, 1 if name == failing else 0))
         self.set_table([marker("lint-py312"), marker("lint-py313"), marker("site-tests-node18"), marker("site-tests-node22"),
                         marker("plain")])
 
@@ -1313,7 +1385,7 @@ class CheckTests(Sandbox):
         self.assertIn("quick run:", proc.stdout)
 
     def test_a_required_row_that_cannot_run_is_not_run_and_the_exit_is_non_zero(self):
-        self.set_table([row("needs-old-python", 'python3.99 -c "pass"', kind="presence"), row("fine", "true")])
+        self.set_table([chk("needs-old-python", 'python3.99 -c "pass"', kind="presence"), chk("fine", "true")])
         self.run_cli("doctor", ok=True)
         proc = self.run_cli("check")
         self.assertNotEqual(proc.returncode, 0)
@@ -1322,13 +1394,13 @@ class CheckTests(Sandbox):
         self.assertIn("needs-old-python", proc.stderr)
 
     def test_a_not_required_row_that_cannot_run_does_not_fail_the_exit(self):
-        self.set_table([row("optional", 'python3.99 -c "pass"', required="no (none)"), row("fine", "true")])
+        self.set_table([chk("optional", 'python3.99 -c "pass"', required=False, required_source="none"), chk("fine", "true")])
         self.run_cli("doctor", ok=True)
         proc = self.run_cli("check", ok=True)
         self.assertRegex(proc.stdout, r"optional\s+no\s+not run")
 
     def test_a_presence_row_whose_tool_fails_is_not_run_not_failed(self):
-        self.set_table([row("lib", 'python3 -c "import no_such_module_xyz"', kind="presence")])
+        self.set_table([chk("lib", 'python3 -c "import no_such_module_xyz"', kind="presence")])
         self.run_cli("doctor", ok=True)
         proc = self.run_cli("check")
         self.assertNotEqual(proc.returncode, 0)
@@ -1336,14 +1408,14 @@ class CheckTests(Sandbox):
 
     def test_a_row_whose_first_tool_is_there_but_second_package_is_missing_is_not_run(self):
         # The shape of the sphinx row: the executable exists, a package it needs does not.
-        self.set_table([row("sphinx", 'true && python3 -c "import no_such_myst_parser_xyz"', kind="presence")])
+        self.set_table([chk("sphinx", 'true && python3 -c "import no_such_myst_parser_xyz"', kind="presence")])
         self.run_cli("doctor", ok=True)
         proc = self.run_cli("check")
         self.assertNotEqual(proc.returncode, 0)
         self.assertRegex(proc.stdout, r"sphinx\s+yes\s+not run")
 
     def test_a_failing_required_row_is_failed_and_the_exit_is_non_zero(self):
-        self.set_table([row("breaks", "echo nope >&2; exit 4")])
+        self.set_table([chk("breaks", "echo nope >&2; exit 4")])
         self.run_cli("doctor", ok=True)
         proc = self.run_cli("check")
         self.assertNotEqual(proc.returncode, 0)
@@ -1363,8 +1435,8 @@ class CheckTests(Sandbox):
         self.assertRegex(proc.stdout, r"always-ok\s+yes\s+passed")
 
     def test_a_tests_row_reports_the_skipped_tests_beside_passed(self):
-        loop = ('for test in tests/test_*.py; do echo "== $test"; python3 "$test" \\|\\| exit 1; done')
-        self.set_table([row("tests", loop, kind="tests")])
+        loop = 'for test in tests/test_*.py; do echo "== $test"; python3 "$test" || exit 1; done'
+        self.set_table([chk("tests", loop, kind="tests")])
         self.write("tests/test_one.py", "import unittest\nclass T(unittest.TestCase):\n"
                    "    @unittest.skip('no ssh-keygen')\n    def test_a(self): pass\n"
                    "    def test_b(self): pass\n"
@@ -1377,8 +1449,69 @@ class CheckTests(Sandbox):
         self.assertIn("python-pptx not installed", proc.stdout)
 
 
+class RunTests(Sandbox):
+    def test_run_executes_named_areas_and_marks_others_not_requested(self):
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("run", "alpha", ok=True)
+        self.assertRegex(proc.stdout, r"alpha\s+passed")
+        self.assertRegex(proc.stdout, r"beta\s+not requested")
+        self.assertTrue(os.path.isfile(os.path.join(self.run_path(), "probe-alpha.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.run_path(), "probe-beta.json")))
+
+    def test_run_all_executes_every_area(self):
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("run", ok=True)
+        self.assertRegex(proc.stdout, r"alpha\s+passed")
+        self.assertRegex(proc.stdout, r"beta\s+passed")
+        self.assertTrue(os.path.isfile(os.path.join(self.run_path(), "probe-alpha.json")))
+        self.assertTrue(os.path.isfile(os.path.join(self.run_path(), "probe-beta.json")))
+
+    def test_run_affected_selects_changed_and_via_areas(self):
+        self.write("src/a.py", "x = 2\n")
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("run", "--affected", "HEAD", ok=True)
+        self.assertRegex(proc.stdout, r"alpha\s+passed")
+        self.assertRegex(proc.stdout, r"beta\s+not requested")
+        self.write("src/shared.py", "x = 2\n")
+        proc = self.run_cli("run", "--affected", "HEAD", ok=True)
+        self.assertRegex(proc.stdout, r"alpha\s+passed")
+        self.assertRegex(proc.stdout, r"beta\s+passed")
+
+    def test_run_rejects_unknown_area_and_conflicting_flags_with_exit_2(self):
+        self.run_cli("doctor", ok=True)
+        bad = self.run_cli("run", "nonexistent-area")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("no such area: nonexistent-area", bad.stderr)
+        conflict = self.run_cli("run", "--affected", "HEAD", "alpha")
+        self.assertEqual(conflict.returncode, 2)
+        self.assertIn("--affected and area names", conflict.stderr)
+
+    def test_run_writes_no_pycache_under_probes(self):
+        self.run_cli("doctor", ok=True)
+        self.run_cli("run", "alpha", ok=True)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, ".github", "verification", "probes", "__pycache__")))
+
+    def test_run_skill_manager_probe_stops_server_and_redacts_token(self):
+        self.set_manifest(areas=[{"name": "skill-manager", "file": "skill-manager.md",
+                                  "summary": "manager", "owns": ["tools/skill_manager.py"], "uses": []}])
+        out_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, out_dir, True)
+        token_file = os.path.join(out_dir, "token")
+        self.run_cli("doctor", ok=True)
+        proc = self.run_cli("run", "skill-manager", ok=True, env={"STUB_TOKEN_OUT": token_file})
+        self.assertRegex(proc.stdout, r"skill-manager\s+passed")
+        token = slurp(token_file).strip()
+        self.assertNotIn(token, proc.stdout + proc.stderr)
+        run = self.run_path()
+        for root_dir, _, files in os.walk(run):
+            for name in files:
+                with open(os.path.join(root_dir, name), "rb") as fh:
+                    self.assertNotIn(token.encode(), fh.read(), name)
+        self.assertEqual(self.run_cli("stop", ok=True).stdout.strip(), "stopped: nothing was running")
+
+
 class FeatureMapTests(unittest.TestCase):
-    FEATURES = os.path.join(SKILL, "references", "features")
+    FEATURES = os.path.join(SKILL, "features")
 
     def test_every_feature_file_has_the_seven_sections_and_at_most_one_states_section_after_expected_behavior(self):
         names = sorted(n for n in os.listdir(self.FEATURES) if n.endswith(".md") and n != "README.md")
@@ -1390,11 +1523,14 @@ class FeatureMapTests(unittest.TestCase):
             self.assertIn(headings, (SECTIONS, with_states), name)
 
     def test_the_index_lists_every_feature_file_and_nothing_else(self):
-        areas, _ = verify.parse_index(self.FEATURES)
-        listed = sorted(a["file"] for a in areas)
+        manifest = verify.load_manifest(SKILL)
+        manifest_files = sorted(a["file"] for a in manifest["areas"])
+        index_areas, _ = verify.parse_index(self.FEATURES)
+        index_files = sorted(a["file"] for a in index_areas)
         present = sorted(n for n in os.listdir(self.FEATURES) if n.endswith(".md") and n != "README.md")
-        self.assertEqual(listed, present)
-        for area in areas:
+        self.assertEqual(manifest_files, present)
+        self.assertEqual(index_files, present)
+        for area in manifest["areas"]:
             self.assertTrue(area["owns"], area["name"] + " owns nothing")
 
     def test_the_entry_contract_in_the_index_names_the_same_sections(self):
@@ -1420,8 +1556,8 @@ class FeatureMapTests(unittest.TestCase):
                 self.assertRegex(text, r"(?ms)^class %s\b.*?^    def %s\(" % (klass, method), transition["source"])
         self.assertGreater(cited, 0)
 
-    def test_the_real_verification_kit_area_has_states_with_one_start(self):
-        states = verify.parse_states(slurp(os.path.join(self.FEATURES, "verification-kit.md")), "verification-kit")
+    def test_the_real_verification_harness_area_has_states_with_one_start(self):
+        states = verify.parse_states(slurp(os.path.join(self.FEATURES, "verification-harness.md")), "verification-harness")
         self.assertEqual(states["start"], "NoRun")
         self.assertIn("git worktree add", states["setup"])
         self.assertIn("git worktree remove", states["teardown"])
@@ -1429,11 +1565,11 @@ class FeatureMapTests(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(os.path.join(REPO, ".git")), "the file list needs git history")
     def test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped(self):
-        areas, unmapped_ok = verify.parse_index(self.FEATURES)
+        manifest = verify.load_manifest(SKILL)
         tracked = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], capture_output=True, check=True).stdout
         paths = [p.decode("utf-8") for p in tracked.split(b"\0") if p]
-        _, unmapped = verify.map_paths(areas, unmapped_ok, paths)
-        self.assertEqual(unmapped, [], "add these paths to an area's owns: or uses: in references/features/README.md")
+        _, unmapped = verify.map_paths(manifest["areas"], manifest["intentionally_unmapped"], paths)
+        self.assertEqual(unmapped, [], "add these paths to an area's owns/uses or intentionally_unmapped in manifest.json")
 
     def test_no_feature_file_gives_a_pass_criterion_an_untagged_behavior(self):
         for name in sorted(os.listdir(self.FEATURES)):
@@ -1451,65 +1587,72 @@ SETUP_SKILL = os.path.join(REPO, "plugins", "verification", "skills", "setup-ver
 
 
 def generated_template():
-    """The markdown block under `### The generated SKILL.md` in setup-verification's SKILL.md."""
+    """The markdown block under `### The generated README.md` in setup-verification's SKILL.md."""
     text = slurp(SETUP_SKILL)
-    part = text.split("### The generated `SKILL.md`", 1)[1]
+    part = text.split("### The generated `README.md`", 1)[1]
     return re.search(r"(?s)```markdown\n(.*?)\n```\n", part).group(1)
 
 
 class TemplateTests(unittest.TestCase):
-    """What setup-verification writes: only kit rules, a Commands reference, no trigger phrases."""
+    """What setup-verification writes: plain README.md, manifest, probes, no SKILL.md or trigger phrases."""
 
-    def test_the_generated_description_has_no_trigger_phrase(self):
+    def test_the_generated_readme_has_no_yaml_frontmatter_and_hands_verdicts_to_verify(self):
         template = generated_template()
-        description = re.search(r"(?ms)^description:(.*?)^---", template).group(1)
-        self.assertNotIn("verify this", description.lower())
-        self.assertIn("verify-change and implement read", " ".join(description.split()))
+        self.assertFalse(template.lstrip().startswith("---"))
+        self.assertNotIn("verify this", template.lower())
+        self.assertIn("`verify`", template)
 
     def test_the_generated_template_has_commands_and_no_verdict_procedure(self):
         template = generated_template()
         headings = re.findall(r"(?m)^## (.+?)\s*$", template)
-        self.assertIn("Commands", headings)
+        for required in ("Rules", "Checks", "Known failures", "Isolation", "Commands", "Feature map"):
+            self.assertIn(required, headings)
         self.assertNotIn("Running the checks", headings)
         self.assertNotIn("Verifying a change", headings)
 
-    def test_the_generated_rules_leave_out_what_verify_change_states(self):
+    def test_the_generated_rules_leave_out_what_verify_states(self):
         rules = re.search(r"(?ms)^## Rules\n(.*?)^## ", generated_template()).group(1)
         self.assertIn("$V stop", rules)
         for gone in ("worktree", "not run", "pre-existing", "Change no code"):
             self.assertNotIn(gone, rules)
 
-    def test_this_repositorys_kit_is_trimmed_the_same_way(self):
-        text = slurp(os.path.join(SKILL, "SKILL.md"))
+    def test_this_repositorys_harness_is_trimmed_the_same_way(self):
+        text = slurp(os.path.join(SKILL, "README.md"))
         headings = re.findall(r"(?m)^## (.+?)\s*$", text)
-        self.assertIn("Commands", headings)
+        for required in ("Rules", "Checks", "Known failures", "Isolation", "Commands", "Feature map"):
+            self.assertIn(required, headings)
         self.assertNotIn("Running the checks", headings)
         self.assertNotIn("Verifying a change", headings)
-        self.assertTrue(text.startswith("---\nname: skills-verification-kit\n"))
-        description = re.search(r"(?m)^description: (.*)$", text).group(1)
-        self.assertNotIn("verify this", description.lower())
+        self.assertFalse(text.lstrip().startswith("---"))
         rules = re.search(r"(?ms)^## Rules\n(.*?)^## ", text).group(1)
         self.assertNotIn("git worktree", rules)
         self.assertIn("$V stop", rules)
+        self.assertFalse(os.path.exists(os.path.join(SKILL, "SKILL.md")))
+        self.assertFalse(os.path.exists(os.path.join(REPO, ".github", "skills", "skills-" + "verification-kit")))
 
-    def test_the_kit_folder_is_named_for_the_kit(self):
-        self.assertEqual(os.path.basename(SKILL), "skills-verification-kit")
-        self.assertTrue(os.path.isfile(os.path.join(SKILL, "references", "features", "verification-kit.md")))
+    def test_the_harness_folder_has_manifest_cli_probes_and_features(self):
+        self.assertEqual(os.path.basename(SKILL), "verification")
+        self.assertTrue(os.path.isfile(os.path.join(SKILL, "manifest.json")))
+        self.assertTrue(os.path.isfile(os.path.join(SKILL, "probes", "registry.py")))
+        self.assertTrue(os.path.isfile(os.path.join(SKILL, "features", "verification-harness.md")))
 
 
 class ScriptShapeTests(unittest.TestCase):
-    def test_the_cli_is_an_executable_standard_library_python_script(self):
+    def test_the_cli_and_probes_are_standard_library_python(self):
         self.assertTrue(os.access(SCRIPT, os.X_OK))
-        with open(SCRIPT, encoding="utf-8") as fh:
-            text = fh.read()
-        self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
         stdlib = set(sys.stdlib_module_names)
-        for module in re.findall(r"(?m)^(?:import|from) ([a-z_]+)", text):
-            self.assertIn(module, stdlib, module)
+        for path in (SCRIPT, os.path.join(SKILL, "probes", "__init__.py"), os.path.join(SKILL, "probes", "registry.py")):
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            if path == SCRIPT:
+                self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
+            for module in re.findall(r"(?m)^(?:import|from) ([a-z_]+)", text):
+                self.assertIn(module, stdlib, "%s imports non-stdlib %s" % (path, module))
 
-    def test_the_cli_names_no_outside_organization_person_or_host(self):
+    def test_the_harness_names_no_outside_organization_person_or_host_and_has_no_pycache(self):
         forbidden = re.compile("|".join(["eur" + "us", "co" + "dex", "code" + "ql", "5649" + "7078"]), re.I)
-        for root, _, files in os.walk(SKILL):
+        for root, dirs, files in os.walk(SKILL):
+            self.assertNotIn("__pycache__", dirs, root)
             for name in files:
                 with open(os.path.join(root, name), encoding="utf-8") as fh:
                     self.assertIsNone(forbidden.search(fh.read()), os.path.join(root, name))

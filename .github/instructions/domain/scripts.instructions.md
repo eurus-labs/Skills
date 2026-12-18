@@ -1,13 +1,13 @@
 ---
-applyTo: "tools/**/*.py,shared/**/*.py,plugins/**/*.py,.github/skills/**/scripts/**"
+applyTo: "tools/**/*.py,shared/**/*.py,plugins/**/*.py,.github/verification/verify,.github/verification/probes/**/*.py"
 description: Rules for Python in this repository — standard library by default with a named allowlist for optional accelerators, no network, no writes outside the working directory, JSON on stdout, meaningful exit codes, and the requirement to fail loudly rather than guess.
 ---
 
 # Scripts
 
-Applies when you write or edit Python in `tools/`, `shared/`, a plugin's `scripts/`, or a project-local skill's
-`scripts/` such as `.github/skills/skills-verification-kit/scripts/verify` (Python without a `.py` suffix), including its path
-containment. Tests under `tests/` are outside its scope.
+Applies when you write or edit Python in `tools/`, `shared/`, a plugin's `scripts/`, or the verification harness
+(`.github/verification/verify` — Python without a `.py` suffix — and `.github/verification/probes/**/*.py`), including
+its path containment. Tests under `tests/` are outside its scope.
 
 **`fixtures/` is excluded by the glob, deliberately.** Its Python is defective on purpose, and this file names
 specific defect classes — matching it against a fixture would prime an agent that is supposed to be *finding*

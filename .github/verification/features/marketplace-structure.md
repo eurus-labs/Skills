@@ -17,6 +17,7 @@ The manifests, the plugin and skill layout, and `tools/validate.py`, the structu
 - A user installs a plugin from the marketplace file; a manifest or source path that is wrong makes the install fail.
 
 ## Driving it
+- `$V run marketplace-structure` runs the marketplace structure probe and gate checks (`validate-py312`, `validate-py313`, `materialize-py312`, `materialize-py313`, and unit tests).
 - `$V capture validate -- python3 tools/validate.py` → expect exit 0 and `OK 9 plugin(s), 20 skill(s) -- all checks passed`.
 - Failure path, in a throwaway copy made with `git archive HEAD` (never in the working tree): change a skill's frontmatter `name` so it differs from its folder; expect exit 1 and a `FAIL` line naming the file and both names.
 - `$V check validate-py312 validate-py313 materialize-py312 materialize-py313` for the gate itself.

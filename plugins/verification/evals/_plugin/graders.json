@@ -14,10 +14,10 @@
           "arm": "both"
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"
@@ -38,10 +38,10 @@
           "arm": "both"
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"
@@ -62,10 +62,10 @@
           "arm": "both"
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"
@@ -86,10 +86,10 @@
           "arm": "both"
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"

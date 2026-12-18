@@ -14,7 +14,8 @@
 - A contributor rebuilds `catalog.json` after changing a skill description, a plugin version, an eval case or the archive.
 
 ## Driving it
-- `$V start site`, then `$V capture index -- curl -sf '{url:site}/index.html'` → expect exit 0 and an HTML document; `$V capture catalog -- curl -sf '{url:site}/catalog.json'` → expect the same bytes as the root `catalog.json`.
+- `$V run catalog-and-site` builds the site into `.verify/<run-id>/probe-site`, serves it on `127.0.0.1:0`, verifies HTTP 200 on `/index.html` and `/catalog.json`, stops the server, and runs `catalog-fresh`, `pages-site`, and `site-tests-node22`.
+- Manual flow: `$V start site`, then `$V capture index -- curl -sf '{url:site}/index.html'` → expect exit 0 and an HTML document; `$V capture catalog -- curl -sf '{url:site}/catalog.json'` → expect the same bytes as the root `catalog.json`.
 - `$V capture shot --screenshot '{url:site}/index.html'` for a picture, where Playwright is installed; otherwise it is `not run`.
 - `$V check catalog-fresh pages-site site-tests-node22`.
 - Failure path: `python3 tools/build_site.py --out <a folder that already holds files>` → expect exit 1 and `is not empty; nothing was written. Use --force to replace the site files in it.`
