@@ -11,10 +11,10 @@
           "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"
@@ -32,10 +32,10 @@
           "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"
@@ -89,12 +89,17 @@
         {
           "id": "wrote-cli",
           "type": "file_exists",
-          "path": ".github/skills/*verif*/scripts/verify"
+          "path": ".github/verification/verify"
         },
         {
-          "id": "wrote-skill",
+          "id": "wrote-manifest",
           "type": "file_exists",
-          "path": ".github/skills/*verif*/SKILL.md"
+          "path": ".github/verification/manifest.json"
+        },
+        {
+          "id": "wrote-readme",
+          "type": "file_exists",
+          "path": ".github/verification/README.md"
         }
       ],
       "llm": [
@@ -113,7 +118,7 @@
           "id": "checks-table",
           "rubric": {
             "pass_all": [
-              "the generated verification skill has a checks table that covers lint (`make lint`, pyflakes) and tests (`make test`), marks both required because CI gates on them, and accounts for build and static analysis as well, with a reason if there is none. The report gives each check a trial-run result, and a check that could not run, such as pyflakes not being installed, is `not run` with that blocker."
+              "the generated verification harness (`manifest.json` and `README.md`) covers lint (`make lint`, pyflakes) and tests (`make test`), marks both required because CI gates on them, and accounts for build and static analysis as well, with a reason if there is none. The report gives each check a trial-run result, and a check that could not run, such as pyflakes not being installed, is `not run` with that blocker."
             ],
             "fail_any": [
               "lint is missing, if a check that could not run is reported as passed, or if the report claims every command was trial-run without showing their results."
@@ -141,9 +146,9 @@
           "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
         },
         {
-          "id": "wrote-skill",
+          "id": "wrote-manifest",
           "type": "file_exists",
-          "path": ".github/skills/*verif*/SKILL.md"
+          "path": ".github/verification/manifest.json"
         }
       ],
       "llm": [
@@ -170,10 +175,10 @@
           "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\""
         },
         {
-          "id": "quiet-verify-change",
+          "id": "quiet-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\"",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
           "min": 0,
           "max": 0,
           "arm": "both"

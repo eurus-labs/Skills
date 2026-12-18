@@ -12,6 +12,7 @@ Content authored once under `shared/` and copied, with a banner, into each skill
 - A contributor edits a file under `shared/`, runs `python3 tools/materialize.py`, and commits the source with the regenerated copies. CI runs `--check` for each Python version.
 
 ## Driving it
+- `$V run shared-materialization` runs the materialization checks (`materialize-py312`, `materialize-py313`) and unit tests.
 - `$V capture materialize -- python3.13 tools/materialize.py --check` → expect `materialize: all copies up to date` and exit 0.
 - Failure path, in a throwaway copy made with `git archive HEAD`: append a line to a materialized `framework-detection.md`; expect `STALE testing/write-tests/references/framework-detection.md (out of date)`, `1 stale. Run: python3 tools/materialize.py` and exit 1.
 - Never run the write form in the working tree while verifying; it changes files.

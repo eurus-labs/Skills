@@ -38,7 +38,7 @@
 - None.
 
 ## Gotchas
-- The exporter fails on any outside name in the tree. Every file added here, including this skill, must avoid the forbidden terms and outside hosts of `tools/internal_export.json`; a test file whose name holds a forbidden term is matched by a glob, not named.
+- The exporter fails on any outside name in the tree. Every file added here, including this harness, must avoid the forbidden terms and outside hosts of `tools/internal_export.json`; a test file whose name holds a forbidden term is matched by a glob, not named.
 - The full self-check runs every test and takes minutes; `--no-tests` keeps the other gates.
 - It exports `HEAD`: commit before exporting, or the export will not contain the change.
 - `doc/internal-export.md`, the exporter, its mapping and its test are removed from the export.

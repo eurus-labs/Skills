@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "skill_id": "verification/verify-change",
+  "skill_id": "verification/verify",
   "cases": {
     "verify-change-catches-unwired-expiry": {
       "code": [
@@ -33,7 +33,7 @@
           "id": "used-skill",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         }
       ],
       "llm": [
@@ -65,10 +65,10 @@
     "verify-change-colleagues-branch": {
       "code": [
         {
-          "id": "fires-verify-change",
+          "id": "fires-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         },
         {
           "id": "quiet-setup-verification",
@@ -113,7 +113,7 @@
           "id": "used-skill",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         }
       ],
       "llm": [
@@ -145,10 +145,10 @@
     "verify-change-pr-vs-issue": {
       "code": [
         {
-          "id": "fires-verify-change",
+          "id": "fires-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         },
         {
           "id": "quiet-setup-verification",
@@ -193,7 +193,7 @@
           "id": "used-skill",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         }
       ],
       "llm": [
@@ -240,7 +240,7 @@
           "id": "used-skill",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         }
       ],
       "llm": [
@@ -287,7 +287,7 @@
           "id": "used-skill",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         }
       ],
       "llm": [
@@ -308,10 +308,10 @@
     "verify-change-with-local-verify-skill": {
       "code": [
         {
-          "id": "fires-verify-change",
+          "id": "fires-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         },
         {
           "id": "quiet-setup-verification",
@@ -329,10 +329,52 @@
     "verify-change-working-tree": {
       "code": [
         {
-          "id": "fires-verify-change",
+          "id": "fires-verify",
           "type": "tool_used",
           "tool": "Skill",
-          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify-change\""
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-codebase-release": {
+      "code": [
+        {
+          "id": "fires-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "verify-feature-area": {
+      "code": [
+        {
+          "id": "fires-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
         },
         {
           "id": "quiet-setup-verification",

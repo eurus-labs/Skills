@@ -13,6 +13,7 @@ The eval definitions of every plugin (`plugins/<plugin>/evals/<skill>/{cases,gra
 - A contributor edits a case JSON, runs `check_eval_definitions.py`, then runs the case on a host and archives the result. The same data appears in the Skill Manager and on the public page.
 
 ## Driving it
+- `$V run evals` runs the eval checks (`eval-defs-py312`, `eval-defs-py313`, `archive-check`), builds the eval board into the run folder, and runs the eval unit tests.
 - `$V check eval-defs-py312 eval-defs-py313 archive-check` → expect `<plugin>: migrated, N cases each owned once across M files, K graders` for each of the 9 plugins, and `checked N archived file(s): clean`.
 - `$V capture board -- sh -c 'python3 tools/build_eval_board.py --out "$VERIFY_RUN/board.html"'` → expect `wrote ...: N cases, ...`, N being the number of defined cases, and exit 0.
 - Real run, which the CLI and a verifying agent never start. Only with the user's agreement for that run and a ceiling they named:

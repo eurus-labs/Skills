@@ -937,6 +937,64 @@ class FeatureMapReading(unittest.TestCase):
                 fh.write("- [a](a.md) — owns: `src/a/**`\n")
             self.assertIsNone(read_feature_map.read_map(tmp))
 
+    def test_harness_manifest_wins_over_legacy_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_map(tmp, "verify-shop", "old", "src/old/**")
+            self._write_map(tmp, "shop-verification-kit", "kit", "src/kit/**")
+            harness = os.path.join(tmp, ".github", "verification")
+            os.makedirs(harness)
+            with open(os.path.join(harness, "manifest.json"), "w", encoding="utf-8") as fh:
+                json.dump({
+                    "schema_version": 1,
+                    "areas": [{"name": "checkout", "file": "checkout.md",
+                               "owns": ["src/checkout/**"], "uses": ["src/money.py"]}],
+                }, fh)
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual(found["skills"], [".github/verification"])
+            self.assertEqual(found["sources"], [".github/verification/manifest.json"])
+            self.assertEqual([a["name"] for a in found["areas"]], ["checkout"])
+            self.assertEqual(found["areas"][0]["uses"], ["src/money.py"])
+
+    def test_harness_features_fallback_works_without_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            features = os.path.join(tmp, ".github", "verification", "features")
+            os.makedirs(features)
+            with open(os.path.join(features, "README.md"), "w", encoding="utf-8") as fh:
+                fh.write("- [orders](orders.md) — owns: `src/orders/**` — uses: `src/db.py`.\n")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual(found["skills"], [".github/verification"])
+            self.assertEqual(found["areas"][0]["owns"], ["src/orders/**"])
+            self.assertEqual(found["areas"][0]["uses"], ["src/db.py"])
+
+    @unittest.skipIf(not hasattr(os, "symlink"), "needs symlinks")
+    def test_harness_feature_files_linked_outside_the_repository_are_not_read(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            leak = os.path.join(outside, "leak.md")
+            with open(leak, "w", encoding="utf-8") as fh:
+                fh.write("- owns: `secret/**`\n- uses: `secret.py`\n")
+            features = os.path.join(tmp, ".github", "verification", "features")
+            os.makedirs(features)
+            os.symlink(leak, os.path.join(features, "leak.md"))
+            # An unlisted file linked outside gives no area at all.
+            self.assertIsNone(read_feature_map.read_map(tmp))
+            # A listed file linked outside keeps the index line, never the outside file's globs.
+            os.symlink(leak, os.path.join(features, "orders.md"))
+            with open(os.path.join(features, "README.md"), "w", encoding="utf-8") as fh:
+                fh.write("- [orders](orders.md) — owns: `src/orders/**`.\n")
+            found = read_feature_map.read_map(tmp)
+            self.assertEqual([a["name"] for a in found["areas"]], ["orders"])
+            self.assertEqual(found["areas"][0]["owns"], ["src/orders/**"])
+            self.assertEqual(found["areas"][0]["uses"], [])
+            self.assertNotIn(".github/verification/features/leak.md", found["sources"])
+
+    def test_unrelated_github_folder_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            other = os.path.join(tmp, ".github", "not-verification")
+            os.makedirs(other)
+            with open(os.path.join(other, "manifest.json"), "w", encoding="utf-8") as fh:
+                json.dump({"schema_version": 1, "areas": [{"name": "x", "file": "x.md", "owns": ["x/**"]}]}, fh)
+            self.assertIsNone(read_feature_map.read_map(tmp))
+
     def test_globs_cross_directories_only_with_double_star(self):
         match = lambda glob, path: build_scope.glob_regex(glob).match(path) is not None
         self.assertTrue(match("src/cart/**", "src/cart/a/b.py"))

@@ -4,7 +4,7 @@
   "cases": {
     "setup-verification-feature-map": {
       "kind": "trigger",
-      "description": "should fire setup-verification and not verify-change",
+      "description": "should fire setup-verification and not verify",
       "tags": [
         "trigger"
       ],
@@ -22,7 +22,7 @@
     },
     "setup-verification-onboard-repo": {
       "kind": "trigger",
-      "description": "should fire setup-verification and not verify-change",
+      "description": "should fire setup-verification and not verify",
       "tags": [
         "trigger"
       ],
@@ -105,7 +105,7 @@
     },
     "setup-verification-stale-skill": {
       "kind": "trigger",
-      "description": "should fire setup-verification and not verify-change",
+      "description": "should fire setup-verification and not verify",
       "tags": [
         "trigger"
       ],

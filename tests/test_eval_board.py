@@ -51,13 +51,13 @@ class Catalog(unittest.TestCase):
 
     def test_a_should_fire_case_names_its_skill(self):
         fires = [c for c in self.plugins["verification"]["cases"] if c["name"] == "verify-change-pr-vs-issue"][0]
-        self.assertEqual(fires["fires"], ["verify-change"])
+        self.assertEqual(fires["fires"], ["verify"])
         self.assertIn("setup-verification", fires["skills"], "its quiet grader ties it to the sibling skill too")
 
     def test_a_none_case_keeps_every_named_skill_quiet(self):
         none = [c for c in self.plugins["verification"]["cases"] if c["name"] == "none-implement-feature"][0]
         self.assertEqual(none["fires"], [])
-        self.assertEqual(sorted(none["skills"]), ["setup-verification", "verify-change"])
+        self.assertEqual(sorted(none["skills"]), ["setup-verification", "verify"])
 
     def test_behavior_cases_are_tied_to_the_skill_they_run(self):
         behavior = [c for c in self.plugins["verification"]["cases"] if c["kind"] == "behavior"]

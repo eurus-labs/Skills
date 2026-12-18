@@ -112,8 +112,8 @@ sibling skill in the same plugin, or overlaps one.
 `pages_site` job (`python3 tools/build_site.py`, so a change that breaks the page's assembly cannot merge), and the
 `handoff_spec` job, which model-checks the plan hand-off protocol with TLC (Java and a pinned `tla2tools.jar`, installed
 in CI only; the scripts stay standard-library Python). The full list
-of checks, with their commands and pass criteria, is the checks table in
-[`.github/skills/skills-verification-kit/SKILL.md`](.github/skills/skills-verification-kit/SKILL.md), which a contributor can run locally
+of checks, with their commands and pass criteria, is declared in
+[`.github/verification/manifest.json`](.github/verification/manifest.json) (see [`.github/verification/README.md`](.github/verification/README.md)), which a contributor can run locally
 with its CLI. CI is the gate — a pull request that fails it does not merge. Running the checks locally first is still
 expected.
 
@@ -476,4 +476,4 @@ Before opening a PR:
 - [ ] `## Conventions` states rules specific to **this** skill, not generic boilerplate.
 - [ ] No links escape the plugin folder; no absolute paths; all JSON parses.
 - [ ] Safety rules above hold.
-- [ ] Every check in `.github/skills/skills-verification-kit/SKILL.md` passes or is reported as not run.
+- [ ] Every check in `.github/verification/manifest.json` (`.github/verification/README.md`) passes or is reported as not run.

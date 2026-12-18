@@ -821,7 +821,7 @@
           "name": "document-codebase"
         }
       ],
-      "version": "1.10.0"
+      "version": "1.11.0"
     },
     {
       "cases": [
@@ -986,7 +986,7 @@
           "name": "port-repository"
         }
       ],
-      "version": "0.7.0"
+      "version": "0.8.0"
     },
     {
       "cases": [
@@ -1494,7 +1494,7 @@
           "name": "coder-handoff"
         }
       ],
-      "version": "0.7.0"
+      "version": "0.7.1"
     },
     {
       "cases": [
@@ -1543,7 +1543,7 @@
           },
           "name": "verify-change-catches-unwired-expiry",
           "skills": [
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1559,7 +1559,7 @@
           },
           "name": "verify-change-follows-shared-code",
           "skills": [
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1575,7 +1575,7 @@
           },
           "name": "verify-change-proves-pre-existing-failure",
           "skills": [
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1591,7 +1591,7 @@
           },
           "name": "verify-change-reports-blocked-required-check",
           "skills": [
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1607,7 +1607,7 @@
           },
           "name": "verify-change-runs-skipped-tests",
           "skills": [
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1624,7 +1624,7 @@
           "name": "none-implement-feature",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1641,7 +1641,7 @@
           "name": "none-one-failing-test",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1658,7 +1658,7 @@
           "name": "none-review-code",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
@@ -1675,11 +1675,11 @@
           "name": "none-write-tests",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire setup-verification and not verify-change",
+          "description": "should fire setup-verification and not verify",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1692,11 +1692,11 @@
           "name": "setup-verification-feature-map",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire setup-verification and not verify-change",
+          "description": "should fire setup-verification and not verify",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1709,11 +1709,11 @@
           "name": "setup-verification-onboard-repo",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire setup-verification and not verify-change",
+          "description": "should fire setup-verification and not verify",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1726,11 +1726,11 @@
           "name": "setup-verification-stale-skill",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire verify-change and not setup-verification",
+          "description": "should fire verify and not setup-verification",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1743,11 +1743,11 @@
           "name": "verify-change-colleagues-branch",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire verify-change and not setup-verification",
+          "description": "should fire verify and not setup-verification",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1760,11 +1760,11 @@
           "name": "verify-change-pr-vs-issue",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire verify-change even though the repository has its own verify skill",
+          "description": "should fire verify even though the repository has its own verify skill",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1777,11 +1777,11 @@
           "name": "verify-change-with-local-verify-skill",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
           ]
         },
         {
-          "description": "should fire verify-change and not setup-verification",
+          "description": "should fire verify and not setup-verification",
           "kind": "fires",
           "latest": {
             "claude": {
@@ -1794,11 +1794,31 @@
           "name": "verify-change-working-tree",
           "skills": [
             "setup-verification",
-            "verify-change"
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire verify and not setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "verify-codebase-release",
+          "skills": [
+            "setup-verification",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire verify and not setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "verify-feature-area",
+          "skills": [
+            "setup-verification",
+            "verify"
           ]
         }
       ],
-      "description": "Set up a repository's own verification — its build, lint, static analysis, and test checks with pass/fail criteria, a feature map, and evidence capture — and verify any existing change against its goal, with evidence for every check and criterion and one honest verdict.",
+      "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — and verify changes, the full codebase, or specific feature areas with evidence and one honest verdict.",
       "name": "verification",
       "runs": [
         {
@@ -1828,9 +1848,9 @@
       ],
       "skills": [
         {
-          "description": "Create or update a repository's own verification kit.",
+          "description": "Create or update a repository's own code-first verification harness at .github/verification/.",
           "evals": {
-            "cases": 13,
+            "cases": 15,
             "hosts": {
               "claude": {
                 "cases": 13,
@@ -1842,9 +1862,9 @@
           "name": "setup-verification"
         },
         {
-          "description": "Verify a change that already exists.",
+          "description": "Verify an existing change, a codebase release, or a named feature area.",
           "evals": {
-            "cases": 16,
+            "cases": 18,
             "hosts": {
               "claude": {
                 "cases": 16,
@@ -1853,10 +1873,10 @@
               }
             }
           },
-          "name": "verify-change"
+          "name": "verify"
         }
       ],
-      "version": "0.4.0"
+      "version": "0.5.0"
     },
     {
       "cases": [
@@ -2047,7 +2067,7 @@
           "name": "port-skill"
         }
       ],
-      "version": "0.2.1"
+      "version": "0.2.2"
     },
     {
       "cases": [
