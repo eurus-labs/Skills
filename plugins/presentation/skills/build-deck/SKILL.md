@@ -69,7 +69,8 @@ Next: `verify-deck` (step 3). Before: `plan-presentation` (step 1) writes the ou
    `"layout": "<layout name>"` (`Title Slide`, `Title and Content`, `Two Content`) instead of `slide`.
 5. **Fill the text:** `python3 scripts/fill_deck.py work.pptx outline-work.json --out <name>-deck.pptx`.
    It writes with `run.text` into the template's own paragraphs, so fonts, sizes and bullets stay. Exit 2
-   names the slides and layouts that exist; exit 1 lists text that found no placeholder. Report those slides.
+   names the slides and layouts that exist; exit 1 lists text that found no placeholder and slides the outline
+   gives no speaker notes (none are written for them). Report those slides.
 6. **Draw `workflow` slides** by following `workflow-slides-blocks` on the built deck, for those slides only.
 7. **Check the package:** `python3 scripts/check_pptx.py <name>-deck.pptx --original template.pptx` must print
    `package OK`, and `changed parts: none` when there is a template. Look at the result with

@@ -314,18 +314,48 @@ def fill_gap_tests(tmp):
     body = [s for s in prs.slides[1].placeholders if s.placeholder_format.idx == 1][0]
     body.text_frame.paragraphs[-1].level = 2
     prs.save(deep)
-    out, done = fill(tmp, "levels", [{"slide": 2, "title": "Levels", "body": ["one", "two", "three"]}], deep)
+    out, done = fill(tmp, "levels", [{"slide": 2, "title": "Levels", "body": ["one", "two", "three"],
+                                      "notes": "Notes."}], deep)
     levels = [p.level for s in Presentation(out).slides[0].placeholders if s.placeholder_format.idx == 1
               for p in s.text_frame.paragraphs]
     check("every outline item at level 0 ends at level 0, whatever the sample paragraph's level",
           done.returncode == 0 and levels == [0, 0, 0], "%s %s" % (levels, done.stderr))
     # Gap 4: an empty body with a non-empty right clears slot 0 as well as the unused slots.
-    out, done = fill(tmp, "right-only", [{"slide": 3, "title": "Right only", "right": ["Only the right"]}])
+    out, done = fill(tmp, "right-only", [{"slide": 3, "title": "Right only", "right": ["Only the right"],
+                                          "notes": "Notes."}])
     slide = Presentation(out).slides[0]
     texts = [s.text_frame.text for s in slide.placeholders
              if s.placeholder_format.idx in (1, 2) and s.has_text_frame]
     check("an entry with an empty body and a right column leaves no sample text in the first slot",
           done.returncode == 0 and "Sample" not in " ".join(texts), "%s %s" % (texts, done.stderr))
+
+
+def missing_notes_tests(tmp):
+    from pptx import Presentation
+    # An entry with no notes, empty notes or blank-only notes is reported by slide, and the deck is
+    # still written; the entry with notes is not reported. Before, fill_deck exited 0 in silence.
+    entries = [{"slide": 1, "title": "Has notes", "notes": "Say this."},
+               {"slide": 2, "title": "No notes key", "body": ["one"]},
+               {"slide": 3, "title": "Blank notes", "body": ["two"], "right": ["three"], "notes": "  \n "},
+               {"layout": "Title Only", "title": "Empty notes", "notes": ""}]
+    out, done = fill(tmp, "no-notes", entries)
+    warned = sorted(int(m) for m in re.findall(r"^WARN slide (\d+): the outline gives no speaker notes",
+                                               done.stdout, re.M))
+    check("fill_deck.py exits 1 and still writes the deck when an entry has no speaker notes",
+          done.returncode == 1 and os.path.exists(out), done.stdout + done.stderr)
+    check("each slide without speaker notes gets one WARN line, and only those slides",
+          warned == [2, 3, 4], done.stdout)
+    check("the summary line counts the missing-notes warnings", "3 warning(s)" in done.stdout, done.stdout)
+    if os.path.exists(out):
+        notes = [s.notes_slide.notes_text_frame.text.strip() if s.has_notes_slide else ""
+                 for s in Presentation(out).slides]
+        check("notes are written where given and nothing is written where missing",
+              notes == ["Say this.", "", "", ""], str(notes))
+        # The warnings name the same slides that verify-deck later reports as NO_NOTES.
+        checked = run(os.path.join(VERIFY, "check_deck.py"), out)
+        flagged = sorted(int(m) for m in re.findall(r"^WARN NO_NOTES slide (\d+):", checked.stdout, re.M))
+        check("fill_deck.py warns on the slides check_deck.py reports as NO_NOTES", flagged == warned,
+              "%s %s" % (flagged, checked.stdout))
 
 
 def deck_gap_tests(tmp):
@@ -412,8 +442,8 @@ def main():
     else:
         with tempfile.TemporaryDirectory() as tmp:
             for step in (template_flow_tests, changed_theme_test, no_template_test, failure_tests,
-                         order_test, fixtures_match_builders_test, fill_gap_tests, deck_gap_tests,
-                         package_gap_tests):
+                         order_test, fixtures_match_builders_test, fill_gap_tests, missing_notes_tests,
+                         deck_gap_tests, package_gap_tests):
                 sub = os.path.join(tmp, step.__name__)
                 os.makedirs(sub)
                 step(sub)
