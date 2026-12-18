@@ -56,27 +56,26 @@ Use Problem → Design → Predict → Build → Validate → Learn.
 ## Plan and Implement
 
 - Scale the plan to the task. A small edit needs a short stated approach, not a new design document.
-- A plan handed to a coder uses the template bundled with the `write-plan` skill
-  (`plugins/reasoning/skills/write-plan/references/plan-template.md`). The planning session creates the plan's
-  branch from `origin/main`, commits and pushes the plan there, then stops pushing to it. After the user
-  approves, the `coder-handoff` skill pushes `Status: approved` (its last push) and dispatches the plan to a
-  subagent on the coder the plan's `Coder:` line names, chosen by total cost, not by the planner's tier (`sonnet` by
-  default, `haiku` only for large mechanical plans, `opus` only on the user's word); a fixed table retries failed runs (Haiku 3 failures, Sonnet 2); no known failure reaches CI unreported.
-  A host that cannot start a subagent stops and tells the user to run the plan with `implement`. The subagent works
-  and commits on the plan's branch, starts only when `Status` is `approved` (a review-fix run first sets it back to
-  `approved` in a `Status`-only commit), never opens a pull request or merges, and makes its last commit change
-  only `Status` to `implemented`. Its final report returns to the planning session, which verifies the branch with
-  `verify` against the plan's acceptance criteria and opens the pull request only when all are met; it
-  merges only when the user asks. Plan changes after hand-off go through the user. One pull request carries the plan
-  and its implementation. Never write session ids into committed files.
+- A plan handed to a coder uses the template bundled with the `write-plan` skill (`plugins/reasoning/skills/write-plan/references/plan-template.md`). The planning session creates the plan's branch from `origin/main`, commits and pushes the plan there, then stops pushing to it.
+  After the user approves, the `coder-handoff` skill pushes `Status: approved` (its last push) and dispatches the plan to a subagent on the coder the plan's `Coder:` line names, chosen as in Choosing a Model (below); a fixed table retries failed runs; no known failure reaches CI unreported.
+  A host that cannot start a subagent stops and tells the user to run the plan with `implement`. The subagent works and commits on the plan's branch, starts only when `Status` is `approved` (a review-fix run first sets it back to `approved` in a `Status`-only commit), never opens a pull request or merges, and makes its last commit change only `Status` to `implemented`.
+  Its final report returns to the planning session, which verifies the branch with `verify` against the plan's acceptance criteria and opens the pull request only when all are met; it merges only when the user asks.
+  Plan changes after hand-off go through the user. One pull request carries the plan and its implementation. Never write session ids into committed files.
 - A skill's own runtime checkpoints (asking the user, approvals) are for the skill's users, not rules requiring approval for every edit you make here.
 - Preserve unrelated local changes. Avoid destructive replacements without explicit authorization.
 - Reuse verified capabilities before adding abstractions or dependencies. Bundled scripts are stdlib-only Python 3.12+, except a named file-format requirement (`scripts.instructions.md`); add no application toolchain unless asked.
 - When the host can run a subagent on a cheaper coding model, the session that plans does not write code: it plans, reviews and verifies, and a coder subagent writes every code change, small review fixes included; a host that cannot do this writes the code itself and says so. If delegating, give the goal, inputs, output contract, allowed scope, and acceptance checks; review returned artifacts rather than trusting completion summaries.
-- Read-only work (searching, summarizing logs) may go to a subagent on `model: haiku`; ask for a fixed output shape and check its result against the source.
+- Read-only work (searching, summarizing logs) may go to a subagent on a cheap worker model; ask for a fixed output shape and check its result against the source.
 - Never guess past a concern. A subagent stops and reports it to the planning session, which explains it from the plan and decisions already made; the planner asks the user at once about a concern it cannot answer that way, or one of its own.
 - Keep requirements, assumptions, decisions, and observed results distinct in the PR description (and `doc/` for lasting design).
 - Do not create a pull request unless asked, except the planning session of a handed-off plan, which opens it after review (above).
+
+## Choosing a Model
+
+- Choose by total cost (tokens, retries, and waiting), not by the model's tier. Split the work into parts first, then choose a model for each part.
+- Use three roles. The strongest reasoning model is the default for anything that needs judgment: design, planning, review, choosing between options, licenses, and synthesis. An engineer model, cheaper and good at code, writes code and builds what the plan says. A cheap worker model takes a part only when it is all of: mechanical (follows a template, no judgment), fully specified (clear input, an output template, a way to check it), and large (many repetitions).
+- Fall back on failure: after 3 failed worker runs, give the part to the engineer model; after 2 failed engineer runs, stop and ask the user. The reasoning model writes code only when the user says so.
+- When proposing work, name the model chosen for each part and why.
 
 ## Validate and Report
 
