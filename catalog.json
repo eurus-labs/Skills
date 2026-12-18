@@ -2009,7 +2009,7 @@
           ]
         }
       ],
-      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for `claude plugin eval` and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
+      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for the repository's runner (`tools/run_eval.py` or `claude plugin eval`) and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
       "name": "skill-authoring",
       "runs": [
         {
@@ -2067,7 +2067,7 @@
           "name": "port-skill"
         }
       ],
-      "version": "0.2.1"
+      "version": "0.2.2"
     },
     {
       "cases": [

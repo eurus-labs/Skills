@@ -145,8 +145,8 @@ correct when every `pass_all` condition holds and incorrect when any `fail_any` 
 `PASS if`, `FAIL if` or `- `. The file shapes are in
 [`doc/running-evals.md`](doc/running-evals.md#cases-graders-and-expected-results).
 
-`evaluate-skill` writes a suite in `claude plugin eval`'s format, which is right for other people's repositories. In this
-repository, convert the result to the JSON layout above before you commit it.
+`evaluate-skill` writes this JSON layout in a repository that has `tools/run_eval.py`, such as this one, and a suite in
+`claude plugin eval`'s format in other people's repositories.
 
 ### Sizing a plugin
 
