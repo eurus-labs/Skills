@@ -17,7 +17,7 @@ Write repository documentation in English; converse in the user's language.
 
 ## Start Each Task
 
-1. Read this file, `CONTRIBUTING.md`, and the `.github/instructions/` files scoped to what you will touch. Then check the skills available to you (this repository's and your host's) and use the one that fits the task, for example `write-plan`, `coder-handoff`, `implement`, `review-code`, `verify-change`, `write-tests` or `evaluate-skill`; work by hand only when none fits, and say why.
+1. Read this file, `CONTRIBUTING.md`, and the `.github/instructions/` files scoped to what you will touch. Then check the skills available to you (this repository's and your host's) and use the one that fits the task, for example `write-plan`, `coder-handoff`, `implement`, `review-code`, `verify`, `write-tests` or `evaluate-skill`; work by hand only when none fits, and say why.
 2. Identify the requested outcome and any decisions already approved in the conversation or in a plan in
    `doc/` (or one the user names, on any branch). Do not restart discovery for settled decisions. Read such a
    plan fully before editing and implement its decisions as written; if one conflicts with the code or looks
