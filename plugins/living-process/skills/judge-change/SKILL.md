@@ -1,6 +1,6 @@
 ---
 name: judge-change
-description: Independently check the head commit of a change against its frozen LivingProcess task card: one row per acceptance criterion with evidence that can fail, scope check, suspected bugs with file and line on both sides, obvious security problems. Writes a verdict JSON (pass or hold) under .livingprocess/verdicts/. Use when the user says "judge the change", "check this commit against the card", "does the branch meet T-12.1", or the run-living-process flow reaches the change step. Run it in a fresh context that did not build the change. To judge the card itself use `judge-plan`; to build use `build-card`; for a general code review with no card use `review-code`; for a change with no card use `verify`.
+description: Independently check the head commit of a branch against its frozen card: one row per acceptance criterion with evidence that can fail, a scope check, suspected bugs with file and line on both sides, obvious security problems. Writes a verdict JSON (pass or hold) under .livingprocess/verdicts/. Use when the user says "judge the change", "check this commit against the card", "does the branch meet T-12.1", or the conductor reaches its change step. The judge must not be the maker of this change. To judge the card before any code exists use `judge-plan`; to build use `build-card`; to run every step in order use `run-living-process`; for a review with no card use `review-code`; for a change with no card use `verify`.
 ---
 
 # Judge a change

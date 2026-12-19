@@ -1,6 +1,6 @@
 ---
 name: write-task-card
-description: Write a LivingProcess task card with the person, work out its size, and freeze it so judges and the Clerk can check it later. Use when the user wants to "write a task card", "define done before we build", "turn this request into a card with acceptance criteria", "freeze the card", or starts a living-process change and no frozen card exists yet. Produces .livingprocess/cards/<id>.md and its .lock. To judge a frozen card use `judge-plan`; to build one use `build-card`; to run the whole flow use `run-living-process`; for a plan document with no card use `write-plan`.
+description: Draft a card with the person, work out its size, and freeze it so judges and the Clerk can check it later. Use when the user wants to "write a task card", "define done before we build", "turn this request into a card with acceptance criteria", "freeze the card", or begins a change and no frozen card exists yet. Produces .livingprocess/cards/<id>.md and its .lock. To judge a frozen card use `judge-plan`; to build one use `build-card`; to go through every step in order use `run-living-process`; for a plan document with no card use `write-plan`.
 ---
 
 # Write a task card

@@ -577,10 +577,10 @@ def evaluate_card(root, cid, cfg, head, base):
 
     plan = by_role("plan-judge")
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
+    held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
     rec["stage"] = "plan"
-    if not plan_ok:
+    if not plan_ok or held:
         stale = [n for n, d in plan if d["card_fingerprint"] != fp]
-        held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
         if held:
             rec["outcome"] = "hold"
             rec["reasons"].append("the plan judge held the card (%s)" % held[0])
@@ -602,10 +602,11 @@ def evaluate_card(root, cid, cfg, head, base):
         rec["reasons"].append("void: every change-judge verdict is for an older commit or another card version; "
                               "head is %s" % head[:12])
         return rec
-    passed = [d for n, d in current if d["verdict"] == "pass"]
-    if not passed:
+    held_change = [n for n, d in current if d["verdict"] != "pass"]
+    if held_change:
         rec.update(status="working", stage="build", outcome="hold")
-        rec["reasons"].append("the change judge held the head commit; fix it, then judge again")
+        rec["reasons"].append("the change judge held the head commit (%s); every current verdict must pass, so fix it, "
+                              "then judge again" % held_change[0])
         return rec
     if size != "small":
         rec.update(status="needs_you", stage="person", outcome="person")

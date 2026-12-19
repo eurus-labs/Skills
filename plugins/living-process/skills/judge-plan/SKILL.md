@@ -1,6 +1,6 @@
 ---
 name: judge-plan
-description: Independently check a frozen LivingProcess task card before any code is written: every criterion observable and named with its check, a failure case present, scope bounded, the intent question asked, size not lowered. Writes a verdict JSON (pass or hold) under .livingprocess/verdicts/. Use when the user says "judge the card", "review the task card", "is this card ready to build", "check the plan", or the run-living-process flow reaches the plan step. Run it in a fresh context that never saw the card being written. To write the card use `write-task-card`; to judge built code use `judge-change`; to review a plan document with no card use `review-code` or `design-solution`.
+description: Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent question asked, size not lowered. Records its answer, pass or hold, as a plan-judge file in the verdicts folder. Use when the user says "judge the card", "review the task card", "is this card ready to build", "check the plan", or the conductor reaches its plan step. Run it in a fresh context that never saw the card written. To write the card use `write-task-card`; to judge built code use `judge-change`; for a plan document with no card use `review-code` or `design-solution`.
 ---
 
 # Judge a plan

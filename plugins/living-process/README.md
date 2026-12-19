@@ -25,7 +25,7 @@ Claude Code:
 2. `judge-plan` — an independent judge checks the card and writes a verdict.
 3. `build-card` — the maker builds the card on a branch.
 4. `judge-change` — a second independent judge checks the head commit against the card.
-5. The Clerk — `clerk.py gate` checks the card is unchanged, both verdicts are valid and `pass`, and the change
+5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both judges passed, and the change
    verdict is for the head commit. It writes `.livingprocess/records/<id>.json`.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 

@@ -446,6 +446,24 @@ class GateTests(unittest.TestCase):
         _, rec = repo.record()
         self.assertEqual((rec["status"], rec["stage"], rec["outcome"]), ("working", "build", "hold"))
 
+    def test_a_pass_does_not_cancel_a_hold_on_the_same_head(self):
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha, "hold")
+        repo.write_verdict("change-judge-again.json", verdict("T-1", fp, sha, "change-judge", "pass"))
+        _, rec = repo.record()
+        self.assertEqual((rec["status"], rec["stage"], rec["outcome"], rec["ready"]), ("working", "build", "hold", False))
+        self.assertTrue(any("change-judge-%s.json" % sha[:7] in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_a_plan_pass_does_not_cancel_a_plan_hold_on_the_same_fingerprint(self):
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp, "hold")
+        repo.write_verdict("plan-judge-again.json", verdict("T-1", fp, "0" * 40, "plan-judge", "pass"))
+        _, rec = repo.record()
+        self.assertEqual((rec["stage"], rec["outcome"], rec["ready"]), ("plan", "hold", False))
+        self.assertTrue(any("plan-judge-" in r for r in rec["reasons"]), rec["reasons"])
+
     def test_big_card_needs_the_person(self):
         config = {"mode": "shadow", "big_max_files": 1, "owner_only": [], "big": []}
         repo, fp = self.ready_repo(config)

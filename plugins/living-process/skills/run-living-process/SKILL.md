@@ -1,6 +1,6 @@
 ---
 name: run-living-process
-description: Conduct the LivingProcess workflow in the main session — write a task card with the person, freeze it, have an independent judge check the card, have a maker build it, have a second independent judge check the head commit, then run the Clerk — and set a repository up for it. Use when the user says "run the living process", "start a card", "set up living-process in this repo", "run the Clerk", "is this change ready under the process", or asks for the full card → judge → build → judge flow. This skill only conducts; the work is done by `write-task-card`, `judge-plan`, `build-card` and `judge-change`. For one step alone use that skill; for measuring the judges use `calibrate-judges`.
+description: Conduct the whole card-to-merge workflow in the main session: write a card with the person, freeze it, get an independent judge on the card, get a maker to build it, get a second independent judge on the result, then run the Clerk; also sets a repository up for it. Use when the user says "run the living process", "start a card", "set up living-process in this repo", "run the Clerk", "is this change ready under the process", or asks for the full write, judge, build, judge sequence. This skill only conducts. For one step alone use `write-task-card`, `judge-plan`, `build-card` or `judge-change` instead; for measuring the judges use `calibrate-judges`.
 ---
 
 # Run the living process

@@ -1,6 +1,6 @@
 ---
 name: build-card
-description: Build a frozen, plan-judged LivingProcess task card on a branch, staying inside its scope and running its checks. Use when the user says "build the card", "implement T-12.1", "make the change for this task card", or the run-living-process flow reaches the build step, or a judge held the change and it must be fixed. Never edits the card, its lock, or anything under .livingprocess/verdicts/ or records/. To write the card use `write-task-card`; to judge use `judge-plan` or `judge-change`; for work with no card use `implement`.
+description: Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names. Use when the user says "build the card", "implement T-12.1", "make the change for this task", or when a judge held the change and it must be fixed. Never edits the card, its lock, the verdicts or the records. To write the card use `write-task-card`; to judge the card use `judge-plan`; to judge the built commit use `judge-change`; for work with no card use `implement`.
 ---
 
 # Build a card

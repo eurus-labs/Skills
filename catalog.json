@@ -2857,7 +2857,7 @@
       "runs": [],
       "skills": [
         {
-          "description": "Build a frozen, plan-judged LivingProcess task card on a branch, staying inside its scope and running its checks.",
+          "description": "Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names.",
           "evals": {
             "cases": 0,
             "hosts": {}
@@ -2873,7 +2873,7 @@
           "name": "calibrate-judges"
         },
         {
-          "description": "Independently check the head commit of a change against its frozen LivingProcess task card: one row per acceptance criterion with evidence that can fail, scope check…",
+          "description": "Independently check the head commit of a branch against its frozen card: one row per acceptance criterion with evidence that can fail, a scope check, suspected bugs with…",
           "evals": {
             "cases": 6,
             "hosts": {}
@@ -2881,7 +2881,7 @@
           "name": "judge-change"
         },
         {
-          "description": "Independently check a frozen LivingProcess task card before any code is written: every criterion observable and named with its check, a failure case present, scope…",
+          "description": "Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent…",
           "evals": {
             "cases": 6,
             "hosts": {}
@@ -2889,7 +2889,7 @@
           "name": "judge-plan"
         },
         {
-          "description": "Conduct the LivingProcess workflow in the main session.",
+          "description": "Conduct the whole card-to-merge workflow in the main session: write a card with the person, freeze it, get an independent judge on the card, get a maker to build it, get…",
           "evals": {
             "cases": 0,
             "hosts": {}
@@ -2897,7 +2897,7 @@
           "name": "run-living-process"
         },
         {
-          "description": "Write a LivingProcess task card with the person, work out its size, and freeze it so judges and the Clerk can check it later.",
+          "description": "Draft a card with the person, work out its size, and freeze it so judges and the Clerk can check it later.",
           "evals": {
             "cases": 0,
             "hosts": {}
