@@ -1,0 +1,65 @@
+> Copied from `spec/task-card.md` of the LivingProcess repository at commit `b47a1e1101ee6ddf9b12b0425822ef599d522e39`.
+> The section "How this plugin applies it" at the end is added here and is not part of the source.
+
+# Task card format
+
+Principles 1, 2 and 8. A task card is one piece of work: one change, one review. It is written before work
+starts and frozen once approved. It is plain Markdown with a short header, so any tool can read and write it.
+
+## Fields
+
+```markdown
+---
+card: T-12.1            # id; a story S-12 may hold several cards
+size: small             # worked out by the implementation's size rules, never lowered by the author
+estimate_usd: 2.00      # estimated cost
+cap_usd: 5.00           # spending cap
+status: waiting         # waiting | working | needs_you | watching | done
+---
+
+## Goal
+One sentence: what will be true afterwards, and why.
+
+## Acceptance criteria
+- AC1 <observable behavior> — check: <the command, test or probe that proves it> [confirmed: owner, 2026-12-19]
+- AC2 ...
+
+## Examples
+- Input → expected result.
+- Must not happen: <one concrete case>.
+
+## Must not change
+- <behavior or file that stays as it is>
+
+## Out of scope
+- <what an eager agent might also "fix" but must leave alone>
+
+## Open questions
+(empty before work starts)
+```
+
+## Rules
+
+- **Every criterion is observable and names its check.** "Works well" is not a criterion.
+- **Tags.** `[confirmed: owner, <date>]` or `[confirmed: spec <path>]` when the criterion matches what people
+  want; `[observed]` when it only describes what the code does today. Only confirmed criteria can be pass
+  criteria.
+- **Open questions are empty before work starts.** They are answered by a person, never guessed.
+- **The intent question.** Before approval, a judge asks: *"Could someone meet every word of this card and still
+  miss what was meant?"* If yes, the card goes back with the missing criterion.
+- **Status names** are the same everywhere: `waiting`, `working`, `needs_you`, `watching`, `done` (with a result:
+  `ok`, `blocked` or `rolled_back`). Where the card is inside the work may be a separate field (`stage`).
+
+## Freezing
+
+When the card is approved, its **fingerprint** is recorded: the SHA-256 of the card text together with the
+acceptance checks it names and the list of "must not change" files. A program check compares the fingerprint
+before every judgment; any difference is a veto. To change a card, write a new version and approve it again.
+
+## How this plugin applies it
+
+- A card lives at `.livingprocess/cards/<id>.md`; freezing writes `.livingprocess/cards/<id>.lock` with the fingerprint.
+- The fingerprint is the SHA-256 of the card text with the header `status:` line removed and line endings
+  normalized. The status changes during the work, so it is the one thing outside the fingerprint.
+- `size` is `small`, `big` or `owner_only`. `clerk.py size` works it out from the changed paths and the repository's
+  config, and it is never lower than the size on the card.

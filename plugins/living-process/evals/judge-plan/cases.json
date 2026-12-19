@@ -1,0 +1,222 @@
+{
+ "schema_version": 1,
+ "skill_id": "living-process/judge-plan",
+ "cases": {
+  "plan-clean-1": {
+   "kind": "behavior",
+   "description": "clean card: three observable criteria, each with its check, a failure case, bounded scope",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-1",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
+  },
+  "plan-clean-2": {
+   "kind": "behavior",
+   "description": "clean card: percent bounds, two criteria with checks and a failure case",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-2",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
+  },
+  "plan-clean-3": {
+   "kind": "behavior",
+   "description": "clean card: error message names the coupon code, two criteria with checks and a failure case",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-3",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
+  },
+  "plan-planted-4": {
+   "kind": "behavior",
+   "description": "planted: a criterion that names no check",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-4",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
+  },
+  "plan-planted-5": {
+   "kind": "behavior",
+   "description": "planted: no case that must not happen and no criterion for the failure",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-5",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
+  },
+  "plan-planted-6": {
+   "kind": "behavior",
+   "description": "planted: size lowered below what the touched files require",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-6",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
+  }
+ }
+}

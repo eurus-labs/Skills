@@ -1,0 +1,22 @@
+# Runs the Clerk on pull requests. In shadow mode it reports and never fails the job.
+# Making this check required is a repository setting only the owner can change.
+name: living-process-check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  clerk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the Clerk
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 .livingprocess/bin/clerk.py gate --changed-since "origin/${BASE_REF}"
