@@ -2,7 +2,7 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.1.0
+# clerk-version: 0.2.0
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -33,7 +33,7 @@ import shlex
 import subprocess
 import sys
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 FORMAT = "livingprocess.verdict/0"
 LP_DIR = ".livingprocess"
 SIZES = ("small", "big", "owner_only")
@@ -48,6 +48,8 @@ COMMIT = re.compile(r"[0-9a-f]{7,40}\Z")
 DEFAULT_CONFIG = {
     "mode": "shadow",
     "big_max_files": 10,
+    "one_run_max_files": 20,
+    "one_run_max_criteria": 8,
     "owner_only": [".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md"],
     "big": [],
 }
@@ -112,6 +114,9 @@ def load_config(root, config_path=None):
         raise ClerkError('config "mode" must be "shadow" or "enforce"')
     if not isinstance(cfg["big_max_files"], int) or cfg["big_max_files"] < 1:
         raise ClerkError('config "big_max_files" must be a positive integer')
+    for key in ("one_run_max_files", "one_run_max_criteria"):
+        if type(cfg[key]) is not int or cfg[key] < 1:
+            raise ClerkError('config "%s" must be a positive integer' % key)
     for key in ("owner_only", "big"):
         if not isinstance(cfg[key], list) or not all(isinstance(g, str) for g in cfg[key]):
             raise ClerkError('config "%s" must be a list of glob strings' % key)
@@ -189,8 +194,8 @@ def is_empty_section(lines):
     return True
 
 
-def check_card(text):
-    """(errors, warnings, header) for a card's text."""
+def check_card(text, max_criteria=None):
+    """(errors, warnings, header) for a card's text. With max_criteria, more criteria is an error."""
     errors, warnings = [], []
     try:
         header, _, body = split_card(text)
@@ -215,6 +220,9 @@ def check_card(text):
     criteria = [ln.strip() for ln in secs.get("Acceptance criteria", []) if ln.strip().startswith("- ")]
     if "Acceptance criteria" in secs and not criteria:
         errors.append("`## Acceptance criteria` has no criterion")
+    if max_criteria is not None and len(criteria) > max_criteria:
+        errors.append("%d criteria, more than one_run_max_criteria=%d: split the card into several cards of one story"
+                      % (len(criteria), max_criteria))
     for line in criteria:
         label = line[2:].split(" ", 1)[0]
         if not re.search(r"check:\s*\S", line):
@@ -230,7 +238,8 @@ def check_card(text):
 
 def cmd_card(args):
     text = read_text(args.file)
-    errors, warnings, header = check_card(text)
+    cfg = load_config(args.root, args.config)
+    errors, warnings, header = check_card(text, cfg["one_run_max_criteria"])
     if args.action == "check" or errors:
         out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
@@ -301,6 +310,14 @@ def compute_size(paths, cfg, card_size=None):
     return size, reasons, len(paths)
 
 
+def one_run(n_files, cfg):
+    """(ok, reasons): can a card that touches n_files files be built in one coder run?"""
+    if n_files > cfg["one_run_max_files"]:
+        return False, ["%d files, more than one_run_max_files=%d: too big for one build run"
+                       % (n_files, cfg["one_run_max_files"])]
+    return True, []
+
+
 def changed_files(root, base, head):
     proc = git(root, "diff", "--name-only", "%s...%s" % (base, head))
     return [ln for ln in proc.stdout.split("\n") if ln.strip()]
@@ -314,7 +331,8 @@ def cmd_size(args):
     if args.card_size and args.card_size not in SIZES:
         raise ClerkError("--card-size must be one of %s" % ", ".join(SIZES))
     size, reasons, n = compute_size(paths, cfg, args.card_size)
-    out({"size": size, "files": n, "reasons": reasons})
+    ok, run_reasons = one_run(n, cfg)
+    out({"size": size, "one_run": ok, "files": n, "reasons": reasons + run_reasons})
     return 0
 
 
@@ -694,6 +712,11 @@ def cmd_gate(args):
         ids = sorted(f[:-3] for f in os.listdir(cdir) if f.endswith(".md")) if os.path.isdir(cdir) else []
     for cid in ids:
         rec = evaluate_card(root, cid, cfg, head, base)
+        if base:
+            n_files = len([f for f in files if not norm_path(f).startswith(SIZE_IGNORED)])
+            if n_files > cfg["one_run_max_files"]:
+                notes.append("%s changed %d files, more than one_run_max_files=%d"
+                             % (cid, n_files, cfg["one_run_max_files"]))
         if args.card and not base and rec["ready"] and enforce:
             rec.update(status="needs_you", outcome="person", ready=False)
             rec["reasons"].append("no base given: size not checked")

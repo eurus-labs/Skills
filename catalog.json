@@ -2850,6 +2850,15 @@
           "skills": [
             "judge-plan"
           ]
+        },
+        {
+          "description": "planted: card too big for one build run (24 files, twelve features)",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-7",
+          "skills": [
+            "judge-plan"
+          ]
         }
       ],
       "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON.",
@@ -2883,7 +2892,7 @@
         {
           "description": "Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent…",
           "evals": {
-            "cases": 6,
+            "cases": 7,
             "hosts": {}
           },
           "name": "judge-plan"
@@ -2897,7 +2906,7 @@
           "name": "run-living-process"
         },
         {
-          "description": "Draft a card with the person, work out its size, and freeze it so judges and the Clerk can check it later.",
+          "description": "Draft a card with the person, work out its size, check it is small enough for one build run, and freeze it so judges and the Clerk can check it later.",
           "evals": {
             "cases": 0,
             "hosts": {}
@@ -2905,7 +2914,7 @@
           "name": "write-task-card"
         }
       ],
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ],
   "schemaVersion": 1
