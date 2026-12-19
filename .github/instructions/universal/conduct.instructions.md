@@ -27,6 +27,8 @@ instruction file overrides them; a contradiction between files is a bug to fix.
 - Confirm before anything outward-facing: posting, sending, publishing, opening a pull request.
 - Approval for one action does not carry to the next one.
 - Look at the target before overwriting or deleting it.
+- A real evaluation run (`tools/run_eval.py`, `claude plugin eval`) starts a model and costs money: give the user an estimated cost and ask before running one.
+- When the same task (a command, a check, a procedure) has been done three or more times, propose turning it into code (a script, a tool or a test), or into a skill if it cannot be code; ask the user before creating it.
 
 ## Environment
 
