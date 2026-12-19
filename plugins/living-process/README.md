@@ -62,6 +62,15 @@ To make the check block merging, the owner marks the `living-process-check` work
 in the repository's branch protection or ruleset, and requires pull-request reviews: a person's approval is the
 pull-request review, which the Clerk does not call or record.
 
+The workflow runs the Clerk and the config from the pull request's base commit (checked out into `trusted`) on the
+pull request's head (checked out into `pr`), so a pull request cannot swap in a weaker Clerk or config for its own
+check; the `--config` option of `clerk.py` reads the config from that trusted copy. On the pull request that adds
+the Clerk, the base has none yet and the job prints that and passes. A `pull_request` workflow file itself comes
+from the pull request, so the owner should also add a CODEOWNERS entry, with required code-owner review, for
+`.github/workflows/**`, `.livingprocess/config.json` and `.livingprocess/bin/**`. The Clerk adds a second layer: a
+change to any `.livingprocess/` file other than verdicts, records and cards makes the gate report that a person
+must approve.
+
 ## Notes
 
 - `clerk.py` is standard-library Python 3.12+. It reads git, writes `<card>.lock`, `.livingprocess/records/` and

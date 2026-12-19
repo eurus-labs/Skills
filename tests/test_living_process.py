@@ -627,6 +627,154 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(cfg["mode"], "shadow")
 
 
+class ReviewFixTests(unittest.TestCase):
+    """Gaps found in review of the Clerk (items A-G)."""
+    ready_repo = GateTests.ready_repo
+    judge_plan = GateTests.judge_plan
+    build = GateTests.build
+    judge_change = GateTests.judge_change
+
+    def test_a_livingprocess_only_change_is_not_ready(self):
+        repo = Repo(self)
+        spit(repo.path(".livingprocess", "config.json"), json.dumps({"mode": "shadow"}))
+        commit(repo.root, "chore: weaken config")
+        code, out = clerk_json("gate", "--changed-since", repo.base, "--enforce", root=repo.root)
+        self.assertEqual((code, out["ready"], out["status"]), (1, False, "needs_you"))
+        self.assertTrue(any(".livingprocess/config.json" in n and "a person must approve" in n for n in out["notes"]))
+
+    def test_a_clerk_binary_change_is_owner_only(self):
+        repo = Repo(self)
+        spit(repo.path(".livingprocess", "bin", "clerk.py"), "print('weaker')\n")
+        commit(repo.root, "chore: swap the clerk")
+        code, out = clerk_json("gate", "--changed-since", repo.base, "--enforce", root=repo.root)
+        self.assertEqual((code, out["ready"]), (1, False))
+        self.assertTrue(any(".livingprocess/bin/clerk.py" in n for n in out["notes"]))
+        with open(os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")) as fh:
+            self.assertIn(".livingprocess/bin/**", json.load(fh)["owner_only"])
+        code, out = clerk_json("size", ".livingprocess/bin/clerk.py", root=repo.root)
+        self.assertEqual(out["size"], "owner_only")
+
+    def test_b_config_option_reads_the_given_file(self):
+        repo = Repo(self, {"mode": "shadow"})
+        trusted = os.path.join(tempfile.mkdtemp(prefix="lp-trusted-"), "config.json")
+        self.addCleanup(shutil.rmtree, os.path.dirname(trusted), ignore_errors=True)
+        spit(trusted, json.dumps({"mode": "enforce"}))
+        repo.add_card()
+        commit(repo.root, "card")
+        code, out = clerk_json("--config", trusted, "gate", "--card", "T-1", "--base", repo.base, root=repo.root)
+        self.assertEqual((code, out["mode"]), (1, "enforce"))
+        code, out = clerk_json("gate", "--card", "T-1", "--base", repo.base, root=repo.root)
+        self.assertEqual((code, out["mode"]), (0, "shadow"))
+        self.assertEqual(clerk("--config", trusted + ".missing", "gate", root=repo.root).returncode, 2)
+
+    def test_b_ci_template_runs_the_trusted_clerk(self):
+        text = slurp(os.path.join(PLUGIN, "skills", "run-living-process", "references", "living-process-check.yml"))
+        for needle in ("path: pr", "path: trusted", "github.event.pull_request.base.sha",
+                       "github.event.pull_request.head.sha", "--config trusted/.livingprocess/config.json",
+                       "trusted/.livingprocess/bin/clerk.py", "contents: read", "pull_request:"):
+            self.assertIn(needle, text)
+        for line in text.split("\n"):
+            if line.strip().startswith(("run:", "python3")):
+                self.assertNotIn("${{", line)
+
+    def test_c_a_program_pass_without_rows_is_invalid(self):
+        repo, fp = self.ready_repo()
+        data = verdict("T-1", fp, "0" * 40, "plan-judge", "pass", rows=[])
+        data["judge"] = {"role": "plan-judge", "kind": "program"}
+        path = repo.path("v.json")
+        spit(path, json.dumps(data))
+        self.assertEqual(clerk("verdict", "check", path).returncode, 1)
+        data["rows"] = [{"criterion": "AC1", "check": "x", "result": "failed"}]
+        spit(path, json.dumps(data))
+        self.assertEqual(clerk("verdict", "check", path).returncode, 1)
+
+    def test_c_program_kind_does_not_count_as_a_judge(self):
+        repo, fp = self.ready_repo()
+        head = git(repo.root, "rev-parse", "HEAD")
+        data = verdict("T-1", fp, head, "plan-judge", "pass")
+        data["judge"] = {"role": "plan-judge", "kind": "program"}
+        repo.write_verdict("plan-judge-prog.json", data)
+        _, rec = repo.record()
+        self.assertEqual((rec["stage"], rec["ready"]), ("plan", False))
+        self.assertTrue(any("ignored" in r and "plan-judge-prog.json" in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_d_plan_verdict_with_an_unknown_commit_is_ignored(self):
+        repo, fp = self.ready_repo()
+        repo.write_verdict("plan-judge-x.json", verdict("T-1", fp, "0" * 40, "plan-judge", "pass"))
+        _, rec = repo.record()
+        self.assertEqual((rec["stage"], rec["status"]), ("plan", "waiting"))
+        self.assertTrue(any("ignored" in r and "plan-judge-x.json" in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_d_plan_verdict_on_a_commit_outside_the_history_is_ignored(self):
+        repo, fp = self.ready_repo()
+        git(repo.root, "checkout", "-q", "-b", "side", repo.base)
+        spit(repo.path("side.txt"), "x\n")
+        other = commit(repo.root, "side")
+        git(repo.root, "checkout", "-q", "main")
+        repo.write_verdict("plan-judge-y.json", verdict("T-1", fp, other, "plan-judge", "pass"))
+        _, rec = repo.record()
+        self.assertEqual((rec["stage"], rec["status"]), ("plan", "waiting"))
+        self.assertTrue(any("ignored" in r and "plan-judge-y.json" in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_e_deleting_a_hold_verdict_blocks_the_card(self):
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp, "hold")
+        first = commit(repo.root, "chore: plan held")
+        os.remove(glob.glob(repo.path(".livingprocess", "verdicts", "T-1", "plan-judge-*.json"))[0])
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        for base in (repo.base, first):
+            code, out = clerk_json("gate", "--card", "T-1", "--base", base, "--enforce", root=repo.root)
+            rec = out["records"][0]
+            self.assertEqual((code, rec["outcome"], rec["ready"]), (1, "hold", False), base)
+            self.assertTrue(any("was deleted" in r and "plan-judge-" in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_e_a_follow_up_commit_that_deletes_a_hold_is_not_current(self):
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha, "hold")
+        commit(repo.root, "chore: verdicts")
+        repo.write_verdict("change-judge-pass.json", verdict("T-1", fp, sha, "change-judge", "pass"))
+        commit(repo.root, "chore: another verdict")
+        os.remove(repo.path(".livingprocess", "verdicts", "T-1", "change-judge-%s.json" % sha[:7]))
+        commit(repo.root, "chore: drop the hold")
+        _, out = clerk_json("gate", "--card", "T-1", root=repo.root)
+        rec = out["records"][0]
+        self.assertEqual(rec["outcome"], "void")
+        self.assertFalse(rec["ready"])
+
+    def test_f_a_file_changed_on_main_after_the_branch_point_is_not_counted(self):
+        repo = Repo(self)
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        spit(repo.path("shop", "feature.py"), "F = 1\n")
+        commit(repo.root, "feat: on the branch")
+        git(repo.root, "checkout", "-q", "main")
+        spit(repo.path("shop", "later.py"), "L = 1\n")
+        commit(repo.root, "feat: on main")
+        code, out = clerk_json("size", "--changed-since", "main", "--head", "feature", root=repo.root)
+        self.assertEqual(out["files"], 1)
+
+    def test_g_card_without_a_base_is_not_ready_in_enforce_mode(self):
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        code, out = clerk_json("gate", "--card", "T-1", "--enforce", root=repo.root)
+        self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (1, False, False))
+        self.assertTrue(any("no base given: size not checked" in r for r in out["records"][0]["reasons"]))
+
+    def test_g_card_without_a_base_only_notes_it_in_shadow_mode(self):
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        code, out = clerk_json("gate", "--card", "T-1", root=repo.root)
+        self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True))
+        self.assertIn("no base given: size not checked", out["notes"])
+
+
 class PluginTests(unittest.TestCase):
     def test_skills_are_tool_neutral(self):
         pattern = re.compile(r"claude|anthropic|copilot|opus|sonnet|haiku", re.I)

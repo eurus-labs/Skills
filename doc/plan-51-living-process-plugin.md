@@ -168,7 +168,7 @@ the branch is `claude/project-thread-kshekl` because this host may push only the
 - [ ] Skills are tool-neutral — checked by `grep -rniE "claude|anthropic|copilot|opus|sonnet|haiku" plugins/living-process/skills`
   printing nothing
 - [ ] Catalog and page are current — checked by `python3 tools/build_catalog.py --check` and
-  `python3 tools/build_site.py`
+  `python3 tools/build_site.py --out <dir>`
 - [ ] All repository tests pass — checked by `for t in tests/test_*.py; do python3 "$t" || break; done`
 
 ## Risks

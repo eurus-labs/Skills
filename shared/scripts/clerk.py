@@ -5,7 +5,7 @@
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
 exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a usage or environment error.
 
-    clerk.py card check|freeze <card.md>
+    clerk.py [--root <dir>] [--config <file>] card check|freeze <card.md>
     clerk.py size <paths...> [--card-size small|big|owner_only] [--changed-since REV]
     clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks]
     clerk.py verdict check <file.json>
@@ -45,12 +45,13 @@ COMMIT = re.compile(r"[0-9a-f]{7,40}\Z")
 DEFAULT_CONFIG = {
     "mode": "shadow",
     "big_max_files": 10,
-    "owner_only": [".livingprocess/config.json", ".github/workflows/**", "AGENTS.md"],
+    "owner_only": [".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md"],
     "big": [],
 }
 # Paths the judges' packet leaves out, and paths that do not count toward a change's size.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
+VERDICTS_DIR = LP_DIR + "/verdicts/"
 
 
 class ClerkError(Exception):
@@ -91,9 +92,11 @@ def resolve(root, rev):
     return proc.stdout.strip()
 
 
-def load_config(root):
+def load_config(root, config_path=None):
     cfg = dict(DEFAULT_CONFIG)
-    path = os.path.join(root, LP_DIR, "config.json")
+    path = config_path or os.path.join(root, LP_DIR, "config.json")
+    if config_path and not os.path.isfile(path):
+        raise ClerkError("config file %s does not exist" % path)
     if os.path.isfile(path):
         try:
             data = json.loads(read_text(path))
@@ -296,12 +299,12 @@ def compute_size(paths, cfg, card_size=None):
 
 
 def changed_files(root, base, head):
-    proc = git(root, "diff", "--name-only", "%s..%s" % (base, head))
+    proc = git(root, "diff", "--name-only", "%s...%s" % (base, head))
     return [ln for ln in proc.stdout.split("\n") if ln.strip()]
 
 
 def cmd_size(args):
-    cfg = load_config(args.root)
+    cfg = load_config(args.root, args.config)
     paths = list(args.paths)
     if args.changed_since:
         paths += changed_files(args.root, args.changed_since, args.head or "HEAD")
@@ -465,13 +468,13 @@ def check_verdict(data):
         elif result in ("not applicable", "not run") and not _is_str(row.get("reason")):
             errs.append("%s: a `%s` row needs a `reason`" % (name, result))
             bad_rows = True
-    if kind == "ai" and verdict == "pass" and not bad_rows:
+    if verdict == "pass" and not bad_rows:
         if not rows:
-            errs.append("an AI `pass` needs at least one row")
+            errs.append("a `pass` needs at least one row")
         for i, row in enumerate(rows):
             if row.get("result") in ("failed", "not run"):
-                errs.append("rows[%d] (%s): an AI `pass` cannot hold a `%s` row" % (i, row.get("criterion"),
-                                                                                    row["result"]))
+                errs.append("rows[%d] (%s): a `pass` cannot hold a `%s` row" % (i, row.get("criterion"),
+                                                                                row["result"]))
     bugs = data.get("suspected_bugs", [])
     if not isinstance(bugs, list):
         errs.append("`suspected_bugs` must be a list")
@@ -524,7 +527,25 @@ def commit_is_current(root, commit, head):
     if git(root, "merge-base", "--is-ancestor", full, head, check=False).returncode != 0:
         return False
     files = changed_files(root, full, head)
-    return all(norm_path(f).startswith(VERDICT_PATHS) for f in files)
+    if not all(norm_path(f).startswith(VERDICT_PATHS) for f in files):
+        return False
+    return not any(norm_path(f).startswith(VERDICTS_DIR) for f in deleted_files(root, full, head))
+
+
+def deleted_files(root, base, head):
+    """Files deleted by any commit in `base..head`, even ones added and deleted inside that range."""
+    proc = git(root, "log", "--diff-filter=D", "--name-only", "--no-renames", "--format=", "%s..%s" % (base, head),
+               "--", LP_DIR + "/verdicts")
+    return sorted({ln for ln in proc.stdout.split("\n") if ln.strip()})
+
+
+def commit_in_history(root, commit, head):
+    """True when `commit` resolves and is `head` or an ancestor of it."""
+    proc = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}", check=False)
+    if proc.returncode != 0:
+        return False
+    full = proc.stdout.strip()
+    return full == head or git(root, "merge-base", "--is-ancestor", full, head, check=False).returncode == 0
 
 
 def evaluate_card(root, cid, cfg, head, base):
@@ -552,6 +573,14 @@ def evaluate_card(root, cid, cfg, head, base):
     files = changed_files(root, base, head) if base else []
     size, size_reasons, _ = compute_size(files, cfg, header["size"])
     rec["size"] = size
+    if base:
+        gone = [f for f in deleted_files(root, base, head)
+                if norm_path(f).startswith("%s%s/" % (VERDICTS_DIR, cid))]
+        if gone:
+            rec.update(status="working", stage="plan", outcome="hold")
+            rec["reasons"].append("hold: verdict file %s was deleted since the base; a deleted verdict cannot clear "
+                                  "a card, restore it or write a new card" % gone[0])
+            return rec
     valid, cost = [], 0.0
     vdir = os.path.join(root, LP_DIR, "verdicts", cid)
     for vpath in sorted(glob.glob(os.path.join(vdir, "*.json"))):
@@ -563,6 +592,10 @@ def evaluate_card(root, cid, cfg, head, base):
         if data["card"] != cid:
             rec["reasons"].append("ignored %s: it judges card %s" % (name, data["card"]))
             continue
+        if data["judge"]["role"] in ("plan-judge", "change-judge") and data["judge"]["kind"] != "ai":
+            rec["reasons"].append("ignored %s: a %s verdict needs an AI judge, this one is %s"
+                                  % (name, data["judge"]["role"], data["judge"]["kind"]))
+            continue
         cost += float(data.get("estimated_usd") or 0)
         valid.append((name, data))
     rec["estimated_usd"] = round(cost, 4)
@@ -572,7 +605,12 @@ def evaluate_card(root, cid, cfg, head, base):
     def by_role(role):
         return [(n, d) for n, d in valid if d["judge"]["role"] == role]
 
-    plan = by_role("plan-judge")
+    plan = []
+    for n, d in by_role("plan-judge"):
+        if d["verdict"] == "pass" and not commit_in_history(root, d["commit"], head):
+            rec["reasons"].append("ignored %s: its commit is not in the history of head" % n)
+            continue
+        plan.append((n, d))
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
     held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
     rec["stage"] = "plan"
@@ -626,32 +664,53 @@ def cards_in_change(files):
 
 def cmd_gate(args):
     root = args.root
-    cfg = load_config(root)
+    cfg = load_config(root, args.config)
     head = resolve(root, args.head or "HEAD")
     base = resolve(root, args.changed_since or args.base) if (args.changed_since or args.base) else None
-    records, notes = [], []
+    records, notes, blocking = [], [], []
+    enforce = args.enforce or cfg["mode"] == "enforce"
+    files = []
+    if base:
+        files = changed_files(root, base, head)
+        owner_files = [f for f in files if norm_path(f).startswith(LP_DIR + "/")
+                       and not norm_path(f).startswith(SIZE_IGNORED)]
+        for f in owner_files:
+            msg = "an owner_only file changed: %s; a person must approve" % norm_path(f)
+            notes.append(msg)
+            blocking.append(msg)
     if args.card:
         ids = [args.card]
     elif args.changed_since:
-        files = changed_files(root, base, head)
         ids = cards_in_change(files)
         if not ids and any(not norm_path(f).startswith(LP_DIR + "/") for f in files):
-            notes.append("the change names no task card: add .livingprocess/cards/<id>.md")
+            msg = "the change names no task card: add .livingprocess/cards/<id>.md"
+            notes.append(msg)
+            blocking.append(msg)
     else:
         cdir = os.path.join(root, LP_DIR, "cards")
         ids = sorted(f[:-3] for f in os.listdir(cdir) if f.endswith(".md")) if os.path.isdir(cdir) else []
     for cid in ids:
         rec = evaluate_card(root, cid, cfg, head, base)
+        if args.card and not base and rec["ready"] and enforce:
+            rec.update(status="needs_you", outcome="person", ready=False)
+            rec["reasons"].append("no base given: size not checked")
         rdir = os.path.join(root, LP_DIR, "records")
         os.makedirs(rdir, exist_ok=True)
         with open(os.path.join(rdir, cid + ".json"), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(rec, fh, indent=2)
             fh.write("\n")
         records.append(rec)
-    enforce = args.enforce or cfg["mode"] == "enforce"
-    ready = not notes and all(r["ready"] for r in records)
-    out({"mode": "enforce" if enforce else "shadow", "head": head, "ready": ready, "notes": notes,
-         "records": records})
+    if args.card and not base:
+        msg = "no base given: size not checked"
+        notes.append(msg)
+        if enforce:
+            blocking.append(msg)
+    ready = not blocking and all(r["ready"] for r in records)
+    result = {"mode": "enforce" if enforce else "shadow", "head": head, "ready": ready, "notes": notes,
+              "records": records}
+    if any(n.startswith("an owner_only file changed") for n in blocking):
+        result["status"] = "needs_you"
+    out(result)
     return 1 if enforce and not ready else 0
 
 
@@ -716,6 +775,7 @@ def cmd_calibrate(args):
 def build_parser():
     p = argparse.ArgumentParser(prog="clerk.py", description=__doc__.split("\n")[0])
     p.add_argument("--root", default=".", help="repository root (default: the current folder)")
+    p.add_argument("--config", help="read the config from this file instead of <root>/.livingprocess/config.json")
     p.add_argument("--version", action="version", version="clerk.py " + VERSION)
     sub = p.add_subparsers(dest="command", required=True)
     c = sub.add_parser("card", help="check or freeze a task card")

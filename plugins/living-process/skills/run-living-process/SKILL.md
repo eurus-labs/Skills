@@ -43,10 +43,15 @@ Run it once per repository, with the person's agreement, because it writes outsi
 
 1. Create `.livingprocess/config.json` from `assets/config.json`, and the folders `cards/`, `verdicts/`, `records/`.
 2. Copy `scripts/clerk.py` to `.livingprocess/bin/clerk.py` unchanged; its second line holds its version.
-3. Copy `references/living-process-check.yml` to `.github/workflows/living-process-check.yml`. It runs
-   `python3 .livingprocess/bin/clerk.py gate --changed-since origin/<base>` on pull requests.
+3. Copy `references/living-process-check.yml` to `.github/workflows/living-process-check.yml`. It checks out the
+   pull request head into `pr` and the base commit into `trusted`, and runs the base's Clerk and config on the
+   head: `python3 trusted/.livingprocess/bin/clerk.py --root pr --config trusted/.livingprocess/config.json gate
+   --changed-since "$BASE_SHA"`. The pull request cannot change the program or the rules that judge it. On the
+   setup pull request the base has no Clerk yet, so the job prints that and passes.
 4. Tell the owner: making that check required is a repository setting only they can change, and the Clerk starts
-   in shadow mode.
+   in shadow mode. Also tell them to add a CODEOWNERS entry (with required code-owner review) for
+   `.github/workflows/**`, `.livingprocess/config.json` and `.livingprocess/bin/**`: a `pull_request` workflow
+   file itself comes from the pull request, so only a required review stops a change to it.
 
 ## Output format
 
