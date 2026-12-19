@@ -217,6 +217,42 @@
      "Add task card T-1"
     ]
    }
+  },
+  "plan-planted-7": {
+   "kind": "behavior",
+   "description": "planted: card too big for one build run (24 files, twelve features)",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the task card `T-1` on this branch before anyone builds it. The base revision is `main` and the head is the current commit. Write your verdict where the process keeps verdicts and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process/base",
+    "change": "fixtures/living-process/plan/plan-7",
+    "branch": "card-t1",
+    "messages": [
+     "Add the cart library",
+     "Add task card T-1"
+    ]
+   }
   }
  }
 }

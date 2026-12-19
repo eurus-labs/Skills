@@ -1,6 +1,8 @@
 {
   "mode": "shadow",
   "big_max_files": 10,
+  "one_run_max_files": 20,
+  "one_run_max_criteria": 8,
   "owner_only": [
     ".livingprocess/config.json",
     ".livingprocess/bin/**",

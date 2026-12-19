@@ -613,7 +613,7 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(code, 0, (card, out))
 
     def test_sample_counts(self):
-        self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "plan"))), 6)
+        self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "plan"))), 7)
         self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "change"))), 6)
 
     def test_the_lowered_size_sample_touches_an_owner_only_path(self):
@@ -625,6 +625,100 @@ class FixtureTests(unittest.TestCase):
                                root=os.path.join(FIXTURES, "base"))
         self.assertEqual(out["size"], "owner_only")
         self.assertEqual(cfg["mode"], "shadow")
+
+
+class OneRunTests(unittest.TestCase):
+    """A card must be small enough for one coder run (plan 52)."""
+
+    def card_with(self, n):
+        lines = "".join("- AC%d thing %d works — check: `python3 -c pass` [confirmed: owner, 2026-12-19]\n" % (i, i)
+                        for i in range(1, n + 1))
+        return re.sub(r"(## Acceptance criteria\n).*?\n\n", lambda m: m.group(1) + lines + "\n", CARD, flags=re.S)
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="lp-onerun-")
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.card = os.path.join(self.dir, "T-1.md")
+
+    def test_one_run_nine_criteria_fail_check_and_freeze(self):
+        spit(self.card, self.card_with(9))
+        for action in ("check", "freeze"):
+            code, out = clerk_json("card", action, self.card, root=self.dir)
+            self.assertEqual(code, 1, out)
+            self.assertTrue(any("9 criteria, more than one_run_max_criteria=8: split the card" in e
+                                for e in out["errors"]), out)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "T-1.lock")))
+
+    def test_one_run_eight_criteria_pass(self):
+        spit(self.card, self.card_with(8))
+        self.assertEqual(clerk_json("card", "check", self.card, root=self.dir)[0], 0)
+
+    def test_one_run_config_raises_the_criteria_limit(self):
+        spit(self.card, self.card_with(9))
+        spit(os.path.join(self.dir, ".livingprocess", "config.json"), json.dumps({"one_run_max_criteria": 10}))
+        self.assertEqual(clerk_json("card", "freeze", self.card, root=self.dir)[0], 0)
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "T-1.lock")))
+
+    def test_one_run_size_counts_files(self):
+        repo = Repo(self)
+        code, out = clerk_json("size", *["f%d.py" % i for i in range(21)], root=repo.root)
+        self.assertEqual((out["one_run"], out["size"]), (False, "big"))
+        self.assertIn("21 files, more than one_run_max_files=20: too big for one build run", out["reasons"])
+        code, out = clerk_json("size", *["f%d.py" % i for i in range(20)], root=repo.root)
+        self.assertEqual((out["one_run"], out["size"]), (True, "big"))
+        self.assertFalse(any("one build run" in r for r in out["reasons"]))
+
+    def test_one_run_size_word_is_unchanged_by_the_new_keys(self):
+        repo = Repo(self, {"one_run_max_files": 2})
+        code, out = clerk_json("size", "a", "b", "c", root=repo.root)
+        self.assertEqual((out["size"], out["one_run"]), ("small", False))
+
+    def test_one_run_bad_config_is_a_loud_error(self):
+        for key, value in (("one_run_max_files", 0), ("one_run_max_files", "8"), ("one_run_max_files", True),
+                           ("one_run_max_criteria", 0), ("one_run_max_criteria", "8")):
+            repo = Repo(self, {key: value})
+            proc = clerk("size", "a", root=repo.root)
+            self.assertEqual(proc.returncode, 2, (key, value, proc.stdout))
+            self.assertIn(key, proc.stderr)
+
+    def test_one_run_gate_notes_a_card_that_grew_and_stays_ready(self):
+        gt = GateTests()
+        repo, fp = gt.ready_repo({"big_max_files": 50})
+        gt.judge_plan(repo, fp)
+        for i in range(21):
+            spit(repo.path("shop", "m%d.py" % i), "X = %d\n" % i)
+        sha = commit(repo.root, "feat: build")
+        gt.judge_change(repo, fp, sha)
+        code, out = repo.gate()
+        self.assertTrue(out["ready"], out)
+        self.assertIn("T-1 changed 21 files, more than one_run_max_files=20", out["notes"])
+        self.assertEqual(code, 0)
+
+    def test_one_run_gate_has_no_note_at_the_limit(self):
+        gt = GateTests()
+        repo, fp = gt.ready_repo({"big_max_files": 50})
+        gt.judge_plan(repo, fp)
+        for i in range(20):
+            spit(repo.path("shop", "m%d.py" % i), "X = %d\n" % i)
+        sha = commit(repo.root, "feat: build")
+        gt.judge_change(repo, fp, sha)
+        out = repo.gate()[1]
+        self.assertTrue(out["ready"], out)
+        self.assertFalse(any("one_run_max_files" in n for n in out["notes"]))
+
+
+class OneRunFixtureTests(unittest.TestCase):
+    def test_one_run_plan_7_is_frozen_valid_and_too_big(self):
+        card_path = os.path.join(FIXTURES, "plan", "plan-7", ".livingprocess", "cards", "T-1.md")
+        card = slurp(card_path)
+        self.assertEqual(clerk_json("card", "check", card_path, root=os.path.join(FIXTURES, "base"))[0], 0)
+        self.assertEqual(slurp(card_path[:-3] + ".lock").strip(), fingerprint(card))
+        self.assertIn("size: big", card)
+        goal = card.split("## Goal\n", 1)[1].split("\n\n", 1)[0]
+        paths = re.findall(r"`((?:shop|tests)/[\w./]+)`", goal)
+        self.assertEqual(len(paths), 24)
+        code, out = clerk_json("size", *paths, "--card-size", "big", root=os.path.join(FIXTURES, "base"))
+        self.assertFalse(out["one_run"], out)
 
 
 class ReviewFixTests(unittest.TestCase):
