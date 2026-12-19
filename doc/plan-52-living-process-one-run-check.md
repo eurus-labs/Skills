@@ -1,6 +1,6 @@
 # Plan 52 — Hold task cards that are too big for one build run
 
-Status: draft
+Status: approved
 Date: 2026-12-19
 Branch: `claude/project-thread-pieif8` — the only branch this planning host may push (AGENTS.md asks for
 `feat/living-process-one-run-check`); the pull request says so
