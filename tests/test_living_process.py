@@ -632,6 +632,8 @@ class PluginTests(unittest.TestCase):
         pattern = re.compile(r"claude|anthropic|copilot|opus|sonnet|haiku", re.I)
         hits = []
         for path in glob.glob(os.path.join(PLUGIN, "skills", "**", "*"), recursive=True):
+            if "__pycache__" in path.split(os.sep) or path.endswith(".pyc"):
+                continue
             if os.path.isfile(path) and pattern.search(slurp(path)):
                 hits.append(path)
         self.assertEqual(hits, [])
