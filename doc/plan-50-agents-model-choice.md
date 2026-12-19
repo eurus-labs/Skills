@@ -1,6 +1,6 @@
 # Plan 50 — Add model-neutral rules for choosing a model to AGENTS.md
 
-Status: implemented
+Status: approved
 Date: 2026-12-18
 Branch: `docs/agents-model-choice`
 Baseline: `main` at `b66d82cb92b1411ad27bd9bd1d1b35b5dfe65eb6`
