@@ -1,6 +1,6 @@
 ---
 name: judge-plan
-description: Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent question asked, size not lowered. Records its answer, pass or hold, as a plan-judge file in the verdicts folder. Use when the user says "judge the card", "review the task card", "is this card ready to build", "check the plan", or the conductor reaches its plan step. Run it in a fresh context that never saw the card written. To write the card use `write-task-card`; to judge built code use `judge-change`; for a plan document with no card use `review-code` or `design-solution`.
+description: Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent question asked, size not lowered, not too big for one build run. Records its answer, pass or hold, as a plan-judge file in the verdicts folder. Use when the user says "judge the card", "review the task card", "is this card ready to build", "check the plan", or the conductor reaches its plan step. Run it in a fresh context that never saw the card written. To write the card use `write-task-card`; to judge built code use `judge-change`; for a plan document with no card use `review-code` or `design-solution`.
 ---
 
 # Judge a plan
@@ -31,7 +31,9 @@ conversation, and never edits what it judges.
 3. **Card-level rows**, with these `criterion` names: `failure-case` (a `Must not happen` example exists and a
    criterion covers it), `scope` (`Must not change` and `Out of scope` are specific, not empty), `size` (run
    `python3 scripts/clerk.py size <the files the card's goal implies> --card-size <card size>`; the card's size is
-   not below the result), `intent`.
+   not below the result), `one-run` (the card can be built in one coder run: `failed` when `clerk size` on those same
+   files says `one_run: false`, or when the goal holds more than one change, such as two features or two reviews;
+   `reason` names how to split it into cards of one story, `T-12.1`, `T-12.2`), `intent`.
 4. **Ask the intent question** and answer it in the `intent` row: *Could someone meet every word of this card and
    still miss what was meant?* If yes, the row is `failed` and `reason` names the missing criterion.
 5. **Write the verdict** to `.livingprocess/verdicts/<id>/plan-judge-<short-head>.json` with `judge.role`
@@ -52,7 +54,8 @@ conversation, and never edits what it judges.
   "verdict": "hold",
   "rows": [
     {"criterion": "AC1", "check": "pytest -k expired", "result": "passed", "evidence": "the check names a test that fails on the base"},
-    {"criterion": "failure-case", "check": "Must not happen example", "result": "failed", "reason": "no example of what must not happen"}
+    {"criterion": "failure-case", "check": "Must not happen example", "result": "failed", "reason": "no example of what must not happen"},
+    {"criterion": "one-run", "check": "clerk size on the goal's files", "result": "passed", "evidence": "clerk size: 6 files, one_run true; one change"}
   ],
   "suspected_bugs": [],
   "reason": "failure-case: add a Must not happen example and a criterion for it."

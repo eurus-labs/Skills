@@ -67,3 +67,6 @@ before every judgment; any difference is a veto. To change a card, write a new v
   normalized. The status changes during the work, so it is the one thing outside the fingerprint.
 - `size` is `small`, `big` or `owner_only`. `clerk.py size` works it out from the changed paths and the repository's
   config, and it is never lower than the size on the card.
+- A card is built in one coder run. `clerk.py card check` and `card freeze` refuse more than `one_run_max_criteria`
+  (default 8) criteria, `clerk.py size` says `one_run: false` above `one_run_max_files` (default 20) files, and the
+  plan judge holds such a card; a bigger goal becomes several cards of one story (`T-12.1`, `T-12.2`).

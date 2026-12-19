@@ -34,9 +34,9 @@ Claude Code:
 
 ## Skills
 
-- **`write-task-card`** — write a card in the LivingProcess format with the person, work out its size, freeze it.
+- **`write-task-card`** — write a card in the LivingProcess format with the person, work out its size, check it is small enough for one build run, freeze it.
 - **`judge-plan`** — independent check of a frozen card: observable criteria with named checks, a failure case,
-  bounded scope, the intent question, size not lowered.
+  bounded scope, the intent question, size not lowered, not too big for one build run.
 - **`build-card`** — the maker: build the frozen card, stay in scope, never edit the card or any verdict.
 - **`judge-change`** — independent check of the head commit against the card: one evidence row per criterion,
   scope, suspected bugs with file and line, obvious security problems.
@@ -53,6 +53,15 @@ Claude Code:
 There is no conductor agent: a subagent cannot start other subagents, so the main session conducts through
 `run-living-process`. The `model` line in an agent file is honoured on Claude Code only; GitHub Copilot CLI runs the
 agents on the session model. The skills work on either host without the agents: run each judge in a fresh session.
+
+## One build run per card
+
+A card is built in one coder run. `clerk.py card check` and `card freeze` refuse a card with more than
+`one_run_max_criteria` criteria (default 8); `clerk.py size` prints `"one_run": false` when more than
+`one_run_max_files` files (default 20) are counted; `judge-plan` writes a `one-run` row and holds such a card; the
+gate adds a note when a card's change grew past `one_run_max_files`. Split a bigger goal into cards of one story
+(`T-12.1`, `T-12.2`). Both limits are keys in `.livingprocess/config.json`. Frozen cards are not re-checked by
+`gate`; only new `card check` and `card freeze` runs see the criteria limit.
 
 ## Shadow mode and making the check required
 
