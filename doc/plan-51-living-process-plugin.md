@@ -1,6 +1,6 @@
 # Plan 51 — Add the living-process plugin, a first LivingProcess workflow
 
-Status: implemented
+Status: approved
 Date: 2026-12-19
 Branch: `claude/project-thread-kshekl` — the only branch this planning host may push; the pull request says so
 Baseline: `main` at `07508c2dd234b352ffef318c0907fcb198156866`
