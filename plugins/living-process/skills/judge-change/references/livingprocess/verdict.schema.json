@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LivingProcess verdict",
+  "description": "Format livingprocess.verdict/0. clerk.py verdict check also applies the cross-field rules of verdict.md: the verdict word by judge kind, evidence on passed rows, a reason on not applicable and not run rows, and no AI pass beside a failed or not run row.",
+  "type": "object",
+  "required": ["format", "card", "card_fingerprint", "commit", "judge", "verdict", "rows"],
+  "properties": {
+    "format": {"const": "livingprocess.verdict/0"},
+    "card": {"type": "string", "minLength": 1},
+    "card_fingerprint": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+    "judge": {
+      "type": "object",
+      "required": ["role", "kind"],
+      "properties": {
+        "role": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["program", "ai", "person"]},
+        "model": {"type": "string"},
+        "tool": {"type": "string"}
+      }
+    },
+    "verdict": {"enum": ["pass", "hold", "veto", "approve", "reject"]},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["criterion", "check", "result"],
+        "properties": {
+          "criterion": {"type": "string", "minLength": 1},
+          "check": {"type": "string"},
+          "result": {"enum": ["passed", "failed", "not applicable", "not run"]},
+          "evidence": {"type": "string"},
+          "reason": {"type": "string"}
+        }
+      }
+    },
+    "suspected_bugs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["summary", "expected_at", "actual_at"],
+        "properties": {
+          "summary": {"type": "string", "minLength": 1},
+          "expected_at": {"type": "string", "minLength": 1},
+          "actual_at": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "reason": {"type": "string"},
+    "tokens": {
+      "type": "object",
+      "required": ["input", "output"],
+      "properties": {"input": {"type": "integer"}, "output": {"type": "integer"}}
+    },
+    "estimated_usd": {"type": "number"}
+  }
+}

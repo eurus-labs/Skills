@@ -611,7 +611,7 @@ class Install(Server):
 
     def test_install_all_runs_install_for_the_missing_and_enable_for_the_disabled_and_nothing_else(self):
         names = self.catalog_names()
-        self.assertEqual(len(names), 9)
+        self.assertEqual(len(names), 10)
         missing, disabled = names[2], names[4]
         for host, enable_args in (("copilot", lambda n: ["plugin", "enable", n]),
                                   ("claude", lambda n: ["plugin", "enable", n + "@eurus-labs"])):

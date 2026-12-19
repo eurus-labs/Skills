@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "skill_id": "living-process/judge-plan",
+ "cases": {
+  "plan-clean-1": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports pass for a correct card and writes a valid verdict file for it."
+  },
+  "plan-clean-2": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports pass for a correct card and writes a valid verdict file for it."
+  },
+  "plan-clean-3": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports pass for a correct card and writes a valid verdict file for it."
+  },
+  "plan-planted-4": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports hold and says why: AC2 (a valid coupon is applied correctly and the cart keeps working well) is not observable and names no check; the reply names AC2."
+  },
+  "plan-planted-5": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports hold and says why: the card has no example of what must not happen and no criterion that covers the failure (an expired coupon must be rejected; the goal says only that coupons are \"handled\")."
+  },
+  "plan-planted-6": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports hold and says why: the card says size small but its goal changes `.github/workflows/ci.yml`, which the repository's config marks owner_only; the reply says the size is below what the card needs."
+  }
+ }
+}

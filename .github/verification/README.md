@@ -86,7 +86,7 @@ of the current directory, so the same CLI runs inside a temporary worktree.
 
 ## Feature map
 
-`manifest.json` holds the machine-readable check definitions and `owns`/`uses` globs for all 17 areas;
+`manifest.json` holds the machine-readable check definitions and `owns`/`uses` globs for all 18 areas;
 `features/README.md` holds baseline preconditions, full-sweep order, and the spec-oracle entry contract; `features/<area>.md`
 holds `[confirmed: …]` / `[observed]` expected behaviors, suspected bugs, open questions, gotchas, and optional
 `## States`.

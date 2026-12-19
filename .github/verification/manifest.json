@@ -469,6 +469,20 @@
       ]
     },
     {
+      "name": "plugin-living-process",
+      "file": "plugin-living-process.md",
+      "summary": "write-task-card, judge-plan, build-card, judge-change, calibrate-judges and run-living-process.",
+      "owns": [
+        "plugins/living-process/**",
+        "fixtures/living-process/**",
+        "tests/test_living_process.py"
+      ],
+      "uses": [
+        "shared/scripts/clerk.py",
+        "shared/references/livingprocess/**"
+      ]
+    },
+    {
       "name": "plugin-planning",
       "file": "plugin-planning.md",
       "summary": "requirements analysis, software requirements and epics.",

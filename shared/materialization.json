@@ -204,6 +204,76 @@
         "destination": "scripts/survey/validate_index.py"
       }
     ],
+    "living-process/calibrate-judges": [
+      {
+        "source": "shared/references/livingprocess/calibration.md",
+        "destination": "references/livingprocess/calibration.md"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict.md",
+        "destination": "references/livingprocess/verdict.md"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict.schema.json",
+        "destination": "references/livingprocess/verdict.schema.json"
+      },
+      {
+        "source": "shared/scripts/clerk.py",
+        "destination": "scripts/clerk.py"
+      }
+    ],
+    "living-process/judge-change": [
+      {
+        "source": "shared/references/livingprocess/verdict.md",
+        "destination": "references/livingprocess/verdict.md"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict.schema.json",
+        "destination": "references/livingprocess/verdict.schema.json"
+      },
+      {
+        "source": "shared/scripts/clerk.py",
+        "destination": "scripts/clerk.py"
+      }
+    ],
+    "living-process/judge-plan": [
+      {
+        "source": "shared/references/livingprocess/task-card.md",
+        "destination": "references/livingprocess/task-card.md"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict.md",
+        "destination": "references/livingprocess/verdict.md"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict.schema.json",
+        "destination": "references/livingprocess/verdict.schema.json"
+      },
+      {
+        "source": "shared/scripts/clerk.py",
+        "destination": "scripts/clerk.py"
+      }
+    ],
+    "living-process/run-living-process": [
+      {
+        "source": "shared/references/livingprocess/verdict.md",
+        "destination": "references/livingprocess/verdict.md"
+      },
+      {
+        "source": "shared/scripts/clerk.py",
+        "destination": "scripts/clerk.py"
+      }
+    ],
+    "living-process/write-task-card": [
+      {
+        "source": "shared/references/livingprocess/task-card.md",
+        "destination": "references/livingprocess/task-card.md"
+      },
+      {
+        "source": "shared/scripts/clerk.py",
+        "destination": "scripts/clerk.py"
+      }
+    ],
     "planning/analyze-requirements": [
       {
         "source": "shared/scripts/requirements/requirements.py",

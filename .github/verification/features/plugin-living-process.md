@@ -1,0 +1,47 @@
+# Plugin: living-process
+
+The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges` and `run-living-process`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here.
+
+## Sub-features
+- write-task-card: writes a card with a goal and acceptance criteria; the Clerk refuses a card with open questions and freezes it with a fingerprint in `<card>.lock`.
+- judge-plan: a judge reads a packet (the card, not the author's words) and writes a verdict on the plan.
+- build-card: builds the change for a frozen card.
+- judge-change: a judge verdicts the diff on the head commit.
+- calibrate-judges: computes metrics from graded sample results.
+- run-living-process: drives the whole flow and the `clerk.py gate` check, in shadow mode by default.
+
+## How to get to it (user POV)
+- Install with `<host> plugin install living-process@<marketplace>`, then ask to write a task card, or to run the living process on a card.
+
+## Driving it
+- `python3 -B tests/test_living_process.py` builds temporary git repositories and runs the Clerk as a command; no network, no model.
+- `python3 shared/scripts/clerk.py card check <card>` and `python3 shared/scripts/clerk.py verdict check <verdict.json>` check one card or one verdict file; `python3 shared/scripts/clerk.py gate --card <card>` reports the step state (shadow mode exits 0).
+- `$V run plugin-living-process` runs the test as the area probe; `$V check validate-py312 materialize` prove structure and the materialized copy.
+- The behavior of the skills is measured by `plugins/living-process/evals/`, which is never run here without the user's agreement for that run and a named cost ceiling passed with `--max-cost-usd`.
+
+## Expected behavior
+- The fingerprint ignores the `status:` line and line endings, and changes on any other edit. [confirmed: test tests/test_living_process.py::FingerprintTests.test_status_change_is_ignored]
+- Freezing a card writes the lock with the fingerprint. [confirmed: test tests/test_living_process.py::CardTests.test_freeze_writes_lock_with_fingerprint]
+- A card with open questions is refused, and re-freezing a changed card is refused. [confirmed: test tests/test_living_process.py::CardTests.test_open_questions_are_refused]
+- The size of a change is never lowered below the card's size, and owner-only paths need the person. [confirmed: test tests/test_living_process.py::SizeTests.test_never_lowers_the_cards_size]
+- A judge's packet holds the diff without commit messages and leaves out other judges' verdicts. [confirmed: test tests/test_living_process.py::PacketTests.test_diff_without_commit_messages]
+- A verdict that passes a row without evidence, or passes with a `not run` row, is rejected. [confirmed: test tests/test_living_process.py::VerdictTests.test_passed_without_evidence_names_the_row]
+- The verdict schema file agrees with the script. [confirmed: test tests/test_living_process.py::VerdictTests.test_schema_file_agrees_with_the_script]
+- A card edit after a plan pass vetoes it, and a status edit does not. [confirmed: test tests/test_living_process.py::GateTests.test_veto_after_a_card_edit]
+- A change verdict on an older commit is void. [confirmed: test tests/test_living_process.py::GateTests.test_change_verdict_on_an_older_commit_is_void]
+- A change hold sends the card back to build, and a pass does not cancel a hold on the same head. [confirmed: test tests/test_living_process.py::GateTests.test_a_pass_does_not_cancel_a_hold_on_the_same_head]
+- Shadow mode exits 0 on a card that is not ready; enforce exits 1. [confirmed: test tests/test_living_process.py::GateTests.test_shadow_exits_0_and_enforce_exits_1_on_a_card_that_is_not_ready]
+- Calibration computes metrics and errors on an empty folder. [confirmed: test tests/test_living_process.py::CalibrateTests.test_empty_folder_is_an_error]
+- The skills are tool-neutral, and the materialized script equals the source. [confirmed: test tests/test_living_process.py::PluginTests.test_materialized_scripts_match_the_source]
+- The plugin's two manifests are identical and shadow is the default mode. [confirmed: test tests/test_living_process.py::PluginTests.test_manifests_are_identical_and_shadow_is_the_default]
+
+## Suspected bugs
+- None found.
+
+## Open questions
+- None.
+
+## Gotchas
+- `shared/scripts/clerk.py` and `shared/references/livingprocess/**` are sources; edit them, then run `python3 tools/materialize.py` so the copies under `plugins/living-process/skills/*/` agree.
+- The test builds its own git repositories with a scrubbed git config; it writes nothing into this checkout.
+- Judge and builder steps need a model; nothing in this area's probe runs one.

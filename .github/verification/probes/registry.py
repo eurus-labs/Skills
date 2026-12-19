@@ -246,6 +246,13 @@ def probe_plugin_docs(cli, root, run_path):
     )
 
 
+def probe_plugin_living_process(cli, root, run_path):
+    return _run_steps(
+        cli, root, run_path, "plugin-living-process",
+        [("living-process", [sys.executable, "-B", "tests/test_living_process.py"])],
+    )
+
+
 def probe_plugin_planning(cli, root, run_path):
     return _run_steps(
         cli, root, run_path, "plugin-planning",
@@ -315,6 +322,7 @@ PROBES = {
     "verification-harness": probe_verification_harness,
     "plugin-development": probe_plugin_development,
     "plugin-docs": probe_plugin_docs,
+    "plugin-living-process": probe_plugin_living_process,
     "plugin-planning": probe_plugin_planning,
     "plugin-presentation": probe_plugin_presentation,
     "plugin-reasoning": probe_plugin_reasoning,

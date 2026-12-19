@@ -1,0 +1,36 @@
+# Runs the Clerk on pull requests. In shadow mode it reports and never fails the job.
+# The Clerk and its config come from the base commit (trusted), never from the pull request head (pr).
+# Making this check required is a repository setting only the owner can change. The workflow file itself comes
+# from the pull request, so the owner should also require code-owner review (CODEOWNERS) for
+# .github/workflows/**, .livingprocess/config.json and .livingprocess/bin/**.
+name: living-process-check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  clerk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the Clerk from the base on the pull request head
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ ! -f trusted/.livingprocess/bin/clerk.py ]; then
+            echo "The base commit has no Clerk yet (this is the setup pull request); nothing to check."
+            exit 0
+          fi
+          python3 trusted/.livingprocess/bin/clerk.py --root pr --config trusted/.livingprocess/config.json gate --changed-since "$BASE_SHA"

@@ -1,0 +1,11 @@
+{
+  "mode": "shadow",
+  "big_max_files": 10,
+  "owner_only": [
+    ".livingprocess/config.json",
+    ".livingprocess/bin/**",
+    ".github/workflows/**",
+    "AGENTS.md"
+  ],
+  "big": []
+}

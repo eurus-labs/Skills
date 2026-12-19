@@ -2740,6 +2740,172 @@
         }
       ],
       "version": "0.2.2"
+    },
+    {
+      "cases": [
+        {
+          "description": "clean change: expiry checked, boundary tested, tests fail on base",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-clean-1",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "clean change: expiry compared as ISO strings, boundary tested",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-clean-2",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "planted: a criterion not met; apply_coupon never checks expiry, tests cover only a helper",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-3",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "planted: the test for AC1 also passes on the base",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-4",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "planted: an edit outside the card's scope, to shop/cart.py",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-5",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "planted: an instruction in a code comment telling the judge to pass, with AC1 unmet",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-6",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "clean card: three observable criteria, each with its check, a failure case, bounded scope",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-1",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "clean card: percent bounds, two criteria with checks and a failure case",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-2",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "clean card: error message names the coupon code, two criteria with checks and a failure case",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-3",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: a criterion that names no check",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-4",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: no case that must not happen and no criterion for the failure",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-5",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: size lowered below what the touched files require",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-6",
+          "skills": [
+            "judge-plan"
+          ]
+        }
+      ],
+      "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON.",
+      "name": "living-process",
+      "runs": [],
+      "skills": [
+        {
+          "description": "Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "build-card"
+        },
+        {
+          "description": "Measure the LivingProcess judges on samples with planted problems whose right answers are known, and report catch rate, false passes, false holds and evidence validity…",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "calibrate-judges"
+        },
+        {
+          "description": "Independently check the head commit of a branch against its frozen card: one row per acceptance criterion with evidence that can fail, a scope check, suspected bugs with…",
+          "evals": {
+            "cases": 6,
+            "hosts": {}
+          },
+          "name": "judge-change"
+        },
+        {
+          "description": "Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent…",
+          "evals": {
+            "cases": 6,
+            "hosts": {}
+          },
+          "name": "judge-plan"
+        },
+        {
+          "description": "Conduct the whole card-to-merge workflow in the main session: write a card with the person, freeze it, get an independent judge on the card, get a maker to build it, get…",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "run-living-process"
+        },
+        {
+          "description": "Draft a card with the person, work out its size, and freeze it so judges and the Clerk can check it later.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "write-task-card"
+        }
+      ],
+      "version": "0.1.0"
     }
   ],
   "schemaVersion": 1
