@@ -1,0 +1,29 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-1",
+  "card_fingerprint": "sha256:9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f9c1f",
+  "commit": "4f2a9c1",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "<model id>",
+    "tool": "<tool name>"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_coupon.TestExpiry",
+      "result": "passed",
+      "evidence": "tests/test_coupon.py::TestExpiry fails on base (ImportError), passes at 4f2a9c1"
+    },
+    {
+      "criterion": "AC3",
+      "check": "git diff --stat -- tests/test_cart.py",
+      "result": "not applicable",
+      "reason": "no UI in this repository"
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": ""
+}
