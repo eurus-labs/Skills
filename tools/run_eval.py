@@ -18,9 +18,11 @@ in `tools/eval_hosts/`, saves the transcript and grades the run:
 | ---- | ------------- | -------------------- | -------------------- | --------- |
 | Claude Code | yes (USD) | yes | yes | yes |
 | Copilot CLI | no (plan) | no | recognized transcript | no |
+| Antigravity CLI | no (plan) | no | no | yes |
 
     python3 tools/run_eval.py plugins/testing --host claude --case 'write-tests-*' --max-cost-usd 3
     python3 tools/run_eval.py plugins/testing --host copilot --model gpt-5 --arms with
+    python3 tools/run_eval.py plugins/testing --host agy --judge-host agy --arms with
 
 The result goes to plugins/<plugin>/evals/results/<host>-<time>/aggregate-result.json (git-ignored), beside the
 transcripts and one `*.evidence.json` per run: the prompt, the reply, the tool calls, the diff of the files the run
@@ -136,13 +138,28 @@ def kill_tree(proc):
 FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
 
 
-def files_in(workspace):
-    """Every file under the workspace, relative, leaving out .git."""
+def files_in(workspace, ignore=()):
+    """Every file under the workspace, relative, leaving out .git and any `ignore` relative prefixes."""
+    prefixes = tuple(p.strip("/") for p in ignore if p)
     found = set()
     for root, dirs, names in os.walk(workspace):
-        dirs[:] = [d for d in dirs if d != ".git"]
+        rel_root = os.path.relpath(root, workspace).replace(os.sep, "/")
+        if rel_root == ".":
+            rel_root = ""
+        kept = []
+        for d in dirs:
+            if d == ".git":
+                continue
+            rel_d = (rel_root + "/" + d) if rel_root else d
+            if any(rel_d == p or rel_d.startswith(p + "/") for p in prefixes):
+                continue
+            kept.append(d)
+        dirs[:] = kept
         for name in names:
-            found.add(os.path.relpath(os.path.join(root, name), workspace).replace(os.sep, "/"))
+            rel = (rel_root + "/" + name) if rel_root else name
+            if any(rel == p or rel.startswith(p + "/") for p in prefixes):
+                continue
+            found.add(rel)
     return found
 
 
@@ -355,10 +372,10 @@ def build_workspace(situation, repo, workspace):
     raise SetupError("unknown situation type %r" % kind)
 
 
-def snapshot(workspace):
-    """{relative path: bytes} of every file but .git: what the workspace held before the run."""
+def snapshot(workspace, ignore=()):
+    """{relative path: bytes} of every file but .git and `ignore`: what the workspace held before the run."""
     found = {}
-    for rel in files_in(workspace):
+    for rel in files_in(workspace, ignore):
         with open(os.path.join(workspace, *rel.split("/")), "rb") as fh:
             found[rel] = fh.read()
     return found
@@ -370,9 +387,9 @@ def cap(text, limit, what="text"):
     return "%s\n[the %s is cut here: %d of %d characters shown]" % (text[:limit], what, limit, len(text))
 
 
-def workspace_diff(before, workspace):
+def workspace_diff(before, workspace, ignore=()):
     """(unified diff of the files the run changed, created or deleted, {path: how it changed})."""
-    after = snapshot(workspace)
+    after = snapshot(workspace, ignore)
     changes, parts = {}, []
     for rel in sorted(set(before) | set(after)):
         old, new = before.get(rel), after.get(rel)
@@ -641,8 +658,8 @@ def grade_regex(grader, workspace):
             "evidence": "%s: %d match(es) of %s, mode %s" % (path, hits, grader["pattern"], mode)}
 
 
-def grade_file_exists(grader, workspace, before):
-    created = files_in(workspace) - set(before)
+def grade_file_exists(grader, workspace, before, ignore=()):
+    created = files_in(workspace, ignore) - set(before)
     found = sorted(p for p in created if fnmatch.fnmatch(p, grader["path"]))
     wanted = grader.get("exists", True)
     held = bool(found) == wanted
@@ -652,7 +669,7 @@ def grade_file_exists(grader, workspace, before):
             "evidence": "%s (a file must %sexist)" % (what, "" if wanted else "not ")}
 
 
-def grade_code(grader, record, workspace, before):
+def grade_code(grader, record, workspace, before, ignore=()):
     """(verdict, None) or (None, the error). The verdict is checked against the code verdict schema."""
     calls = record["toolCalls"] if isinstance(record, dict) else record.toolCalls
     try:
@@ -661,7 +678,7 @@ def grade_code(grader, record, workspace, before):
         elif grader["type"] == "regex":
             verdict = grade_regex(grader, workspace)
         elif grader["type"] == "file_exists":
-            verdict = grade_file_exists(grader, workspace, before)
+            verdict = grade_file_exists(grader, workspace, before, ignore)
         else:
             return None, "unknown code grader type %r" % grader["type"]
     except (re.error, OSError, KeyError, TypeError, ValueError) as exc:
@@ -819,8 +836,9 @@ def grade_run(entry, arm, record, workspace, before, ctx):
     """Grade one run. Returns (graders, evidence graders, judge log, diff, changes). Judge calls stop at the cost ceiling."""
     case, graders_case, expected = entry["cases"], entry["graders"], entry["expected"]["expected"]
     graded, details, judged = [], {}, {}
-    diff, changes = workspace_diff(before, workspace)
     host = eval_hosts.get(record.host)
+    ignore = host.ignored_workspace_paths
+    diff, changes = workspace_diff(before, workspace, ignore)
     for grader in graders_case.get("code", ()):
         if not applies(grader, arm):
             continue
@@ -844,10 +862,11 @@ def grade_run(entry, arm, record, workspace, before, ctx):
             details[grader["id"]] = {"kind": "code", "type": "tool_used", "question": question, "rubric": rubric,
                                      "hints": hints(adapter, record.transcriptText)}
             reason = ("%s's transcript was not recognized" % host.short
-                      if grader["tool"] == "Skill" else "%s's tool events are not verified" % host.short)
+                      if grader["tool"] == "Skill" and host.skill_events_verified
+                      else "%s's tool events are not verified" % host.short)
             print("  [%s] queued for review -- %s" % (grader["id"], reason))
         else:
-            verdict, error = grade_code(grader, record, workspace, before)
+            verdict, error = grade_code(grader, record, workspace, before, ignore)
             item["verdict"], item["error"] = verdict, error
             details[grader["id"]] = {"kind": "code", "type": grader["type"]}
             if error:
@@ -933,7 +952,8 @@ def interrupt(signum, frame):
 
 def main(argv=None):
     efforts = tuple(dict.fromkeys(e for h in eval_hosts.HOSTS.values() for e in h.efforts))
-    default_judge_model = eval_hosts.get(eval_hosts.DEFAULT_JUDGE_HOST).default_judge_model
+    judge_hosts = tuple(k for k, h in eval_hosts.HOSTS.items() if h.can_judge)
+    default_judge = eval_hosts.get(eval_hosts.DEFAULT_JUDGE_HOST)
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("plugin_dir", help="plugins/<plugin>, a plugin whose evals are JSON")
     parser.add_argument("--host", required=True, choices=tuple(eval_hosts.HOSTS))
@@ -945,8 +965,13 @@ def main(argv=None):
     parser.add_argument("--model", help="the agent's model, the same for both arms")
     parser.add_argument("--reasoning-effort", dest="effort", choices=efforts,
                         help="pin the reasoning effort (for hosts that support it)")
-    parser.add_argument("--judge-model", default=default_judge_model,
-                        help="the model of the LLM judge (default: %s)" % default_judge_model)
+    parser.add_argument("--judge-host", dest="judge_host", default=eval_hosts.DEFAULT_JUDGE_HOST,
+                        choices=tuple(eval_hosts.HOSTS),
+                        help="the host that runs LLM graders (supported: %s; default: %s)"
+                             % (", ".join(judge_hosts), eval_hosts.DEFAULT_JUDGE_HOST))
+    parser.add_argument("--judge-model", default=None,
+                        help="the model of the LLM judge (default: the judge host's default, %s for %s)"
+                             % (default_judge.default_judge_model, default_judge.id))
     parser.add_argument("--max-cost-usd", type=float, default=2.0,
                         help="ceiling for the whole run, agent and judge calls together, greater than 0 and at most %d (default 2)" % MAX_COST_LIMIT)
     parser.add_argument("--keep", action="store_true", help="keep the scratch workspaces")
@@ -998,10 +1023,12 @@ def run(args):
     if problems:
         raise Refused(requires_message(problems, folders))
     check_links(plugin_dir, repo)
-    judge_host = eval_hosts.get(eval_hosts.DEFAULT_JUDGE_HOST)
-    needs_judge = any(e["graders"].get("llm") for e in chosen)
-    if needs_judge and not judge_host.can_judge:
+    judge_host_id = getattr(args, "judge_host", eval_hosts.DEFAULT_JUDGE_HOST) or eval_hosts.DEFAULT_JUDGE_HOST
+    judge_host = eval_hosts.get(judge_host_id)
+    if not judge_host.can_judge:
         raise Refused("%s cannot run as the LLM judge" % judge_host.label)
+    judge_model = args.judge_model if args.judge_model is not None else judge_host.default_judge_model
+    needs_judge = any(e["graders"].get("llm") for e in chosen)
     host.check(CheckOptions(
         chosen=chosen, repo=repo, plugin=plugin, plugin_dir=plugin_dir,
         model=args.model, effort=args.effort, no_sandbox=args.no_sandbox,
@@ -1012,13 +1039,16 @@ def run(args):
     started = time.strftime("%Y-%m-%dT%H-%M-%SZ", time.gmtime())
     out_dir = unique_dir(os.path.join(plugin_dir, "evals", "results", "%s-%s" % (args.host, started)))
     scratch = tempfile.mkdtemp(prefix="run-eval-")
-    ctx = {"host": host, "judge_host": judge_host, "judge_model": args.judge_model, "budget": Budget(args.max_cost_usd)}
+    ctx = {"host": host, "judge_host": judge_host, "judge_model": judge_model, "budget": Budget(args.max_cost_usd)}
     doc = {"schemaVersion": SCHEMA_VERSION, "host": args.host, "runner": "run_eval", "model": args.model,
-           "reasoningEffort": args.effort, "judgeModel": args.judge_model, "costUsd": 0.0, "partial": False,
-           "partialReason": None, "suite": {"plugins": [{"name": plugin}], "sandboxReadCount": len(SANDBOX_READ)},
+           "reasoningEffort": args.effort, "judgeHost": judge_host.id, "judgeModel": judge_model, "costUsd": 0.0,
+           "partial": False, "partialReason": None,
+           "suite": {"plugins": [{"name": plugin}], "sandboxReadCount": len(SANDBOX_READ)},
            "aggregates": {}, "cases": [], "startedAt": started}
     if host.cost_note:
         doc["costNote"] = host.cost_note
+    elif not judge_host.reports_cost:
+        doc["costNote"] = "Judge calls on %s report no cost; costUsd counts only the agent calls." % judge_host.label
     STOP["file"] = os.path.abspath(args.stop_file) if args.stop_file else None
     previous = None
     try:
@@ -1050,8 +1080,15 @@ def run(args):
     if not args.keep:
         shutil.rmtree(scratch, ignore_errors=True)
     pending = sum(len(r["pendingReview"]) for c in doc["cases"] for a in c["arms"].values() for r in a)
-    print("\ncost: $%.4f of the $%g ceiling%s" % (doc["costUsd"], args.max_cost_usd,
-                                                  "" if host.reports_cost else " (judge calls only)"))
+    if host.reports_cost and judge_host.reports_cost:
+        cost_scope = ""
+    elif not host.reports_cost and judge_host.reports_cost:
+        cost_scope = " (judge calls only)"
+    elif host.reports_cost and not judge_host.reports_cost:
+        cost_scope = " (agent calls only)"
+    else:
+        cost_scope = " (neither agent nor judge reports USD)"
+    print("\ncost: $%.4f of the $%g ceiling%s" % (doc["costUsd"], args.max_cost_usd, cost_scope))
     if doc["partial"]:
         print("partial: %s" % doc["partialReason"])
     if pending:
@@ -1099,7 +1136,7 @@ def run_one(args, plugin, plugin_dir, repo, entry, case, arm, number, out_dir, s
         temp_dir=temp, budget=ctx["budget"], plugin=plugin, skills=tuple(plugin_skill_names(plugin_dir)),
     )
     host.prepare(run_ctx)
-    before = snapshot(workspace)
+    before = snapshot(workspace, host.ignored_workspace_paths)
     record = host.run_agent(run_ctx)
     print("%s after %ss" % (record.error or "%s finished" % host.id, record.seconds))
     for name in record.transcript:

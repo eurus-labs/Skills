@@ -55,10 +55,12 @@ def wait_polled(proc, timeout):
             return "timeout"
 
 
-def run_captured(command, cwd, timeout, input_text):
-    """(exit code, stdout, stderr, "timeout" or None) of a short command fed `input_text` on stdin. A stop request
-    kills it and raises KeyboardInterrupt."""
-    proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+def run_captured(command, cwd, timeout, input_text=None):
+    """(exit code, stdout, stderr, "timeout" or None) of a short command. When `input_text` is None, stdin is
+    closed (`subprocess.DEVNULL`); otherwise `input_text` is fed on stdin. A stop request kills it and raises
+    KeyboardInterrupt."""
+    stdin = subprocess.DEVNULL if input_text is None else subprocess.PIPE
+    proc = subprocess.Popen(command, cwd=cwd, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, encoding="utf-8", errors="replace", start_new_session=not IS_WINDOWS)
     deadline, data = time.time() + timeout, input_text
     try:

@@ -220,6 +220,7 @@ class CopilotHost(Host):
     exe = "copilot"
     reports_cost = False
     tool_events_verified = False
+    skill_events_verified = True
     can_judge = False
     install_actions = True
     efforts = ("none", "minimal", "low", "medium", "high", "xhigh", "max")

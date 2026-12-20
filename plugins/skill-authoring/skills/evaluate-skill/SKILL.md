@@ -73,7 +73,8 @@ Look before writing anything:
 - **`tools/run_eval.py`**: the repository has `tools/run_eval.py` and keeps each skill's evals as
   `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json`. Write JSON, and nothing else: that runner does
   not read case folders, and `tools/check_eval_definitions.py` fails on them. It runs on Claude Code
-  (`--host claude`) or GitHub Copilot CLI (`--host copilot`).
+  (`--host claude`), GitHub Copilot CLI (`--host copilot`), or Antigravity CLI (`--host agy`), with the LLM
+  judge selectable via `--judge-host claude|agy` (default `claude`).
 - **`claude plugin eval`**: any other repository. Write one folder per case, in the format below.
 
 Name the runner in the report. If neither is available, write the suite for `claude plugin eval` and report it
@@ -258,16 +259,17 @@ and why).
 6. **Ask, then run** (hard rules 3 and 4). For `run_eval.py`, from the repository root:
 
    ```bash
-   python3 tools/run_eval.py plugins/<plugin> --host claude --model <model> --max-cost-usd <agreed ceiling> \
-     [--case '<skill>-*'] [--tag trigger|behavior] [--runs 3]
+   python3 tools/run_eval.py plugins/<plugin> --host claude|copilot|agy --model <model> --max-cost-usd <agreed ceiling> \
+     [--judge-host claude|agy] [--case '<skill>-*'] [--tag trigger|behavior] [--runs 3]
    ```
 
    Pin `--model`: without it the run uses the host's default model, and scores from different models do not
    compare. `--arms with` drops the baseline and suits trigger cases only; behavior cases need both arms for
-   `Δ`. `--max-cost-usd` covers agent and judge calls together (default 2, at most 50); on Copilot
-   (`--host copilot`) the agent runs are billed to the user's Copilot plan, report no cost and only the judge
-   calls count. A case whose Bash cannot be sandboxed on this machine, or whose `requires` is missing, is refused:
-   report that, do not work around it.
+   `Δ`. `--judge-host` chooses the LLM judge (`claude` by default, or `agy` for a zero-Claude run; `copilot`
+   cannot judge). `--max-cost-usd` covers agent and judge calls on hosts that report USD (default 2, at most 50);
+   on Copilot (`--host copilot`) and Antigravity (`--host agy`) runs are billed to the user's plan and report no
+   USD cost. A case whose Bash cannot be sandboxed on this machine (including Bash cases on `--host agy`), or
+   whose `requires` is missing, is refused: report that, do not work around it.
 
    For `claude plugin eval`, run `claude plugin eval --help` first; the interface is young. Then:
 
@@ -284,7 +286,8 @@ and why).
    with-arm runs) and `aggregates.delta` (that minus the without arm's mean), and per run its `error`, `stopped`,
    `graders` with their verdicts, and `pendingReview`. `partial: true` with a `partialReason` (`cost_ceiling`,
    `interrupted`) means not every case ran. Graders a person must decide (every `llm` grader of a `top` risk case,
-   and any judge verdict of `unknown`; on Copilot also every `tool_used` grader other than `Skill`) stay pending
+   and any judge verdict of `unknown`; on Copilot also every `tool_used` grader other than `Skill`; on Antigravity
+   every `tool_used` grader including `Skill`) stay pending
    until someone answers them on the repository's review screen, if it has one: report those runs as awaiting
    review. `claude plugin eval` writes `evals/results/<timestamp>/aggregate-result.json`, with `WITH`, `W/OUT` and
    `Δ`. A trigger case's numbers come from its `tool_used: Skill` grader in the with-arm.

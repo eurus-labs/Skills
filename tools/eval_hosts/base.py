@@ -85,6 +85,7 @@ class Host:
     exe: str = ""
     reports_cost: bool = False
     tool_events_verified: bool = False
+    skill_events_verified: bool = False
     can_judge: bool = False
     install_actions: bool = False
     efforts: tuple[str, ...] = ()
@@ -93,6 +94,7 @@ class Host:
     sandbox_read_supported: bool = False
     version_key: str | None = None
     missing_judge_message: str = ""
+    ignored_workspace_paths: tuple[str, ...] = ()
 
     def env(self, temp: str) -> dict[str, str]:
         """Environment of an agent process, pointing its temp directory at `temp`."""

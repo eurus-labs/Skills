@@ -1,5 +1,6 @@
 """Eval host adapters: one module per host, one registry for the runner, the board and the Skill Manager."""
 
+from .agy import AgyHost
 from .base import CheckOptions, Host, JUDGE_TIMEOUT, RAW_CAP, Refused, RunContext, RunRecord, SetupError
 from .claude import ClaudeHost
 from .copilot import CopilotHost
@@ -8,6 +9,7 @@ from .copilot import CopilotHost
 HOSTS = {
     "copilot": CopilotHost(),
     "claude": ClaudeHost(),
+    "agy": AgyHost(),
 }
 
 DEFAULT_JUDGE_HOST = "claude"

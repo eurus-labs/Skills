@@ -248,6 +248,7 @@ class ClaudeHost(Host):
     exe = "claude"
     reports_cost = True
     tool_events_verified = True
+    skill_events_verified = True
     can_judge = True
     install_actions = True
     efforts = ()

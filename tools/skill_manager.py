@@ -219,6 +219,8 @@ def run_eval_command(spec):
         command += ["--model", spec["model"]]
     if spec["effort"]:
         command += ["--reasoning-effort", spec["effort"]]
+    if spec.get("judge_host"):
+        command += ["--judge-host", spec["judge_host"]]
     if spec.get("stop_file"):
         command += ["--stop-file", spec["stop_file"]]
     return command
@@ -785,6 +787,16 @@ class Manager:
         host = body.get("host")
         if host not in HOSTS:
             raise ValueError("host must be one of: %s" % ", ".join(HOSTS))
+        judge_host = body.get("judge_host")
+        if judge_host is not None:
+            judge_host = str(judge_host).strip()
+            if judge_host:
+                if judge_host not in HOSTS:
+                    raise ValueError("judge_host must be one of: %s" % ", ".join(HOSTS))
+                if not eval_hosts.get(judge_host).can_judge:
+                    raise ValueError("%s cannot run as the LLM judge" % eval_hosts.get(judge_host).label)
+            else:
+                judge_host = None
         arms = body.get("arms", "both")
         if arms not in ("both", "with"):
             raise ValueError("arms must be both or with")
@@ -804,7 +816,7 @@ class Manager:
             raise ValueError("%s is not on PATH" % HOSTS[host])
         title = cases[0] if len(cases) == 1 else "%s: %d cases" % (body.get("label") or plugin, len(cases))
         spec = {"kind": "eval", "title": title, "plugin": plugin, "cases": cases, "host": host, "arms": arms,
-                "model": model, "effort": effort, "max_cost_usd": cost}
+                "model": model, "effort": effort, "judge_host": judge_host, "max_cost_usd": cost}
         spec["stop_file"] = os.path.join(tempfile.mkdtemp(prefix="skill-manager-stop-"), "stop")
         return self._claim(spec, lambda job: run_runner(job, spec))
 
