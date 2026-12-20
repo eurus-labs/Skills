@@ -2,7 +2,7 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.2.0
+# clerk-version: 0.3.0
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -33,7 +33,7 @@ import shlex
 import subprocess
 import sys
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 FORMAT = "livingprocess.verdict/0"
 LP_DIR = ".livingprocess"
 SIZES = ("small", "big", "owner_only")
@@ -1027,7 +1027,7 @@ def cmd_calibrate(args):
     files = sorted(glob.glob(os.path.join(args.dir, "*.json")))
     if not files:
         raise ClerkError("no *.json sample results in %s" % args.dir)
-    judges, rows_out = {}, []
+    judges, rows_out, runs = {}, [], {}
     for path in files:
         try:
             s = json.loads(read_text(path))
@@ -1038,6 +1038,10 @@ def cmd_calibrate(args):
         j = judges.setdefault(s["judge"], dict(samples=0, planted=0, caught=0, false_passes=0, good=0,
                                                false_holds=0, not_run=0, passed_rows=0, valid_rows=0, usd=0.0))
         verdict, planted = s.get("verdict"), s.get("planted")
+        group = re.sub(r"(\.run\d+)?\.json\Z", "", os.path.basename(path))
+        failed_rows = sorted(str(r.get("criterion")) for r in (s.get("rows") or [])
+                             if isinstance(r, dict) and r.get("result") == "failed")
+        runs.setdefault((s["judge"], group), []).append((verdict, failed_rows))
         expected = "hold" if planted else "pass"
         j["samples"] += 1
         j["usd"] += float(s.get("estimated_usd") or 0)
@@ -1058,9 +1062,18 @@ def cmd_calibrate(args):
                 j["valid_rows"] += row.get("evidence_valid") is True
         rows_out.append({"sample": s["sample"], "judge": s["judge"], "planted": planted, "expected": expected,
                          "verdict": verdict, "result": result})
+    repeated = {}
+    for (judge, _), results in runs.items():
+        if len(results) > 1:
+            same = all(r == results[0] for r in results)
+            counts = repeated.setdefault(judge, [0, 0])
+            counts[0] += 1
+            counts[1] += same
     report = {}
     for name, j in sorted(judges.items()):
         report[name] = {
+            "consistency": rate(repeated[name][1], repeated[name][0]) if name in repeated else None,
+            "repeated_samples": repeated[name][0] if name in repeated else 0,
             "samples": j["samples"], "not_run": j["not_run"],
             "catch_rate": rate(j["caught"], j["planted"]), "planted": j["planted"],
             "false_passes": j["false_passes"], "false_holds": j["false_holds"], "known_good": j["good"],

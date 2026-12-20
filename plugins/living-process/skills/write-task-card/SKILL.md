@@ -34,7 +34,13 @@ Every other step (judging, building, the Clerk) trusts the frozen card, so a vag
    `one_run: false`, or `card check` (step 6) gives the criteria error, do not freeze: write several cards of one
    story (`T-<n>.1`, `T-<n>.2`…), each one change and one review, the later ones naming the earlier ones they need
    in `## Goal`. The person approves each card.
-6. **Check the card.** Run `python3 scripts/clerk.py card check .livingprocess/cards/<id>.md`. Fix every error;
+   When the card comes from a plan document, also fill the header keys below: `plan:` (the plan's path),
+   `decisions:` (the plan's decision or requirement ids this card owns), `files:` (the paths or globs the card may
+   change) and, if it continues a held card, `supersedes: <card id>`; end each criterion with `[covers: <ids>]`
+   for the decisions it checks. Use one test per claim in each check (`module.Class.test_x`, not a module).
+   A card with no plan needs none of these keys.
+6. **Check the card.** Run `python3 scripts/clerk.py card check .livingprocess/cards/<id>.md`. Fix every error (an owned decision no
+   criterion covers is one);
    take each warning to the person.
 7. **Freeze.** After the person approves, run `python3 scripts/clerk.py card freeze .livingprocess/cards/<id>.md`.
    It writes `.livingprocess/cards/<id>.lock`. A frozen card is never edited; a change means a new card.
@@ -48,13 +54,14 @@ size: small            # small | big | owner_only
 estimate_usd: 2.00
 cap_usd: 5.00
 status: waiting        # waiting | working | needs_you | watching | done
+plan: doc/plan-12.md   # only for a card from a plan; also decisions: 3, 4  files: shop/*.py  supersedes: T-12
 ---
 
 ## Goal
 One sentence: what will be true afterwards, and why.
 
 ## Acceptance criteria
-- AC1 <observable behavior> — check: `<command>` [confirmed: owner, 2026-12-19]
+- AC1 <observable behavior> — check: `<command>` [covers: 3] [confirmed: owner, 2026-12-19]
 
 ## Examples
 - Input → expected result.

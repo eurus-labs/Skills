@@ -1,12 +1,12 @@
 ---
 name: calibrate-judges
-description: Measure the LivingProcess judges on samples with planted problems whose right answers are known, and report catch rate, false passes, false holds and evidence validity per judge. Gives the cost estimate first and asks the owner before any real run. Use when the user says "calibrate the judges", "how good is the plan judge", "measure the change judge", "run the judge samples", "false pass rate", or after a judge's instructions or model changed. To run the card flow use `run-living-process`; to judge one card or change use `judge-plan` or `judge-change`; to evaluate a skill's triggering use `evaluate-skill`.
+description: Measure the LivingProcess judges on samples with planted problems whose right answers are known, and report catch rate, consistency over repeated runs, false passes, false holds and evidence validity per judge. Gives the cost estimate first and asks the owner before any real run. Use when the user says "calibrate the judges", "how good is the plan judge", "measure the change judge", "run the judge samples", "false pass rate", or after a judge's instructions or model changed. To run the card flow use `run-living-process`; to judge one card or change use `judge-plan` or `judge-change`; to evaluate a skill's triggering use `evaluate-skill`.
 ---
 
 # Calibrate the judges
 
 A judge is trusted only as far as it has been measured on samples whose correct verdicts are known in advance.
-This skill runs the judges on such samples and reports the four measures.
+This skill runs the judges on such samples and reports the measures. A judge that answers a sample differently from run to run is not trusted, whatever its catch rate.
 
 ## Hard rules
 
@@ -27,18 +27,20 @@ This skill runs the judges on such samples and reports the four measures.
 2. **Estimate the cost** from the sample count and the token and dollar figures of earlier verdicts, or say that no
    figure exists. Present it and ask.
 3. **After the owner's yes**, judge each sample with its judge skill and keep the verdict file the judge wrote.
+   Ask for `--runs 3` on the plan-judge set: judge each sample three times, each in a fresh context, and count all
+   the runs in the estimate.
 4. **Grade each sample**: planted problem found (`hold`) or known-good passed (`pass`), and for every `passed`
-   row whether its evidence exists and could fail. Write one result file per sample in the shape of
-   `references/results-format.md`.
-5. **Report.** Run `python3 scripts/clerk.py calibrate <results-dir>`; it prints the measures per judge and one
-   result per sample. Add the cost of the run. Rerun the set whenever a judge's instructions, model or tool changes.
+   row whether its evidence exists and could fail. Write one result file per run in the shape of
+   `references/results-format.md`: `<sample>.json`, or `<sample>.run<k>.json` when a sample ran several times.
+5. **Report.** Run `python3 scripts/clerk.py calibrate <results-dir>`; it prints the measures per judge, including
+   `consistency`, and one result per run. Add the cost of the run and how many plan steps a person approved after two holds (`outcome: person` in the records). Rerun the set whenever a judge's instructions, model or tool changes.
 6. **In shadow mode**, add every case where the owner rejected work a judge passed as a new sample.
 
 ## Output format
 
 ```
-Judge          catch rate  false passes  false holds  evidence validity  cost
-plan-judge     3/3         0             0 of 3       9/9                $1.80
+Judge          catch rate  consistency  false passes  false holds  evidence validity  cost
+plan-judge     3/3         4/4 samples  0             0 of 3       9/9                $1.80
 change-judge   4/4         0             1 of 2       11/12              $3.10
 Samples: 12 — 11 passed, 1 failed (change-04: known-good, held), 0 not run
 ```

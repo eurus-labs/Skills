@@ -27,7 +27,10 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
 1. **Check the setup.** If `.livingprocess/config.json` is missing, run the setup below first.
 2. **Card.** Run `write-task-card` with the person until the card is frozen. Stop for their approval.
 3. **Plan judge.** Hand the judge the card id and the base and head revisions, and the `judge-plan` skill. Take
-   back the verdict path. `hold` → return to step 2 with a new card; `pass` → continue.
+   back the verdict path. `hold` → return to step 2 with a new card that names the held one in a `supersedes:`
+   header; `pass` → continue. After the second plan-judge `hold` on cards of the same goal (the `supersedes:`
+   chain), stop and ask the person: they fix the card once more, or they approve the plan step themselves
+   (see Person approve below). Never write the person's verdict yourself.
 4. **Build.** Hand the card id to the maker with the `build-card` skill. Take back the head commit and its report.
 5. **Change judge.** Hand the judge the card id and the base and head commits, and the `judge-change` skill.
    `hold` → send its reasons to the maker (step 4), then judge the new head commit again. A verdict on an older
@@ -36,6 +39,14 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
    `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, and the reasons.
 7. **Person.** When the stage is `person`, tell them the card is `big` or `owner_only` and needs their review on the
    pull request. Open no pull request and merge nothing unless they ask.
+
+## Person approve
+
+After two plan-judge holds on one goal the person may accept the remaining gaps. They write a verdict file
+`.livingprocess/verdicts/<newest card>/plan-judge-person.json` with `judge.kind` `person`, `judge.role`
+`plan-judge`, `verdict` `approve`, the newest card's fingerprint, and a `reason` naming the accepted gaps. Run
+`scripts/clerk.py verdict check <file>`; the Clerk's `gate` then accepts it for the plan step in place of an AI
+pass and records `outcome: person`. Before two holds it ignores such a verdict. Report the accepted gaps.
 
 ## Setup
 
@@ -57,7 +68,7 @@ Run it once per repository, with the person's agreement, because it writes outsi
 
 ```
 Card T-12.1 — stage: person — status: needs_you — outcome: person
-Plan judge: pass (.livingprocess/verdicts/T-12.1/plan-judge-4f2a9c1.json)
+Plan judge: pass (or person approve after two holds) (.livingprocess/verdicts/T-12.1/plan-judge-4f2a9c1.json)
 Change judge: pass on 8d0e1b3 (.livingprocess/verdicts/T-12.1/change-judge-8d0e1b3.json)
 Clerk (shadow): not ready — a big card needs the person's pull-request review
 ```

@@ -596,6 +596,31 @@ class CalibrateTests(unittest.TestCase):
         self.assertEqual({r["sample"]: r["result"] for r in out["samples"]},
                          {"p1": "passed", "p2": "failed", "p3": "failed", "p4": "passed", "p5": "not run"})
 
+    def consistency(self, runs):
+        d = tempfile.mkdtemp(prefix="lp-cal-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        for k, (verdict_word, failed) in enumerate(runs, 1):
+            rows = [{"criterion": c, "result": "failed"} for c in failed] + [{"criterion": "AC1", "result": "passed"}]
+            spit(os.path.join(d, "plan-8.run%d.json" % k), json.dumps(
+                dict(sample="plan-8", judge="plan-judge", planted="uncovered decision", verdict=verdict_word, rows=rows)))
+        code, out = clerk_json("calibrate", d)
+        self.assertEqual(code, 0)
+        return out["judges"]["plan-judge"]
+
+    def test_consistency_is_one_for_identical_runs(self):
+        j = self.consistency([("hold", ["D:3"])] * 3)
+        self.assertEqual((j["consistency"], j["repeated_samples"], j["samples"]), (1.0, 1, 3))
+
+    def test_consistency_is_zero_when_one_run_differs(self):
+        self.assertEqual(self.consistency([("hold", ["D:3"]), ("hold", ["D:3"]), ("hold", ["D:3", "F:x"])])["consistency"], 0.0)
+        self.assertEqual(self.consistency([("hold", ["D:3"]), ("hold", ["D:3"]), ("pass", [])])["consistency"], 0.0)
+
+    def test_consistency_is_none_without_repeated_runs(self):
+        d = tempfile.mkdtemp(prefix="lp-cal-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        spit(os.path.join(d, "p1.json"), json.dumps(dict(sample="p1", judge="plan-judge", planted=None, verdict="pass", rows=[])))
+        self.assertIsNone(clerk_json("calibrate", d)[1]["judges"]["plan-judge"]["consistency"])
+
     def test_empty_folder_is_an_error(self):
         d = tempfile.mkdtemp(prefix="lp-cal-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
@@ -613,7 +638,7 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(code, 0, (card, out))
 
     def test_sample_counts(self):
-        self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "plan"))), 7)
+        self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "plan"))), 9)
         self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "change"))), 6)
 
     def test_the_lowered_size_sample_touches_an_owner_only_path(self):
@@ -719,6 +744,74 @@ class OneRunFixtureTests(unittest.TestCase):
         self.assertEqual(len(paths), 24)
         code, out = clerk_json("size", *paths, "--card-size", "big", root=os.path.join(FIXTURES, "base"))
         self.assertFalse(out["one_run"], out)
+
+
+class SkillTextTests(unittest.TestCase):
+    """The skill and agent text names the checklist, the one-verdict rule, the intent method and the two-holds rule."""
+
+    def text(self, *parts):
+        return slurp(os.path.join(REPO, "plugins", "living-process", *parts))
+
+    def test_judge_plan_names_checklist_one_verdict_and_intent_method(self):
+        t = self.text("skills", "judge-plan", "SKILL.md")
+        for needle in ("## Checklist", "One verdict holds every gap", "`D:`", "quotes the plan line", "--card <id>"):
+            self.assertIn(needle, t)
+        self.assertIn("checklist", self.text("agents", "plan-judge.agent.md"))
+
+    def test_run_living_process_names_the_two_holds_rule_and_person_approve(self):
+        t = self.text("skills", "run-living-process", "SKILL.md")
+        self.assertIn("second plan-judge", t)
+        self.assertIn("`judge.kind` `person`", t)
+
+    def test_write_task_card_and_calibrate_judges_name_the_new_steps(self):
+        t = self.text("skills", "write-task-card", "SKILL.md")
+        for needle in ("plan:", "decisions:", "files:", "supersedes:", "[covers:"):
+            self.assertIn(needle, t)
+        t = self.text("skills", "calibrate-judges", "SKILL.md")
+        self.assertIn("--runs 3", t)
+        self.assertIn("consistency", t)
+
+    def test_plan_judge_evals_have_code_graders_first_for_plan_8_and_plan_9(self):
+        graders = json.loads(self.text("evals", "judge-plan", "graders.json"))["cases"]
+        for name in ("plan-planted-8", "plan-clean-9"):
+            self.assertIn("regex", [g["type"] for g in graders[name]["code"]])
+            self.assertTrue(graders[name]["llm"])
+
+
+class PlanCardFixtureTests(unittest.TestCase):
+    """plan-8 and plan-9: cards from a small plan, with `plan:`, `decisions:`, `files:` and `[covers:]` (plan 53)."""
+
+    def fixture(self, n):
+        path = os.path.join(FIXTURES, "plan", "plan-%d" % n, ".livingprocess", "cards", "T-1.md")
+        card = slurp(path)
+        self.assertEqual(clerk_json("card", "check", path, root=os.path.join(FIXTURES, "base"))[0], 0)
+        self.assertEqual(slurp(path[:-3] + ".lock").strip(), fingerprint(card))
+        self.assertTrue(os.path.isfile(os.path.join(FIXTURES, "plan", "plan-%d" % n, "doc", "plan-coupon-errors.md")))
+        return card
+
+    def checklist(self, n):
+        repo = Repo(self)
+        for rel in ("doc/plan-coupon-errors.md", ".livingprocess/cards/T-1.md", ".livingprocess/cards/T-1.lock"):
+            spit(repo.path(*rel.split("/")), slurp(os.path.join(FIXTURES, "plan", "plan-%d" % n, *rel.split("/"))))
+        head = commit(repo.root, "card")
+        proc = clerk("packet", "--card", "T-1", "--base", repo.base, "--head", head, root=repo.root)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return re.findall(r"^\d+\. `([^`]+)`", proc.stdout.split("## Checklist", 1)[1], re.M)
+
+    def test_plan_8_is_frozen_valid_and_its_decision_is_on_the_checklist(self):
+        card = self.fixture(8)
+        self.assertIn("decisions: 1, 2, 3", card)
+        self.assertIn("[covers: 3]", card)
+        self.assertEqual(self.checklist(8), ["AC1", "AC2", "AC3", "D:1", "D:2", "D:3", "F:shop/coupon.py",
+                                             "F:tests/test_coupon.py", "failure-case", "scope", "size", "one-run",
+                                             "intent"])
+
+    def test_plan_9_is_frozen_valid_and_complete(self):
+        card = self.fixture(9)
+        self.assertIn("decisions: 1, 2", card)
+        self.assertEqual(self.checklist(9), ["AC1", "AC2", "AC3", "D:1", "D:2", "F:shop/coupon.py",
+                                             "F:tests/test_coupon.py", "failure-case", "scope", "size", "one-run",
+                                             "intent"])
 
 
 class ReviewFixTests(unittest.TestCase):

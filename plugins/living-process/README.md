@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.1 runs in **shadow mode**: it reports and does not block until the
+valid verdict can take part later. Version 0.3 runs in **shadow mode**: it reports and does not block until the
 owner switches it on.
 
 ## Install
@@ -35,8 +35,8 @@ Claude Code:
 ## Skills
 
 - **`write-task-card`** — write a card in the LivingProcess format with the person, work out its size, check it is small enough for one build run, freeze it.
-- **`judge-plan`** — independent check of a frozen card: observable criteria with named checks, a failure case,
-  bounded scope, the intent question, size not lowered, not too big for one build run.
+- **`judge-plan`** — independent check of a frozen card: answers every item of the Clerk's checklist in one
+  verdict (criteria with named checks, owned decisions, files, failure case, scope, size, one run, intent).
 - **`build-card`** — the maker: build the frozen card, stay in scope, never edit the card or any verdict.
 - **`judge-change`** — independent check of the head commit against the card: one evidence row per criterion,
   scope, suspected bugs with file and line, obvious security problems.
@@ -62,6 +62,16 @@ A card is built in one coder run. `clerk.py card check` and `card freeze` refuse
 gate adds a note when a card's change grew past `one_run_max_files`. Split a bigger goal into cards of one story
 (`T-12.1`, `T-12.2`). Both limits are keys in `.livingprocess/config.json`. Frozen cards are not re-checked by
 `gate`; only new `card check` and `card freeze` runs see the criteria limit.
+
+## A complete, consistent plan judge
+
+A card that comes from a plan document may carry the header keys `plan:`, `decisions:`, `files:` and
+`supersedes:`, and end a criterion with `[covers: <ids>]`; the Clerk then checks by code that every owned decision is
+covered, that a Python test check names one test, and that `one-run` follows the numbers. `clerk.py packet` adds a
+`## Checklist` the judge must answer row by row, and `clerk.py verdict check <file> --card <id>` refuses a verdict
+that skips an item. After two plan-judge holds on one goal the conductor stops and asks the person, who may approve
+the plan step with a `person` verdict. `calibrate-judges` measures catch rate and consistency over repeated runs
+(`--runs 3`).
 
 ## Shadow mode and making the check required
 
@@ -91,5 +101,5 @@ must approve.
   calibration samples in `evals/` measure that, and a judge from another vendor can join later through the
   verdict format. In shadow mode nothing is enforced, so an agent that skips a step is reported, not stopped.
   A verdict file is written by an agent: the Clerk checks its schema, fingerprint and commit, not who wrote it.
-  No judge has been measured yet: no real calibration run has been made.
+  No judge has been measured yet: no real calibration run has been made, and consistency is measured only by repeated runs.
 - No hooks, runner or dashboard in this version.

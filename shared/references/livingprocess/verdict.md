@@ -70,3 +70,8 @@ A JSON Schema file for this format comes with the first implementation.
 - A verdict file is `.livingprocess/verdicts/<card>/<role>-<short-commit>.json`. A verdict is current while only
   verdict and record files changed after its `commit`; any other change voids it.
 - Roles the Clerk counts: `plan-judge` (on the card) and `change-judge` (on the head commit).
+- `clerk.py verdict check <file> --card <id>` also requires one row per item of the card's checklist and no other row.
+- **Person approve of the plan step.** After two plan-judge `hold` verdicts on cards of one goal (a `supersedes:`
+  chain), a person may write a verdict with `judge.kind` `person`, `judge.role` `plan-judge` and `verdict` `approve`
+  on the newest card's fingerprint, with a `reason` naming the accepted gaps. `clerk.py gate` accepts it for the plan
+  step in place of an AI `pass` and records `outcome: person`; before two holds it is ignored.
