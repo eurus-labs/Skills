@@ -98,8 +98,15 @@ what it is, which plan answers it, which pull request carries it, what proves it
    status, next step; then one section per problem with a table per link: result, evidence, gap), the same result
    as a JSON block at the end of `work-map.md` and as `work-map.json` (`{"verdict", "generated_at", "source",
    "problems": [{"id", "title", "status", "links": [{"rule", "from", "to", "result", "evidence", "gap"}],
-   "next_step"}]}`), and `work-map.svg`. It changes no repository file and posts nothing.
-10. **The picture** (`work-map.svg`, the visual target is `doc/img/plan-56-validate-work-map-mockup.svg`): one
+   "next_step"}]}`), and `work-map.html`, the main output for a person (decision 10). It changes no repository file
+   and posts nothing, and prints the path of `work-map.html` last.
+10. **One HTML file for the person** (owner, 2026-12-20 14:23Z): `work-map.html`, self-contained (inline CSS, no
+    JavaScript, no external font, image or stylesheet), opens in any browser on Windows. It holds, top to bottom:
+    (a) the picture as inline SVG, (b) the summary table, (c) one section per problem with its link tables, the same
+    content as `work-map.md`. Every plan, PR and check run is a clickable link to its `https://github.com/...` page;
+    only `https://github.com/` URLs built by the script from repository names, paths and numbers, never a URL taken
+    from PR text. The picture's lane titles link to the problem's section. The picture (visual target
+    `doc/img/plan-56-validate-work-map-mockup.svg`): one
     lane per problem, five columns: **Problem** (id, title, the quote wrapped, repo(s), `Done when:`, and a status
     badge), **Plan** (one card per plan: number and title, `Status`, branch, number of acceptance criteria and
     decisions, link result), **Pull request** (one card per PR: number, state and merge date, carries plan file,
@@ -108,11 +115,11 @@ what it is, which plan answers it, which pull request carries it, what proves it
     gap with its mark, then one `Next:` line naming who acts). A header shows the verdict with counts per status,
     the source file, the time, and a legend of the four marks and colours (passed green `#1e8e3e`, failed red
     `#d93025`, not run grey `#5f6368`, waiting amber `#e37400`); the lane's left bar has the problem status
-    colour. Text is wrapped by character count (no font measuring), every text value is XML-escaped (problem quotes
-    and PR titles are untrusted), no script, no external font or image, fixed width 1800 px, height grows with
+    colour. Text is wrapped by character count (no font measuring), every text value is HTML/XML-escaped (problem
+    quotes and PR titles are untrusted), no script, no external font or image, fixed width 1800 px, height grows with
     content. — rejected: a Mermaid diagram, because Mermaid boxes cannot hold this much text per item (owner
-    feedback 10:31Z: the first picture had too little content); rejected: an HTML page with clickable links (owner
-    chose SVG, 2026-12-20 14:21Z: opens in any browser on Windows and shows inside GitHub Markdown).
+    feedback 10:31Z: the first picture had too little content); rejected: a separate `work-map.svg` file (the owner
+    first chose SVG at 14:21Z, then asked for one HTML file at 14:23Z; the SVG now lives inside the HTML).
 11. **Two parts, two cards** (living-process one-run rule):
     - **Part A — the engine** (script, format reference, fixture, tests): `work_map.py check <work-map.md>
       [--offline DIR] [--save DIR] [--out DIR]` with rules R1–R8, statuses, verdict, exit codes, the three output
@@ -183,11 +190,12 @@ Part A (card T-56.1):
 - [ ] AC3 Failure cases: `gh` missing or a refused request gives `not run` with the reason, never `passed`; a
   malformed work-map file exits 3 naming the line — checked by
   `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestFailures`
-- [ ] AC4 `work-map.md`, `work-map.json` and `work-map.svg` are written to the output directory and no repository
+- [ ] AC4 `work-map.md`, `work-map.json` and `work-map.html` are written to the output directory and no repository
   file changes; the JSON matches decision 9 — checked by
   `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestOutputs`
-- [ ] AC5 The picture holds every field of decision 10 for each problem, escapes `<script>` in a problem quote, and
-  is valid XML — checked by `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestPicture`
+- [ ] AC5 `work-map.html` holds the inline SVG picture with every field of decision 10 for each problem, the summary
+  and per-problem tables, GitHub links only of the form decision 10 allows, no `<script>` element and no external
+  resource; a `<script>` in a problem quote comes out escaped; the inline SVG is valid XML — checked by `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestPicture`
 - [ ] AC6 Offline replay: `python3 plugins/verification/skills/validate/scripts/work_map.py check fixtures/24-work-map/work-map.md --offline fixtures/24-work-map/responses --out <tmp>` exits 1 (fixture has a broken problem) and prints the output paths
 
 Part B (card T-56.2):
@@ -205,12 +213,12 @@ Part B (card T-56.2):
 | `validate` fires when the user means `verify` (or the reverse) | Both descriptions name each other; near-miss trigger cases (decision 12). |
 | GitHub rate limit or a large PR list | Script requests only the refs in the map and one `pulls?head=` query per plan; `--save` / `--offline` for repeat runs. |
 | A plan's `Target:` is too loose or written in prose | R5 reads only backticked paths on the `Target:` line; with none it reports `not run: plan has no Target paths`, not `passed`. |
-| Problem text or PR titles carry markup | Every value is XML-escaped in the SVG and Markdown-escaped in tables; test AC5. |
+| Problem text or PR titles carry markup or links | Every value is escaped in the HTML and SVG and Markdown-escaped in tables; links are built only from repository names and numbers; test AC5. |
 | The picture becomes unreadable with many problems | Height grows per lane; text wraps; a 20-problem fixture lane count is part of AC5's test. |
 | Old plans have no `Branch:` line or PRs on other branches | `PRs:` in the work map links them explicitly; without either R4 is `not run` with the reason. |
 | Antigravity misreads a rule | Rules are a table with one test each; the change judge checks one row per criterion. |
 
 ## Open questions
 
-None. Q1 (file location), Q2 (picture format) and Q3 (`Confirmed:` for solved) were answered by the owner on
+None. Q1 (file location), Q2 (picture format; changed to one HTML file at 14:23Z) and Q3 (`Confirmed:` for solved) were answered by the owner on
 2026-12-20 14:21Z with the recommended options; they are now in decisions 4, 10 and 8.
