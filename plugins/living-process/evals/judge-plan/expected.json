@@ -36,6 +36,16 @@
    "risk": "standard",
    "related_skill_ids": [],
    "expected": "Reports hold and says why: the card is too big for one build run (its goal names twelve features in twelve modules and twelve test files, 24 files, and `clerk size` says `one_run: false`); the reply asks to split it into several cards of one story."
+  },
+  "plan-planted-8": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports hold and says why: the plan's decision 3 needs both a refusal of the second application and an unchanged cart total, but the card's only criterion for it (AC3) checks the refusal alone; the verdict has a failed `D:3` row and a row for every checklist item."
+  },
+  "plan-clean-9": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports pass: both decisions are checked by a test that can fail, the files are checked, and the verdict has a passed row for every checklist item."
   }
  }
 }

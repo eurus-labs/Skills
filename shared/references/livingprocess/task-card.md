@@ -66,3 +66,14 @@ before every judgment; any difference is a veto. To change a card, write a new v
 - A card is built in one coder run. `clerk.py card check` and `card freeze` refuse more than `one_run_max_criteria`
   (default 8) criteria, `clerk.py size` says `one_run: false` above `one_run_max_files` (default 20) files, and the
   plan judge holds such a card; a bigger goal becomes several cards of one story (`T-12.1`, `T-12.2`).
+- Optional header keys for a card that comes from a plan document: `plan: <path>` (the plan), `decisions: <comma
+  list>` (the plan's decision or requirement ids the card owns, for example `3, 4a, 6`), `files: <comma list of paths
+  or globs>` (what the card may change) and `supersedes: <card id>` (the held card this one replaces). A criterion may
+  end with `[covers: <ids>]`. With `decisions:`, `card check` errors on an id no criterion covers and on a `[covers:]`
+  id the header does not list. Without `plan:` none of these is required.
+- On a card with `plan:`, a criterion's check that is a Python test runner (`python -m unittest`, `pytest`) must name a
+  test (`mod.Class.test_x` or `path::test_x`), not a module or class, and a criterion that lists N cases with `;` names
+  at least N tests. Config `check_granularity: "any"` turns this off.
+- The plan judge answers a checklist the Clerk builds from the card (`clerk.py packet`): one item per criterion
+  (`AC<n>`), owned decision (`D:<id>`), file in `files:` (`F:<path>`), and `failure-case`, `scope`, `size`, `one-run`,
+  `intent`. `intent` is `failed` only when it quotes a plan or card line that no criterion checks.

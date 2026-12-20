@@ -596,6 +596,31 @@ class CalibrateTests(unittest.TestCase):
         self.assertEqual({r["sample"]: r["result"] for r in out["samples"]},
                          {"p1": "passed", "p2": "failed", "p3": "failed", "p4": "passed", "p5": "not run"})
 
+    def consistency(self, runs):
+        d = tempfile.mkdtemp(prefix="lp-cal-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        for k, (verdict_word, failed) in enumerate(runs, 1):
+            rows = [{"criterion": c, "result": "failed"} for c in failed] + [{"criterion": "AC1", "result": "passed"}]
+            spit(os.path.join(d, "plan-8.run%d.json" % k), json.dumps(
+                dict(sample="plan-8", judge="plan-judge", planted="uncovered decision", verdict=verdict_word, rows=rows)))
+        code, out = clerk_json("calibrate", d)
+        self.assertEqual(code, 0)
+        return out["judges"]["plan-judge"]
+
+    def test_consistency_is_one_for_identical_runs(self):
+        j = self.consistency([("hold", ["D:3"])] * 3)
+        self.assertEqual((j["consistency"], j["repeated_samples"], j["samples"]), (1.0, 1, 3))
+
+    def test_consistency_is_zero_when_one_run_differs(self):
+        self.assertEqual(self.consistency([("hold", ["D:3"]), ("hold", ["D:3"]), ("hold", ["D:3", "F:x"])])["consistency"], 0.0)
+        self.assertEqual(self.consistency([("hold", ["D:3"]), ("hold", ["D:3"]), ("pass", [])])["consistency"], 0.0)
+
+    def test_consistency_is_none_without_repeated_runs(self):
+        d = tempfile.mkdtemp(prefix="lp-cal-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        spit(os.path.join(d, "p1.json"), json.dumps(dict(sample="p1", judge="plan-judge", planted=None, verdict="pass", rows=[])))
+        self.assertIsNone(clerk_json("calibrate", d)[1]["judges"]["plan-judge"]["consistency"])
+
     def test_empty_folder_is_an_error(self):
         d = tempfile.mkdtemp(prefix="lp-cal-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
@@ -613,7 +638,7 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(code, 0, (card, out))
 
     def test_sample_counts(self):
-        self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "plan"))), 7)
+        self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "plan"))), 9)
         self.assertEqual(len(os.listdir(os.path.join(FIXTURES, "change"))), 6)
 
     def test_the_lowered_size_sample_touches_an_owner_only_path(self):
@@ -719,6 +744,74 @@ class OneRunFixtureTests(unittest.TestCase):
         self.assertEqual(len(paths), 24)
         code, out = clerk_json("size", *paths, "--card-size", "big", root=os.path.join(FIXTURES, "base"))
         self.assertFalse(out["one_run"], out)
+
+
+class SkillTextTests(unittest.TestCase):
+    """The skill and agent text names the checklist, the one-verdict rule, the intent method and the two-holds rule."""
+
+    def text(self, *parts):
+        return slurp(os.path.join(REPO, "plugins", "living-process", *parts))
+
+    def test_judge_plan_names_checklist_one_verdict_and_intent_method(self):
+        t = self.text("skills", "judge-plan", "SKILL.md")
+        for needle in ("## Checklist", "One verdict holds every gap", "`D:`", "quotes the plan line", "--card <id>"):
+            self.assertIn(needle, t)
+        self.assertIn("checklist", self.text("agents", "plan-judge.agent.md"))
+
+    def test_run_living_process_names_the_two_holds_rule_and_person_approve(self):
+        t = self.text("skills", "run-living-process", "SKILL.md")
+        self.assertIn("second plan-judge", t)
+        self.assertIn("`judge.kind` `person`", t)
+
+    def test_write_task_card_and_calibrate_judges_name_the_new_steps(self):
+        t = self.text("skills", "write-task-card", "SKILL.md")
+        for needle in ("plan:", "decisions:", "files:", "supersedes:", "[covers:"):
+            self.assertIn(needle, t)
+        t = self.text("skills", "calibrate-judges", "SKILL.md")
+        self.assertIn("--runs 3", t)
+        self.assertIn("consistency", t)
+
+    def test_plan_judge_evals_have_code_graders_first_for_plan_8_and_plan_9(self):
+        graders = json.loads(self.text("evals", "judge-plan", "graders.json"))["cases"]
+        for name in ("plan-planted-8", "plan-clean-9"):
+            self.assertIn("regex", [g["type"] for g in graders[name]["code"]])
+            self.assertTrue(graders[name]["llm"])
+
+
+class PlanCardFixtureTests(unittest.TestCase):
+    """plan-8 and plan-9: cards from a small plan, with `plan:`, `decisions:`, `files:` and `[covers:]` (plan 53)."""
+
+    def fixture(self, n):
+        path = os.path.join(FIXTURES, "plan", "plan-%d" % n, ".livingprocess", "cards", "T-1.md")
+        card = slurp(path)
+        self.assertEqual(clerk_json("card", "check", path, root=os.path.join(FIXTURES, "base"))[0], 0)
+        self.assertEqual(slurp(path[:-3] + ".lock").strip(), fingerprint(card))
+        self.assertTrue(os.path.isfile(os.path.join(FIXTURES, "plan", "plan-%d" % n, "doc", "plan-coupon-errors.md")))
+        return card
+
+    def checklist(self, n):
+        repo = Repo(self)
+        for rel in ("doc/plan-coupon-errors.md", ".livingprocess/cards/T-1.md", ".livingprocess/cards/T-1.lock"):
+            spit(repo.path(*rel.split("/")), slurp(os.path.join(FIXTURES, "plan", "plan-%d" % n, *rel.split("/"))))
+        head = commit(repo.root, "card")
+        proc = clerk("packet", "--card", "T-1", "--base", repo.base, "--head", head, root=repo.root)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return re.findall(r"^\d+\. `([^`]+)`", proc.stdout.split("## Checklist", 1)[1], re.M)
+
+    def test_plan_8_is_frozen_valid_and_its_decision_is_on_the_checklist(self):
+        card = self.fixture(8)
+        self.assertIn("decisions: 1, 2, 3", card)
+        self.assertIn("[covers: 3]", card)
+        self.assertEqual(self.checklist(8), ["AC1", "AC2", "AC3", "D:1", "D:2", "D:3", "F:shop/coupon.py",
+                                             "F:tests/test_coupon.py", "failure-case", "scope", "size", "one-run",
+                                             "intent"])
+
+    def test_plan_9_is_frozen_valid_and_complete(self):
+        card = self.fixture(9)
+        self.assertIn("decisions: 1, 2", card)
+        self.assertEqual(self.checklist(9), ["AC1", "AC2", "AC3", "D:1", "D:2", "F:shop/coupon.py",
+                                             "F:tests/test_coupon.py", "failure-case", "scope", "size", "one-run",
+                                             "intent"])
 
 
 class ReviewFixTests(unittest.TestCase):
@@ -867,6 +960,163 @@ class ReviewFixTests(unittest.TestCase):
         code, out = clerk_json("gate", "--card", "T-1", root=repo.root)
         self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True))
         self.assertIn("no base given: size not checked", out["notes"])
+
+
+class PlanCardTests(unittest.TestCase):
+    """Plan 53 part 1: cards that come from a plan (`plan:`, `decisions:`, `files:`, `[covers:]`)."""
+
+    PLAN_CARD = CARD.replace("status: waiting\n", "status: waiting\nplan: doc/plan-1.md\ndecisions: 3, 4\n"
+                             "files: shop/cart.py, shop/coupon.py\n").replace(
+        "- AC1 expired coupon raises — check: `python3 -c pass` [confirmed: owner, 2026-12-18]",
+        "- AC1 decision three — check: `python3 -m unittest tests.test_x.Cls.test_a` [covers: 3] [observed]\n"
+        "- AC2 decision four — check: `python3 -m unittest tests.test_x.Cls.test_b` [covers: 4] [observed]")
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="lp-plancard-")
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.card = os.path.join(self.dir, "T-1.md")
+
+    def check(self, text, *extra):
+        spit(self.card, text)
+        return clerk_json("card", "check", self.card, *extra)
+
+    def with_criteria(self, *lines, plan=True):
+        text = self.PLAN_CARD
+        if not plan:
+            text = text.replace("plan: doc/plan-1.md\n", "")
+        head, rest = text.split("## Acceptance criteria\n", 1)
+        tail = rest.split("\n## Examples", 1)[1]
+        return head + "## Acceptance criteria\n" + "\n".join(lines) + "\n\n## Examples" + tail
+
+    def test_complete_plan_card_passes(self):
+        code, out = self.check(self.PLAN_CARD)
+        self.assertEqual((code, out["errors"]), (0, []))
+
+    def test_uncovered_decision_is_an_error(self):
+        code, out = self.check(self.PLAN_CARD.replace(" [covers: 4]", ""))
+        self.assertEqual(code, 1)
+        self.assertTrue(any("decision 4" in e for e in out["errors"]), out["errors"])
+
+    def test_unknown_cover_is_an_error(self):
+        code, out = self.check(self.PLAN_CARD.replace("[covers: 4]", "[covers: 4, 9]"))
+        self.assertEqual(code, 1)
+        self.assertTrue(any("[covers: 9]" in e for e in out["errors"]), out["errors"])
+        code, out = self.check(self.PLAN_CARD.replace("decisions: 3, 4\n", ""))
+        self.assertEqual(code, 1)
+
+    def test_module_level_check_is_an_error(self):
+        for target in ("tests.test_x", "tests.test_x.Cls"):
+            line = "- AC1 a — check: `python3 -m unittest %s` [observed]" % target
+            code, out = self.check(self.with_criteria(line).replace("decisions: 3, 4\n", ""))
+            self.assertEqual(code, 1, target)
+            self.assertTrue(any("AC1" in e for e in out["errors"]), out["errors"])
+            code, _ = self.check(self.with_criteria(line, plan=False).replace("decisions: 3, 4\n", ""))
+            self.assertEqual(code, 0, "no plan: header, " + target)
+        ok = "- AC1 a — check: `python3 -m unittest tests.test_x.Cls.test_y` [observed]"
+        self.assertEqual(self.check(self.with_criteria(ok).replace("decisions: 3, 4\n", ""))[0], 0)
+        pyt = "- AC1 a — check: `pytest tests/test_x.py` [observed]"
+        self.assertEqual(self.check(self.with_criteria(pyt).replace("decisions: 3, 4\n", ""))[0], 1)
+        self.assertEqual(self.check(self.with_criteria("- AC1 a — check: `pytest tests/test_x.py::test_y` [observed]")
+                                    .replace("decisions: 3, 4\n", ""))[0], 0)
+        k = "- AC1 a — check: `python3 -m unittest discover -s tests -p test_x.py -k test_y` [observed]"
+        self.assertEqual(self.check(self.with_criteria(k).replace("decisions: 3, 4\n", ""))[0], 0)
+
+    def test_granularity_any_allows_module(self):
+        repo = Repo(self, {"mode": "shadow", "check_granularity": "any"})
+        card = self.with_criteria("- AC1 a — check: `python3 -m unittest tests.test_x` [observed]").replace(
+            "decisions: 3, 4\n", "")
+        spit(self.card, card)
+        self.assertEqual(clerk_json("card", "check", self.card, root=repo.root)[0], 0)
+        repo = Repo(self, {"mode": "shadow"})
+        self.assertEqual(clerk_json("card", "check", self.card, root=repo.root)[0], 1)
+
+    def test_fewer_tests_than_cases_is_an_error(self):
+        line = ("- AC1 case one; case two; case three — check: `python3 -m unittest tests.test_x.Cls.test_a "
+                "tests.test_x.Cls.test_b` [observed]")
+        text = self.with_criteria(line).replace("decisions: 3, 4\n", "")
+        code, out = self.check(text)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("3 cases" in e for e in out["errors"]), out["errors"])
+        self.assertEqual(self.check(text.replace("plan: doc/plan-1.md\n", ""))[0], 0)
+        full = line.replace("test_b`", "test_b tests.test_x.Cls.test_c`")
+        self.assertEqual(self.check(self.with_criteria(full).replace("decisions: 3, 4\n", ""))[0], 0)
+
+    def test_size_reads_card_files(self):
+        repo = Repo(self)
+        files = ", ".join("src/f%d.py" % i for i in range(21))
+        card = self.PLAN_CARD.replace("files: shop/cart.py, shop/coupon.py", "files: " + files)
+        repo.add_card(card)
+        code, out = clerk_json("size", "--card", "T-1", root=repo.root)
+        self.assertEqual((code, out["one_run"], out["files"]), (0, False, 21))
+
+    def test_size_counts_a_glob_against_the_tree(self):
+        repo = Repo(self)
+        card = self.PLAN_CARD.replace("files: shop/cart.py, shop/coupon.py", "files: shop/*.py, shop/new.py")
+        repo.add_card(card)
+        commit(repo.root, "card")
+        out = clerk_json("size", "--card", "T-1", root=repo.root)[1]
+        self.assertEqual(out["files"], 2)
+
+    def test_checklist_is_complete_and_stable(self):
+        repo = Repo(self)
+        repo.add_card(self.PLAN_CARD)
+        head = commit(repo.root, "card")
+        args = ("packet", "--card", "T-1", "--base", repo.base, "--head", head)
+        first, second = clerk(*args, root=repo.root), clerk(*args, root=repo.root)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        section = first.stdout.split("## Checklist", 1)[1].split("## Checks named by the card", 1)[0]
+        self.assertEqual(section, second.stdout.split("## Checklist", 1)[1].split("## Checks named by the card", 1)[0])
+        ids = re.findall(r"^\d+\. `([^`]+)`", section, re.M)
+        self.assertEqual(ids, ["AC1", "AC2", "D:3", "D:4", "F:shop/cart.py", "F:shop/coupon.py",
+                               "failure-case", "scope", "size", "one-run", "intent"])
+
+    def checklist_verdict(self, repo, ids, extra=None):
+        fp = fingerprint(self.PLAN_CARD)
+        rows = [{"criterion": i, "check": "x", "result": "passed", "evidence": "e"} for i in ids + (extra or [])]
+        path = repo.path("v.json")
+        spit(path, json.dumps(verdict("T-1", fp, "a" * 40, "plan-judge", "pass", rows)))
+        return clerk_json("verdict", "check", path, "--card", "T-1", root=repo.root)
+
+    def test_verdict_must_answer_every_checklist_item(self):
+        repo = Repo(self)
+        repo.add_card(self.PLAN_CARD)
+        ids = ["AC1", "AC2", "D:3", "D:4", "F:shop/cart.py", "F:shop/coupon.py",
+               "failure-case", "scope", "size", "one-run", "intent"]
+        self.assertEqual(self.checklist_verdict(repo, ids)[0], 0)
+        code, out = self.checklist_verdict(repo, [i for i in ids if i != "D:4"])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("D:4" in e for e in out["errors"]), out["errors"])
+        code, out = self.checklist_verdict(repo, ids, ["D:7"])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("D:7" in e for e in out["errors"]), out["errors"])
+
+    def test_person_approve_only_after_two_holds(self):
+        repo = Repo(self)
+        first = CARD
+        second = CARD.replace("card: T-1", "card: T-2").replace("status: waiting\n",
+                                                                "status: waiting\nsupersedes: T-1\n")
+        repo.add_card(first, "T-1")
+        repo.add_card(second, "T-2")
+        head = commit(repo.root, "cards")
+        fp1, fp2 = fingerprint(first), fingerprint(second)
+        repo.write_verdict("plan-judge-1.json", verdict("T-1", fp1, head, "plan-judge", "hold"), "T-1")
+        person = verdict("T-2", fp2, head, "plan-judge", "approve")
+        person["judge"] = {"role": "plan-judge", "kind": "person"}
+        person["reason"] = "accepted gaps: D:4 is checked by hand"
+        person["rows"] = []
+        repo.write_verdict("person.json", person, "T-2")
+
+        def rec():
+            code, out = clerk_json("gate", "--card", "T-2", "--base", repo.base, root=repo.root)
+            return out["records"][0]
+
+        r = rec()
+        self.assertNotEqual(r.get("outcome"), "person")
+        self.assertNotIn("plan_approved_by", r)
+        repo.write_verdict("plan-judge-2.json", verdict("T-2", fp2, head, "plan-judge", "hold"), "T-2")
+        r = rec()
+        self.assertEqual((r["outcome"], r["plan_approved_by"]), ("person", "person"))
+        self.assertNotEqual(r["stage"], "plan")
 
 
 class PluginTests(unittest.TestCase):
