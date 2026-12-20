@@ -64,9 +64,11 @@ author, whatever tool wrote the code (Claude Code, Antigravity, Copilot), becaus
 7. **One setup script for every repository.** New `plugins/living-process/skills/run-living-process/scripts/setup_repo.py
    --root <repo> [--check]`: creates `.livingprocess/config.json` (from `assets/config.json`, `mode` from Decision 8),
    `cards/`, `verdicts/`, `records/`, copies the sibling `clerk.py` to `.livingprocess/bin/clerk.py`, writes
-   `.github/workflows/living-process-check.yml` from `references/`, and prints the owner's settings checklist. It never
-   overwrites a different existing file; it reports it. `--check` writes nothing and exits 1 when the repository's
-   Clerk version or workflow differs from the plugin's. The `run-living-process` Setup section calls it. — rejected:
+   `.github/workflows/living-process-check.yml` from `references/`, and prints the owner's settings checklist. Without
+   `--update` it never overwrites a different existing file; it reports it. `--update` (owner's choice 2026-12-20)
+   replaces an older `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` with the plugin's,
+   and never touches `config.json`, cards, verdicts or records. `--check` writes nothing and exits 1 when the
+   repository's Clerk version or workflow differs from the plugin's. The `run-living-process` Setup section calls it. — rejected:
    copying by hand in four repositories, because the project rule turns work repeated three or more times into code.
 8. **Start in shadow, the owner switches to enforce.** The setup writes `"mode": "shadow"`. After one pull request per
    repository shows the expected record, the owner changes `mode` to `enforce` (an `owner_only` file, so that change
@@ -112,7 +114,7 @@ Out:
 | `plugins/reasoning/skills/write-plan/SKILL.md` (writes only the plan) | change: Decision 1, hard rule 1 allows cards and verdicts |
 | `plugins/reasoning/skills/coder-handoff/SKILL.md` (steps 2–7) | change: Decision 2; `Status` values unchanged |
 | `tests/test_handoff_spec.py` (holds `coder-handoff` text to the TLA+ model's Status values) | keep passing |
-| LivingAgent `.livingprocess/` (Clerk 0.3.0, branch `claude/project-thread-pieif8`, no `main`) | update with `setup_repo.py` once `main` exists |
+| LivingAgent `.livingprocess/` (Clerk 0.3.0, branch `claude/project-thread-pieif8`, no `main`) | update with `setup_repo.py --update` once `main` exists |
 
 ## Tech stack and constraints
 
@@ -133,8 +135,9 @@ Part 1:
   `python3 -m unittest tests.test_living_process.TestAutoGate.test_judged_card_ready_without_review`
 - [ ] AC4 The workflow template has both triggers, `pull-requests: read`, `vars.LP_OWNER_LOGINS` only through `env:`,
   and job name `clerk` — checked by `python3 -m unittest tests.test_living_process.TestAutoGate.test_workflow_template`
-- [ ] AC5 `setup_repo.py` sets up an empty git repository, refuses to overwrite a different file, and `--check` exits 1
-  after the Clerk copy is changed — checked by `python3 -m unittest tests.test_living_process.TestAutoGate.test_setup_repo`
+- [ ] AC5 `setup_repo.py` sets up an empty git repository, refuses to overwrite a different file, `--check` exits 1
+  after the Clerk copy is changed, and `--update` then replaces the Clerk copy and workflow while `config.json` stays
+  byte-identical — checked by `python3 -m unittest tests.test_living_process.TestAutoGate.test_setup_repo`
 
 Part 2:
 
