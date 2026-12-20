@@ -3,7 +3,7 @@
 Status: draft
 Date: 2026-12-20
 Branch: `feat/verification-validate-work-map`
-Baseline: `main` at `4b86a13d7a78da200bbd25fc52c1cbe0d276bd35`
+Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c`
 Target: `plugins/verification/` (new skill `validate`, script `work_map.py`), `fixtures/24-work-map/`, `tests/test_work_map.py`
 Coder: Antigravity `gemini-helium-high` — the owner's standing choice while Claude quota is low; fallback sonnet (repository default) after 2 failed runs
 
@@ -54,8 +54,11 @@ what it is, which plan answers it, which pull request carries it, what proves it
    `<owner>/<repo>:<path>[@<ref>]`; `@<ref>` defaults to the repository's default branch, then the plan's own
    `Branch:`), `No plan:` (a reason; allowed instead of `Plans:` only together with `PRs:`), `PRs:` (refs
    `<owner>/<repo>#<n>`, for work that has no plan or a PR on another branch), `Confirmed:` (who and when; only a
-   person writes it). Its location is open question Q1. — rejected: GitHub issues as the problem list, because the
-   owner does not use issues today and the file works offline.
+   person writes it). **Location** (owner, 2026-12-20 14:21Z): one file, `.github/verification/work-map.md`, in the
+   repository where `validate` runs (for eurus-labs: Skills); it points at plans and PRs in any repository. The
+   script takes the path as its argument; the skill uses that default. — rejected: GitHub issues as the problem
+   list, because the owner does not use issues today and the file works offline; rejected: one file per repository,
+   because one problem can span several repositories (owner chose).
 5. **Code first, judgement second.** `work_map.py` (standard-library Python 3.12+) does every check in the rules
    table below and writes the report, JSON and picture; the agent only writes the work-map file with the person,
    runs the script, and explains the result. — rejected: the agent reading GitHub and filling the map by hand,
@@ -87,7 +90,9 @@ what it is, which plan answers it, which pull request carries it, what proves it
    a person, none failed), `in progress` (some link `not run` because work is not done yet, none failed), `not
    proven` (a merged PR has R7 `not run`), `broken` (any link `failed`). Map verdict, as in `verify`: `validated`
    (every problem `solved`), `failed` (any problem `broken`), else `validation incomplete`. Exit code 0 / 1 / 2 for
-   these three, 3 for a work-map file that does not parse.
+   these three, 3 for a work-map file that does not parse. `solved` needs the person's `Confirmed:` line (owner,
+   2026-12-20 14:21Z): green links prove the planned work was done, not that the pain is gone; the skill and the
+   script never write `Confirmed:`. — rejected: all links passed counts as solved.
 9. **Outputs.** Without a verification harness the script writes into a new temporary directory; with one, into
    `.verify/validate-<run-id>/`. Three files: `work-map.md` (summary table with one row per problem: id, title,
    status, next step; then one section per problem with a table per link: result, evidence, gap), the same result
@@ -106,7 +111,8 @@ what it is, which plan answers it, which pull request carries it, what proves it
     colour. Text is wrapped by character count (no font measuring), every text value is XML-escaped (problem quotes
     and PR titles are untrusted), no script, no external font or image, fixed width 1800 px, height grows with
     content. — rejected: a Mermaid diagram, because Mermaid boxes cannot hold this much text per item (owner
-    feedback 10:31Z: the first picture had too little content); rejected: HTML, open question Q2.
+    feedback 10:31Z: the first picture had too little content); rejected: an HTML page with clickable links (owner
+    chose SVG, 2026-12-20 14:21Z: opens in any browser on Windows and shows inside GitHub Markdown).
 11. **Two parts, two cards** (living-process one-run rule):
     - **Part A — the engine** (script, format reference, fixture, tests): `work_map.py check <work-map.md>
       [--offline DIR] [--save DIR] [--out DIR]` with rules R1–R8, statuses, verdict, exit codes, the three output
@@ -206,10 +212,5 @@ Part B (card T-56.2):
 
 ## Open questions
 
-- **Q1 Where does the work-map file live?** Recommended: one file `.github/verification/work-map.md` in the
-  repository where you run `validate` (for eurus-labs: in Skills), pointing at plans and PRs in all four repos.
-  Other options: one file per repository; or a path you pass each time.
-- **Q2 Picture format?** Recommended: SVG (opens in any browser on Windows, shows inside GitHub Markdown). Other
-  option: one HTML page that holds the SVG plus clickable links to each plan and PR.
-- **Q3 Does "solved" need your `Confirmed:` line?** Recommended: yes. Green links only prove the planned work was
-  done; whether the pain is really gone is for you to say (like `[confirmed: user]` in `verify`).
+None. Q1 (file location), Q2 (picture format) and Q3 (`Confirmed:` for solved) were answered by the owner on
+2026-12-20 14:21Z with the recommended options; they are now in decisions 4, 10 and 8.
