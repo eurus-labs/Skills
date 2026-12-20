@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# clerk-version: 0.3.0
+# clerk-version: 0.4.0
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -9,12 +9,12 @@ exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a us
     clerk.py size <paths...> [--card-size small|big|owner_only] [--changed-since REV]
     clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks]
     clerk.py verdict check <file.json>
-    clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce]
+    clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce] [--reviews <file.json>] [--owners <logins>]
     clerk.py calibrate <results-dir>
 
-Side effects: `card freeze` writes `<card>.lock` beside the card; `gate` writes `.livingprocess/records/<id>.json`;
-`packet --run-checks` runs the backticked commands a card names as its checks (no shell, 120 s each) in the
-repository. It calls git for read-only commands. It never uses the network.
+Side effects: `card freeze` writes `<card>.lock` beside the card; `gate` writes `.livingprocess/records/<id>.json`
+and reads `--reviews` locally when given; `packet --run-checks` runs the backticked commands a card names as its
+checks (no shell, 120 s each) in the repository. It calls git for read-only commands. It never uses the network.
 
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
 above, and only when `--run-checks` is given.
@@ -30,7 +30,7 @@ import shlex
 import subprocess
 import sys
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 FORMAT = "livingprocess.verdict/0"
 LP_DIR = ".livingprocess"
 SIZES = ("small", "big", "owner_only")
@@ -955,11 +955,37 @@ def cards_in_change(files):
     return sorted(ids)
 
 
+def owner_approval(reviews_path, owners_arg, head):
+    """True when reviews_path holds an APPROVED review on `head` by a login in the comma-separated `owners_arg`."""
+    if not reviews_path:
+        return False
+    owners = set(split_list(owners_arg))
+    try:
+        reviews = json.loads(read_text(reviews_path))
+    except ValueError as exc:
+        raise ClerkError("%s is not valid JSON: %s" % (reviews_path, exc))
+    if not isinstance(reviews, list):
+        raise ClerkError("%s must be a JSON list of reviews" % reviews_path)
+    if not owners:
+        return False
+    for review in reviews:
+        if not isinstance(review, dict):
+            continue
+        user = review.get("user")
+        login = user.get("login") if isinstance(user, dict) else None
+        if (review.get("state") == "APPROVED" and review.get("commit_id") == head
+                and isinstance(login, str) and login in owners):
+            return True
+    return False
+
+
 def cmd_gate(args):
     root = args.root
     cfg = load_config(root, args.config)
     head = resolve(root, args.head or "HEAD")
     base = resolve(root, args.changed_since or args.base) if (args.changed_since or args.base) else None
+    approval = owner_approval(args.reviews, args.owners, head)
+    approval_note = "approved by the owner on %s" % head if approval else None
     records, notes, blocking = [], [], []
     enforce = args.enforce or cfg["mode"] == "enforce"
     files = []
@@ -992,6 +1018,10 @@ def cmd_gate(args):
         if args.card and not base and rec["ready"] and enforce:
             rec.update(status="needs_you", outcome="person", ready=False)
             rec["reasons"].append("no base given: size not checked")
+        if approval and rec["stage"] == "person" and rec["outcome"] == "person" and not rec["ready"]:
+            rec["status"] = "done"
+            rec["ready"] = True
+            rec["reasons"].append(approval_note)
         rdir = os.path.join(root, LP_DIR, "records")
         os.makedirs(rdir, exist_ok=True)
         with open(os.path.join(rdir, cid + ".json"), "w", encoding="utf-8", newline="\n") as fh:
@@ -1003,10 +1033,14 @@ def cmd_gate(args):
         notes.append(msg)
         if enforce:
             blocking.append(msg)
-    ready = not blocking and all(r["ready"] for r in records)
+    if approval:
+        notes.append(approval_note)
+        ready = True
+    else:
+        ready = not blocking and all(r["ready"] for r in records)
     result = {"mode": "enforce" if enforce else "shadow", "head": head, "ready": ready, "notes": notes,
               "records": records}
-    if any(n.startswith("an owner_only file changed") for n in blocking):
+    if not ready and any(n.startswith("an owner_only file changed") for n in blocking):
         result["status"] = "needs_you"
     out(result)
     return 1 if enforce and not ready else 0
@@ -1118,6 +1152,8 @@ def build_parser():
     g.add_argument("--base")
     g.add_argument("--head")
     g.add_argument("--enforce", action="store_true")
+    g.add_argument("--reviews", help="JSON list of pull-request reviews fetched by CI (read offline)")
+    g.add_argument("--owners", default="", help="comma-separated owner logins whose APPROVED review clears the gate")
     g.set_defaults(func=cmd_gate)
     q = sub.add_parser("calibrate", help="metrics of graded sample results")
     q.add_argument("dir")

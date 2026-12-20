@@ -1119,6 +1119,268 @@ class PlanCardTests(unittest.TestCase):
         self.assertNotEqual(r["stage"], "plan")
 
 
+class TestAutoGate(unittest.TestCase):
+    """Plan 55 part 1: owner review approval, workflow template, setup_repo.py, and 0.4.0 version alignment."""
+
+    def test_owner_review_on_head_clears_gate(self):
+        repo = Repo(self)
+        spit(repo.path("shop", "x.py"), "X = 2\n")
+        head = commit(repo.root, "feat: no card")
+        code, out = clerk_json("gate", "--changed-since", repo.base, "--enforce", root=repo.root)
+        self.assertEqual((code, out["ready"]), (1, False))
+        reviews = repo.path("reviews.json")
+        spit(reviews, json.dumps([{"state": "APPROVED", "commit_id": head, "user": {"login": "bob"}}]))
+        code, out = clerk_json("gate", "--changed-since", repo.base, "--enforce",
+                               "--reviews", reviews, "--owners", " alice , bob ", root=repo.root)
+        self.assertEqual((code, out["ready"]), (0, True), out)
+        self.assertIn("approved by the owner on " + head, out["notes"])
+        self.assertTrue(any("the change names no task card" in n for n in out["notes"]), out["notes"])
+        clerk_src = slurp(CLERK)
+        for mod in ("urllib", "http", "socket", "requests"):
+            self.assertIsNone(re.search(r"^\s*(?:import|from)\s+" + mod + r"\b", clerk_src, re.M), mod)
+
+    def test_review_not_counted_cases(self):
+        repo = Repo(self)
+        spit(repo.path("shop", "x.py"), "X = 2\n")
+        old = commit(repo.root, "feat: first")
+        spit(repo.path("shop", "x.py"), "X = 3\n")
+        head = commit(repo.root, "feat: second")
+        reviews = repo.path("reviews.json")
+        cases = [
+            ("older commit", [{"state": "APPROVED", "commit_id": old, "user": {"login": "alice"}}], "alice,bob"),
+            ("non-owner login", [{"state": "APPROVED", "commit_id": head, "user": {"login": "carol"}}], "alice,bob"),
+            ("commented review", [{"state": "COMMENTED", "commit_id": head, "user": {"login": "alice"}}], "alice,bob"),
+            ("dismissed review", [{"state": "DISMISSED", "commit_id": head, "user": {"login": "alice"}}], "alice,bob"),
+            ("empty owners", [{"state": "APPROVED", "commit_id": head, "user": {"login": "alice"}}], ""),
+            ("whitespace owners", [{"state": "APPROVED", "commit_id": head, "user": {"login": "alice"}}], " , "),
+        ]
+        for label, data, owners in cases:
+            spit(reviews, json.dumps(data))
+            code, out = clerk_json("gate", "--changed-since", repo.base, "--enforce",
+                                   "--reviews", reviews, "--owners", owners, root=repo.root)
+            self.assertEqual((code, out["ready"]), (1, False), label)
+            self.assertFalse(any("approved by the owner on " in n for n in out["notes"]), label)
+        spit(reviews, "{not json")
+        self.assertEqual(clerk("gate", "--changed-since", repo.base, "--reviews", reviews,
+                               "--owners", "alice", root=repo.root).returncode, 2)
+        spit(reviews, json.dumps({"state": "APPROVED"}))
+        self.assertEqual(clerk("gate", "--changed-since", repo.base, "--reviews", reviews,
+                               "--owners", "alice", root=repo.root).returncode, 2)
+        self.assertEqual(clerk("gate", "--changed-since", repo.base, "--reviews", reviews + ".missing",
+                               "--owners", "alice", root=repo.root).returncode, 2)
+
+    def test_judged_card_ready_without_review(self):
+        gt = GateTests()
+        repo, fp = gt.ready_repo()
+        gt.judge_plan(repo, fp)
+        sha = gt.build(repo)
+        gt.judge_change(repo, fp, sha)
+        code, out = clerk_json("gate", "--card", "T-1", "--base", repo.base, "--enforce", root=repo.root)
+        self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True), out)
+        reviews = repo.path("reviews.json")
+        spit(reviews, "[]")
+        code, out = clerk_json("gate", "--card", "T-1", "--base", repo.base, "--enforce",
+                               "--reviews", reviews, "--owners", "alice,bob", root=repo.root)
+        self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True), out)
+        self.assertFalse(any("approved by the owner on " in n for n in out["notes"]))
+
+    def test_workflow_template(self):
+        wf_path = os.path.join(PLUGIN, "skills", "run-living-process", "references", "living-process-check.yml")
+        text = slurp(wf_path)
+        for needle in ("pull_request:", "opened", "synchronize", "reopened",
+                       "pull_request_review:", "submitted", "dismissed",
+                       "contents: read", "pull-requests: read",
+                       "clerk:", "gh api", "GITHUB_TOKEN", "reviews.json",
+                       "trusted/.livingprocess/bin/clerk.py", "--config trusted/.livingprocess/config.json",
+                       "--reviews reviews.json", "--owners", "vars.LP_OWNER_LOGINS"):
+            self.assertIn(needle, text, needle)
+        self.assertRegex(text, r"pulls/[^\"'\s]+/reviews")
+        in_env = False
+        env_indent = 0
+        in_run = False
+        run_indent = 0
+        found_owners_in_env = False
+        for line in text.split("\n"):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if in_run and indent <= run_indent:
+                in_run = False
+            if in_env and indent <= env_indent:
+                in_env = False
+            if stripped.startswith("run:"):
+                self.assertNotIn("${{", line, line)
+                if stripped in ("run: |", "run: >", "run: |-", "run: >-"):
+                    in_run = True
+                    run_indent = indent
+                continue
+            if in_run:
+                self.assertNotIn("${{", line, line)
+                continue
+            if stripped == "env:":
+                in_env = True
+                env_indent = indent
+                continue
+            if "vars.LP_OWNER_LOGINS" in line:
+                self.assertTrue(in_env, line)
+                found_owners_in_env = True
+        self.assertTrue(found_owners_in_env)
+        cfg = json.loads(slurp(os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")))
+        self.assertEqual(cfg["mode"], "shadow")
+        for key in cfg:
+            self.assertNotRegex(key.lower(), r"owner.*login|^owners?$")
+
+    def test_setup_repo(self):
+        setup = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "setup_repo.py")
+        src_cfg = os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")
+        src_wf = os.path.join(PLUGIN, "skills", "run-living-process", "references", "living-process-check.yml")
+        tmp = tempfile.mkdtemp(prefix="lp-setup-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        git(tmp, "init", "-q", "-b", "main")
+
+        def run_setup(*extra):
+            return subprocess.run([sys.executable, "-B", setup, "--root", tmp] + list(extra),
+                                  capture_output=True, text=True, env=dict(os.environ, **GIT_ENV))
+
+        proc = run_setup("--check")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertFalse(os.path.exists(os.path.join(tmp, ".livingprocess")))
+        self.assertFalse(os.path.exists(os.path.join(tmp, ".github")))
+
+        self.assertEqual(run_setup("--check", "--update").returncode, 2)
+
+        proc = run_setup()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        cfg_dst = os.path.join(tmp, ".livingprocess", "config.json")
+        clerk_dst = os.path.join(tmp, ".livingprocess", "bin", "clerk.py")
+        wf_dst = os.path.join(tmp, ".github", "workflows", "living-process-check.yml")
+        self.assertEqual(json.loads(slurp(cfg_dst))["mode"], "shadow")
+        self.assertEqual(slurp(cfg_dst), slurp(src_cfg))
+        self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
+        self.assertEqual(slurp(wf_dst), slurp(src_wf))
+        for sub in ("cards", "verdicts", "records"):
+            self.assertTrue(os.path.isdir(os.path.join(tmp, ".livingprocess", sub)), sub)
+        for needle in ("LP_OWNER_LOGINS", "CODEOWNERS", "living-process-check", "enforce"):
+            self.assertIn(needle, proc.stdout, needle)
+
+        proc = run_setup("--check")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+        custom_cfg = json.dumps({"mode": "enforce", "big_max_files": 5}) + "\n"
+        card_file = os.path.join(tmp, ".livingprocess", "cards", "T-1.md")
+        verdict_file = os.path.join(tmp, ".livingprocess", "verdicts", "T-1", "v.json")
+        record_file = os.path.join(tmp, ".livingprocess", "records", "T-1.json")
+        spit(cfg_dst, custom_cfg)
+        spit(card_file, "card-content\n")
+        spit(verdict_file, '{"v": 1}\n')
+        spit(record_file, '{"r": 1}\n')
+
+        spit(clerk_dst, "# old clerk\n")
+        proc = run_setup()
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn(".livingprocess/bin/clerk.py", proc.stdout)
+        self.assertEqual(slurp(clerk_dst), "# old clerk\n")
+        self.assertEqual(slurp(cfg_dst), custom_cfg)
+
+        proc = run_setup("--check")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertEqual(slurp(clerk_dst), "# old clerk\n")
+
+        spit(clerk_dst, slurp(MATERIALIZED))
+        spit(wf_dst, "# old workflow\n")
+        proc = run_setup("--check")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertEqual(slurp(wf_dst), "# old workflow\n")
+
+        spit(clerk_dst, "# old clerk\n")
+        proc = run_setup("--update")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
+        self.assertEqual(slurp(wf_dst), slurp(src_wf))
+        self.assertEqual(slurp(cfg_dst), custom_cfg)
+        self.assertEqual(slurp(card_file), "card-content\n")
+        self.assertEqual(slurp(verdict_file), '{"v": 1}\n')
+        self.assertEqual(slurp(record_file), '{"r": 1}\n')
+        self.assertEqual(run_setup("--check").returncode, 0)
+
+    def test_owner_review_clears_big_and_owner_only_card(self):
+        gt = GateTests()
+        big_card = CARD.replace("size: small", "size: big")
+        repo, fp = gt.ready_repo(card=big_card)
+        gt.judge_plan(repo, fp)
+        sha = gt.build(repo)
+        gt.judge_change(repo, fp, sha)
+        code, out = clerk_json("gate", "--card", "T-1", "--base", repo.base, "--enforce", root=repo.root)
+        self.assertEqual((code, out["ready"], out["records"][0]["stage"]), (1, False, "person"))
+        reviews = repo.path("reviews.json")
+        spit(reviews, json.dumps([{"state": "APPROVED", "commit_id": sha, "user": {"login": "alice"}}]))
+        code, out = clerk_json("gate", "--card", "T-1", "--base", repo.base, "--enforce",
+                               "--reviews", reviews, "--owners", "alice,bob", root=repo.root)
+        rec = out["records"][0]
+        self.assertEqual((code, out["ready"], rec["ready"]), (0, True, True), out)
+        self.assertIn("approved by the owner on " + sha, out["notes"])
+        self.assertTrue(any("a big card needs a person's approval" in r for r in rec["reasons"]), rec["reasons"])
+
+        owner_card = CARD.replace("size: small", "size: owner_only")
+        repo2, fp2 = gt.ready_repo(card=owner_card)
+        gt.judge_plan(repo2, fp2)
+        spit(repo2.path(".livingprocess", "config.json"), json.dumps({"mode": "shadow"}))
+        sha2 = gt.build(repo2)
+        gt.judge_change(repo2, fp2, sha2)
+        head2 = commit(repo2.root, "chore: add verdict")
+        code, out = clerk_json("gate", "--changed-since", repo2.base, "--enforce", root=repo2.root)
+        self.assertEqual((code, out["ready"], out.get("status")), (1, False, "needs_you"))
+        reviews2 = repo2.path("reviews.json")
+        spit(reviews2, json.dumps([{"state": "APPROVED", "commit_id": head2, "user": {"login": "bob"}}]))
+        code, out = clerk_json("gate", "--changed-since", repo2.base, "--enforce",
+                               "--reviews", reviews2, "--owners", "alice, bob", root=repo2.root)
+        rec2 = out["records"][0]
+        self.assertEqual((code, out["ready"], rec2["ready"]), (0, True, True), out)
+        self.assertNotEqual(out.get("status"), "needs_you")
+        self.assertIn("approved by the owner on " + head2, out["notes"])
+        self.assertTrue(any(".livingprocess/config.json" in n for n in out["notes"]), out["notes"])
+        self.assertTrue(any("owner_only" in r for r in rec2["reasons"]), rec2["reasons"])
+
+    def test_run_living_process_setup_and_docs(self):
+        skill = slurp(os.path.join(PLUGIN, "skills", "run-living-process", "SKILL.md"))
+        setup_section = skill.split("## Setup", 1)[1].split("## ", 1)[0]
+        self.assertIn("scripts/setup_repo.py", setup_section)
+        readme = slurp(os.path.join(PLUGIN, "README.md"))
+        for needle in ("0.4.0", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
+            self.assertIn(needle, readme, needle)
+
+    def test_clerk_version_0_4_0(self):
+        src = slurp(CLERK)
+        self.assertIn("# clerk-version: 0.4.0", src)
+        self.assertIn('VERSION = "0.4.0"', src)
+        proc = clerk("--version")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "clerk.py 0.4.0")
+        copies = glob.glob(os.path.join(PLUGIN, "skills", "*", "scripts", "clerk.py"))
+        self.assertEqual(len(copies), 5)
+        for copy in copies:
+            text = slurp(copy)
+            self.assertIn("# clerk-version: 0.4.0", text, copy)
+            self.assertIn('VERSION = "0.4.0"', text, copy)
+
+    def test_living_process_version_0_4_0(self):
+        for rel in (
+            ("plugins", "living-process", ".github", "plugin", "plugin.json"),
+            ("plugins", "living-process", ".claude-plugin", "plugin.json"),
+        ):
+            data = json.loads(slurp(os.path.join(REPO, *rel)))
+            self.assertEqual(data["version"], "0.4.0", rel)
+        for rel in (
+            (".github", "plugin", "marketplace.json"),
+            (".claude-plugin", "marketplace.json"),
+            ("catalog.json",),
+        ):
+            data = json.loads(slurp(os.path.join(REPO, *rel)))
+            entry = next(p for p in data["plugins"] if p["name"] == "living-process")
+            self.assertEqual(entry["version"], "0.4.0", rel)
+
+
 class PluginTests(unittest.TestCase):
     def test_skills_are_tool_neutral(self):
         pattern = re.compile(r"claude|anthropic|copilot|opus|sonnet|haiku", re.I)
