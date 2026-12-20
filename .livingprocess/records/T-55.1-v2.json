@@ -1,17 +1,16 @@
 {
   "card": "T-55.1-v2",
-  "status": "needs_you",
-  "stage": "person",
-  "outcome": "person",
+  "status": "waiting",
+  "stage": "change",
+  "outcome": "void",
   "ready": false,
   "reasons": [
-    "16 files changed, more than big_max_files=10",
-    "a big card needs a person's approval: the pull-request review"
+    "void: every change-judge verdict is for an older commit or another card version; head is 36f1cd998a85"
   ],
-  "head": "e101a290423190e1ceec3e7e25c1ab57c5332874",
+  "head": "36f1cd998a858f32861d254d8e78b9c799619c5e",
   "mode": "shadow",
   "fingerprint": "sha256:f0e231fd34009d0d6aea6a79fe97aff0a45de695f4f4d8ad6cbddc16f39ac487",
   "cap_usd": 10.0,
-  "size": "big",
+  "size": "owner_only",
   "estimated_usd": 0.0
 }
