@@ -30,7 +30,7 @@ author, whatever tool wrote the code (Claude Code, Antigravity, Copilot), becaus
    verdict beside the plan. Without `.livingprocess/config.json` nothing changes. When the living-process plugin is not
    installed, `write-plan` stops and says which plugin to install; it never skips the step silently. — rejected: a
    Claude Code hook, because Antigravity and Copilot do not run Claude Code hooks, and gate 2 already catches every
-   author (owner's choice Q4, pending).
+   author (owner's choice, 2026-12-20).
 2. **`coder-handoff` checks the plan step before dispatch and the whole gate before the pull request.** New step
    between Approve and Dispatch: for every card whose `plan:` header names this plan, run
    `python3 .livingprocess/bin/clerk.py gate --card <id> --base <Baseline>` and read the record's `stage`. A stage of
@@ -51,8 +51,7 @@ author, whatever tool wrote the code (Claude Code, Antigravity, Copilot), becaus
    commit and `user.login` in `--owners`, the gate is ready, with the note `approved by the owner on <sha>` and the
    reasons it would have given otherwise. A review on an older commit does not count. This also lets a `big` or
    `owner_only` card pass in `enforce` mode: today the Clerk marks it `needs_you` and the check could never go green.
-   With owner's choice Q3 = B (always a card), the approval clears only the person stage and a pull request without a
-   card stays blocked. — rejected: a `no-card` label, because anyone with write access can set a label.
+   The owner chose (2026-12-20) that this approval also clears a pull request with no card, for tiny fixes. — rejected: a `no-card` label, because anyone with write access can set a label.
 5. **The owner list is a repository variable, not a file in the repository.** The workflow passes
    `--owners "${{ vars.LP_OWNER_LOGINS }}"` through an environment variable; only a repository admin can set it. When it
    is empty, no review counts. — rejected: a login written in `config.json`, because the project keeps the owner's name
@@ -71,14 +70,13 @@ author, whatever tool wrote the code (Claude Code, Antigravity, Copilot), becaus
    copying by hand in four repositories, because the project rule turns work repeated three or more times into code.
 8. **Start in shadow, the owner switches to enforce.** The setup writes `"mode": "shadow"`. After one pull request per
    repository shows the expected record, the owner changes `mode` to `enforce` (an `owner_only` file, so that change
-   needs the owner's approval too) and marks `living-process-check / clerk` as a required check. (Owner's choice Q2,
-   pending.)
+   needs the owner's approval too) and marks `living-process-check / clerk` as a required check. (Owner's choice, 2026-12-20.)
 9. **Three parts, one card each, built in order:**
    - Part 1 (Skills, Clerk and CI): Decisions 4–7 in `shared/scripts/clerk.py` (materialized), the workflow template,
      `setup_repo.py`, tests in `tests/test_living_process.py`, living-process 0.4.0 (`clerk-version: 0.4.0`).
    - Part 2 (Skills, skill text): Decisions 1–3 in `write-plan` and `coder-handoff`, reasoning 0.8.0, plugin READMEs
      and root catalog rows if a description changes.
-   - Part 3 (rollout): run `setup_repo.py` in Skills (on this plan's branch), LivingOS and livingprocess (one setup
+   - Part 3 (rollout, owner's choice 2026-12-20: all four repositories): run `setup_repo.py` in Skills (on this plan's branch), LivingOS and livingprocess (one setup
      pull request each, branch `ci/living-process-gate`), and in LivingAgent once it has a `main` branch; write the
      owner's settings guide `doc/living-process-gate-setup.md` in Skills. — rejected: one card for everything, because
      plan 52's limit is 8 criteria and 20 files per card.
@@ -165,7 +163,6 @@ Part 3:
 
 ## Open questions
 
-- Q1 Repositories: all four at once (LivingAgent after `main` exists), or Skills first? (Recommended: all four.)
-- Q2 Mode at the start: shadow, owner switches to enforce, or enforce at once? (Recommended: shadow first.)
-- Q3 Does the owner's approval also clear a pull request with no card (tiny fixes), or always a card? (Recommended: approval clears it.)
-- Q4 Gate 1 as skill text plus the `coder-handoff` check, or also a Claude Code hook? (Recommended: no hook.)
+None. The owner answered on 2026-12-20: all four repositories (LivingAgent once it has `main`), shadow first then the
+owner switches to enforce, the owner's approval of the head commit also clears a pull request with no card, and no
+Claude Code hook.
