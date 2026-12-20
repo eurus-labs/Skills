@@ -869,6 +869,163 @@ class ReviewFixTests(unittest.TestCase):
         self.assertIn("no base given: size not checked", out["notes"])
 
 
+class PlanCardTests(unittest.TestCase):
+    """Plan 53 part 1: cards that come from a plan (`plan:`, `decisions:`, `files:`, `[covers:]`)."""
+
+    PLAN_CARD = CARD.replace("status: waiting\n", "status: waiting\nplan: doc/plan-1.md\ndecisions: 3, 4\n"
+                             "files: shop/cart.py, shop/coupon.py\n").replace(
+        "- AC1 expired coupon raises — check: `python3 -c pass` [confirmed: owner, 2026-12-18]",
+        "- AC1 decision three — check: `python3 -m unittest tests.test_x.Cls.test_a` [covers: 3] [observed]\n"
+        "- AC2 decision four — check: `python3 -m unittest tests.test_x.Cls.test_b` [covers: 4] [observed]")
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="lp-plancard-")
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.card = os.path.join(self.dir, "T-1.md")
+
+    def check(self, text, *extra):
+        spit(self.card, text)
+        return clerk_json("card", "check", self.card, *extra)
+
+    def with_criteria(self, *lines, plan=True):
+        text = self.PLAN_CARD
+        if not plan:
+            text = text.replace("plan: doc/plan-1.md\n", "")
+        head, rest = text.split("## Acceptance criteria\n", 1)
+        tail = rest.split("\n## Examples", 1)[1]
+        return head + "## Acceptance criteria\n" + "\n".join(lines) + "\n\n## Examples" + tail
+
+    def test_complete_plan_card_passes(self):
+        code, out = self.check(self.PLAN_CARD)
+        self.assertEqual((code, out["errors"]), (0, []))
+
+    def test_uncovered_decision_is_an_error(self):
+        code, out = self.check(self.PLAN_CARD.replace(" [covers: 4]", ""))
+        self.assertEqual(code, 1)
+        self.assertTrue(any("decision 4" in e for e in out["errors"]), out["errors"])
+
+    def test_unknown_cover_is_an_error(self):
+        code, out = self.check(self.PLAN_CARD.replace("[covers: 4]", "[covers: 4, 9]"))
+        self.assertEqual(code, 1)
+        self.assertTrue(any("[covers: 9]" in e for e in out["errors"]), out["errors"])
+        code, out = self.check(self.PLAN_CARD.replace("decisions: 3, 4\n", ""))
+        self.assertEqual(code, 1)
+
+    def test_module_level_check_is_an_error(self):
+        for target in ("tests.test_x", "tests.test_x.Cls"):
+            line = "- AC1 a — check: `python3 -m unittest %s` [observed]" % target
+            code, out = self.check(self.with_criteria(line).replace("decisions: 3, 4\n", ""))
+            self.assertEqual(code, 1, target)
+            self.assertTrue(any("AC1" in e for e in out["errors"]), out["errors"])
+            code, _ = self.check(self.with_criteria(line, plan=False).replace("decisions: 3, 4\n", ""))
+            self.assertEqual(code, 0, "no plan: header, " + target)
+        ok = "- AC1 a — check: `python3 -m unittest tests.test_x.Cls.test_y` [observed]"
+        self.assertEqual(self.check(self.with_criteria(ok).replace("decisions: 3, 4\n", ""))[0], 0)
+        pyt = "- AC1 a — check: `pytest tests/test_x.py` [observed]"
+        self.assertEqual(self.check(self.with_criteria(pyt).replace("decisions: 3, 4\n", ""))[0], 1)
+        self.assertEqual(self.check(self.with_criteria("- AC1 a — check: `pytest tests/test_x.py::test_y` [observed]")
+                                    .replace("decisions: 3, 4\n", ""))[0], 0)
+        k = "- AC1 a — check: `python3 -m unittest discover -s tests -p test_x.py -k test_y` [observed]"
+        self.assertEqual(self.check(self.with_criteria(k).replace("decisions: 3, 4\n", ""))[0], 0)
+
+    def test_granularity_any_allows_module(self):
+        repo = Repo(self, {"mode": "shadow", "check_granularity": "any"})
+        card = self.with_criteria("- AC1 a — check: `python3 -m unittest tests.test_x` [observed]").replace(
+            "decisions: 3, 4\n", "")
+        spit(self.card, card)
+        self.assertEqual(clerk_json("card", "check", self.card, root=repo.root)[0], 0)
+        repo = Repo(self, {"mode": "shadow"})
+        self.assertEqual(clerk_json("card", "check", self.card, root=repo.root)[0], 1)
+
+    def test_fewer_tests_than_cases_is_an_error(self):
+        line = ("- AC1 case one; case two; case three — check: `python3 -m unittest tests.test_x.Cls.test_a "
+                "tests.test_x.Cls.test_b` [observed]")
+        text = self.with_criteria(line).replace("decisions: 3, 4\n", "")
+        code, out = self.check(text)
+        self.assertEqual(code, 1)
+        self.assertTrue(any("3 cases" in e for e in out["errors"]), out["errors"])
+        self.assertEqual(self.check(text.replace("plan: doc/plan-1.md\n", ""))[0], 0)
+        full = line.replace("test_b`", "test_b tests.test_x.Cls.test_c`")
+        self.assertEqual(self.check(self.with_criteria(full).replace("decisions: 3, 4\n", ""))[0], 0)
+
+    def test_size_reads_card_files(self):
+        repo = Repo(self)
+        files = ", ".join("src/f%d.py" % i for i in range(21))
+        card = self.PLAN_CARD.replace("files: shop/cart.py, shop/coupon.py", "files: " + files)
+        repo.add_card(card)
+        code, out = clerk_json("size", "--card", "T-1", root=repo.root)
+        self.assertEqual((code, out["one_run"], out["files"]), (0, False, 21))
+
+    def test_size_counts_a_glob_against_the_tree(self):
+        repo = Repo(self)
+        card = self.PLAN_CARD.replace("files: shop/cart.py, shop/coupon.py", "files: shop/*.py, shop/new.py")
+        repo.add_card(card)
+        commit(repo.root, "card")
+        out = clerk_json("size", "--card", "T-1", root=repo.root)[1]
+        self.assertEqual(out["files"], 2)
+
+    def test_checklist_is_complete_and_stable(self):
+        repo = Repo(self)
+        repo.add_card(self.PLAN_CARD)
+        head = commit(repo.root, "card")
+        args = ("packet", "--card", "T-1", "--base", repo.base, "--head", head)
+        first, second = clerk(*args, root=repo.root), clerk(*args, root=repo.root)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        section = first.stdout.split("## Checklist", 1)[1].split("## Checks named by the card", 1)[0]
+        self.assertEqual(section, second.stdout.split("## Checklist", 1)[1].split("## Checks named by the card", 1)[0])
+        ids = re.findall(r"^\d+\. `([^`]+)`", section, re.M)
+        self.assertEqual(ids, ["AC1", "AC2", "D:3", "D:4", "F:shop/cart.py", "F:shop/coupon.py",
+                               "failure-case", "scope", "size", "one-run", "intent"])
+
+    def checklist_verdict(self, repo, ids, extra=None):
+        fp = fingerprint(self.PLAN_CARD)
+        rows = [{"criterion": i, "check": "x", "result": "passed", "evidence": "e"} for i in ids + (extra or [])]
+        path = repo.path("v.json")
+        spit(path, json.dumps(verdict("T-1", fp, "a" * 40, "plan-judge", "pass", rows)))
+        return clerk_json("verdict", "check", path, "--card", "T-1", root=repo.root)
+
+    def test_verdict_must_answer_every_checklist_item(self):
+        repo = Repo(self)
+        repo.add_card(self.PLAN_CARD)
+        ids = ["AC1", "AC2", "D:3", "D:4", "F:shop/cart.py", "F:shop/coupon.py",
+               "failure-case", "scope", "size", "one-run", "intent"]
+        self.assertEqual(self.checklist_verdict(repo, ids)[0], 0)
+        code, out = self.checklist_verdict(repo, [i for i in ids if i != "D:4"])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("D:4" in e for e in out["errors"]), out["errors"])
+        code, out = self.checklist_verdict(repo, ids, ["D:7"])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("D:7" in e for e in out["errors"]), out["errors"])
+
+    def test_person_approve_only_after_two_holds(self):
+        repo = Repo(self)
+        first = CARD
+        second = CARD.replace("card: T-1", "card: T-2").replace("status: waiting\n",
+                                                                "status: waiting\nsupersedes: T-1\n")
+        repo.add_card(first, "T-1")
+        repo.add_card(second, "T-2")
+        head = commit(repo.root, "cards")
+        fp1, fp2 = fingerprint(first), fingerprint(second)
+        repo.write_verdict("plan-judge-1.json", verdict("T-1", fp1, head, "plan-judge", "hold"), "T-1")
+        person = verdict("T-2", fp2, head, "plan-judge", "approve")
+        person["judge"] = {"role": "plan-judge", "kind": "person"}
+        person["reason"] = "accepted gaps: D:4 is checked by hand"
+        person["rows"] = []
+        repo.write_verdict("person.json", person, "T-2")
+
+        def rec():
+            code, out = clerk_json("gate", "--card", "T-2", "--base", repo.base, root=repo.root)
+            return out["records"][0]
+
+        r = rec()
+        self.assertNotEqual(r.get("outcome"), "person")
+        self.assertNotIn("plan_approved_by", r)
+        repo.write_verdict("plan-judge-2.json", verdict("T-2", fp2, head, "plan-judge", "hold"), "T-2")
+        r = rec()
+        self.assertEqual((r["outcome"], r["plan_approved_by"]), ("person", "person"))
+        self.assertNotEqual(r["stage"], "plan")
+
+
 class PluginTests(unittest.TestCase):
     def test_skills_are_tool_neutral(self):
         pattern = re.compile(r"claude|anthropic|copilot|opus|sonnet|haiku", re.I)

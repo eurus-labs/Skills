@@ -50,6 +50,7 @@ DEFAULT_CONFIG = {
     "big_max_files": 10,
     "one_run_max_files": 20,
     "one_run_max_criteria": 8,
+    "check_granularity": "test",
     "owner_only": [".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md"],
     "big": [],
 }
@@ -117,6 +118,8 @@ def load_config(root, config_path=None):
     for key in ("one_run_max_files", "one_run_max_criteria"):
         if type(cfg[key]) is not int or cfg[key] < 1:
             raise ClerkError('config "%s" must be a positive integer' % key)
+    if cfg["check_granularity"] not in ("test", "any"):
+        raise ClerkError('config "check_granularity" must be "test" or "any"')
     for key in ("owner_only", "big"):
         if not isinstance(cfg[key], list) or not all(isinstance(g, str) for g in cfg[key]):
             raise ClerkError('config "%s" must be a list of glob strings' % key)
@@ -194,7 +197,103 @@ def is_empty_section(lines):
     return True
 
 
-def check_card(text, max_criteria=None):
+def split_list(value):
+    """Items of a comma-separated header or tag value, without empty items."""
+    return [i.strip() for i in (value or "").split(",") if i.strip()]
+
+
+def criteria_lines(body):
+    return [ln.strip() for ln in sections(body).get("Acceptance criteria", []) if ln.strip().startswith("- ")]
+
+
+def criterion_covers(line):
+    ids = []
+    for m in re.finditer(r"\[covers:\s*([^\]]*)\]", line):
+        ids += split_list(m.group(1))
+    return ids
+
+
+def criterion_label(line, index, seen):
+    """The id a checklist and a verdict row use for a criterion: its `AC...` label, else AC<index>."""
+    token = line[2:].split(" ", 1)[0]
+    label = token if re.fullmatch(r"AC[\w.-]+", token) and token not in seen else "AC%d" % index
+    seen.add(label)
+    return label
+
+
+PY_RUNNERS = ("unittest", "pytest")
+
+
+def python_runner(argv):
+    """"unittest" or "pytest" when argv runs one of the Python test runners, else None."""
+    if not argv:
+        return None
+    base = os.path.basename(argv[0])
+    if base == "pytest":
+        return "pytest"
+    if re.fullmatch(r"python(?:3(?:\.\d+)?)?(?:\.exe)?", base) and len(argv) >= 3 and argv[1] == "-m" \
+            and argv[2] in PY_RUNNERS:
+        return argv[2]
+    return None
+
+
+def check_targets(argv, runner):
+    """(test targets, other targets) of a runner command: a target is a test when it names one test or -k selects."""
+    start = 3 if os.path.basename(argv[0]) != "pytest" else 1
+    rest = argv[start:]
+    tests, others, i = [], [], 0
+    while i < len(rest):
+        arg = rest[i]
+        if arg == "-k" or arg.startswith("-k") and len(arg) > 2 and not arg.startswith("--"):
+            value = rest[i + 1] if arg == "-k" and i + 1 < len(rest) else arg[2:]
+            i += 2 if arg == "-k" else 1
+            tests += [p for p in re.split(r"\s+or\s+", value.strip()) if p]
+            continue
+        if arg in ("-s", "-p", "-t", "--start-directory", "--pattern", "--top-level-directory", "-m", "--rootdir",
+                   "-c", "--tb", "--maxfail", "-W"):
+            i += 2
+            continue
+        if arg.startswith("-") or arg == "discover":
+            i += 1
+            continue
+        if runner == "pytest":
+            parts = arg.split("::")
+            ok = len(parts) > 1 and not parts[-1][:1].isupper()
+        else:
+            parts = arg.split(".")
+            ok = len(parts) >= 2 and parts[-1].lower().startswith("test") and parts[-2][:1].isupper()
+        (tests if ok else others).append(arg)
+        i += 1
+    return tests, others
+
+
+def check_granularity_errors(line, label, granularity):
+    """Errors of one criterion's check for the one-check-per-claim rule (Python test runners only)."""
+    m = re.search(r"check:\s*`([^`]+)`", line)
+    if not m:
+        return []
+    try:
+        argv = shlex.split(m.group(1))
+    except ValueError:
+        return []
+    runner = python_runner(argv)
+    if runner is None or granularity == "any":
+        return []
+    tests, others = check_targets(argv, runner)
+    errs = []
+    if others or not tests:
+        what = ", ".join(others) if others else "no test"
+        errs.append("%s: the check names %s; name one test (module.Class.test_x or path::test_x) per claim, or set "
+                    "check_granularity to \"any\"" % (label, what))
+    claim = line.split("check:", 1)[0]
+    cases = len([c for c in claim.split(";") if c.strip()])
+    if cases > 1 and len(tests) < cases and not errs:
+        errs.append("%s: the criterion lists %d cases with `;` but its check names %d test%s; name one test per case"
+                    % (label, cases, len(tests), "" if len(tests) == 1 else "s"))
+    return errs
+
+
+def check_card(text, max_criteria=None, granularity="test"):
     """(errors, warnings, header) for a card's text. With max_criteria, more criteria is an error."""
     errors, warnings = [], []
     try:
@@ -213,22 +312,36 @@ def check_card(text, max_criteria=None):
                 float(header[key])
             except ValueError:
                 errors.append("header `%s:` is not a number" % key)
+    if "supersedes" in header and not CARD_ID.match(header["supersedes"]):
+        errors.append("header `supersedes:` is not a valid card id")
     secs = sections(body)
     for name in SECTIONS:
         if name not in secs:
             errors.append("missing section `## %s`" % name)
-    criteria = [ln.strip() for ln in secs.get("Acceptance criteria", []) if ln.strip().startswith("- ")]
+    criteria = criteria_lines(body)
     if "Acceptance criteria" in secs and not criteria:
         errors.append("`## Acceptance criteria` has no criterion")
     if max_criteria is not None and len(criteria) > max_criteria:
         errors.append("%d criteria, more than one_run_max_criteria=%d: split the card into several cards of one story"
                       % (len(criteria), max_criteria))
+    owned = split_list(header.get("decisions"))
+    covered = set()
     for line in criteria:
         label = line[2:].split(" ", 1)[0]
         if not re.search(r"check:\s*\S", line):
             warnings.append("%s names no check" % label)
         if "[confirmed:" not in line and "[observed]" not in line:
             warnings.append("%s has no [confirmed: ...] or [observed] tag" % label)
+        if header.get("plan"):
+            errors += check_granularity_errors(line, label, granularity)
+        for cid in criterion_covers(line):
+            covered.add(cid)
+            if cid not in owned:
+                errors.append("%s: [covers: %s] names a decision that header `decisions:` does not list" % (label, cid))
+    for cid in owned:
+        if cid not in covered:
+            errors.append("decision %s is covered by no criterion: add [covers: %s] to the criterion that checks it"
+                          % (cid, cid))
     if "Examples" in secs and not re.search(r"must not happen", "\n".join(secs["Examples"]), re.I):
         warnings.append("`## Examples` has no `Must not happen` case")
     if "Open questions" in secs and not is_empty_section(secs["Open questions"]):
@@ -239,7 +352,7 @@ def check_card(text, max_criteria=None):
 def cmd_card(args):
     text = read_text(args.file)
     cfg = load_config(args.root, args.config)
-    errors, warnings, header = check_card(text, cfg["one_run_max_criteria"])
+    errors, warnings, header = check_card(text, cfg["one_run_max_criteria"], cfg["check_granularity"])
     if args.action == "check" or errors:
         out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
@@ -310,12 +423,46 @@ def compute_size(paths, cfg, card_size=None):
     return size, reasons, len(paths)
 
 
-def one_run(n_files, cfg):
-    """(ok, reasons): can a card that touches n_files files be built in one coder run?"""
+def one_run(n_files, cfg, n_criteria=None):
+    """(ok, reasons): can a card that touches n_files files, with n_criteria criteria, be built in one coder run?"""
+    reasons = []
     if n_files > cfg["one_run_max_files"]:
-        return False, ["%d files, more than one_run_max_files=%d: too big for one build run"
-                       % (n_files, cfg["one_run_max_files"])]
-    return True, []
+        reasons.append("%d files, more than one_run_max_files=%d: too big for one build run"
+                       % (n_files, cfg["one_run_max_files"]))
+    if n_criteria is not None and n_criteria > cfg["one_run_max_criteria"]:
+        reasons.append("%d criteria, more than one_run_max_criteria=%d: too big for one build run"
+                       % (n_criteria, cfg["one_run_max_criteria"]))
+    return not reasons, reasons
+
+
+def tree_files(root, rev):
+    """Paths of the tree at `rev`; the files on disk when `rev` is not given or the folder is not a repository."""
+    if rev:
+        return [ln for ln in git(root, "ls-tree", "-r", "--name-only", rev).stdout.split("\n") if ln.strip()]
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        for f in filenames:
+            found.append(norm_path(os.path.relpath(os.path.join(dirpath, f), root)))
+    return found
+
+
+def expand_card_files(root, entries, rev):
+    """Paths a card's `files:` stands for: globs expanded against the tree, other entries and globs that match
+    nothing counted as written. Sorted and without duplicates."""
+    tree = None
+    paths = set()
+    for entry in entries:
+        entry = norm_path(entry)
+        if any(ch in entry for ch in "*?"):
+            if tree is None:
+                tree = tree_files(root, rev)
+            rx = glob_re(entry)
+            hits = [t for t in tree if rx.match(t)]
+            paths.update(hits if hits else [entry])
+        else:
+            paths.add(entry)
+    return sorted(paths)
 
 
 def changed_files(root, base, head):
@@ -328,11 +475,29 @@ def cmd_size(args):
     paths = list(args.paths)
     if args.changed_since:
         paths += changed_files(args.root, args.changed_since, args.head or "HEAD")
-    if args.card_size and args.card_size not in SIZES:
+    card_size, n_criteria = args.card_size, None
+    if args.card:
+        text = read_text(card_path(args.root, args.card))
+        try:
+            header, _, body = split_card(text)
+        except ValueError as exc:
+            raise ClerkError("card %s: %s" % (args.card, exc))
+        n_criteria = len(criteria_lines(body))
+        card_size = card_size or header.get("size")
+        head = args.head
+        if not head:
+            head = "HEAD" if git(args.root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}",
+                                 check=False).returncode == 0 else None
+        paths += expand_card_files(args.root, split_list(header.get("files")), resolve(args.root, head) if head else None)
+        paths = sorted(set(norm_path(p) for p in paths))
+    if card_size and card_size not in SIZES:
         raise ClerkError("--card-size must be one of %s" % ", ".join(SIZES))
-    size, reasons, n = compute_size(paths, cfg, args.card_size)
-    ok, run_reasons = one_run(n, cfg)
-    out({"size": size, "one_run": ok, "files": n, "reasons": reasons + run_reasons})
+    size, reasons, n = compute_size(paths, cfg, card_size)
+    ok, run_reasons = one_run(n, cfg, n_criteria)
+    result = {"size": size, "one_run": ok, "files": n, "reasons": reasons + run_reasons}
+    if n_criteria is not None:
+        result["criteria"] = n_criteria
+    out(result)
     return 0
 
 
@@ -379,6 +544,37 @@ def run_check(root, command):
     return "exit %d\n%s" % (proc.returncode, "\n".join(tail))
 
 
+CARD_LEVEL_ITEMS = (
+    ("failure-case", "Does a criterion check a failure case, not only the happy path?"),
+    ("scope", "Do the criteria, the files and the Must-not-change list agree on what the card may touch?"),
+    ("size", "Copy the Clerk's size word for the card's files (clerk size --card)."),
+    ("one-run", "Copy the Clerk's one_run result (files and criteria counts); never a judgment. Two features in "
+                "one goal is a note in `reason`, never a failed row."),
+    ("intent", "Walk the D: and F: items above: failed only when a decision text or a file behavior the plan "
+               "names has no criterion that checks it; quote the plan line or card line, else it is a note."),
+)
+
+
+def checklist_items(text):
+    """[(id, question)] the judge must answer for a card; the same card gives the same list every time."""
+    try:
+        header, _, body = split_card(text)
+    except ValueError:
+        return []
+    items, seen = [], set()
+    for i, line in enumerate(criteria_lines(body), 1):
+        label = criterion_label(line, i, seen)
+        items.append((label, "Does the criterion's check fail when the claim is false, and does it name one test "
+                             "per claim? (%s)" % line[2:].strip()[:160]))
+    for dec in split_list(header.get("decisions")):
+        items.append(("D:" + dec, "Does a criterion with a check that can fail cover decision %s fully? Read its "
+                                  "text in the plan %s first." % (dec, header.get("plan") or "(no plan: path given)")))
+    for f in split_list(header.get("files")):
+        items.append(("F:" + f, "Is this file checked by a criterion?"))
+    items += list(CARD_LEVEL_ITEMS)
+    return items
+
+
 def cmd_packet(args):
     root = args.root
     base, head = resolve(root, args.base), resolve(root, args.head)
@@ -404,8 +600,13 @@ def cmd_packet(args):
         "## Card", "", fence_for(text) + "markdown", text.rstrip("\n"), fence_for(text), "",
         "## Files changed", "", fence_for(names) + "text", names.rstrip("\n"), fence_for(names), "",
         "## Diff", "", fence_for(diff) + "diff", diff.rstrip("\n") + note, fence_for(diff), "",
-        "## Checks named by the card", "",
+        "## Checklist", "",
+        "Answer every item below with one row whose `criterion` is the item's id, and put every gap you find in "
+        "this one verdict.", "",
     ]
+    for n, (item_id, question) in enumerate(checklist_items(text), 1):
+        lines.append("%d. `%s` — %s" % (n, item_id, question))
+    lines += ["", "## Checks named by the card", ""]
     checks = card_checks(text)
     if not checks:
         lines.append("(the card names no check)")
@@ -527,8 +728,22 @@ def load_verdict(path):
     return (data if not errs else None), errs
 
 
+def checklist_errors(data, text):
+    """Errors when a verdict's rows are not exactly the card's checklist items."""
+    want = [i for i, _ in checklist_items(text)]
+    got = [r.get("criterion") for r in data.get("rows", []) if isinstance(r, dict)]
+    errs = ["the verdict has no row for checklist item `%s`" % i for i in want if i not in got]
+    errs += ["the verdict has a row for `%s`, which is not on the checklist" % i for i in dict.fromkeys(got)
+             if i not in want]
+    errs += ["the verdict has more than one row for `%s`" % i for i in dict.fromkeys(got) if got.count(i) > 1
+             and i in want]
+    return errs
+
+
 def cmd_verdict(args):
     data, errs = load_verdict(args.file)
+    if data is not None and args.card:
+        errs = checklist_errors(data, read_text(card_path(args.root, args.card)))
     out({"ok": not errs, "file": args.file, "errors": errs})
     return 0 if not errs else 1
 
@@ -569,6 +784,41 @@ def commit_in_history(root, commit, head):
     return full == head or git(root, "merge-base", "--is-ancestor", full, head, check=False).returncode == 0
 
 
+def supersedes_chain(root, cid):
+    """Ids of the cards before `cid`, oldest last, following the header `supersedes:` (no cycles)."""
+    chain, seen = [], {cid}
+    cur = cid
+    while True:
+        try:
+            header = split_card(read_text(card_path(root, cur)))[0]
+        except (ClerkError, ValueError):
+            break
+        prev = header.get("supersedes")
+        if not prev or not CARD_ID.match(prev) or prev in seen:
+            break
+        chain.append(prev)
+        seen.add(prev)
+        cur = prev
+    return chain
+
+
+def plan_hold_count(root, cid, fp, current_plan):
+    """Plan-judge `hold` verdicts (AI) on this card and on the cards it supersedes, each on its own card's text."""
+    count = len([1 for n, d in current_plan if d["card_fingerprint"] == fp and d["verdict"] == "hold"])
+    for prev in supersedes_chain(root, cid):
+        try:
+            prev_fp = fingerprint(read_text(card_path(root, prev)))
+        except ClerkError:
+            continue
+        for vpath in sorted(glob.glob(os.path.join(root, LP_DIR, "verdicts", prev, "*.json"))):
+            data, errs = load_verdict(vpath)
+            if errs or data["card"] != prev or data["card_fingerprint"] != prev_fp:
+                continue
+            if data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "ai" and data["verdict"] == "hold":
+                count += 1
+    return count
+
+
 def evaluate_card(root, cid, cfg, head, base):
     rec = {"card": cid, "status": "waiting", "stage": "card", "outcome": "pending", "ready": False,
            "reasons": [], "head": head, "mode": cfg["mode"]}
@@ -577,7 +827,7 @@ def evaluate_card(root, cid, cfg, head, base):
         rec["reasons"].append("card file .livingprocess/cards/%s.md does not exist" % cid)
         return rec
     text = read_text(path)
-    errors, _, header = check_card(text)
+    errors, _, header = check_card(text, None, cfg["check_granularity"])
     if errors:
         rec["reasons"] += ["card is invalid: " + e for e in errors]
         return rec
@@ -613,7 +863,10 @@ def evaluate_card(root, cid, cfg, head, base):
         if data["card"] != cid:
             rec["reasons"].append("ignored %s: it judges card %s" % (name, data["card"]))
             continue
-        if data["judge"]["role"] in ("plan-judge", "change-judge") and data["judge"]["kind"] != "ai":
+        person_plan = (data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "person"
+                       and data["verdict"] == "approve")
+        if data["judge"]["role"] in ("plan-judge", "change-judge") and data["judge"]["kind"] != "ai" \
+                and not person_plan:
             rec["reasons"].append("ignored %s: a %s verdict needs an AI judge, this one is %s"
                                   % (name, data["judge"]["role"], data["judge"]["kind"]))
             continue
@@ -626,8 +879,19 @@ def evaluate_card(root, cid, cfg, head, base):
     def by_role(role):
         return [(n, d) for n, d in valid if d["judge"]["role"] == role]
 
-    plan = []
+    plan, person = [], []
     for n, d in by_role("plan-judge"):
+        if d["judge"]["kind"] == "person":
+            if d["card_fingerprint"] != fp:
+                continue
+            if not commit_in_history(root, d["commit"], head):
+                rec["reasons"].append("ignored %s: its commit is not in the history of head" % n)
+            elif not _is_str(d.get("reason")):
+                rec["reasons"].append("ignored %s: a person's approve of the plan needs a `reason` naming the "
+                                      "accepted gaps" % n)
+            else:
+                person.append((n, d))
+            continue
         if d["verdict"] == "pass" and not commit_in_history(root, d["commit"], head):
             rec["reasons"].append("ignored %s: its commit is not in the history of head" % n)
             continue
@@ -635,6 +899,17 @@ def evaluate_card(root, cid, cfg, head, base):
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
     held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
     rec["stage"] = "plan"
+    if person:
+        holds = plan_hold_count(root, cid, fp, plan)
+        if holds >= 2:
+            rec["outcome"] = "person"
+            rec["plan_approved_by"] = "person"
+            rec["reasons"].append("plan step approved by a person after %d plan-judge holds (%s): %s"
+                                  % (holds, person[0][0], person[0][1]["reason"].strip()))
+            held, plan_ok = [], [person[0][1]]
+        else:
+            rec["reasons"].append("ignored %s: a person's approve of the plan counts only after two plan-judge "
+                                  "holds on the card's supersedes chain, there are %d" % (person[0][0], holds))
     if not plan_ok or held:
         stale = [n for n, d in plan if d["card_fingerprint"] != fp]
         if held:
@@ -811,6 +1086,7 @@ def build_parser():
     s = sub.add_parser("size", help="small, big or owner_only for a set of paths")
     s.add_argument("paths", nargs="*")
     s.add_argument("--card-size")
+    s.add_argument("--card", help="a card id: add the paths of its `files:` and use its criteria count and size")
     s.add_argument("--changed-since")
     s.add_argument("--head")
     s.set_defaults(func=cmd_size)
@@ -824,6 +1100,7 @@ def build_parser():
     v = sub.add_parser("verdict", help="check a verdict file")
     v.add_argument("action", choices=("check",))
     v.add_argument("file")
+    v.add_argument("--card", help="a card id: the verdict must have one row per item of the card's checklist")
     v.set_defaults(func=cmd_verdict)
     g = sub.add_parser("gate", help="check every step happened, in order, on the head commit")
     g.add_argument("--card")
