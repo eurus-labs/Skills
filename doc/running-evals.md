@@ -10,8 +10,9 @@ repository root, run `python3 tools/skill_manager.py` (`python` on Windows). For
 
 | Host | Runner | Who grades | Use it for |
 | ---- | ------ | ---------- | ---------- |
-| Claude Code | `python3 tools/run_eval.py --host claude` | the script, a Haiku judge, and you on the Review screen | repeatable scores, before-and-after a change |
+| Claude Code | `python3 tools/run_eval.py --host claude` | the script, an LLM judge (default Claude Haiku), and you on the Review screen | repeatable scores, before-and-after a change |
 | GitHub Copilot CLI | `python3 tools/run_eval.py --host copilot` | the same, except that only `Skill` calls are graded by script; other tool calls are left to you | what users of this marketplace actually get |
+| Antigravity CLI | `python3 tools/run_eval.py --host agy` | the same, except every `tool_used` grader (including `Skill`) is left to you; can also run as `--judge-host agy` | Gemini / Antigravity runs and zero-Claude eval runs (`--host agy --judge-host agy`) |
 
 Every plugin keeps its evals as JSON, and `run_eval.py` runs and grades all nine; see [Running the
 evals](#running-the-evals-run_evalpy). `claude plugin eval` and the old Copilot script no longer read this
@@ -108,6 +109,49 @@ which is tracked, and commit that folder. It replaces every absolute local path 
   An archived run shows "transcript not archived".
 
 
+## Hosts
+
+Each eval host is one small adapter module under `tools/eval_hosts/`, registered in `HOSTS` in
+`tools/eval_hosts/__init__.py`. The runner (`tools/run_eval.py`), the eval board (`tools/build_eval_board.py`) and the
+Skill Manager (`tools/skill_manager.py`) all read that one list.
+
+| Host (`--host`) | CLI | Cost reported | Tool events verified | Skill calls verified | Can judge (`--judge-host`) | Reasoning effort (`--reasoning-effort`) | Prompts & code sent to |
+| --------------- | --- | ------------- | -------------------- | -------------------- | -------------------------- | --------------------------------------- | ---------------------- |
+| Claude Code (`claude`) | `claude` | yes (USD, counts against `--max-cost-usd`) | yes | yes | yes (default, model `haiku`) | none | Anthropic |
+| Copilot CLI (`copilot`) | `copilot` | no (billed to Copilot plan) | no | recognized transcript (`skill` tool / `skill.invoked`) | no | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | GitHub / Copilot model provider |
+| Antigravity CLI (`agy`) | `agy` | no (billed to Antigravity plan) | no | no (no distinct skill event; `read_file` on `SKILL.md` only) | yes (default model: agy's own default) | `none`, `low`, `medium`, `high`, `xhigh`, `max` | Google (or the model selected in `agy`) |
+
+Notes per host:
+
+- **Antigravity CLI (`agy`)** was probed against `agy 1.6.1` (see [`doc/runbooks/agy-eval-probe.md`](runbooks/agy-eval-probe.md)):
+  - On the `with` arm, the runner copies the plugin into `<workspace>/.agents/plugins/<plugin>/` and writes
+    `.antigravity-plugin/plugin.json` (`name`, `version`, `description`) from `.claude-plugin/plugin.json`, because
+    `agy 1.6.1` ignores `.claude-plugin/plugin.json`. `.agents/plugins/` is excluded from workspace snapshots, diffs
+    and `file_exists` graders; a fixture that already holds `.agents/plugins/` is refused before any call.
+  - A same-named plugin under `~/.gemini/config/plugins/<plugin>` would load on both arms, so the runner refuses the
+    invocation and names that folder before starting any call. Because `agy`'s `init` event does not list loaded
+    plugins or skills, isolation is recorded as `unverified`.
+  - Exit 0 with no `result` event and no reply (agy issue 76 when stdin is open or output is lost) is recorded as a
+    fatal run error (`agy printed no result (see agy issue 76)`), never scored as a pass or zero.
+  - `agy --sandbox` did not confine home-folder reads or outbound network on Windows in the Part A probe, so Bash cases
+    on `agy` are refused without `--no-sandbox`. File-tool confinement via `--settings` (`allowNonWorkspaceAccess: false`)
+    was not probed and remains unverified.
+  - The Skill Manager offers `agy` for running evals and as a judge host, but hides plugin install actions for it
+    (`install: false`).
+
+### How to add a host
+
+Adding a provider to the eval runner takes four steps:
+
+1. **One adapter file** under `tools/eval_hosts/<id>.py` subclassing `Host` from `tools/eval_hosts/base.py` (fill in
+   the class attributes and `check`, `sandbox_problem`, `prepare`, `run_agent`, and `judge` when `can_judge` is true).
+2. **One line in the host list** in `tools/eval_hosts/__init__.py` (`HOSTS["<id>"] = <Class>()`). The runner, board,
+   Skill Manager and `catalog.json` pick it up automatically.
+3. **One canned transcript** (from a real CLI run with local paths scrubbed) under `tests/data/run_eval/<id>/`, plus
+   handling for `<id>` in `tests/data/run_eval/fake_host.py`.
+4. **One test class** in `tests/test_run_eval.py` covering both arms, failure modes, sandbox refusal, and judge
+   behaviour if `can_judge` is true.
+
 ## Running the evals: `run_eval.py`
 
 Every plugin keeps its evals as JSON (`evals/<skill>/{cases,graders,expected}.json`) and runs through one runner on
@@ -117,17 +161,19 @@ case files they read.
 ```bash
 python3 tools/run_eval.py plugins/verification --host claude --tag trigger --max-cost-usd 3
 python3 tools/run_eval.py plugins/verification --host copilot --case 'verify-change-*' --model gpt-5 --arms with
+python3 tools/run_eval.py plugins/testing --host agy --judge-host agy --case write-tests-no-tests-yet --arms with
 ```
 
 | Option | Meaning |
 | ------ | ------- |
-| `--host claude` or `copilot` | required; Claude Code is started as `claude -p`, Copilot CLI as `copilot -p` |
+| `--host claude`, `copilot` or `agy` | required; runs the chosen adapter from `tools/eval_hosts/` (`claude -p`, `copilot -p` or `agy -p`) |
 | `--case <glob>` (repeatable), `--tag <tag>` | which cases; `--tag` also matches the case's `kind` |
 | `--arms with` or `with,without` | default both: every case runs with the plugin and without it |
 | `--runs <n>` | runs per case and arm; overrides each case's `runs` (default 1) |
-| `--model`, `--reasoning-effort` | the agent's model, the same for both arms; the effort is Copilot only |
-| `--judge-model` | the LLM judge, default `haiku` |
-| `--max-cost-usd` | one ceiling for the whole run, default 2, at most 50 |
+| `--model`, `--reasoning-effort` | the agent's model and reasoning effort, the same for both arms; allowed effort levels come from the host (`copilot` or `agy`) |
+| `--judge-host claude` or `agy` | the host that runs `llm` graders (default `claude`; hosts with `can_judge = False`, such as `copilot`, are refused) |
+| `--judge-model` | the model of the LLM judge (default: the judge host's default, `haiku` for `claude`, unset for `agy`) |
+| `--max-cost-usd` | one ceiling for the whole run, agent and judge calls together on hosts that report USD, greater than 0 and at most 50 (default 2) |
 | `--keep` | keep the scratch workspaces |
 | `--no-sandbox` | run cases that allow Bash without the OS sandbox, as you; see [What the agent can reach](#what-the-agent-can-reach) |
 | `--sandbox-read DIR` | Claude only, repeatable: also let a sandboxed Bash read this existing folder (stored as its real path; your home folder, a parent of it or a missing folder is refused before any call). For what the runner cannot find, such as a pyenv shim's `~/.pyenv/libexec`. The result records only how many were given (`suite.sandboxReadCount`), not the paths |
@@ -154,6 +200,10 @@ committed on `branch` (or on `main` when `branch` is null), as the fixture ident
   copy>` and `--add-dir <plugin copy>` for the with arm, and the pinned model flags, after a one-prompt
   check with the same flags, so a model your plan does not offer, a reasoning effort the model lacks, or a missing
   sign-in fails once, with Copilot's own message, and not once per case.
+- Antigravity CLI: `agy -p <prompt> --output-format stream-json --print-timeout <timeout>s` (with `--model` and
+  `--effort` when given), stdin closed (`DEVNULL`), running in `<workspace>`. On the with arm only, the throwaway
+  plugin copy is placed at `<workspace>/.agents/plugins/<plugin>/` with `.antigravity-plugin/plugin.json` written
+  from `.claude-plugin/plugin.json`. The without arm gets no `.agents/plugins/` folder.
 
 **Limits.** `timeout_seconds` (default 600) stops the process and the run is an error, which is not graded, because a
 dead agent's silence would pass every "must not fire" grader. Claude gets `--max-turns <max_turns>`; it ends such a run with
@@ -174,7 +224,7 @@ event lists neither, the run records `"isolation": "unverified"`, which is not a
 | ------ | ----------- |
 | `tool_used` | script, from the stream-json tool calls: the call's name equals `tool` and `input_match` matches `json.dumps(input)`, counted against `min` (default 1) and `max`. On Copilot a `tool: Skill` grader is graded the same way from the `skill` tool events (Copilot's `skill` call counts as a `Skill` call; a `skill.invoked` event, which the Copilot SDK documents and CLI 1.0.112 does not write, counts too, once per skill), but only when the transcript is recognized (a `session.start` from `copilot-agent` and an `assistant.message`); otherwise, and for every other tool, it is queued for a person: those tool events are not verified |
 | `regex` over a file, `file_exists` | script, in the workspace (a missing file passes only `not_contains`) |
-| `llm` | a Haiku judge started as `claude -p … --safe-mode --tools ""` through your Claude Code sign-in, no API key |
+| `llm` | an LLM judge selected by `--judge-host` (default `claude`, started as `claude -p … --safe-mode --tools ""` with the prompt on stdin; or `agy`, started in an empty temp folder reading `judge-input.md` with `--output-format json --json-schema <schema>` and stdin closed) |
 | `human` | a person, on the Review screen, when `needs_human` picks it |
 
 Every code verdict is checked against the code verdict schema, and a grader that raises an error is recorded with the error,
@@ -202,7 +252,7 @@ and between runs, kills the host's whole process tree (`taskkill /T /F` on Windo
 SIGTERM and Ctrl+C do the same on other systems.
 
 **The result** is `plugins/<plugin>/evals/results/<host>-<time>/aggregate-result.json`, in the schema the board already
-reads plus `"runner": "run_eval"`, the `judgeModel`, `costUsd`, and per run its `transcript`, an `evidence` file, every grader's
+reads plus `"runner": "run_eval"`, the `judgeHost` (missing means `claude`), `judgeModel`, `costUsd`, and per run its `transcript`, an `evidence` file, every grader's
 `verdict`, `error` and `review`, and `pendingReview`. The evidence file (`<case>-<arm>-<n>.evidence.json`) holds what the
 Review screen shows: the prompt, the reply, the tool calls, the diff, and the judge's prompt and reply. The runner prints
 `transcript file: <path>` lines, so the page lists the transcripts.

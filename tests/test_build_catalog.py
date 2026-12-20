@@ -107,7 +107,9 @@ class Shape(Fixture):
         catalog = bc.build(self.root)
         self.assertEqual(catalog["schemaVersion"], 1)
         self.assertEqual(catalog["marketplace"], {"name": "eurus-labs", "version": "9.9.9", "source": "eurus-labs/Skills"})
-        self.assertEqual(catalog["hosts"], [{"id": "copilot", "label": "Copilot CLI"}, {"id": "claude", "label": "Claude Code"}])
+        self.assertEqual(catalog["hosts"], [{"id": "copilot", "label": "Copilot CLI"},
+                                            {"id": "claude", "label": "Claude Code"},
+                                            {"id": "agy", "label": "Antigravity CLI"}])
         self.assertNotIn("exe", json.dumps(catalog["hosts"]))
 
     def test_plugins_keep_the_marketplace_order_and_its_text(self):
