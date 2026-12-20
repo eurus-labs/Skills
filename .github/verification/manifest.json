@@ -475,7 +475,9 @@
       "owns": [
         "plugins/living-process/**",
         "fixtures/living-process/**",
-        "tests/test_living_process.py"
+        "tests/test_living_process.py",
+        ".livingprocess/**",
+        "doc/living-process-gate-setup.md"
       ],
       "uses": [
         "shared/scripts/clerk.py",

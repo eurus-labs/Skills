@@ -1509,6 +1509,92 @@ class TestAutoGate(unittest.TestCase):
         ):
             self.assertIn(needle, readme, needle)
 
+    def test_skills_shadow_mode(self):
+        cfg_path = os.path.join(REPO, ".livingprocess", "config.json")
+        clerk_dst = os.path.join(REPO, ".livingprocess", "bin", "clerk.py")
+        wf_dst = os.path.join(REPO, ".github", "workflows", "living-process-check.yml")
+        src_cfg = os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")
+        src_wf = os.path.join(PLUGIN, "skills", "run-living-process", "references", "living-process-check.yml")
+        setup = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "setup_repo.py")
+        self.assertTrue(os.path.isfile(cfg_path), cfg_path)
+        self.assertTrue(os.path.isfile(clerk_dst), clerk_dst)
+        self.assertTrue(os.path.isfile(wf_dst), wf_dst)
+        cfg = json.loads(slurp(cfg_path))
+        self.assertEqual(cfg["mode"], "shadow")
+        self.assertEqual(slurp(cfg_path), slurp(src_cfg))
+        self.assertIn("# clerk-version: 0.4.0", slurp(clerk_dst))
+        self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
+        self.assertEqual(slurp(wf_dst), slurp(src_wf))
+        proc = subprocess.run([sys.executable, "-B", setup, "--check", "--root", REPO],
+                              capture_output=True, text=True, env=dict(os.environ, **GIT_ENV))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_gate_setup_guide(self):
+        guide_path = os.path.join(REPO, "doc", "living-process-gate-setup.md")
+        self.assertTrue(os.path.isfile(guide_path), guide_path)
+        text = slurp(guide_path)
+        flat = self._flat(text)
+        for needle in (
+            "LP_OWNER_LOGINS",
+            "CODEOWNERS",
+            ".github/workflows/**",
+            ".livingprocess/config.json",
+            ".livingprocess/bin/**",
+            "review after the push",
+            "owner_only",
+            "owner approval",
+            "enforce",
+            "shadow",
+            "living-process-check / clerk",
+            "required status check",
+            "LivingOS",
+            "livingprocess",
+            "LivingAgent",
+            "setup_repo.py --update",
+        ):
+            self.assertIn(needle, flat, needle)
+
+    def test_feature_index_maps_skills_gate_paths(self):
+        import importlib.machinery
+        import importlib.util
+
+        harness_dir = os.path.join(REPO, ".github", "verification")
+        verify_path = os.path.join(harness_dir, "verify")
+        keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+        try:
+            loader = importlib.machinery.SourceFileLoader("verify_cli_lp_test", verify_path)
+            spec = importlib.util.spec_from_loader("verify_cli_lp_test", loader)
+            verify = importlib.util.module_from_spec(spec)
+            loader.exec_module(verify)
+        finally:
+            sys.dont_write_bytecode = keep
+
+        paths = [
+            ".livingprocess/config.json",
+            ".livingprocess/bin/clerk.py",
+            ".github/workflows/living-process-check.yml",
+            "doc/living-process-gate-setup.md",
+        ]
+        manifest = verify.load_manifest(harness_dir)
+        manifest_hits, manifest_unmapped = verify.map_paths(
+            manifest["areas"], manifest["intentionally_unmapped"], paths
+        )
+        self.assertEqual(manifest_unmapped, [])
+
+        index_areas, index_unmapped = verify.parse_index(os.path.join(harness_dir, "features"))
+        index_hits, index_unmapped_paths = verify.map_paths(index_areas, index_unmapped, paths)
+        self.assertEqual(index_unmapped_paths, [])
+
+        expected_owners = {
+            ".livingprocess/config.json": "plugin-living-process",
+            ".livingprocess/bin/clerk.py": "plugin-living-process",
+            ".github/workflows/living-process-check.yml": "ci-and-rules",
+            "doc/living-process-gate-setup.md": "plugin-living-process",
+        }
+        for path, area in expected_owners.items():
+            self.assertIn(("owns", path), manifest_hits.get(area, []), (area, path, manifest_hits))
+            self.assertIn(("owns", path), index_hits.get(area, []), (area, path, index_hits))
+
 
 class PluginTests(unittest.TestCase):
     def test_skills_are_tool_neutral(self):
