@@ -31,6 +31,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_eval_definitions as definitions  # noqa: E402
+import eval_hosts  # noqa: E402
 
 SKILL_IN_MATCH = re.compile(r"\(\?:\[\\w-\]\+:\)\?([a-z0-9-]+)")
 
@@ -274,12 +275,12 @@ def result_files(repo=REPO):
     return sorted(found.values())
 
 
-# The hosts an eval can run on and a plugin can be installed in. tools/skill_manager.py builds its
-# commands from `exe`, and the page draws its badges, run forms and platform buttons from this list,
-# so a new host is one entry here (plus how to read its `plugin list --json` in skill_manager.installed).
+# The hosts an eval can run on and a plugin can be installed in, built from tools/eval_hosts/.
+# tools/skill_manager.py builds its commands from `exe`, and the page draws its badges, run forms
+# and platform buttons from this list.
 HOSTS = [
-    {"id": "copilot", "label": "Copilot CLI", "short": "Copilot", "exe": "copilot"},
-    {"id": "claude", "label": "Claude Code", "short": "Claude", "exe": "claude"},
+    {"id": h.id, "label": h.label, "short": h.short, "exe": h.exe, "install": h.install_actions}
+    for h in eval_hosts.HOSTS.values()
 ]
 
 
@@ -802,6 +803,7 @@ const keyOf = c => c.plugin + "/" + c.name;
 const f2 = v => v == null ? "—" : (+v).toFixed(2);
 const hostOf = id => HOSTS.find(h => h.id === id) || {id, label: id, short: id, exe: id};
 const hostName = id => hostOf(id).short;
+const installHosts = () => HOSTS.filter(h => h.install !== false);
 
 function scored(r){
   const cls = r.score >= 0.8 ? "ok" : r.score >= 0.5 ? "warn" : "bad";
@@ -912,7 +914,7 @@ function skillStatus(p, skill, changed){
 function installedChips(plugin, version){
   if (!SERVER) return "";
   if (!INSTALLED) return `<span class="pill idle">${t("loading")}</span>`;
-  return HOSTS.map(host => {
+  return installHosts().map(host => {
     const h = INSTALLED[host.id]; if (!h || !h.available) return "";
     const got = h.plugins[plugin];
     if (!got) return `<span class="pill missing">${esc(host.short)} · ${t("notInstalled")}</span>`;
@@ -1212,16 +1214,18 @@ function hostStatus(id){
   return {dot: k === n ? "ok" : "warn", text: fill(t("nInstalled"), {k, n})};
 }
 function headerHosts(){
-  $("hoststatus").innerHTML = SERVER ? HOSTS.map(h => { const s = hostStatus(h.id);
+  $("hoststatus").innerHTML = SERVER ? installHosts().map(h => { const s = hostStatus(h.id);
     return `<span class="pill idle" title="${esc(h.label)}: ${esc(s.text)}"><span class="dot ${s.dot}"></span>${esc(h.short)}</span>`; }).join("") : "";
 }
 function installTab(){
   if (!SERVER) return;
-  if (!state.platform || !HOSTS.some(h => h.id === state.platform)) {
-    const avail = HOSTS.find(h => INSTALLED && INSTALLED[h.id] && INSTALLED[h.id].available);
-    state.platform = (avail || HOSTS[0]).id;
+  const platforms = installHosts();
+  if (!platforms.length) { $("platforms").innerHTML = ""; $("installconfirm").innerHTML = ""; $("installbody").innerHTML = ""; return; }
+  if (!state.platform || !platforms.some(h => h.id === state.platform)) {
+    const avail = platforms.find(h => INSTALLED && INSTALLED[h.id] && INSTALLED[h.id].available);
+    state.platform = (avail || platforms[0]).id;
   }
-  $("platforms").innerHTML = HOSTS.map(h => { const s = hostStatus(h.id);
+  $("platforms").innerHTML = platforms.map(h => { const s = hostStatus(h.id);
     return `<button type="button" class="platform" data-platform="${esc(h.id)}" aria-pressed="${state.platform === h.id}"><b><span class="dot ${s.dot}"></span>${esc(h.label)}</b><span>${esc(s.text)}</span></button>`; }).join("");
   const c = state.installing, j = JOB.last;
   const intent = !c ? "" : c.action === "install-all" ? `<b>${esc(fill(t(c.expect.length === 1 ? "confirmInstallOne" : "confirmInstallAll"), {n: c.expect.length, host: hostOf(c.host).label}))}</b> `

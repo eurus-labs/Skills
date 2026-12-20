@@ -78,6 +78,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_catalog  # noqa: E402
 import build_eval_board as board  # noqa: E402
 import check_eval_definitions as definitions  # noqa: E402
+import eval_hosts  # noqa: E402
 import run_eval  # noqa: E402
 
 REPO = board.REPO
@@ -85,10 +86,15 @@ MARKETPLACE = "eurus-labs"
 PLUGIN_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 GITHUB_SOURCE = "eurus-labs/Skills"
 MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
-EFFORTS = ("", "none", "minimal", "low", "medium", "high", "xhigh", "max")
+EFFORTS = ("",) + tuple(dict.fromkeys(e for h in eval_hosts.HOSTS.values() for e in h.efforts))
 # "[y/n/s=skip]": a label may not contain "/" or "]", so each option matches one way only (no backtracking).
 CHOICES = re.compile(r"\[([a-z](?:/[a-z](?:=[^\]/]*)?)+)\]\s*$")
 HOSTS = {h["id"]: h["exe"] for h in board.HOSTS}  # host id -> executable; the page reads the same list
+
+
+def install_hosts():
+    """Host id -> executable for hosts that support plugin install actions."""
+    return {h["id"]: h["exe"] for h in board.HOSTS if h.get("install", True)}
 STOP = object()
 STOP_GRACE = 10.0  # seconds a run_eval process gets to save a partial result after the stop file appears
 spawn = subprocess.Popen  # the one place a long-running command starts; the tests replace it
@@ -328,7 +334,7 @@ def list_json(command, timeout=60):
 def installed():
     """What each host has: the marketplace registration and this marketplace's plugins."""
     found = {}
-    for host, exe_name in HOSTS.items():
+    for host, exe_name in install_hosts().items():
         exe = shutil.which(exe_name)
         entry = {"available": bool(exe), "marketplace": None, "plugins": {}, "error": None, "scoped": []}
         if exe:
@@ -786,7 +792,7 @@ class Manager:
         if model and not MODEL.match(model):
             raise ValueError("model names are letters, digits and . _ : -")
         effort = str(body.get("effort") or "").strip()
-        if effort not in EFFORTS:
+        if effort and effort not in eval_hosts.get(host).efforts:
             raise ValueError("unknown reasoning effort")
         try:
             cost = float(body.get("max_cost_usd", 2))
@@ -806,6 +812,8 @@ class Manager:
         host = body.get("host")
         if host not in HOSTS:
             raise ValueError("host must be one of: %s" % ", ".join(HOSTS))
+        if host not in install_hosts():
+            raise ValueError("plugin install is not supported for %s" % host)
         if not shutil.which(HOSTS[host]):
             raise ValueError("%s is not on PATH" % HOSTS[host])
         action = body.get("action")
