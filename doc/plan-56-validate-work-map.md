@@ -1,6 +1,6 @@
 # Plan 56 — `validate` skill with a work-map feature
 
-Status: draft
+Status: approved
 Date: 2026-12-20
 Branch: `feat/verification-validate-work-map`
 Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c`
