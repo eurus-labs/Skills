@@ -1,6 +1,6 @@
 # Plan 53 — Make the plan judge complete and consistent: code checks first, a fixed checklist, bounded holds
 
-Status: draft
+Status: approved
 Date: 2026-12-20
 Branch: `claude/project-thread-pieif8` — the only branch this planning host may push (AGENTS.md asks for
 `feat/living-process-judge-checklist`); the pull request says so
