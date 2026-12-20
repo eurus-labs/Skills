@@ -7,8 +7,8 @@ Baseline: `main` at `4b86a13d7a78da200bbd25fc52c1cbe0d276bd35`
 Target: `tools/run_eval.py`, new `tools/eval_hosts/`, `tools/build_eval_board.py`, `tools/skill_manager.py`,
 `tests/test_run_eval.py`, `tests/data/run_eval/`, `doc/running-evals.md`,
 `plugins/skill-authoring/skills/evaluate-skill/SKILL.md`
-Coder: sonnet — a behaviour-preserving split of a 1,764-line script plus one new adapter with tests; judgment
-needed on module boundaries. The owner may name Antigravity instead (open question 1)
+Coder: Antigravity (`agy`, Gemini), run by the owner on their Windows PC — owner's choice 2026-12-20 (save
+Claude quota); all three parts
 
 ## Goal
 
@@ -233,7 +233,5 @@ working on native Windows (the owner's PC), where agy runs.
 
 ## Open questions
 
-1. **Coder.** Project rule: a Sonnet subagent writes code. On 2026-12-20 the owner asked to move execution to
-   Antigravity. Who builds Parts B and C: Sonnet (this plan's `Coder:` line) or agy through the owner's Remote
-   Control session? Part A runs on the owner's PC either way.
-2. **Judge default.** Keep `--judge-host claude` (haiku) as the default (decision 4), or make `agy` the default?
+None. Answered 2026-12-20: the coder is Antigravity for all parts; the judge default stays `claude`
+(decision 4, approved with the plan).
