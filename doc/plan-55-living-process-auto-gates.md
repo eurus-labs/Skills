@@ -1,6 +1,6 @@
 # Plan 55 — Run living-process automatically: plan-step gate in write-plan and coder-handoff, Clerk gate in CI
 
-Status: draft
+Status: approved
 Date: 2026-12-20
 Branch: `feat/living-process-auto-gates`
 Baseline: `main` at `4b86a13d7a78da200bbd25fc52c1cbe0d276bd35`
