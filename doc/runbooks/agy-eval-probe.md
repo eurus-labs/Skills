@@ -1,6 +1,6 @@
 # Antigravity CLI (`agy`) Eval Probe Runbook
 
-Part A of [Plan 54](../plan-54-evals-host-adapters.md): probe the real `agy` CLI before implementing `AgyHost` in `tools/eval_hosts/agy.py`.
+Part A of Plan 54 (`doc/plan-54-evals-host-adapters.md`): probe the real `agy` CLI before implementing `AgyHost` in `tools/eval_hosts/agy.py`.
 
 ## Environment and Baseline
 
