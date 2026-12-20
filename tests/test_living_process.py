@@ -1380,6 +1380,135 @@ class TestAutoGate(unittest.TestCase):
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
             self.assertEqual(entry["version"], "0.4.0", rel)
 
+    def _reasoning_skill(self, name):
+        return slurp(os.path.join(REPO, "plugins", "reasoning", "skills", name, "SKILL.md"))
+
+    def _flat(self, text):
+        return " ".join(text.split())
+
+    def test_write_plan_opt_in_steps(self):
+        text = self._reasoning_skill("write-plan")
+        rule1 = self._flat(text.split("## Hard rules", 1)[1].split("2. **`Status` starts at `draft`", 1)[0])
+        for needle in (".livingprocess/config.json", ".livingprocess/cards/", ".livingprocess/verdicts/", "steps 8 and 9"):
+            self.assertIn(needle, rule1, needle)
+        steps = self._flat(text.split("7. **Commit the plan alone**", 1)[1].split("10. **Confirm, then push**", 1)[0])
+        self.assertLess(steps.index("8. **Write and freeze task cards"), steps.index("9. **Judge each card"))
+        for needle in (
+            "`write-task-card`",
+            "`plan: <plan path>`",
+            "`decisions:`",
+            "`files:`",
+            "`.lock`",
+            "`judge-plan`",
+            "fresh context",
+            "`plan-judge`",
+            "python3 .livingprocess/bin/clerk.py",
+            "commit the cards and their `.lock` files on the plan's branch",
+            "Commit the verdicts under `.livingprocess/verdicts/` on the plan's branch",
+            "report each verdict beside the plan",
+        ):
+            self.assertIn(needle, steps, needle)
+
+    def test_write_plan_unchanged_without_config(self):
+        text = self._reasoning_skill("write-plan")
+        rule1 = self._flat(text.split("## Hard rules", 1)[1].split("2. **`Status` starts at `draft`", 1)[0])
+        self.assertIn("The only file this skill writes is the plan", rule1)
+        steps = self._flat(text.split("7. **Commit the plan alone**", 1)[1].split("10. **Confirm, then push**", 1)[0])
+        self.assertIn("Without `.livingprocess/config.json`, skip this step and step 9; nothing changes.", steps)
+
+    def test_write_plan_stops_without_living_process_plugin(self):
+        text = self._reasoning_skill("write-plan")
+        step8 = self._flat(text.split("8. **Write and freeze task cards", 1)[1].split("9. **Judge each card", 1)[0])
+        step9 = self._flat(text.split("9. **Judge each card", 1)[1].split("10. **Confirm, then push**", 1)[0])
+        for section in (step8, step9):
+            self.assertIn("`living-process` plugin", section)
+            self.assertIn("stop", section)
+            self.assertIn("install", section)
+            self.assertIn("never skip silently", section)
+
+    def test_coder_handoff_pre_dispatch_gate(self):
+        text = self._reasoning_skill("coder-handoff")
+        gate = self._flat(text.split("2. **Approve.**", 1)[1].split("3. **Dispatch.**", 1)[0])
+        self.assertIn("2a. **Gate the plan step (when `.livingprocess/config.json` exists).**", gate)
+        for needle in (
+            "Without `.livingprocess/config.json`, skip this step and go to step 3; nothing changes.",
+            "whose `plan:` header names this plan",
+            "python3 .livingprocess/bin/clerk.py gate --card <id> --base <Baseline>",
+            "read the record's `stage`",
+            "If any card's `stage` is `card` or `plan`",
+            "stop the dispatch and report the reasons",
+        ):
+            self.assertIn(needle, gate, needle)
+        step3 = self._flat(text.split("3. **Dispatch.**", 1)[1].split("4. **Read the report", 1)[0])
+        self.assertIn("task card id", step3)
+        self.assertIn("editing cards or verdicts", step3)
+        output_fmt = self._flat(text.split("## Output format", 1)[1].split("## Steps", 1)[0])
+        self.assertIn(
+            "Task card: <card id>. Never edit any task card, `.lock` file, `.livingprocess/config.json`, verdict, or record.",
+            output_fmt,
+        )
+
+    def test_coder_handoff_pre_pr_gate(self):
+        text = self._reasoning_skill("coder-handoff")
+        step7 = self._flat(text.split("7. **If the verdict is `verified`,**", 1)[1]
+                           .split("8. **Merge only when the user asks.**", 1)[0])
+        for needle in (
+            "when `.livingprocess/config.json` exists",
+            "`judge-change`",
+            "in a fresh context on the head commit for each card",
+            "commit the verdicts under `.livingprocess/verdicts/`",
+            "python3 .livingprocess/bin/clerk.py gate --changed-since <Baseline>",
+            "In `enforce` mode, open nothing while the gate is not ready",
+            "In `shadow` mode, open the pull request and include the gate record in the pull request body",
+            "Without `.livingprocess/config.json`, skip these steps.",
+        ):
+            self.assertIn(needle, step7, needle)
+
+    def test_reasoning_skills_name_the_gate(self):
+        wp = self._reasoning_skill("write-plan")
+        ch = self._reasoning_skill("coder-handoff")
+        for needle in ("write-task-card", "judge-plan", "plan-judge", ".livingprocess/bin/clerk.py"):
+            self.assertIn(needle, wp, needle)
+        for needle in ("judge-change", ".livingprocess/bin/clerk.py"):
+            self.assertIn(needle, ch, needle)
+        for name, text in (("write-plan", wp), ("coder-handoff", ch)):
+            for forbidden in ("plugins/living-process", "scripts/clerk.py", "../"):
+                self.assertNotIn(forbidden, text, (name, forbidden))
+            self.assertEqual(re.findall(r"\]\(([^)]+)\)", text), [], name)
+            self.assertEqual(re.findall(r"\[(?:write-task-card|judge-plan|judge-change|plan-judge)\]\(", text), [], name)
+
+    def test_reasoning_version_and_readme(self):
+        gh_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".github", "plugin", "plugin.json"))
+        cl_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".claude-plugin", "plugin.json"))
+        self.assertEqual(gh_plugin, cl_plugin)
+        self.assertEqual(json.loads(gh_plugin)["version"], "0.8.0")
+        gh_market = slurp(os.path.join(REPO, ".github", "plugin", "marketplace.json"))
+        cl_market = slurp(os.path.join(REPO, ".claude-plugin", "marketplace.json"))
+        self.assertEqual(gh_market, cl_market)
+        for label, raw in (
+            (".github/plugin/marketplace.json", gh_market),
+            (".claude-plugin/marketplace.json", cl_market),
+            ("catalog.json", slurp(os.path.join(REPO, "catalog.json"))),
+        ):
+            data = json.loads(raw)
+            entry = next(p for p in data["plugins"] if p["name"] == "reasoning")
+            self.assertEqual(entry["version"], "0.8.0", label)
+        readme = slurp(os.path.join(REPO, "plugins", "reasoning", "README.md"))
+        for needle in (
+            ".livingprocess/config.json",
+            "write-task-card",
+            "judge-plan",
+            "plan-judge",
+            "judge-change",
+            ".livingprocess/bin/clerk.py",
+            "gate --card <id> --base <Baseline>",
+            "gate --changed-since <Baseline>",
+            "enforce",
+            "shadow",
+            "living-process",
+        ):
+            self.assertIn(needle, readme, needle)
+
 
 class PluginTests(unittest.TestCase):
     def test_skills_are_tool_neutral(self):

@@ -32,8 +32,12 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
   criteria, risks, and open questions, from a bundled template. It creates the plan's branch from the latest
   default branch, commits the plan with `Status: draft`, confirms before the first push, and revises it until
   you approve. It names the coder in a `Coder:` line of the plan header (Sonnet by default, Haiku only for
-  simple, fully specified, mechanical plans), so you approve it with the plan. Fires on "write the plan to a
-  file", "plan this for another session".
+  simple, fully specified, mechanical plans), so you approve it with the plan. When the repository has
+  `.livingprocess/config.json`, it also writes and freezes one task card per plan part with `write-task-card`
+  and runs `judge-plan` in a fresh context (`plan-judge` agent where available), commits cards and verdicts on
+  the plan's branch, reports each verdict beside the plan, and stops naming `living-process` to install if that
+  plugin is missing; without the config file, nothing changes. Fires on "write the plan to a file", "plan this
+  for another session".
 - **`coder-handoff`** — starts when you approve a plan. It sets `Status: approved` and pushes (its last push
   to the branch), then dispatches the plan to a subagent on the coder the plan's `Coder:` line names. The coder is chosen by
   total cost (tokens, retries, waiting), not by the planner's tier: Sonnet (terra on GPT) by default, Haiku (luna)
@@ -44,7 +48,12 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
   a fixed table decides the next step by the failure's cause and count (Haiku may fail 3 times, then Sonnet; Sonnet
   2, then it asks you; a plan or environment cause stops at once). No known failure, such as a check that could
   not run for a missing tool, is pushed or left to CI without telling you first. It merges only when you ask. A host that cannot start a subagent
-  gets a stop and the instruction to run the plan with `implement`. Fires on "approved, hand it to the coder",
+  gets a stop and the instruction to run the plan with `implement`. When the repository has
+  `.livingprocess/config.json`, it checks `.livingprocess/bin/clerk.py gate --card <id> --base <Baseline>`
+  between Approve and Dispatch (stopping when `stage` is `card` or `plan`), adds the card id and no-edit rule
+  to the coder prompt, and before opening the pull request runs `judge-change` in a fresh context, commits the
+  verdicts, and runs `.livingprocess/bin/clerk.py gate --changed-since <Baseline>` (blocking when not ready in
+  `enforce` mode, including the record in `shadow` mode). Fires on "approved, hand it to the coder",
   "hand this plan to the coder", "the coder is done, review the branch", "open the PR for plan 6".
 
 | You ask for | Skill |
@@ -97,7 +106,9 @@ Where you install the plugin decides who uses it. Each method below says whether
 
 - **Side effects:** `write-plan` creates a local branch, writes one file, and commits it. It pushes only
   after you confirm, unless you already asked it to push. `coder-handoff` pushes the approval commit, starts a
-  subagent, and opens the pull request after a passing review; it merges only when you ask. Neither installs anything or runs scripts.
+  subagent, and opens the pull request after a passing review; it merges only when you ask. When
+  `.livingprocess/config.json` exists, both run the repository's `.livingprocess/bin/clerk.py` and may commit
+  cards or verdicts under `.livingprocess/`; otherwise neither installs anything or runs scripts.
   `design-solution` writes nothing except a design file you ask for.
 - `design-solution` was part of `development` before `development` 0.4.0. Install `reasoning@eurus-labs` to
   keep it.
