@@ -29,7 +29,9 @@ the person decides; and consistency is measured by repeated eval runs.
    with `decisions:`, every listed id is covered by at least one criterion; a `[covers:]` id not listed in
    `decisions:` is an error too. Without `plan:` the keys are not required (small cards stay simple). — rejected:
    the AI judge finding uncovered decisions by reading, because that is what it missed across rounds.
-2. **One check per claim, by code.** `card check` errors when a criterion's check is a Python test runner
+2. **One check per claim, by code, for cards that come from a plan.** On a card with a `plan:` header (owner's
+   choice 2026-12-20: existing fixture cards and small cards without `plan:` are not affected), `card check`
+   errors when a criterion's check is a Python test runner
    (`python -m unittest`, `python3 -m unittest`, `pytest`) whose targets are a module or class only, not a test
    (`mod.Class.test_x` or `path::test_x`), and when a criterion lists N cases with `;` and names fewer than N
    test targets (counted only for those runners). Other commands are allowed. Config `check_granularity:
@@ -116,10 +118,10 @@ Part 1 (Clerk), checked by `python3 -m unittest discover -s tests -p test_living
 
 - [ ] A card with `decisions: 3, 4` and no criterion `[covers: 4]` fails `card check` naming `4`; a `[covers: 9]`
   not in `decisions:` fails too — `test_uncovered_decision_is_an_error`, `test_unknown_cover_is_an_error`
-- [ ] A criterion checked by `python3 -m unittest tests.test_x` (module only) or `tests.test_x.Cls` (class only)
-  fails `card check`; `tests.test_x.Cls.test_y` passes; `check_granularity: "any"` allows the module form —
+- [ ] On a card with `plan:`, a criterion checked by `python3 -m unittest tests.test_x` (module only) or
+  `tests.test_x.Cls` (class only) fails `card check`, and the same card without `plan:` passes; `tests.test_x.Cls.test_y` passes; `check_granularity: "any"` allows the module form —
   `test_module_level_check_is_an_error`, `test_granularity_any_allows_module`
-- [ ] A criterion listing three cases with `;` and two test targets fails `card check` — `test_fewer_tests_than_cases_is_an_error`
+- [ ] On a card with `plan:`, a criterion listing three cases with `;` and two test targets fails `card check` — `test_fewer_tests_than_cases_is_an_error`
 - [ ] `clerk size` with a card `files:` of 21 paths gives `one_run: false` without being given paths —
   `test_size_reads_card_files`
 - [ ] `clerk packet` prints the same `## Checklist` twice for the same inputs, with one item per AC, per owned
