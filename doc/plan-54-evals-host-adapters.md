@@ -1,6 +1,6 @@
 # Plan 54 — One small adapter per eval host, then add Antigravity (`agy`) as a host and as a judge
 
-Status: approved
+Status: implemented
 Date: 2026-12-20
 Branch: `refactor/evals-host-adapters`
 Baseline: `main` at `4b86a13d7a78da200bbd25fc52c1cbe0d276bd35`
