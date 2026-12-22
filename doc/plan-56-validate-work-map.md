@@ -81,7 +81,8 @@ unchanged, except the scope rule in decision 7 (see there).
    A ref in the work map that fails does not parse (decision 8). A plan's `Branch:` that fails counts as no `Branch:`,
    and a verdict whose `commit` is not 7 to 40 hex characters is not current; neither is requested, the rules of
    decision 7 then apply as they stand, and the link names the reason. A card or verdict file whose path in the PR fails
-   is not requested either; it counts as a file that could not be read. No shell is used. `--save FILE`
+   is not requested either; it counts as a file that could not be read, and so does a verdict file that is not a JSON
+   object. No shell is used. `--save FILE`
    records the time and every response in one JSON file, and `--offline FILE` replays it without `gh`, so both runs
    give the same JSON, `generated_at` included. With `gh` missing, not
    signed in, slow (60 s limit per call) or a request refused or not in the saved file, the link that needed it is
@@ -103,7 +104,8 @@ unchanged, except the scope rule in decision 7 (see there).
    | R7 | evidence | CI passed **and** (change-judge passed **or** `verify` passed), nothing failed | any of CI, change-judge, `verify` failed | otherwise, naming what is missing (`merged without evidence` when all three are missing) | CI running, nothing failed |
    | R8 | problem solved | every other link `passed` or `not applicable`, and a `Confirmed:` line | — | an earlier link is not passed | all other links passed, no `Confirmed:` yet |
 
-   - **Something needed could not be read** (a search, a listed PR, a card, a verdict, a check list): the link cannot be
+   - **Something needed could not be read** (R4 needs the branch search and the listed PRs, not their file lists; R5 the
+     PR's files and the plan at its head; R7 those files, the check runs, the cards and the verdicts): the link cannot be
      `passed`, however good the rest is, because the unread part may be a failure. `not run` fits it, with the name of
      what was not read, and the next rule decides when another column fits too.
    - **When two columns fit**, `failed` wins, then `waiting (person)`, then `not run`. A `failed` or `not run` link names
