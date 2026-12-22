@@ -76,8 +76,10 @@ unchanged, except the scope rule in decision 7 (see there).
    named in the work map, in these seven shapes under `repos/<owner>/<repo>`: the repository itself,
    `contents/<path>?ref=<ref>`, `pulls?state=all&head=<owner>:<branch>` (without `state=all` GitHub lists open PRs
    only), `pulls/<n>`, `pulls/<n>/files`, `commits/<sha>/check-runs` and `compare/<sha>...<sha>`. Lists are read
-   100 at a time to the last page. Owner, repository, path and ref
-   are checked against a fixed pattern (no `..`, no leading `-`) before use, and no shell is used. `--save FILE`
+   100 at a time to the last page. Every value that goes
+   into a request (owner, repository, path, ref, and also a plan's `Branch:` and a verdict's `commit`) is checked against
+   a fixed pattern first (no `..`, no leading `-`, no `&`, `?` or `#`); a value that fails is not requested and its link
+   is `not run`. No shell is used. `--save FILE`
    records the time and every response in one JSON file, and `--offline FILE` replays it without `gh`, so both runs
    give the same JSON, `generated_at` included. With `gh` missing, not
    signed in, slow (60 s limit per call) or a request refused or not in the saved file, the link that needed it is
@@ -93,8 +95,8 @@ unchanged, except the scope rule in decision 7 (see there).
    | R1 | problem → plan | at least one plan ref, or `No plan:` with `PRs:` | neither | — | — |
    | R2 | plan ref resolves | file exists at the ref | file missing (`broken link`) | GitHub not readable | — |
    | R3 | plan status | `approved` or `implemented` | no `Status:` line with a known word | — | `draft` (owner approval) |
-   | R4 | plan → PR | a PR whose head branch is the plan's `Branch:`, or one listed in `PRs:` | plan `implemented`, its `Branch:` or `PRs:` known, but no PR; a listed PR does not exist | any other plan with no PR (without `Branch:` and `PRs:` nobody can search, whatever the status); GitHub not readable | — |
-   | R5 | PR follows plan | PR files include the plan file, and plan `Status` at the PR head is `implemented` | either is false (each named) | PR files not readable; plan has no scope paths; the PR is open and its plan still `approved` (being built) | — |
+   | R4 | plan → PR | a PR whose head branch is the plan's `Branch:`, or one listed in `PRs:` | plan `implemented` with a `Branch:`, but no PR; a listed PR does not exist | any other plan with no PR (without `Branch:` nobody can search, whatever the status); GitHub not readable | — |
+   | R5 | PR follows plan | PR files include the plan file, and plan `Status` at the PR head is `implemented` | either is false (each named); while the PR is open, `Status: approved` does not count as false, a missing plan file does | PR files not readable; plan has no scope paths; the PR is open, carries the plan file, and its plan is still `approved` (being built) | — |
    | R6 | PR state | merged | closed without merge | — | open (review or merge) |
    | R7 | evidence | CI passed **and** (change-judge passed **or** `verify` passed), nothing failed | any of CI, change-judge, `verify` failed | otherwise, naming what is missing (`merged without evidence` when all three are missing) | CI running, nothing failed |
    | R8 | problem solved | every other link `passed` or `not applicable`, and a `Confirmed:` line | — | an earlier link is not passed | all other links passed, no `Confirmed:` yet |
@@ -107,10 +109,11 @@ unchanged, except the scope rule in decision 7 (see there).
    - **Which PR belongs to a plan (R4):** candidates are the PRs in the plan's repository on its `Branch:` plus the
      listed ones in that repository. When some candidates carry the plan file, only those count (one branch may have
      served several plans, as with PR 136 and PR 137). A PR closed without merge is dropped when another
-     candidate that counts is open or merged. A listed PR that no plan takes is checked on its own with R6 and R7.
+     candidate that counts is open or merged; a dropped PR is not checked at all, listed or not. Any other listed PR
+     that no plan takes is checked on its own with R6 and R7.
    - **Files outside the plan (part of R5)**: scope paths are the backticked words holding a `/` or a `.` on
      the plan's `Target:` line and in its `## Scope` before the first line that starts with `Out`. A path covers
-     itself and everything under it, and `*` and `**` work as globs; the plan file and `.livingprocess/` always belong. Each changed file outside
+     itself and everything under it, `*` matches inside one folder and `**` across folders; the plan file and `.livingprocess/` always belong. Each changed file outside
      them is named as a `warning` gap on R5 and in the picture; it does not change the result. Measured on
      2026-12-22: PR 136, 137 and 138 all touch files outside both lists (`marketplace.json` each time), so failing
      them would paint every real problem red. Owner, 2026-12-22 09:56Z: a warning only. — rejected: `failed` for a file outside `Target:` (the first version of this rule).
@@ -119,7 +122,8 @@ unchanged, except the scope rule in decision 7 (see there).
    - **Change-judge (R7):** the cards are the `.livingprocess/cards/<card>.md` files among the PR's files, without a card
      that another of them names in `supersedes:`. A card's verdicts are the
      `.livingprocess/verdicts/<card>/change-judge-*.json` files among the PR's files, read at the PR head. A verdict is
-     current when, between its `commit` and the PR head, only `.livingprocess/` files and the plan file changed.
+     current when, between its `commit` and the PR head, only `.livingprocess/` files and the plan file changed
+     and `compare` says `ahead` or `identical`.
      Failed when a current verdict is `hold`; passed when there is a card and every card has a current `pass`; else
      missing (a card without any verdict included).
    - **`verify` (R7):** the last JSON block in the PR body with a `verdict` word of `verify`, whose `change.head` is a
@@ -131,7 +135,7 @@ unchanged, except the scope rule in decision 7 (see there).
    (person)` (a link waits), `in progress` (any other link before R8 is `not run`), `solved` (R8 passed). Map verdict,
    as in `verify`: `failed` (any problem `broken`), `validated` (every problem `solved`), else `validation
    incomplete`. Exit code 1 / 0 / 2 for these three, and 3 when nothing could be checked: a wrong argument, an
-   `--offline` file that cannot be read, an output folder that cannot be written, or a work-map file that does not parse (the message names the line,
+   `--offline` file that cannot be read, an output folder or `--save` file that cannot be written, or a work-map file that does not parse (the message names the line,
    line 1 for a map with no problem). A map with no problem, a repeated id or key, an unknown key, a missing `Problem:`, or `Plans:` together with `No plan:` does not
    parse. `solved` needs the person's `Confirmed:` line (owner, 2026-12-20 14:21Z): green links prove the planned
    work was done, not that the pain is gone; the script never writes the map file. — rejected: all links passed counts
@@ -181,10 +185,11 @@ unchanged, except the scope rule in decision 7 (see there).
       `validate`, both `plugin.json` copies (skill listed, version 0.6.0, description names the work map), both
       `marketplace.json` entries (same description and version), plugin `README.md`, root `README.md` catalog row,
       `catalog.json` via `tools/build_catalog.py`, `CHANGELOG.md`, evals (decision 12).
-    - **This pull request merges after PR 139.** Two existing tests are red on this branch until then, and both are
-      settled in PR 139, not here: `tests/test_export_internal.py` (its scan refuses GitHub addresses; PR 139 takes the
-      export off `main`, owner's decision) and `tests/test_instructions.py` (it wants `.livingprocess/` in the layout
-      file, which PR 139 adds). After PR 139 merges, this branch is rebased and AC9 is run. — rejected: writing the
+    - **This pull request merges after PR 139.** Three existing tests are red on this branch until then, and PR 139
+      settles them, not this plan: `tests/test_export_internal.py` (its scan refuses GitHub addresses; PR 139 takes the
+      export off `main`, owner's decision), `tests/test_instructions.py` (it wants `.livingprocess/` in the layout
+      file, which PR 139 adds) and `tests/test_verification_kit.py` (it wants an owner for the `.livingprocess/` files,
+      which PR 139 adds; the mockup under `doc/img/` gets its entry here, in part A). After PR 139 merges, this branch is rebased and AC9 is run. — rejected: writing the
       new files around a scan that is being removed, or editing the same files as PR 139 a second time.
 12. **Evals defined, not run.** Trigger cases in `plugins/verification/evals/validate/`: fires on "validate the
     work", "is problem W-3 really solved", "which plans have no PR yet", "show me the work map", "check every problem
@@ -239,7 +244,8 @@ In, part A:
 - `fixtures/24-work-map/` (new), `fixtures/EXPECTED.md` (new section), `fixtures/README.md` (one row)
 - `tests/test_work_map.py` (new)
 - `.github/verification/manifest.json`, `.github/verification/features/README.md`,
-  `.github/verification/features/plugin-verification.md` (the new files belong to `plugin-verification`)
+  `.github/verification/features/plugin-verification.md` (the new files belong to `plugin-verification`, and
+  `doc/img/plan-*` is listed as intentionally unmapped)
 
 In, part B:
 
@@ -250,6 +256,7 @@ In, part B:
 - `plugins/verification/README.md`, `README.md` (verification row), `catalog.json` (regenerated), `CHANGELOG.md`
 - `plugins/verification/evals/validate/`, `plugins/verification/evals/_plugin/` (`cases.json`, `graders.json`,
   `expected.json` in each; near-miss rows only in `_plugin`)
+- `tests/test_check_eval_definitions.py`, `tests/test_run_eval.py` (only the case counts they pin)
 
 Out:
 
