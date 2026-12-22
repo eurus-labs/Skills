@@ -1373,7 +1373,7 @@ def gaps_box(report):
     items = sorted(dict.fromkeys(items), key=lambda x: (FAILED, WAITING, NOT_RUN).index(x[0]))
     out += heading(width, "Gaps and next step")
     for mark, text in items[:8]:
-        out += rows(width, text, 3, mark=mark)
+        out += rows(width, text, 5, mark=mark)
     if len(items) > 8:
         out += rows(width, "\u2026 and %d more, in the table below" % (len(items) - 8), mark=NOT_RUN)
     if not items:

@@ -1424,6 +1424,7 @@ class TestPage(Case):
             marks = [t for t in words(card) if t in ("\u2713", "\u2717", "\u25cb", "\u23f3")]
             return marks, joined(card)
 
+        self.assertEqual([t for t in words(svg_of(self.page)) if t.endswith("\u2026")], [])    # nothing is cut
         marks, text = gaps(self.page, "W-9")
         self.assertEqual(marks, ["\u25cb"], text)
         world = World()
