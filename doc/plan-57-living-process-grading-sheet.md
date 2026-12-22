@@ -283,6 +283,13 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
     name the LivingProcess commit they were copied from.
 20. **Exact edits format**: a card's `## Exact edits` section holds one JSON list in a fenced block; each entry has
     `path`, `old` (text that occurs exactly once in the file at that point) and `new`, applied in the order listed.
+21. **One round of text repairs before the release** (card T-57.12). The judges of the last cards found places where the
+    skill texts are wrong or lead to a dead end. The texts say: what a judge does when the card is not frozen, and where
+    a broken lock goes on a card without a sheet; `one-run` comes from `size --card` only; which fields a person's
+    approve needs; what the conductor does when a judge writes no verdict, and that it sends the maker the suspected bugs
+    of a card without a sheet; that a person's approve of the plan step lets the maker start; how `expect` is written in
+    a card. The sample report of `calibrate-judges` adds up. The lists of fixtures and feature areas name
+    `living-process-sheet/`, and the count of eval situations follows the four new samples. No rule of judging changes.
 
 ## Scope
 
