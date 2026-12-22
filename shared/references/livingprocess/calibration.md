@@ -1,5 +1,5 @@
-> Copied from `spec/calibration.md` of the LivingProcess repository at commit `b47a1e1101ee6ddf9b12b0425822ef599d522e39`.
-> The section "How this plugin applies it" at the end is added here and is not part of the source.
+> Copied from `spec/calibration.md` of the LivingProcess repository at commit `76edd264e560cda39911b10106961f2b4206c872`.
+> The section "How this plugin applies it" at the end is added here; nothing else differs from the source.
 
 # Calibrating judges
 
@@ -36,6 +36,7 @@ Start with 10–20 samples; add one every time a real mistake slips through.
 | False passes | Bad samples it passed (the dangerous number) |
 | False holds | Good samples it held (the annoying number) |
 | Evidence validity | `passed` rows whose evidence exists and could fail |
+| Agreement | For two judges on the same samples: the share of samples with the same result, and the share of `ai` items on the sheet with the same answer |
 
 Report one row per sample with its result, in the same four words as a verdict (`passed`, `failed`,
 `not applicable`, `not run`), plus the cost of the run.
@@ -43,6 +44,8 @@ Report one row per sample with its result, in the same four words as a verdict (
 ## Rules
 
 - Real runs cost money: estimate first, and ask the owner before running.
+- When two judges disagree on an item, its condition is unclear: rewrite the condition, then judge the sample again.
+  Agreement does not replace the catch rate: two judges that always say `pass` agree on everything.
 - Rerun the set whenever a judge's instructions, model or tool changes.
 - A judge gains power (principle 11) only with no false pass on the problems that matter (bugs, weak evidence,
   frozen-card breaks) and the owner's OK. The exact bar is set by the owner after the first run.
@@ -51,5 +54,8 @@ Report one row per sample with its result, in the same four words as a verdict (
 
 ## How this plugin applies it
 
-- `clerk.py calibrate <results-dir>` reads one JSON file per judged sample and prints the four measures per judge.
-  The file shape is in the `calibrate-judges` skill's `references/results-format.md`.
+- `clerk.py calibrate <results-dir>` reads one JSON file per judged sample and prints the four measures per judge, and
+  the agreement of every pair of judges that have samples in common. The file shape is in the `calibrate-judges`
+  skill's `references/results-format.md`.
+- `clerk.py agree <verdict> <verdict>` compares two verdicts of the same judge role on the same card, sheet and commit,
+  and lists each item they answer differently.

@@ -1444,5 +1444,117 @@ class CalibrateTests(unittest.TestCase):
         self.assertEqual(json.dumps(out, indent=2), json.dumps(before, indent=2))
 
 
+def schema(name):
+    return json.loads(lp.slurp(os.path.join(lp.REPO, "shared", "references", "livingprocess", name)))
+
+
+def without(data, path):
+    """A copy of `data` that lacks the field at the end of `path` (keys and list indexes)."""
+    copy = json.loads(json.dumps(data))
+    holder = copy
+    for key in path[:-1]:
+        holder = holder[key]
+    del holder[path[-1]]
+    return copy
+
+
+class SchemaTests(Verdicts):
+    """The JSON Schemas of the grading sheet and of verdict `/1` name what the Clerk writes and reads."""
+
+    def assert_fields(self, node, required, allowed):
+        self.assertEqual((sorted(node["required"]), sorted(node["properties"])), (sorted(required), sorted(allowed)))
+
+    def test_sheet_schema_agrees_with_the_clerk(self):
+        sheet = Case(self, config={"gates": ["No new dependency."], "normal_use": ["Windows paths"]}).make()
+        top = schema("sheet.schema.json")
+        node = top["properties"]["items"]["items"]
+        expect, props = node["properties"]["expect"], node["properties"]
+        items = sheet["items"]
+        expects = [i["expect"] for i in items if "expect" in i]
+        with self.subTest("top level fields"):
+            self.assert_fields(top, sheet, sheet)
+            self.assertIs(top["additionalProperties"], False)
+        with self.subTest("item fields"):
+            self.assert_fields(node, set.intersection(*map(set, items)), set().union(*items))
+            self.assertIs(node["additionalProperties"], False)
+        with self.subTest("expect fields"):
+            for found in expects:
+                self.assert_fields(expect, found, found)
+            self.assertIs(expect["additionalProperties"], False)
+        with self.subTest("format"):
+            self.assertEqual((top["properties"]["format"]["const"], sheet["format"]),
+                             (clerk.SHEET_FORMAT, clerk.SHEET_FORMAT))
+        with self.subTest("weights"):
+            self.assertEqual(props["weight"]["enum"], list(clerk.WEIGHTS))
+        with self.subTest("steps"):
+            self.assertEqual(sorted(props["step"]["enum"]), sorted(clerk.STEPS.values()))
+            self.assertEqual(set(props["step"]["enum"]), {i["step"] for i in items})
+        with self.subTest("how values"):
+            self.assertEqual(set(props["how"]["enum"]), {t["how"] for t in clerk.SHEET_TEMPLATES})
+            self.assertEqual(set(props["how"]["enum"]), {i["how"] for i in items})
+        with self.subTest("expected exit codes"):
+            self.assertEqual({expect["properties"]["head"]["const"]}, {e["head"] for e in expects})
+            self.assertEqual(set(expect["properties"]["base"]["enum"]), {e["base"] for e in expects})
+
+    def test_verdict_1_schema_agrees_with_the_clerk(self):
+        case = Graded(self)
+        top = schema("verdict-1.schema.json")
+        props = top["properties"]
+        judge, row, note = props["judge"], props["rows"]["items"], props["notes"]["items"]
+        forbidden = [k for k, v in props.items() if v is False]
+
+        data = case.verdict("change", {"D:3": "failed", "scope": "not applicable", "AC3": "not run"}, "hold",
+                            notes=[{"summary": "a doubt", "at": "shop/new.py:1"}], reason="one failed",
+                            tokens={"input": 1, "output": 1}, estimated_usd=0.5)
+        data["judge"].update(model="m", tool="t")
+        for entry in data["rows"]:
+            entry.setdefault("evidence", "shop/new.py:1")
+            entry.setdefault("reason", "no tool here")
+            entry.setdefault("condition", "fail_any[0]")
+        self.assert_accepted(case.check(data))
+
+        with self.subTest("format"):
+            self.assertEqual(props["format"]["const"], clerk.SHEET_VERDICT_FORMAT)
+        with self.subTest("verdict words"):
+            self.assertEqual(props["verdict"]["enum"], list(clerk.VERDICTS["ai"]))
+        with self.subTest("result words"):
+            self.assertEqual(row["properties"]["result"]["enum"], list(clerk.RESULTS))
+        with self.subTest("steps and judge kinds"):
+            self.assertEqual(sorted(judge["properties"]["role"]["enum"]), sorted(clerk.STEPS))
+            self.assertEqual(judge["properties"]["kind"]["enum"], list(clerk.JUDGE_KINDS))
+        with self.subTest("allowed fields"):
+            self.assertEqual(sorted(data), sorted(k for k in props if k not in forbidden))
+            self.assertEqual(sorted(data["judge"]), sorted(judge["properties"]))
+            self.assertEqual(sorted(data["notes"][0]), sorted(note["properties"]))
+            self.assertEqual(sorted(data["tokens"]), sorted(props["tokens"]["properties"]))
+            for entry in data["rows"]:
+                self.assertEqual(sorted(entry), sorted(row["properties"]))
+        with self.subTest("forbidden fields"):
+            self.assertEqual(forbidden, ["suspected_bugs"])
+            self.assert_refused(case.check(dict(data, suspected_bugs=[])), "`suspected_bugs`")
+
+        # (where the fields lie in the verdict, what the message calls them, all of them, the required ones)
+        groups = [((), "", data, top["required"]), (("judge",), "judge.", data["judge"], judge["required"]),
+                  (("notes", 0), "", data["notes"][0], note["required"]),
+                  (("tokens",), "", data["tokens"], props["tokens"]["required"])]
+        for result in clerk.RESULTS:
+            index = next(i for i, entry in enumerate(data["rows"]) if entry["result"] == result)
+            required = list(row["required"])
+            for rule in row["allOf"]:
+                when = rule["if"]["properties"]["result"]
+                if result in when.get("enum", [when.get("const")]):
+                    required += rule["then"]["required"]
+            groups.append((("rows", index), "", data["rows"][index], required))
+        for path, prefix, fields, required in groups:
+            self.assertLessEqual(set(required), set(fields), path)
+            for key in fields:
+                with self.subTest(at=path, field=key, required=key in required):
+                    answer = case.check(without(data, path + (key,)))
+                    if key in required:
+                        self.assert_refused(answer, "`%s%s`" % (prefix, key))
+                    else:
+                        self.assert_accepted(answer)
+
+
 if __name__ == "__main__":
     unittest.main()
