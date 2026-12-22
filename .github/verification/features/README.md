@@ -27,12 +27,12 @@ by the area whose code it runs, found from its imports and the paths it executes
 - [plugin-review](plugin-review.md) — owns: `plugins/review/**`, `fixtures/04-*/**`, `fixtures/05-*/**` — uses: `shared/scripts/detect_stack.py`, `shared/references/review-standard.md` — review-code, review-ui and setup-review-rules.
 - [plugin-skill-authoring](plugin-skill-authoring.md) — owns: `plugins/skill-authoring/**`, `fixtures/16-*/**`, `fixtures/21-*/**` — uses: `shared/scripts/port_scan.py` — evaluate-skill and port-skill.
 - [plugin-testing](plugin-testing.md) — owns: `plugins/testing/**`, `fixtures/01-*/**`, `fixtures/02-*/**`, `fixtures/03-*/**`, `tests/test_check_env.py` — uses: `shared/scripts/detect_stack.py`, `shared/references/framework-detection.md` — write-tests, review-tests and debug-failing-test.
-- [plugin-verification](plugin-verification.md) — owns: `plugins/verification/**`, `fixtures/07-*/**`, `fixtures/08-*/**`, `fixtures/10-*/**`, `fixtures/11-*/**`, `fixtures/12-*/**`, `fixtures/13-*/**`, `fixtures/14-*/**`, `fixtures/15-*/**`, `tests/test_verification_contract.py` — setup-verification and verify.
+- [plugin-verification](plugin-verification.md) — owns: `plugins/verification/**`, `fixtures/07-*/**`, `fixtures/08-*/**`, `fixtures/10-*/**`, `fixtures/11-*/**`, `fixtures/12-*/**`, `fixtures/13-*/**`, `fixtures/14-*/**`, `fixtures/15-*/**`, `fixtures/24-*/**`, `tests/test_verification_contract.py`, `tests/test_work_map.py` — setup-verification, verify and validate.
 
 ## Intentionally unmapped
 
 These paths have no feature file on purpose; `$V affected` does not report them:
-`doc/plan-*.md`, `CHANGELOG.md`, `LICENSE*`.
+`doc/plan-*.md`, `doc/img/plan-*`, `CHANGELOG.md`, `LICENSE*`.
 
 ## Baseline preconditions
 
