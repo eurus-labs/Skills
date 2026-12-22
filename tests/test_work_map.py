@@ -1182,8 +1182,9 @@ class TestPage(Case):
         self.assertHolds("W-14", "closed without merge", "no evidence needed")
         self.assertHolds("W-15", "PR #115 \u2014 open", "running (1 of 3 done)")
         self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
+        self.assert_every_problem_drawn()
 
-    def test_picture_fields_of_every_problem(self):
+    def assert_every_problem_drawn(self):
         """Every plan, PR, evidence line and gap of every fixture problem, read from the saved answers."""
         with open(os.path.join(FIXTURE, "responses.json"), encoding="utf-8") as handle:
             saved = json.load(handle)["responses"]
