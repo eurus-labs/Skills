@@ -1,0 +1,227 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.2-v2",
+  "card_fingerprint": "sha256:43401594eaa5c64fcd5f8519ae948ef98fd50ee69f440dd9498e21b5fd7329c9",
+  "commit": "e8b8798cd7f4f161455d6ed337d48c1653cb232d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "git rev-parse of the three files, on a scratch clone with the change applied",
+      "result": "passed",
+      "evidence": "Recomputed from a0ec292 plus the card's exact text: verify/SKILL.md 56e0efb2, both plugin.json copies 9addc7f6, equal to the card. On the head the three ids differ, so the check fails there. A one-time command, no permanent test. PyYAML loads both new descriptions."
+    },
+    {
+      "criterion": "AC2",
+      "check": "git show ... | sed -n 3p | sha256sum, on the scratch clone",
+      "result": "passed",
+      "evidence": "Recomputed 6c0c2e7c...bd37 with the line feed, equal to the card; on the head the file does not exist. No unquoted ': ' any more; 698 characters."
+    },
+    {
+      "criterion": "AC3",
+      "check": "TestSkill.test_sentences, test_one_feature",
+      "result": "passed",
+      "evidence": "Eight literal sentences, a one-row table and a command line; a word-for-word test fails when one is missing. The validator accepts the cited references/ and scripts/ paths. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "AC4",
+      "check": "both git diff commands, run on a scratch clone with the changelog line first in the right and then in the wrong place",
+      "result": "failed",
+      "reason": "The criterion says the added line is 'under Unreleased', but its command does not look at the section: with the line put under '## [0.7.0]' it still prints '1 0' and '1'. The other claims work ('1 0', '2 2' twice, '1' on a correct change). Fix: replace the second command with `git show HEAD:CHANGELOG.md | awk '/^## \\[/{u=/Unreleased/} u' | grep -c '(plan 56; .verification. 0.6.0)'`, which must print 1 (tried: 1 in the right place, 0 in the wrong one)."
+    },
+    {
+      "criterion": "AC5",
+      "check": "TestSkill.test_readmes",
+      "result": "passed",
+      "evidence": "Every claim is visible in the two README files and false today: README.md line 67 has no `validate`, the plugin README says 'One skill sets up ... the other runs', 'No bundled scripts', 13 trigger and 7 behavior cases (true today; 22 and 8 after this card). (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "AC6",
+      "check": "TestSkill.test_trigger_cases, test_plugin_cases",
+      "result": "passed",
+      "evidence": "The case sets, prompts and graders are fixed by the Cases table; the old contradiction with the behavior case and the four kept cases is gone. The nine rows written in the repository's grader shape pass check_eval_definitions.py. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "AC7",
+      "check": "TestSkill.test_behavior_case, test_graders_accept_real_page, test_graders_reject_changed_status",
+      "result": "passed",
+      "evidence": "tools/run_eval.py grade_regex reads out/work-map.html and the situation supports `exclude`; 24 one-status changes plus the verdict change fail when a grader is missing or matches across problems. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "AC8",
+      "check": "validate.py, build_catalog.py --check, check_eval_definitions.py",
+      "result": "passed",
+      "evidence": "Run on the scratch clone with the change: 'OK 10 plugin(s), 31 skill(s)', 'catalog.json is up to date', 'verification: migrated, 30 cases'. validate.py fails when manifest and marketplace entry differ or a SKILL.md is missing."
+    },
+    {
+      "criterion": "D:1",
+      "check": "decision 1 in the plan",
+      "result": "passed",
+      "evidence": "AC1 fixes the skill entry and version 0.6.0 by blob id, AC4 and AC8 hold the marketplace entries to it."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in the plan",
+      "result": "passed",
+      "evidence": "AC1 and AC2 fix both descriptions, which name each other and the difference; AC6 holds the near-misses none-validate-presentation and none-run-validate-tool."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "AC3: one-row Features table, feature section, scripts/work_map.py, and sentences for the default path, the network use, who writes `Confirmed:` and a missing answer never being called passed."
+    },
+    {
+      "criterion": "D:11b",
+      "check": "decision 11, part 11b, in the plan",
+      "result": "passed",
+      "evidence": "SKILL.md steps (write or update with the person, run, path, each gap and who acts) in AC3, 'When not to use' in AC8, `verify` clause and plugin.json in AC1, marketplace entries in AC4 and AC8, both READMEs in AC5, catalog in AC8, changelog in AC4, evals in AC6 and AC7."
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 in the plan",
+      "result": "passed",
+      "evidence": "The Cases table holds the five firing requests and four near-misses in the folders the plan names (AC6); AC7 is the one behavior case with code graders for the verdict and 24 statuses, tied to EXPECTED.md by T-56.1-v2 AC1 and AC8; AC8 checks validity. Running evals is out of scope in both."
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/SKILL.md",
+      "check": "AC2, AC3, AC8",
+      "result": "passed",
+      "evidence": "Description by SHA-256, sentences, table, section and command by test, structure by the validator."
+    },
+    {
+      "criterion": "F:plugins/verification/skills/verify/SKILL.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Blob id of the whole file."
+    },
+    {
+      "criterion": "F:plugins/verification/.github/plugin/plugin.json",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Blob id of the whole file."
+    },
+    {
+      "criterion": "F:plugins/verification/.claude-plugin/plugin.json",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Blob id of the whole file."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "AC4, AC8",
+      "result": "passed",
+      "evidence": "'2 2' plus the validator's comparison with plugin.json leaves only the verification entry's description and version as changed lines."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "AC4, AC8",
+      "result": "passed",
+      "evidence": "'2 2', and the validator requires it to equal the other copy byte for byte."
+    },
+    {
+      "criterion": "F:plugins/verification/README.md",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "Names the entry, the table row, the gh api note, the removed sentences and the case counts."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "The verification row names `validate`; it does not today."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "build_catalog.py --check fails when it is not rebuilt."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "One added line, none removed, with the plan and version text; the place under Unreleased is the gap in the AC4 row."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/cases.json",
+      "check": "AC6, AC7, AC8",
+      "result": "passed",
+      "evidence": "Case names and prompts by test, schema by check_eval_definitions.py. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/graders.json",
+      "check": "AC6, AC7, AC8",
+      "result": "passed",
+      "evidence": "Fires and quiet graders by test, schema and regexes by check_eval_definitions.py. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/expected.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "check_eval_definitions.py fails when a case is missing, a related skill is unknown or the expected result is empty."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/cases.json",
+      "check": "AC6, AC8",
+      "result": "passed",
+      "evidence": "Case names and prompts by test, schema by check_eval_definitions.py. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/graders.json",
+      "check": "AC6, AC8",
+      "result": "passed",
+      "evidence": "Fires and quiet graders by test, schema and regexes by check_eval_definitions.py. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/expected.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "check_eval_definitions.py fails when a case is missing, a related skill is unknown or the expected result is empty."
+    },
+    {
+      "criterion": "F:tests/test_work_map.py",
+      "check": "AC3, AC5, AC6, AC7",
+      "result": "passed",
+      "evidence": "These criteria run the class TestSkill, one named test per group of claims."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the two Must not happen examples",
+      "result": "passed",
+      "evidence": "'Verify this branch' fires `validate`: AC6. The eval passes with one wrong status: AC7."
+    },
+    {
+      "criterion": "scope",
+      "check": "every tests/test_*.py run on a scratch clone with the change applied, against the same run on the head",
+      "result": "failed",
+      "reason": "The card's own evals break two green tests in files that are not in `files:` and that 'Must not change: Every other test file' forbids. (1) tests/test_check_eval_definitions.py line 528, RealRepository.test_owners_follow_the_rules, pins 12 `none-*` cases; the three `_plugin` rows of AC6 make 15: 'Tuples differ: (15, 46) != (12, 46)'. (2) tests/test_run_eval.py line 1940, RealSituations.test_the_repository_has_eighteen_fixture_and_twenty_three_git_situations, pins 18 fixture situations; the behavior case of AC7 makes 19: 'Tuples differ: (19, 23) != (18, 23)'. AC6 and AC7 cannot be met without turning CI red, and no criterion runs these tests. PR 139's branch does not change either number. Fix: add both files to `files:` (19 files, still one run); in Must not change, except these two numbers and the test's name ('nineteen'); add to a criterion `python3 -m unittest tests.test_check_eval_definitions.RealRepository.test_owners_follow_the_rules tests.test_run_eval.RealSituations.<new name>` with (15, 46) and (19, 23); add both files to plan 56 Scope part B. With only the two numbers changed, both files pass."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-56.2-v2",
+      "result": "passed",
+      "evidence": "Clerk: size big (17 files changed, more than big_max_files=10); the card says big."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-56.2-v2",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 17 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "passed",
+      "evidence": "Every owned decision text and every listed file has a criterion; the two gaps of T-56.2 (work-map steps, new plugin description) are now covered by AC3 and by AC1 with AC8. The two unlisted test files are in the scope row."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold on scope (the new eval cases break pinned counts in tests/test_check_eval_definitions.py and tests/test_run_eval.py, which the card may not change) and AC4 (its command does not check 'under Unreleased'). Every failed row of T-56.2 (AC1, AC3, AC4, AC5, validate/SKILL.md, intent) is settled; the AC4 gap is new, from the replacement command. Notes, not failed rows: (a) tests/test_verification_kit.py is a third test that is red on this branch today (unmapped .livingprocess/ files and doc/img/plan-56-validate-work-map-mockup.svg), while the card and decision 11 name two; PR 139's branch maps .livingprocess/** but not the mockup, so plan AC9 still fails unless T-56.1-v2 or the plan maps it in manifest.json. (b) AC7 does not say that the prompt names the saved-responses file; without it the agent would ask GitHub for the fixture's repositories. (c) AC1's blob ids and AC6's 'exactly' hold only until another change touches these files; if a rebase brings one, recompute."
+}
