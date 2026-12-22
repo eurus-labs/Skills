@@ -135,8 +135,10 @@ class Repo:
     def add_card(self, text=CARD, cid="T-1"):
         card = self.path(".livingprocess", "cards", cid + ".md")
         spit(card, text)
-        proc = clerk("card", "freeze", card)
+        proc = clerk("card", "check", card)
         assert proc.returncode == 0, proc.stdout + proc.stderr
+        # Frozen the old way, a lock over the card alone and no grading sheet, so that /0 verdicts stay tested.
+        spit(card[:-3] + ".lock", fingerprint(text) + "\n")
         return card
 
     def write_verdict(self, name, data, cid="T-1"):

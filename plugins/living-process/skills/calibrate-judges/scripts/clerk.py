@@ -10,8 +10,9 @@ exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a us
 
     clerk.py [--root <dir>] [--config <file>] card check <card.md>
     clerk.py card lint|freeze <card.md> [--base <rev>]
+    clerk.py sheet --card <id>
     clerk.py size <paths...> [--card-size small|big|owner_only] [--changed-since REV]
-    clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks]
+    clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks] [--step plan|change]
     clerk.py expect absent <path>... | unchanged --since <rev> <path>... | no-match --text <text> <path>...
     clerk.py expect blob <path>=<id>... | edits --card <id> --since <rev>          (each also takes [--at <rev>])
     clerk.py expect ci --pr <number> --workflow <file> [--at <rev>]
@@ -24,7 +25,14 @@ error on a clean copy of `--base` (default HEAD), and for a card with `## Exact 
 copy of the base with the edits applied. The clean copies hold the card as it is on disk. `card freeze` on a card
 with a `plan:` header runs the same lint first and writes no lock while there is an error.
 
-Side effects: `card freeze` writes `<card>.lock` beside the card; `card lint` (also from `freeze`) runs the card's
+`sheet` writes `.livingprocess/cards/<id>.sheet.json`, the grading sheet of a card, from fixed templates and the
+settings; run again before the freeze it keeps the weights and the added conditions. `card freeze` on a card of that
+folder makes the sheet when there is none, refuses one that differs from the templates and settings in more than
+weights and added conditions, and seals card and sheet in one lock. `gate` checks a sealed sheet the same way.
+A card frozen without a sheet keeps its lock.
+
+Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` writes `<card>.lock` beside the card
+and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
 check commands in temporary worktrees as below, and leaves unreferenced git objects when it needs the card or the
 edits in a commit of such a copy, without moving a branch, HEAD or the index; `gate` writes `.livingprocess/records/<id>.json`
 and reads `--reviews` locally when given; `packet --run-checks` runs the backticked commands a card names as its
@@ -75,7 +83,33 @@ DEFAULT_CONFIG = {
     "check_granularity": "test",
     "owner_only": [".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md"],
     "big": [],
+    "pass_mark": 0.9,
+    "normal_use": [],
+    "gates": [],
 }
+SHEET_FORMAT = "livingprocess.sheet/1"
+WEIGHTS = (1, 2, 3)
+# The fixed templates of the grading sheet. `AC<n>`, `D:<id>`, `F:<path>` and `N:<n>` stand for one item per
+# criterion, decision, file and gate.
+SHEET_TEMPLATES = [
+    {"id": "AC<n>", "step": "plan", "how": "ai", "question": "Would the check of this criterion catch an honest build that misses part of it?", "pass_all": [], "fail_any": ["the check cannot run as written in this repository", "the check passes now although the work is not built yet and the criterion is not tagged [keeps]", "an honest build that leaves out part of the criterion's own text would still pass the check", "the criterion cannot be seen true or false"], "evidence": "the check's result now, and for a failure the part of the criterion it misses", "weight": 1, "gate": False},
+    {"id": "D:<id>", "step": "plan", "how": "ai", "question": "Is every sentence of this decision that asks for something checked by a criterion?", "pass_all": [], "fail_any": ["a sentence of the decision that asks for something is checked by no criterion"], "evidence": "for a failure, the sentence quoted from the plan", "weight": 1, "gate": False},
+    {"id": "F:<path>", "step": "plan", "how": "ai", "question": "Would some criterion's check fail if this file were left unchanged?", "pass_all": [], "fail_any": ["the card changes this file and no criterion's check fails when that change is missing"], "evidence": "the criterion whose check fails", "weight": 1, "gate": False},
+    {"id": "failure-case", "step": "plan", "how": "ai", "question": "Does the card name what must not happen, and does a check fail when it happens?", "pass_all": [], "fail_any": ["the card has no `Must not happen` example", "no criterion's check fails when that example happens"], "evidence": "the example and the criterion that covers it", "weight": 1, "gate": False},
+    {"id": "scope", "step": "plan", "how": "ai", "question": "Is it clear what the card may not touch?", "pass_all": [], "fail_any": ["`Must not change` or `Out of scope` is empty", "a file the card may change is also listed in `Must not change`"], "evidence": "for a failure, the empty section or the file", "weight": 1, "gate": False},
+    {"id": "size", "step": "plan", "how": "program", "question": "Is the card's size at least the size the Clerk works out?", "pass_all": [], "fail_any": ["the card's size is below the size the Clerk works out"], "evidence": "the Clerk's size word", "weight": 1, "gate": True},
+    {"id": "one-run", "step": "plan", "how": "program", "question": "Is the card small enough for one build run?", "pass_all": [], "fail_any": ["the card is too big for one build run"], "evidence": "the Clerk's file and criteria counts", "weight": 1, "gate": True},
+    {"id": "intent", "step": "plan", "how": "ai", "question": "Does every decision text and file behavior the card owns have a criterion?", "pass_all": [], "fail_any": ["a decision text or a file behavior the card owns has no criterion"], "evidence": "for a failure, the line quoted from the plan or the card", "weight": 1, "gate": False},
+    {"id": "lock", "step": "plan", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
+    {"id": "AC<n>", "step": "change", "how": "program", "question": "Does the check of this criterion pass on the change, and fail on the base?", "pass_all": ["the command gives the expected exit code on the head", "the command gives the expected exit code on the base"], "fail_any": [], "evidence": "both exit codes", "weight": 1, "gate": True},
+    {"id": "D:<id>", "step": "change", "how": "ai", "question": "Is every sentence of this decision true in the change?", "pass_all": [], "fail_any": ["a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the sentence and the code line that contradicts it", "weight": 1, "gate": False},
+    {"id": "F:<path>", "step": "change", "how": "ai", "question": "Does the change of this file serve the card's goal and criteria?", "pass_all": [], "fail_any": ["the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the goal or criterion and the code line that contradicts it", "weight": 1, "gate": False},
+    {"id": "scope", "step": "change", "how": "ai", "question": "Does the change stay inside what the card may touch?", "pass_all": [], "fail_any": ["the change touches a file named in `Must not change` or `Out of scope`"], "evidence": "for a failure, the file", "weight": 1, "gate": True},
+    {"id": "security", "step": "change", "how": "ai", "question": "Is the change free of weaknesses and secrets?", "pass_all": [], "fail_any": ["the change opens a weakness that a person other than the owner can reach, named by its CWE id", "the change holds a secret"], "evidence": "for a failure, the code line and who can reach it", "weight": 1, "gate": True},
+    {"id": "N:<n>", "step": "change", "how": "ai", "question": "Is this gate of the repository's settings true for the change?", "pass_all": [], "fail_any": ["the sentence of the gate is false for the change"], "evidence": "the code line or run that shows it", "weight": 1, "gate": True},
+    {"id": "intent", "step": "change", "how": "ai", "question": "Is every decision text and file behavior the card owns in the change?", "pass_all": [], "fail_any": ["a decision text or a file behavior the card owns is missing from the change"], "evidence": "for a failure, the line quoted from the plan or the card", "weight": 1, "gate": False},
+    {"id": "lock", "step": "change", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
+]
 # Paths the judges' packet leaves out, and paths that do not count toward a change's size.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
@@ -150,6 +184,11 @@ def load_config(root, config_path=None):
     for key in ("owner_only", "big"):
         if not isinstance(cfg[key], list) or not all(isinstance(g, str) for g in cfg[key]):
             raise ClerkError('config "%s" must be a list of glob strings' % key)
+    if type(cfg["pass_mark"]) not in (int, float) or not 0 < cfg["pass_mark"] <= 1:
+        raise ClerkError('config "pass_mark" must be a number above 0 and up to 1')
+    for key in ("normal_use", "gates"):
+        if not isinstance(cfg[key], list) or not all(_is_str(v) for v in cfg[key]):
+            raise ClerkError('config "%s" must be a list of non-empty strings' % key)
     return cfg
 
 
@@ -387,11 +426,12 @@ def cmd_card(args):
     if args.action == "check" or errors:
         out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
-    fp = fingerprint(text)
+    in_folder = in_cards_dir(args.root, args.file)  # only such a card has a sheet
+    sheet = read_sheet(args.file) if in_folder else None
     lock = lock_path(args.file)
     if os.path.isfile(lock):
-        old = read_text(lock).strip()
-        if old != fp:
+        fp = sealed_fingerprint(text, sheet)
+        if read_text(lock).strip() != fp:
             out({"ok": False, "card": header["card"], "errors": [
                 "the card is already frozen with a different fingerprint; write a new card (new id) instead"]})
             return 1
@@ -402,9 +442,248 @@ def cmd_card(args):
             if errors:
                 out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
                 return 1
+        if in_folder and sheet is None:
+            sheet = sheet_bytes(build_sheet(text, cfg))
+            write_sheet(args.file, sheet)
+        elif sheet is not None:
+            errors = check_sheet(sheet, text, cfg)
+            if errors:
+                out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
+                return 1
+        fp = sealed_fingerprint(text, sheet)
         with open(lock, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(fp + "\n")
-    out({"ok": True, "card": header["card"], "fingerprint": fp, "lock": lock, "warnings": warnings})
+    result = {"ok": True, "card": header["card"], "fingerprint": fp, "lock": lock, "warnings": warnings}
+    if sheet is not None:
+        result["sheet"] = sheet_path(args.file)
+    out(result)
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Grading sheet
+
+
+def sheet_path(path):
+    return (path[:-3] if path.endswith(".md") else path) + ".sheet.json"
+
+
+def in_cards_dir(root, path):
+    """True when the card file lies in <root>/.livingprocess/cards/, by real paths."""
+    try:
+        return os.path.samefile(os.path.dirname(os.path.abspath(path)), os.path.join(root, LP_DIR, "cards"))
+    except OSError:
+        return False
+
+
+def read_sheet(path):
+    """The bytes of the sheet beside the card `path`, or None when there is none."""
+    sheet = sheet_path(path)
+    if not os.path.lexists(sheet):
+        return None
+    try:
+        with open(sheet, "rb") as fh:
+            return fh.read()
+    except OSError as exc:
+        raise ClerkError("cannot read %s: %s" % (sheet, exc))
+
+
+def write_sheet(path, data):
+    sheet = sheet_path(path)
+    if os.path.islink(sheet):
+        raise ClerkError("will not write %s: it is a link" % sheet)
+    try:
+        with open(sheet, "wb") as fh:
+            fh.write(data)
+    except OSError as exc:
+        raise ClerkError("cannot write %s: %s" % (sheet, exc))
+
+
+def sealed_fingerprint(text, sheet=None):
+    """The fingerprint a lock and a verdict hold: of the card alone, or of the card and its sheet's bytes."""
+    if sheet is None:
+        return fingerprint(text)
+    data = fingerprint(text).encode("ascii") + b"\n" + sheet.replace(b"\r\n", b"\n")
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def sheet_items(text, cfg):
+    """The items of a card's sheet as the templates give them, in the order of the templates."""
+    header, _, body = split_card(text)
+    criteria, seen = [], set()
+    for i, line in enumerate(criteria_lines(body), 1):
+        label = criterion_label(line, i, seen)
+        parsed = check_of("- x " + line[2:])  # a first word of our own: the line's own label may be missing
+        keeps = "[keeps]" in re.sub(r"`[^`]*`", "", line)
+        criteria.append((label, parsed[1] if parsed else None, "any" if keeps else "not 0"))
+    listed = {"D:<id>": ["D:" + d for d in split_list(header.get("decisions"))],
+              "F:<path>": ["F:" + f for f in split_list(header.get("files"))]}
+    items = []
+
+    def add(template, item_id, question=None, check=None):
+        item = {}
+        for key, value in template.items():
+            item[key] = list(value) if isinstance(value, list) else value
+            if key == "question" and check:
+                item["command"], item["expect"] = check[0], {"head": "0", "base": check[1]}
+        item["id"] = item_id
+        if question:
+            item["question"] = question
+        items.append(item)
+
+    for template in SHEET_TEMPLATES:
+        kind = template["id"]
+        if kind == "AC<n>":
+            for label, command, base in criteria:
+                add(template, label, check=(command, base) if template["step"] == "change" else None)
+        elif kind == "N:<n>":
+            for n, sentence in enumerate(cfg["gates"], 1):
+                add(template, "N:%d" % n, question="%s %s" % (template["question"], sentence))
+        else:
+            for item_id in listed.get(kind, [kind]):
+                add(template, item_id)
+    return items
+
+
+def build_sheet(text, cfg):
+    return {"format": SHEET_FORMAT, "card": split_card(text)[0].get("card"), "pass_mark": float(cfg["pass_mark"]),
+            "normal_use": list(cfg["normal_use"]), "items": sheet_items(text, cfg)}
+
+
+def sheet_bytes(sheet):
+    return (json.dumps(sheet, indent=2) + "\n").encode("ascii")
+
+
+def _no_constant(name):
+    raise ValueError("%s is not a JSON value" % name)
+
+
+def _no_duplicates(pairs):
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise ValueError("an object has a key twice")
+    return found
+
+
+def canonical(value):
+    """One spelling of a JSON value that keeps its types apart: `true` is not `1`."""
+    return json.dumps(value, sort_keys=True)
+
+
+def parse_sheet(data):
+    """(object, None) of a sheet's bytes, or (None, why it is refused)."""
+    try:
+        sheet = json.loads(data.decode("utf-8"), parse_constant=_no_constant, object_pairs_hook=_no_duplicates)
+        canonical(sheet)
+    except (ValueError, RecursionError) as exc:
+        return None, "the sheet is not valid JSON: %s" % exc
+    if not isinstance(sheet, dict):
+        return None, "the sheet must be a JSON object"
+    items = sheet.get("items")
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        return None, "the sheet's `items` must be a list of objects"
+    return sheet, None
+
+
+def is_weight(value):
+    return type(value) is int and value in WEIGHTS
+
+
+def is_condition(value):
+    return _is_str(value) and not re.search(r"[\ud800-\udfff]", value)
+
+
+def check_sheet(data, text, cfg):
+    """Why a sheet is refused for this card and these settings; empty when it is accepted. An author may change a
+    weight (1, 2 or 3) and add conditions after the template's own ones, nothing else."""
+    sheet, why = parse_sheet(data)
+    if why:
+        return [why]
+    try:
+        want = build_sheet(text, cfg)
+    except ValueError as exc:
+        return ["the card cannot be read: %s" % exc]
+    errors = ["the sheet's `%s` is not what the card and the settings give" % key
+              for key in sorted(set(sheet) | set(want)) if key != "items"
+              and (key not in sheet or key not in want or canonical(sheet[key]) != canonical(want[key]))]
+    got_ids = [(i.get("step"), i.get("id")) for i in sheet["items"]]
+    want_ids = [(i["step"], i["id"]) for i in want["items"]]
+    if got_ids != want_ids:
+        missing = [i for i in want_ids if i not in got_ids]
+        extra = [i for i in got_ids if i not in want_ids]
+        errors += ["the sheet has no item %s of the %s step" % (i, step) for step, i in missing]
+        errors += ["the sheet has an item %s of the %s step that the card and settings do not give" % (i, step)
+                   for step, i in extra]
+        if not missing and not extra:
+            errors.append("the sheet's items are doubled or not in the order of the templates")
+        return errors
+    for got, item in zip(sheet["items"], want["items"]):
+        name = "item %s of the %s step" % (item["id"], item["step"])
+        expected = dict(item)
+        if "weight" in got:
+            expected["weight"] = got["weight"]
+            if not is_weight(got["weight"]):
+                errors.append("%s: `weight` must be 1, 2 or 3" % name)
+        for key in ("pass_all", "fail_any"):
+            value, own = got.get(key), item[key]
+            if isinstance(value, list) and canonical(value[:len(own)]) == canonical(own) \
+                    and all(is_condition(c) for c in value[len(own):]):
+                expected[key] = value
+        errors += ["%s: `%s` is not what the template gives" % (name, key)
+                   for key in sorted(set(got) | set(expected))
+                   if key not in got or key not in expected or canonical(got[key]) != canonical(expected[key])]
+    return errors
+
+
+def keep_edits(sheet, old):
+    """Carry the weights and added conditions of the sheet `old` into `sheet`, per (step, id). Returns warnings."""
+    before = {}
+    for item in old["items"]:
+        if isinstance(item.get("step"), str) and isinstance(item.get("id"), str):
+            before.setdefault((item["step"], item["id"]), item)
+    warnings = []
+    for item in sheet["items"]:
+        kept = before.get((item["step"], item["id"]))
+        if kept is None:
+            continue
+        name = "item %s of the %s step" % (item["id"], item["step"])
+        if is_weight(kept.get("weight")):
+            item["weight"] = kept["weight"]
+        else:
+            warnings.append("%s: the weight was not 1, 2 or 3 and is reset" % name)
+        for key in ("pass_all", "fail_any"):
+            for condition in kept.get(key) if isinstance(kept.get(key), list) else []:
+                if not is_condition(condition):
+                    warnings.append("%s: a condition of `%s` that is not a sentence is left out" % (name, key))
+                elif condition not in item[key]:
+                    item[key].append(condition)
+    return warnings
+
+
+def cmd_sheet(args):
+    cfg = load_config(args.root, args.config)
+    path = card_path(args.root, args.card)
+    text = read_text(path)
+
+    def refuse(errors):
+        out({"ok": False, "card": args.card, "errors": errors})
+        return 1
+
+    if os.path.isfile(lock_path(path)):
+        return refuse(["the card is frozen: its sheet does not change"])
+    errors = check_card(text, cfg["one_run_max_criteria"], cfg["check_granularity"])[0]
+    if errors:
+        return refuse(errors)
+    sheet, warnings = build_sheet(text, cfg), []
+    data = read_sheet(path)
+    if data is not None:
+        old, why = parse_sheet(data)
+        if why:
+            return refuse([why + "; repair it, or delete it to start again"])
+        warnings = keep_edits(sheet, old)
+    write_sheet(path, sheet_bytes(sheet))
+    out({"ok": True, "card": args.card, "sheet": sheet_path(path), "items": len(sheet["items"]),
+         "warnings": warnings})
     return 0
 
 
@@ -724,12 +1003,51 @@ def checklist_items(text):
     return items
 
 
+def checklist_lines(text):
+    lines = ["Answer every item below with one row whose `criterion` is the item's id, and put every gap you find in "
+             "this one verdict.", ""]
+    return lines + ["%d. `%s` — %s" % (n, item_id, question)
+                    for n, (item_id, question) in enumerate(checklist_items(text), 1)]
+
+
+def printable(value):
+    """A sheet's text on one line, without control characters."""
+    return "".join(c if c.isprintable() else " " for c in str(value))
+
+
+def sheet_lines(data, text, cfg, step):
+    """The packet's lines for one step of a sheet; a refused sheet is named and today's checklist is listed."""
+    errors = check_sheet(data, text, cfg)
+    if errors:
+        return ["The grading sheet is REFUSED:", ""] + ["- " + printable(e) for e in errors] \
+            + [""] + checklist_lines(text)
+    sheet = parse_sheet(data)[0]
+    lines = ["Grading sheet, %s step." % step, "", "- pass_mark: %s" % sheet["pass_mark"],
+             "- normal_use: %s" % ("(none)" if not sheet["normal_use"] else "")]
+    lines += ["  - " + printable(v) for v in sheet["normal_use"]]
+    lines += ["", "Answer every item below with one row whose `criterion` is the item's id, and put every gap you "
+                  "find in this one verdict.", ""]
+    for n, item in enumerate((i for i in sheet["items"] if i["step"] == step), 1):
+        lines.append("%d. `%s` — %s" % (n, printable(item["id"]), printable(item["question"])))
+        lines.append("   - how: %s, weight: %d, gate: %s" % (item["how"], item["weight"],
+                                                             "yes" if item["gate"] else "no"))
+        if "expect" in item:
+            command = "(none)" if item["command"] is None else "`%s`" % printable(item["command"])
+            lines.append("   - command: %s; expected exit code: head %s, base %s"
+                         % (command, item["expect"]["head"], item["expect"]["base"]))
+        for key in ("pass_all", "fail_any"):
+            lines += ["   - %s[%d]: %s" % (key, i, printable(c)) for i, c in enumerate(item[key])]
+        lines.append("   - evidence: %s" % printable(item["evidence"]))
+    return lines
+
+
 def cmd_packet(args):
     root = args.root
     base, head = resolve(root, args.base), resolve(root, args.head)
     path = card_path(root, args.card)
     text = read_text(path)
-    fp = fingerprint(text)
+    sheet = read_sheet(path)
+    fp = sealed_fingerprint(text, sheet)
     lock = lock_path(path)
     lock_state = "absent"
     if os.path.isfile(lock):
@@ -750,11 +1068,13 @@ def cmd_packet(args):
         "## Files changed", "", fence_for(names) + "text", names.rstrip("\n"), fence_for(names), "",
         "## Diff", "", fence_for(diff) + "diff", diff.rstrip("\n") + note, fence_for(diff), "",
         "## Checklist", "",
-        "Answer every item below with one row whose `criterion` is the item's id, and put every gap you find in "
-        "this one verdict.", "",
     ]
-    for n, (item_id, question) in enumerate(checklist_items(text), 1):
-        lines.append("%d. `%s` — %s" % (n, item_id, question))
+    if sheet is None:
+        lines += checklist_lines(text)
+    else:
+        cfg = load_config(root, args.config)
+        step = args.step or ("change" if base != head else "plan")
+        lines += sheet_lines(sheet, text, cfg, step)
     lines += ["", "## Checks named by the card", ""]
     checks = card_checks(text)
     if not checks:
@@ -956,7 +1276,8 @@ def plan_hold_count(root, cid, fp, current_plan):
     count = len([1 for n, d in current_plan if d["card_fingerprint"] == fp and d["verdict"] == "hold"])
     for prev in supersedes_chain(root, cid):
         try:
-            prev_fp = fingerprint(read_text(card_path(root, prev)))
+            prev_path = card_path(root, prev)
+            prev_fp = sealed_fingerprint(read_text(prev_path), read_sheet(prev_path))
         except ClerkError:
             continue
         for vpath in sorted(glob.glob(os.path.join(root, LP_DIR, "verdicts", prev, "*.json"))):
@@ -980,7 +1301,8 @@ def evaluate_card(root, cid, cfg, head, base):
     if errors:
         rec["reasons"] += ["card is invalid: " + e for e in errors]
         return rec
-    fp = fingerprint(text)
+    sheet = read_sheet(path)
+    fp = sealed_fingerprint(text, sheet)
     rec.update(fingerprint=fp, cap_usd=float(header["cap_usd"]) if "cap_usd" in header else None)
     lock = lock_path(path)
     if not os.path.isfile(lock):
@@ -988,7 +1310,13 @@ def evaluate_card(root, cid, cfg, head, base):
         return rec
     if read_text(lock).strip() != fp:
         rec.update(status="needs_you", outcome="veto")
-        rec["reasons"].append("veto: the card changed after it was frozen; write a new card and approve it again")
+        rec["reasons"].append("veto: the card or its grading sheet changed after it was frozen; write a new card "
+                              "and approve it again")
+        return rec
+    refused = check_sheet(sheet, text, cfg) if sheet is not None else []
+    if refused:
+        rec.update(status="needs_you", outcome="veto")
+        rec["reasons"] += ["veto: the grading sheet is refused: " + e for e in refused]
         return rec
     files = changed_files(root, base, head) if base else []
     size, size_reasons, _ = compute_size(files, cfg, header["size"])
@@ -1101,7 +1429,7 @@ def evaluate_card(root, cid, cfg, head, base):
 def cards_in_change(files):
     ids = set()
     for f in files:
-        m = re.match(re.escape(LP_DIR) + r"/(?:cards/([^/]+?)(?:\.md|\.lock)|verdicts/([^/]+)/[^/]+)\Z", norm_path(f))
+        m = re.match(re.escape(LP_DIR) + r"/(?:cards/([^/]+?)(?:\.sheet\.json|\.md|\.lock)|verdicts/([^/]+)/[^/]+)\Z", norm_path(f))
         if m:
             ids.add(m.group(1) or m.group(2))
     return sorted(ids)
@@ -1957,6 +2285,9 @@ def build_parser():
     c.add_argument("file")
     c.add_argument("--base", default="HEAD", help="lint and freeze: the commit the checks start from (default: HEAD)")
     c.set_defaults(func=cmd_card)
+    h = sub.add_parser("sheet", help="write the grading sheet of a card that is not frozen")
+    h.add_argument("--card", required=True)
+    h.set_defaults(func=cmd_sheet)
     s = sub.add_parser("size", help="small, big or owner_only for a set of paths")
     s.add_argument("paths", nargs="*")
     s.add_argument("--card-size")
@@ -1969,6 +2300,8 @@ def build_parser():
     k.add_argument("--base", required=True)
     k.add_argument("--head", required=True)
     k.add_argument("--run-checks", action="store_true")
+    k.add_argument("--step", choices=("plan", "change"),
+                   help="the step whose sheet items to list (default: plan when base and head are the same commit)")
     k.add_argument("--max-bytes", type=int, default=400000)
     k.set_defaults(func=cmd_packet)
     e = sub.add_parser("expect", help="exit 0 when a claim about a commit holds, 1 when it does not")
