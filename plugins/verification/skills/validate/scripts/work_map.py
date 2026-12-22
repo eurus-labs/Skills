@@ -844,6 +844,12 @@ class Evidence:
     note: str = ""
     unread: list = field(default_factory=list)
     repair: list = field(default_factory=list)
+    named: list = field(default_factory=list)     # verdicts that do not count, named whatever the result
+
+    @property
+    def proven(self):
+        """Passed, with nothing of this source unread or in need of repair."""
+        return self.state == "passed" and not self.unread and not self.repair
 
 
 def ci_evidence(github, pull):
@@ -867,7 +873,8 @@ def ci_evidence(github, pull):
     if bad:
         found.state, found.note = "failed", "%s (failed: %s)" % (count, ", ".join(bad))
     elif running:
-        found.state, found.note = "running", "running (%d of %d done)" % (len(items) - running, len(items))
+        found.state = "running"
+        found.note = "running (%d of %d done), %s" % (len(items) - running, len(items), count)
     elif items:
         found.state, found.note = "passed", count
     else:
@@ -875,18 +882,29 @@ def ci_evidence(github, pull):
     return found
 
 
-def lp_text(github, pull, path, found):
+def lp_text(github, pull, entry, found):
     """A card or verdict file at the PR head; MISSING when removed, None when it could not be read."""
+    path = entry.name
     if not safe_value(path):
-        found.repair.append((path, "the path %r is not requested: it fails the pattern" % clean(path[:120])))
-        return None
+        return None                   # never requested; `unsafe_paths` names it
     try:
-        return github.file_text(pull.ref.repo, path, pull.head)
+        text = github.file_text(pull.ref.repo, path, pull.head)
     except NotText as exc:
         found.repair.append((path, str(exc)))
     except Unreadable as exc:
         found.unread.append("%s is not readable: %s" % (path, exc))
+    else:
+        if text is not MISSING or entry.status == "removed":
+            return text
+        found.unread.append("%s is not found at the PR head, though the PR lists it" % path)
     return None
+
+
+def unsafe_paths(files):
+    """(path, reason) of every card or verdict file whose path may not be requested, whatever it belongs to."""
+    return [(path, "the path %r is not requested: it fails the pattern" % clean(path[:120]))
+            for path in files.names
+            if (CARD_FILE.match(path) or VERDICT_FILE.match(path)) and not safe_value(path)]
 
 
 def unquoted(value):
@@ -898,11 +916,11 @@ def unquoted(value):
 def card_names(github, pull, files, evidence):
     """The cards among the PR's files, without one that another of them supersedes."""
     cards, superseded = [], set()
-    for path in files.names:
-        found = CARD_FILE.match(path)
+    for entry in files.entries:
+        found = CARD_FILE.match(entry.name)
         if not found:
             continue
-        text = lp_text(github, pull, path, evidence)
+        text = lp_text(github, pull, entry, evidence)
         if text is MISSING:
             continue
         cards.append(found.group(1))
@@ -930,45 +948,60 @@ def verdict_is_current(github, pull, commit, allowed):
             and all(name.startswith(LP) or name in allowed for entry in entries for name in entry.paths))
 
 
+def read_verdict(github, pull, entry, found):
+    """A verdict file's JSON object, or None."""
+    text = lp_text(github, pull, entry, found)
+    if text is MISSING or text is None:
+        return None
+    try:
+        verdict = strict_json(text)
+    except ValueError:
+        verdict = None
+    if not isinstance(verdict, dict):
+        found.repair.append((entry.name, "%s is not a JSON object" % entry.name))
+        return None
+    return verdict
+
+
+def why_not_counted(verdict):
+    """Why a verdict is neither a pass nor a hold, or "" when it is one of them."""
+    commit = verdict.get("commit")
+    if not (isinstance(commit, str) and SHA.match(commit)):
+        return "its `commit` is not a commit id"
+    if field_of(verdict.get("judge"), "role") != "change-judge":
+        return "its `judge.role` is not `change-judge`"
+    return "" if verdict.get("verdict") in ("pass", "hold") else "its `verdict` is not `pass` or `hold`"
+
+
 def judge_evidence(github, pull, files, plan_paths):
-    found = Evidence(note="not run")
+    found = Evidence(note="not run", repair=unsafe_paths(files))
     if files.problem:
         found.unread.append(files.problem)
     cards, superseded = card_names(github, pull, files, found)
     passes, holds, stale = set(), [], {}   # stale: one reason per card
-    for path in files.names:
-        match = VERDICT_FILE.match(path)
-        if not match or match.group(1) in superseded:
+    for entry in files.entries:
+        match = VERDICT_FILE.match(entry.name)
+        if not match or match.group(1) in superseded or match.group(1) not in cards:
             continue
         card = match.group(1)
-        if card not in cards:
+        verdict = read_verdict(github, pull, entry, found)
+        if verdict is None:
             continue
-        text = lp_text(github, pull, path, found)
-        if text is MISSING or text is None:
+        why = why_not_counted(verdict)
+        if why:
+            found.named.append("the verdict %s does not count: %s" % (entry.name, why))
             continue
-        try:
-            verdict = strict_json(text)
-        except ValueError:
-            verdict = None
-        if not isinstance(verdict, dict):
-            found.repair.append((path, "%s is not a JSON object" % path))
-            continue
-        commit = verdict.get("commit")
-        if not (isinstance(commit, str) and SHA.match(commit)):
-            stale.setdefault(card, "its `commit` is not a commit id")
-            continue
+        commit = verdict["commit"]
         try:
             current = verdict_is_current(github, pull, commit, plan_paths)
         except Unreadable as exc:
             found.unread.append("the comparison for %s is not readable: %s" % (card, exc))
             continue
-        judge = verdict.get("judge")
-        role = judge.get("role") if isinstance(judge, dict) else None
         if not current:
             stale.setdefault(card, "the verdict is not current (code changed after %s)" % commit[:7])
-        elif verdict.get("verdict") == "hold":
+        elif verdict["verdict"] == "hold":
             holds.append(card)
-        elif verdict.get("verdict") == "pass" and role == "change-judge":
+        else:
             passes.add(card)
     if holds:
         found.state, found.note = "failed", "hold on %s" % ", ".join(sorted(set(holds)))
@@ -1027,8 +1060,9 @@ def rule_r7(github, pull, files, plan_paths):
     if pull.state == "merged" and all(e.state == "missing" for e in sources.values()):
         missing.insert(0, "merged without evidence")
     result = decide(failed, waiting, unread + list(repair.values()) + missing)
-    passed = ["%s: %s" % (n, e.note) for n, e in sources.items() if e.state == "passed"]
-    gap = failed + waiting + unread + list(repair.values()) + (missing if result != PASSED else [])
+    passed = ["%s: %s" % (n, e.note) for n, e in sources.items() if e.proven]
+    named = ["warning: " + reason for e in sources.values() for reason in e.named]
+    gap = failed + waiting + unread + list(repair.values()) + (missing if result != PASSED else []) + named
     link = Link("R7", [(str(pull.ref), pull.ref.url)], [("CI checks", pull.ref.url + "/checks")], result,
                 "; ".join(passed), gap, bool(unread), pull=pull, repair=list(repair))
     return link, sources
@@ -1461,8 +1495,8 @@ def evidence_box(report):
         for name, found in report.sources[pull.ref].items():
             mark = {"passed": PASSED, "failed": FAILED, "running": WAITING}.get(found.state, NOT_RUN)
             note = found.note
-            if found.unread and found.state != "failed":
-                mark, note = NOT_RUN, "not readable"
+            if (found.unread or found.repair) and found.state != "failed":
+                mark, note = NOT_RUN, "not readable" if found.unread else "needs repair"
             if name == "verify" and found.state == "missing" and note != "not run":
                 note += " (PR body)"
             out += rows(width, "%s #%d: %s" % (name, number, note), 3, mark=mark,

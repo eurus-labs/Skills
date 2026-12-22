@@ -518,6 +518,11 @@ class TestEvidence(Case):
                 link = self.evidence(checks=checks, state=state).one("R7")
                 self.assertEqual(link["result"], expected, link)
         self.assert_check_runs_name_the_head()
+        link = self.evidence(checks=("success", "running", "running"), state="open").one("R7")
+        note = "running (1 of 3 done), 1/3 checks passed @" + sha("%s#7" % APP)[:7]
+        self.assertIn("CI is running", link["gap"])
+        result = self.evidence(checks=("success", "running", "running"), state="open")
+        self.assertIn(re.sub(r"\s+", "", note), joined(lanes(result.page)["W-1"]))
 
     def assert_check_runs_name_the_head(self):
         for head_sha, status in (("0" * 40, "completed"), (None, "completed"), (7, "completed"), ("", "completed"),
@@ -544,6 +549,18 @@ class TestEvidence(Case):
                 result = self.evidence(judged=False, change=lambda w, p: w.judge(p, **kwargs))
                 self.assertEqual(result.one("R7")["result"], expected, result.one("R7"))
         self.assert_renames_and_odd_comparisons_are_not_current()
+        self.assert_only_the_change_judge_counts()
+
+    def assert_only_the_change_judge_counts(self):
+        for role, word in (("plan-judge", "hold"), ("plan-judge", "pass"), (None, "hold"), ("change-judge", "HOLD")):
+            with self.subTest(role=role, word=word):
+                def change(world, pull):
+                    world.judge(pull)
+                    text = json.dumps({"commit": sha("x"), "verdict": word, "judge": {"role": role}})
+                    world.judge(pull, name="change-judge-2.json", text=text, commit=sha("x"))
+                link = self.evidence(judged=False, change=change).one("R7")
+                self.assertEqual(link["result"], PASSED, link)
+                self.assertIn("change-judge-2.json does not count", link["gap"])
 
     def assert_renames_and_odd_comparisons_are_not_current(self):
         card = ".livingprocess/cards/T-1.md"
@@ -647,6 +664,33 @@ class TestEvidence(Case):
         for (pid, rule), reason in wanted.items():
             with self.subTest(problem=pid):
                 self.assertIn(reason, result.one(rule, ids.index(pid))["gap"])
+        self.assert_a_broken_source_is_nowhere_passed()
+
+    def assert_a_broken_source_is_nowhere_passed(self):
+        def repair(world, pull):
+            world.judge(pull)
+            world.judge(pull, name="change-judge-2.json", text="[]")
+
+        def unread(world, pull):
+            world.judge(pull)
+            world.put(world.files_path(APP, 7, 1), world.responses[world.files_path(APP, 7)]["body"] + [None])
+
+        def lost_checks(world, pull):
+            world.judge(pull)
+            head = pull["head"]["sha"]
+            run = {"name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+            world.put(world.checks_path(APP, head), {"total_count": 2, "check_runs": [run]})
+
+        for change, source in ((repair, "change-judge"), (unread, "change-judge"), (lost_checks, "CI")):
+            with self.subTest(source=source, change=change.__name__):
+                result = self.evidence(judged=False, change=change)
+                link = result.one("R7")
+                self.assertEqual(link["result"], NOT_RUN, link)
+                self.assertNotIn(source + ": ", link["evidence"])
+                card = next(g for g in lanes(result.page)["W-1"].findall(SVG + "g") if "Evidence" in words(g))
+                texts = words(card)
+                line = next(i for i, t in enumerate(texts) if t.startswith(source + " #7:"))
+                self.assertEqual(texts[line - 1], "\u25cb", texts)
 
     def assert_stale_card_named_once(self):
         def change(world, pull):
@@ -978,6 +1022,38 @@ class TestGitHub(Case):
                 self.assertEqual(result.status(), "not proven")
                 self.assertFalse([a for a, _ in fake.calls if "T%202" in a[4] or "&b" in a[4] or "T 2" in a[4]])
         self.assert_next_step_names_who_can_act()
+        self.assert_unsafe_paths_come_first()
+        self.assert_unusable_commit_is_named_beside_verify()
+
+    def assert_unsafe_paths_come_first(self):
+        head = sha("%s#7" % APP)
+        verified = '```json\n{"verdict": "verified", "change": {"head": "%s"}}\n```' % head
+        for path, extra in ((".livingprocess/verdicts/orphan/change-judge-bad&x.json", {}),
+                            (".livingprocess/verdicts/T-1/change-judge-bad&x.json", {"supersedes": "T-1"}),
+                            (".livingprocess/cards/a b.md", {})):
+            with self.subTest(path=path):
+                world = World()
+                pull = world.good(body=verified)
+                if extra:
+                    world.judge(pull, "T-2", **extra)
+                world.responses[world.files_path(APP, 7)]["body"].append({"filename": path, "status": "added"})
+                world.planned(pulls=[pull])
+                link = self.check(world, problem()).one("R7")
+                self.assertEqual(link["result"], NOT_RUN, link)
+                self.assertIn(path, link["gap"])
+                self.assertIn("fails the pattern", link["gap"])
+
+    def assert_unusable_commit_is_named_beside_verify(self):
+        head = sha("%s#7" % APP)
+        world = World()
+        pull = world.good(judged=False, body='```json\n{"verdict": "verified", "change": {"head": "%s"}}\n```' % head)
+        world.judge(pull, commit="x&y")
+        world.planned(pulls=[pull])
+        result = self.check(world, problem())
+        link = result.one("R7")
+        self.assertEqual(link["result"], PASSED, link)
+        self.assertIn("is not a commit id", link["gap"])
+        self.assertIn("isnotacommitid", joined(lanes(result.page)["W-1"]))
 
     def assert_next_step_names_who_can_act(self):
         card = ".livingprocess/cards/T-1.md"
@@ -1085,10 +1161,18 @@ class TestGitHub(Case):
         world, pull = self.one_good()
         world.judge(pull, "T-2", verdict="hold")
         head = pull["head"]["sha"]
+        for entry in world.responses[world.files_path(APP, 7)]["body"]:
+            if "T-2" in entry["filename"]:
+                entry["status"] = "removed"
         world.no_file(APP, ".livingprocess/cards/T-2.md", head)
         world.no_file(APP, ".livingprocess/verdicts/T-2/change-judge-1.json", head)
         result, _ = self.live(world, problem())
         self.assertEqual(result.one("R7")["result"], PASSED, result.one("R7"))
+        for entry in world.responses[world.files_path(APP, 7)]["body"]:      # listed as there, but not found
+            entry["status"] = "added"
+        result, _ = self.live(world, problem())
+        self.assertEqual(result.one("R7")["result"], NOT_RUN, result.one("R7"))
+        self.assertIn("though the PR lists it", result.one("R7")["gap"])
 
     def unread(self, broken, state="merged", **kwargs):
         """A good PR beside a passed `verify`, with the requests holding `broken` answered 403."""
