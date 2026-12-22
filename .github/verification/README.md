@@ -10,10 +10,8 @@ an ephemeral port, `probe` drives `tools/skill_manager.py` read-only with its to
 records command output or screenshots (via Playwright or headless Chrome/Chromium on `PATH`), and `explore` walks an
 area's `## States` in a temporary `git worktree` of `HEAD` under `.verify/explore-<area>-<seed>/` with a scrubbed
 environment (refusing new or changed commands against `origin/main` unless `--trust` is passed). It writes captures to
-`.verify/` at the repository root (git-ignored) and build outputs of the commands it runs (`run internal-export`
-creates and deletes a temporary export folder in the system temp directory outside the repository, as
-`tools/export_internal.py` requires). It reaches no network, installs nothing, never runs an eval, and never calls a
-Skill Manager POST endpoint.
+`.verify/` at the repository root (git-ignored) and build outputs of the commands it runs. It reaches no network,
+installs nothing, never runs an eval, and never calls a Skill Manager POST endpoint.
 
 ## Rules
 
@@ -78,7 +76,7 @@ of the current directory, so the same CLI runs inside a temporary worktree.
 ## Driving it
 
 - Prefer `$V run [<area>...] [--affected <base>]` for automated feature checks (`catalog-and-site`, `skill-manager`,
-  `marketplace-structure`, `shared-materialization`, `evals`, `ci-and-rules`, `internal-export`,
+  `marketplace-structure`, `shared-materialization`, `evals`, `ci-and-rules`,
   `verification-harness`, and all `plugin-*` areas).
 - Screenshots: `$V capture <label> --screenshot '{url:site}/index.html'` uses Playwright when available, else headless
   `google-chrome`/`chromium`/`chromium-browser` on `PATH`, else reports `not run` (exit 3). No video:
@@ -86,7 +84,7 @@ of the current directory, so the same CLI runs inside a temporary worktree.
 
 ## Feature map
 
-`manifest.json` holds the machine-readable check definitions and `owns`/`uses` globs for all 18 areas;
+`manifest.json` holds the machine-readable check definitions and `owns`/`uses` globs for all 17 areas;
 `features/README.md` holds baseline preconditions, full-sweep order, and the spec-oracle entry contract; `features/<area>.md`
 holds `[confirmed: …]` / `[observed]` expected behaviors, suspected bugs, open questions, gotchas, and optional
 `## States`.
