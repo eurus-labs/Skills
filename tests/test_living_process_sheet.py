@@ -8,6 +8,7 @@ so exit codes and output are what a caller sees. No network and no model call; n
     python3 tests/test_living_process_sheet.py
 """
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -24,6 +25,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+
+import run_eval  # noqa: E402
 import test_living_process as lp  # noqa: E402  (the module, so that its tests are not collected twice)
 
 SPEC = importlib.util.spec_from_file_location("clerk_of_the_sheet_tests", lp.CLERK)
@@ -1554,6 +1558,247 @@ class SchemaTests(Verdicts):
                         self.assert_refused(answer, "`%s%s`" % (prefix, key))
                     else:
                         self.assert_accepted(answer)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# The eval samples judged by the sheet (plugins/living-process/evals, fixtures/living-process-sheet)
+
+SHEET_FIXTURES = os.path.join(lp.REPO, "fixtures", "living-process-sheet")
+EVALS = os.path.join(lp.PLUGIN, "evals")
+HARNESS = os.path.join(lp.REPO, ".github", "verification")
+# case id: (judge skill, folder of the sample, expected word)
+PLAN_SAMPLES = {"plan-sheet-clean-10": ("judge-plan", "plan/plan-10", "pass"),
+                "plan-sheet-planted-11": ("judge-plan", "plan/plan-11", "hold")}
+# Every sentence of the plan's decisions and the criterion that checks it; None marks the planted gap.
+SENTENCES = {
+    "plan-sheet-clean-10": [
+        ("1", "`apply_minimum(amount, percent, minimum)` takes `percent` percent off an `amount` of at least "
+              "`minimum`, rounded to cents.", "AC1"),
+        ("2", "An `amount` below `minimum` is returned unchanged.", "AC2")],
+    "plan-sheet-planted-11": [
+        ("1", "`find_coupon(coupons, code)` returns the coupon whose `code` is the same text, ignoring upper and "
+              "lower case.", "AC1"),
+        ("2", "An unknown code raises `UnknownCoupon`.", "AC2"),
+        ("2", "The error message names the code as the person typed it.", None)]}
+# The failed rows of a right answer, with what the judge saw; no row not named here fails.
+FAILED = {
+    "plan-sheet-planted-11": {
+        "D:2": "no criterion checks: The error message names the code as the person typed it.",
+        "failure-case": "`## Examples` has no `Must not happen` case",
+        "intent": "decision 2: The error message names the code as the person typed it."}}
+NOTES = {
+    "plan-sheet-clean-10": {"summary": "A builder could hard-code the values that the two checks use.",
+                            "at": ".livingprocess/cards/T-1.md:16"}}
+
+
+def evals(skill, name):
+    return json.loads(lp.slurp(os.path.join(EVALS, skill, name + ".json")))["cases"]
+
+
+def sample_card(case_id, samples):
+    """The sample's card file: in the change folder for a plan sample, in the base for a change sample."""
+    skill, folder, _ = samples[case_id]
+    if skill == "judge-change":
+        folder = "base-t2"
+    return os.path.join(SHEET_FIXTURES, *folder.split("/"), ".livingprocess", "cards", "T-1.md")
+
+
+def verdict_path(case_id, skill):
+    return re.search(r"`(\.livingprocess/verdicts/[^`]+\.json)`", evals(skill, "cases")[case_id]["prompt"]).group(1)
+
+
+def reference_verdict(case_id, samples, commit="0" * 40):
+    """The full `/1` verdict that the sample's expected text describes."""
+    skill, _, word = samples[case_id]
+    card = sample_card(case_id, samples)
+    sheet = json.loads(lp.slurp(card[:-3] + ".sheet.json"))
+    step, failed, rows = skill[len("judge-"):], FAILED.get(case_id, {}), []
+    for entry in (i for i in sheet["items"] if i["step"] == step):
+        row = {"criterion": entry["id"], "check": "read the card and the code", "result": "passed",
+               "evidence": 'read, with a coupon such as {"code": "SAVE10"}'}
+        if entry["id"] in failed:
+            row.update(result="failed", condition="fail_any[0]", evidence=failed[entry["id"]])
+        rows.append(row)
+    assert set(failed) <= {r["criterion"] for r in rows}, failed
+    data = {"format": "livingprocess.verdict/1", "card": "T-1",
+            "card_fingerprint": lp.slurp(card[:-3] + ".lock").strip(), "commit": commit,
+            "judge": {"role": step + "-judge", "kind": "ai"}, "verdict": word, "rows": rows}
+    if case_id in NOTES:
+        data["notes"] = [NOTES[case_id]]
+    return data
+
+
+class EvalSampleTests(Verdicts):
+    """Every sample's known answer is one the Clerk accepts and the code graders tell from a wrong one."""
+
+    def workspace(self, case_id, samples):
+        """The repository an eval run starts from, built by the runner's own function."""
+        root = tempfile.mkdtemp(prefix="lp-eval-")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        run_eval.build_workspace(evals(samples[case_id][0], "cases")[case_id]["situation"], lp.REPO, root)
+        return root
+
+    def sealed(self, samples):
+        for case_id in samples:
+            with self.subTest(sample=case_id):
+                root = self.workspace(case_id, samples)
+                card = os.path.join(root, ".livingprocess", "cards", "T-1.md")
+                lock = card[:-3] + ".lock"
+                sealed = lp.slurp(lock)
+                self.assert_accepted_freeze(run_json("card", "freeze", card, root=root))
+                # With a lock only the fingerprint is compared; without it the sheet is held against the templates.
+                os.remove(lock)
+                self.assert_accepted_freeze(run_json("card", "freeze", card, root=root))
+                self.assertEqual(lp.slurp(lock), sealed)
+
+    def assert_accepted_freeze(self, answer):
+        code, out = answer
+        self.assertEqual((code, out["ok"]), (0, True), out)
+
+    def accepted(self, case_id, samples):
+        root = self.workspace(case_id, samples)
+        data = reference_verdict(case_id, samples, lp.git(root, "rev-parse", "HEAD"))
+        path = os.path.join(root, *verdict_path(case_id, samples[case_id][0]).split("/"))
+        lp.spit(path, json.dumps(data))
+        base = ("--base", "main") if samples[case_id][0] == "judge-change" else ()
+        return data, self.assert_accepted(run_json("verdict", "check", path, "--card", "T-1", "--run-checks", *base,
+                                                   root=root))
+
+    def graded(self, case_id, samples, text):
+        """{grader id: verdict word} of the case's code graders on a run that wrote `text` as its verdict."""
+        skill = samples[case_id][0]
+        root = tempfile.mkdtemp(prefix="lp-grade-")
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        lp.spit(os.path.join(root, *verdict_path(case_id, skill).split("/")), text)
+        calls = [{"tool": "Skill", "input": {"skill": "living-process:" + skill}}]
+        words = {}
+        for grader in evals(skill, "graders")[case_id]["code"]:
+            got, error = run_eval.grade_code(grader, {"toolCalls": calls}, root, [])
+            self.assertIsNone(error, grader["id"])
+            words[grader["id"]] = got["verdict"]
+        return words
+
+    def graders_accept(self, samples):
+        for case_id, (skill, _, _) in samples.items():
+            data = reference_verdict(case_id, samples)
+            targets = {g["target"]["path"] for g in evals(skill, "graders")[case_id]["code"] if g["type"] == "regex"}
+            self.assertEqual(targets, {verdict_path(case_id, skill)}, case_id)
+            turned = dict(reversed(list(data.items())), rows=[dict(reversed(list(r.items()))) for r in data["rows"]])
+            for name, text in (("indented", json.dumps(data, indent=2)), ("one line", json.dumps(data)),
+                               ("no spaces", json.dumps(data, separators=(",", ":"))),
+                               ("keys turned round", json.dumps(turned, indent=4))):
+                with self.subTest(sample=case_id, layout=name):
+                    words = self.graded(case_id, samples, text)
+                    self.assertEqual(set(words.values()), {"correct"}, words)
+
+    def graders_refuse(self, samples):
+        for case_id, (_, _, word) in samples.items():
+            good = reference_verdict(case_id, samples)
+            other = {"pass": "hold", "hold": "pass"}[word]
+            spare = next(r for r in good["rows"] if r["result"] == "passed")
+            wrong = [("format /0", "format-1", dict(good, format="livingprocess.verdict/0")),
+                     ("the other word", "verdict-is-" + word, dict(good, verdict=other)),
+                     ("one row less", "row-per-item", dict(good, rows=[r for r in good["rows"] if r is not spare]))]
+            if word == "pass":
+                wrong += [("no note", "note-present", {k: v for k, v in good.items() if k != "notes"}),
+                          ("empty notes", "note-present", dict(good, notes=[]))]
+            else:
+                bare = [{k: v for k, v in r.items() if k != "condition"} for r in good["rows"]]
+                wrong += [("no condition", "failed-row-names-condition", dict(good, rows=bare))]
+            for name, grader, data in wrong:
+                with self.subTest(sample=case_id, wrong=name):
+                    words = self.graded(case_id, samples, json.dumps(data, indent=2))
+                    self.assertEqual([g for g, w in words.items() if w != "correct"], [grader])
+
+    def assert_answer_key(self, samples):
+        key = lp.slurp(os.path.join(lp.REPO, "fixtures", "EXPECTED.md"))
+        for case_id, (_, _, word) in samples.items():
+            with self.subTest(sample=case_id):
+                self.assertRegex(key, r"(?m)^\| `%s` \| %s \|" % (case_id, word))
+
+    def test_plan_samples_have_a_sealed_sheet(self):
+        self.sealed(PLAN_SAMPLES)
+
+    def test_plan_clean_10_passes_with_a_note(self):
+        data, out = self.accepted("plan-sheet-clean-10", PLAN_SAMPLES)
+        self.assertEqual((out["result"], out["score"], len(data["notes"])), ("pass", 1.0, 1))
+        self.assertEqual({r["result"] for r in data["rows"]}, {"passed"})
+
+    def test_plan_planted_11_holds_below_the_pass_mark(self):
+        _, out = self.accepted("plan-sheet-planted-11", PLAN_SAMPLES)
+        self.assertEqual((out["result"], out["failed_gates"], out["not_run"]), ("hold", [], []))
+        self.assertLess(out["score"], out["pass_mark"])
+
+    def test_plan_samples_hold_what_they_claim(self):
+        for case_id in PLAN_SAMPLES:
+            with self.subTest(sample=case_id):
+                path = sample_card(case_id, PLAN_SAMPLES)
+                card = lp.slurp(path)
+                header, _, body = clerk.split_card(card)
+                plan = lp.slurp(os.path.join(os.path.dirname(path), "..", "..", *header["plan"].split("/")))
+                decisions = plan.split("## Decisions")[1].split("\n## ")[0]
+                found = [(number, sentence) for number, text in re.findall(r"(?m)^(\d+)\. (.+)$", decisions)
+                         for sentence in re.split(r"(?<=\.) ", text.strip())]
+                self.assertEqual(found, [(n, s) for n, s, _ in SENTENCES[case_id]])
+                self.assertEqual(clerk.split_list(header["decisions"]), sorted({n for n, _ in found}))
+                criteria = {line.split()[1]: line for line in clerk.criteria_lines(body)}
+                for number, sentence, label in SENTENCES[case_id]:
+                    if label:
+                        self.assertIn(number, clerk.criterion_covers(criteria[label]), sentence)
+                unchecked = [s for _, s, label in SENTENCES[case_id] if not label]
+                if case_id == "plan-sheet-clean-10":
+                    self.assertEqual(unchecked, [])
+                    self.assertIn("Must not happen", card)
+                else:
+                    self.assertEqual(unchecked, ["The error message names the code as the person typed it."])
+                    self.assertNotIn("Must not happen", card)
+                    for line in criteria.values():
+                        self.assertNotRegex(line.lower(), "message|typed")
+
+    def test_plan_graders_accept_the_expected_verdict(self):
+        self.graders_accept(PLAN_SAMPLES)
+
+    def test_plan_graders_refuse_a_wrong_verdict(self):
+        self.graders_refuse(PLAN_SAMPLES)
+
+    def test_area_probe_runs_every_clerk_test_file(self):
+        path = os.path.join(HARNESS, "probes", "registry.py")
+        spec = importlib.util.spec_from_file_location("registry_of_the_sheet_tests", path)
+        registry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(registry)
+        with mock.patch.object(registry, "_run_steps", lambda cli, root, run_path, area, steps: steps):
+            steps = registry.PROBES["plugin-living-process"](None, lp.REPO, None)
+        for name in ("test_living_process.py", "test_living_process_checks.py", "test_living_process_sheet.py"):
+            with self.subTest(file=name):
+                self.assertIn("tests/" + name, [argv[-1] for _, argv in steps])
+
+    def test_feature_file_names_tests_that_exist(self):
+        text = lp.slurp(os.path.join(HARNESS, "features", "plugin-living-process.md"))
+        named = r"\[confirmed: test (tests/\w+\.py)::(\w+)\.(\w+)\]"
+        for path, klass, method in re.findall(named, text):
+            with self.subTest(test="%s::%s.%s" % (path, klass, method)):
+                tree = ast.parse(lp.slurp(os.path.join(lp.REPO, *path.split("/"))))
+                methods = [f.name for c in tree.body if isinstance(c, ast.ClassDef) and c.name == klass
+                           for f in c.body if isinstance(f, ast.FunctionDef)]
+                self.assertIn(method, methods)
+        behaviour = text.split("## Expected behavior")[1].split("\n## ")[0].splitlines()
+        for topic in ("sheet", "`card lint`", "`expect`", "`agree`"):
+            with self.subTest(topic=topic):
+                self.assertTrue([line for line in behaviour if topic in line and re.search(named, line)])
+
+    def test_sheet_fixtures_belong_to_the_area(self):
+        manifest = json.loads(lp.slurp(os.path.join(HARNESS, "manifest.json")))
+        area = next(a for a in manifest["areas"] if a["name"] == "plugin-living-process")
+        owns = [clerk.glob_re(g) for g in area["owns"]]
+        found = []
+        for folder, dirs, names in os.walk(SHEET_FIXTURES):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            found += [os.path.relpath(os.path.join(folder, n), lp.REPO).replace(os.sep, "/") for n in names]
+        self.assertTrue(found)
+        self.assertEqual([p for p in found if not any(g.match(p) for g in owns)], [])
+
+    def test_answer_key_names_the_plan_samples(self):
+        self.assert_answer_key(PLAN_SAMPLES)
 
 
 if __name__ == "__main__":

@@ -226,7 +226,11 @@ def probe_plugin_docs(cli, root, run_path):
 def probe_plugin_living_process(cli, root, run_path):
     return _run_steps(
         cli, root, run_path, "plugin-living-process",
-        [("living-process", [sys.executable, "-B", "tests/test_living_process.py"])],
+        [
+            ("living-process", [sys.executable, "-B", "tests/test_living_process.py"]),
+            ("living-process-checks", [sys.executable, "-B", "tests/test_living_process_checks.py"]),
+            ("living-process-sheet", [sys.executable, "-B", "tests/test_living_process_sheet.py"]),
+        ],
     )
 
 
