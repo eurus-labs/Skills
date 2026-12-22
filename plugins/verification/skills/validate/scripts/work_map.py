@@ -1733,10 +1733,49 @@ def refuse_symlink(*paths):
             raise UsageError("%s is a symlink; not writing through it" % path)
 
 
+def is_within(folder, root):
+    """`folder` is `root` or lies under it, wherever links lead."""
+    folder = os.path.realpath(folder)
+    while not (os.path.exists(folder) and os.path.samefile(folder, root)):
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return False
+        folder = parent
+    return True
+
+
+def refuse_linked_way(path):
+    """No folder on the way to `path` may be a link inside the repository, or the current folder without one.
+
+    Links further up, such as `/tmp` or `/var` on macOS, are the system's own and stay allowed.
+    """
+    root = git_root(os.getcwd()) or os.getcwd()
+    at = os.path.abspath(path)
+    while os.path.dirname(at) != at:
+        if is_link(at) and is_within(os.path.dirname(at), root):
+            raise UsageError("%s is a symlink; not writing through it" % at)
+        at = os.path.dirname(at)
+
+
+def refuse_unsafe_file(path):
+    """The file, its folder, and every folder on the way: none of them a link to write through."""
+    refuse_symlink(path, os.path.dirname(os.path.abspath(path)))
+    refuse_linked_way(path)
+
+
+def is_same_file(first, second):
+    """Also two names that differ only in letter case, which some file systems hold as one file."""
+    if os.path.exists(first) and os.path.exists(second) and os.path.samefile(first, second):
+        return True
+    folders = [os.path.dirname(os.path.abspath(p)) for p in (first, second)]
+    names = [unicodedata.normalize("NFC", os.path.basename(p)).casefold() for p in (first, second)]
+    return names[0] == names[1] and all(map(os.path.isdir, folders)) and os.path.samefile(*folders)
+
+
 def check_target(path, forbidden):
     """Refuse a place that cannot be written safely, before any GitHub call is made."""
     folder = os.path.dirname(os.path.abspath(path))
-    refuse_symlink(path, folder)
+    refuse_unsafe_file(path)
     if not os.path.isdir(folder) or os.path.isdir(path):
         raise UsageError("cannot write %s" % path)
     for other in forbidden:
@@ -1746,7 +1785,7 @@ def check_target(path, forbidden):
 
 def write_file(path, text):
     """Write beside the target and rename, so an interrupted run leaves no half file."""
-    refuse_symlink(path, os.path.dirname(os.path.abspath(path)))
+    refuse_unsafe_file(path)
     temporary = "%s.%s.tmp" % (path, secrets.token_hex(4))
     try:
         with open(temporary, "x", encoding="utf-8", newline="\n") as handle:
@@ -1773,15 +1812,18 @@ def output_folder(out):
     """Where `work-map.html` goes (decision 9)."""
     try:
         if out:
+            out = os.path.abspath(out)        # `..` is taken away here, not through a link later
             refuse_symlink(out)
+            refuse_linked_way(out)
             os.makedirs(out, exist_ok=True)
-            return os.path.abspath(out)
+            return out
         root = git_root(os.getcwd())
         if root and os.path.isfile(os.path.join(root, ".github", "verification", "manifest.json")):
             run = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + secrets.token_hex(3)
             verify = os.path.join(root, ".verify")
             folder = os.path.join(verify, "validate-" + run)
             refuse_symlink(verify, folder)
+            refuse_linked_way(folder)
             os.makedirs(folder)
             return folder
         return tempfile.mkdtemp(prefix="work-map-")
@@ -1815,6 +1857,11 @@ def read_map(path):
         raise UsageError("work map line %d: not UTF-8 text" % len(split_lines(before)))
 
 
+def refuse_page_as_save(save, target):
+    if save and is_same_file(save, target):
+        raise UsageError("--save cannot be the page itself")
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise UsageError(message)
@@ -1834,12 +1881,12 @@ def run(argv):
     saved = load_saved(args.offline) if args.offline else None
     inputs = [p for p in (args.work_map, args.offline) if p]
     if args.save:
+        args.save = os.path.abspath(args.save)
         check_target(args.save, inputs[:1])
     folder = output_folder(args.out)
     target = os.path.join(folder, "work-map.html")
     check_target(target, inputs)
-    if args.save and os.path.abspath(args.save) == target:
-        raise UsageError("--save cannot be the page itself")
+    refuse_page_as_save(args.save, target)
 
     github = GitHub(saved["responses"] if saved else None)
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1848,6 +1895,7 @@ def run(argv):
     if args.save:
         record = {"format": SAVE_FORMAT, "generated_at": generated_at, "responses": github.responses}
         write_file(args.save, json.dumps(record, indent=1, sort_keys=True) + "\n")
+        refuse_page_as_save(args.save, target)       # now that both names can be compared as files
     write_file(target, page(document, reports))
     print(json.dumps(document, separators=(",", ":")))
     print(target)

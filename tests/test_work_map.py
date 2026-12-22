@@ -1409,6 +1409,40 @@ class TestOutput(Case):
         self.assertEqual(os.path.realpath(result.path), os.path.realpath(os.path.join(out, "work-map.html")))
         self.run_in(folder, "--out", out)
         self.assertEqual(files_under(folder), ["out/work-map.html"])
+        self.assert_save_is_never_the_page(folder, out)
+
+    def assert_save_is_never_the_page(self, folder, out):
+        page = os.path.join(out, "work-map.html")
+        with open(page, encoding="utf-8") as handle:
+            before = handle.read()
+        hard = os.path.join(folder, "hard.json")
+        os.link(page, hard)
+        for save in (page, os.path.join(out, "WORK-MAP.HTML"), os.path.join(out, "Work-Map.html"), hard):
+            with self.subTest(save=save):
+                result = self.run_in(folder, "--out", out, "--save", save)
+                self.assertEqual((result.code, result.stdout), (3, ""))
+                self.assertIn("--save cannot be the page", result.stderr)
+                with open(page, encoding="utf-8") as handle:
+                    self.assertEqual(handle.read(), before)
+        os.remove(hard)
+        self.assert_an_alias_seen_only_after_writing(folder, out, page)
+
+    def assert_an_alias_seen_only_after_writing(self, folder, out, page):
+        """A file system may join two names that look apart; the page is then not written over the answers."""
+        other, write = os.path.join(out, "answers.json"), work_map.write_file
+
+        def joining(path, text):
+            write(path, text)
+            if path == other:
+                os.remove(page)
+                os.link(other, page)
+
+        with mock.patch.object(work_map, "write_file", joining):
+            result = self.run_in(folder, "--out", out, "--save", other)
+        self.assertEqual((result.code, result.stdout), (3, ""))
+        with open(page, encoding="utf-8") as handle:
+            self.assertIn("work-map.responses/1", handle.read())
+        os.remove(other)
 
     def test_output_folders(self):
         root = os.path.join(self.dir, "repo")
@@ -1430,6 +1464,24 @@ class TestOutput(Case):
         result = self.run_in(below, "--out", os.path.join(self.dir, "chosen"))
         self.assertEqual(os.path.realpath(os.path.dirname(result.path)),
                          os.path.realpath(os.path.join(self.dir, "chosen")))
+        self.assert_junction_on_the_way_is_refused(root)
+
+    def assert_junction_on_the_way_is_refused(self, root):
+        """A Windows junction, stood in for by a plain folder that `isjunction` names, so it runs anywhere."""
+        junction = os.path.join(root, "joined")
+        os.makedirs(os.path.join(junction, "deep", "er"))
+        plain = os.path.abspath(junction)
+        with mock.patch.object(work_map.os.path, "isjunction", lambda path: os.path.abspath(path) == plain,
+                               create=True):
+            for extra in (["--out", os.path.join("..", "joined", "deep", "er")],
+                          ["--out", os.path.join(junction, "new", "folder")],
+                          ["--out", os.path.join(self.dir, "o2"), "--save", os.path.join(junction, "deep", "s.json")]):
+                with self.subTest(extra=extra):
+                    result = self.run_in(os.path.join(root, "src"), *extra)
+                    self.assertEqual((result.code, result.stdout), (3, ""))
+                    self.assertIn("symlink", result.stderr)
+        self.assertEqual(files_under(junction), [])
+        self.assertFalse(os.path.exists(os.path.join(junction, "new")))
 
     @unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "symlinks need privileges on Windows")
     def test_symlink_refused(self):
@@ -1469,6 +1521,30 @@ class TestOutput(Case):
         self.assertEqual(os.listdir(real), [])
         with open(victim, encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "keep")
+        self.assert_links_further_up(repo, real)
+
+    def assert_links_further_up(self, repo, real):
+        """Inside the repository (or the current folder) no folder on the way may be a link; above it may."""
+        os.makedirs(os.path.join(real, "deep"))
+        inside = os.path.join(repo, "linked")
+        os.symlink(real, inside)
+        plain = os.path.join(self.dir, "plain")
+        os.makedirs(os.path.join(plain, "sub"))
+        os.symlink(real, os.path.join(plain, "sub", "linked"))
+        asked = mock.Mock(side_effect=AssertionError("refused before any GitHub call"))
+        for folder, link in ((repo, inside), (plain, os.path.join(plain, "sub", "linked"))):
+            for extra in (["--out", os.path.join(link, "deep")], ["--out", os.path.join(link, "new", "er")],
+                          ["--out", os.path.join(self.dir, "o3"), "--save", os.path.join(link, "deep", "s.json")]):
+                with self.subTest(extra=extra), mock.patch.object(work_map.GitHub, "get", asked):
+                    result = self.run_in(folder, *extra)
+                    self.assertEqual((result.code, result.stdout), (3, ""))
+                    self.assertIn("symlink", result.stderr)
+        self.assertEqual(files_under(real), [])
+        self.assertFalse(os.path.exists(os.path.join(real, "new")))
+        above = os.path.join(self.dir, "above")                # like /tmp or /var on macOS
+        os.symlink(real, above)
+        result = self.run_in(repo, "--out", os.path.join(above, "deep", "out"))
+        self.assertEqual(result.code, 2, result.stderr)
 
     def test_stdout_two_lines(self):
         done = subprocess.run([sys.executable, SCRIPT, "check", self.work, "--offline", self.offline,
