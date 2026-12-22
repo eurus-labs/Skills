@@ -1322,6 +1322,26 @@ class TestPage(Case):
         self.assertTrue(w7)
         self.assertNotIn("<script", self.page)
 
+    def test_one_reason_is_one_gap(self):
+        """A reason may hold `; ` itself (a GitHub hint, a file or check name); it is still one gap."""
+        def gaps(page, pid):
+            card = next(g for g in lanes(page)[pid].findall(SVG + "g") if "Gapsandnextstep" in joined(g))
+            marks = [t for t in words(card) if t in ("\u2713", "\u2717", "\u25cb", "\u23f3")]
+            return marks, joined(card)
+
+        marks, text = gaps(self.page, "W-9")
+        self.assertEqual(marks, ["\u25cb"], text)
+        world = World()
+        pull = world.good(files=[PLAN, "docs/a; b.md"], checks=("success",))
+        world.put(world.checks_path(APP, pull["head"]["sha"]), {"total_count": 1, "check_runs": [
+            {"name": "lint; test", "status": "completed", "conclusion": "failure"}]})
+        world.planned(pulls=[pull])
+        result = self.check(world, problem())
+        marks, text = gaps(result.page, "W-1")
+        self.assertEqual(marks, ["\u2717", "\u25cb"], text)
+        self.assertIn("lint;test", text)
+        self.assertIn("docs/a;b.md", text)
+
     def test_no_script_or_external_resource(self):
         lowered = self.page.lower()
         for bad in ("<script", "<link", "<img", "<iframe", "<object", "<embed", "<image", "@import", "url(http",

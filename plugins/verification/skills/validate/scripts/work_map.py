@@ -562,7 +562,7 @@ class Link:
     target: list
     result: str
     evidence: str = ""
-    gap: str = ""
+    gaps: list = field(default_factory=list)    # one reason each; a reason may hold `; ` itself
     unread: bool = False  # GitHub was not readable
     plan: object = None
     pull: object = None
@@ -572,6 +572,11 @@ class Link:
         return {"rule": self.rule, "from": clean(", ".join(t for t, _ in self.source)),
                 "to": clean(", ".join(t for t, _ in self.target)), "result": self.result,
                 "evidence": clean(self.evidence), "gap": clean(self.gap)}
+
+    @property
+    def gap(self):
+        """The reasons as one text, for the JSON and the table."""
+        return "; ".join(self.gaps)
 
 
 def decide(failed=(), waiting=(), not_run=()):
@@ -592,7 +597,7 @@ def rule_r1(problem):
     if problem.no_plan and problem.prs:
         return Link("R1", source, names, PASSED, "`No plan:` with `PRs:` (%s)" % problem.no_plan)
     why = "`No plan:` without `PRs:`" if problem.no_plan else "the problem has no plan and no `No plan:`"
-    return Link("R1", source, names, FAILED, gap=why)
+    return Link("R1", source, names, FAILED, gaps=[why])
 
 
 def rule_r2(github, problem, ref):
@@ -603,10 +608,10 @@ def rule_r2(github, problem, ref):
         plan.used_ref = ref.ref or github.repo(ref.repo)
         text = github.file_text(ref.repo, ref.path, plan.used_ref)
     except Unreadable as exc:
-        return plan, Link("R2", source, [(str(ref), plan.url)], NOT_RUN, gap=str(exc), unread=True, plan=plan)
+        return plan, Link("R2", source, [(str(ref), plan.url)], NOT_RUN, gaps=[str(exc)], unread=True, plan=plan)
     if text is MISSING:
         return plan, Link("R2", source, [(str(ref), plan.url)], FAILED, plan=plan,
-                          gap="broken link: %s does not exist at %s" % (ref.path, plan.used_ref))
+                          gaps=["broken link: %s does not exist at %s" % (ref.path, plan.used_ref)])
     fill_plan(plan, text)
     return plan, Link("R2", source, [(str(ref), plan.url)], PASSED, "found at %s" % plan.used_ref, plan=plan)
 
@@ -615,9 +620,9 @@ def rule_r3(plan):
     source = [(str(plan.ref), plan.url)]
     target = [("Status: " + (plan.status or "none"), "")]
     if not plan.status:
-        return Link("R3", source, target, FAILED, gap="no `Status:` line with a known word", plan=plan)
+        return Link("R3", source, target, FAILED, gaps=["no `Status:` line with a known word"], plan=plan)
     if plan.status == "draft":
-        return Link("R3", source, target, WAITING, gap="the plan is a draft: owner approval", plan=plan)
+        return Link("R3", source, target, WAITING, gaps=["the plan is a draft: owner approval"], plan=plan)
     return Link("R3", source, target, PASSED, "Status: " + plan.status, plan=plan)
 
 
@@ -643,7 +648,7 @@ def rule_r4(plan, taken, gone, unread):
         notes.append("no PR on `%s` yet" % plan.branch if plan.branch
                      else "no PR, and without a `Branch:` nobody can search")
     return Link("R4", [(str(plan.ref), plan.url)], target, result, evidence,
-                "; ".join(failed + list(unread) + notes), bool(unread), plan=plan)
+                failed + list(unread) + notes, bool(unread), plan=plan)
 
 
 def status_at_head(github, plan, pull):
@@ -686,7 +691,7 @@ def rule_r5(github, plan, pull, files):
         seen.append("%d file(s), %d outside the plan" % (len(files.names), len(outside)))
         warnings = ["warning: %s is outside the plan" % name for name in outside]
     return Link("R5", [(str(pull.ref), pull.ref.url)], [(str(plan.ref), plan.url)], decide(failed, not_run=not_run),
-                "; ".join(seen), "; ".join(failed + not_run + warnings), unread, plan=plan, pull=pull,
+                "; ".join(seen), failed + not_run + warnings, unread, plan=plan, pull=pull,
                 head_status=shown)
 
 
@@ -695,8 +700,8 @@ def rule_r6(pull):
     if pull.state == "merged":
         return Link("R6", source, target, PASSED, "merged %s" % pull.merged_at, pull=pull)
     if pull.state == "closed":
-        return Link("R6", source, target, FAILED, gap="closed without merge", pull=pull)
-    return Link("R6", source, target, WAITING, gap="open: waits for review or merge", pull=pull)
+        return Link("R6", source, target, FAILED, gaps=["closed without merge"], pull=pull)
+    return Link("R6", source, target, WAITING, gaps=["open: waits for review or merge"], pull=pull)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -731,7 +736,7 @@ def ci_evidence(github, pull):
         found.unread.append("the check runs are not readable: %s" % problem)
     count = "%d/%d checks passed @%s" % (good, len(items), pull.head[:7])
     if bad:
-        found.state, found.note = "failed", "%s (failed: %s)" % (count, ", ".join(bad).replace(";", ","))
+        found.state, found.note = "failed", "%s (failed: %s)" % (count, ", ".join(bad))
     elif running:
         found.state, found.note = "running", "running (%d of %d done)" % (len(items) - running, len(items))
     elif items:
@@ -895,16 +900,16 @@ def rule_r7(github, pull, files, plan_paths):
     passed = ["%s: %s" % (n, e.note) for n, e in sources.items() if e.state == "passed"]
     gap = failed + waiting + unread + (missing if result != PASSED else [])
     link = Link("R7", [(str(pull.ref), pull.ref.url)], [("CI checks", pull.ref.url + "/checks")], result,
-                "; ".join(passed), "; ".join(gap), bool(unread), pull=pull)
+                "; ".join(passed), gap, bool(unread), pull=pull)
     return link, sources
 
 
 def rule_r8(problem, links):
     source, target = [(problem.id, "")], [("solved", "")]
     if any(link.result not in (PASSED, NA) for link in links):
-        return Link("R8", source, target, NOT_RUN, gap="an earlier link is not passed")
+        return Link("R8", source, target, NOT_RUN, gaps=["an earlier link is not passed"])
     if not problem.confirmed:
-        return Link("R8", source, target, WAITING, gap="no `Confirmed:` line: a person confirms the pain is gone")
+        return Link("R8", source, target, WAITING, gaps=["no `Confirmed:` line: a person confirms the pain is gone"])
     return Link("R8", source, target, PASSED, "Confirmed: " + problem.confirmed)
 
 
@@ -948,9 +953,9 @@ def follow(github, problem):
         source = [(problem.id, "")]
         if pull is MISSING:
             report.links.append(Link("R4", source, [(str(ref), ref.url)], FAILED,
-                                     gap="listed PR %s does not exist" % ref))
+                                     gaps=["listed PR %s does not exist" % ref]))
         elif pull is None:
-            report.links.append(Link("R4", source, [(str(ref), ref.url)], NOT_RUN, gap=reason, unread=True))
+            report.links.append(Link("R4", source, [(str(ref), ref.url)], NOT_RUN, gaps=[reason], unread=True))
         else:
             report.standalone.add(ref)
             taken[ref] = pull
@@ -1050,7 +1055,7 @@ def next_step(report):
         return "Nobody, solved and confirmed."
     if report.status == BROKEN:
         link = first(report, FAILED)
-        return "Agent: fix %s (%s)." % (link.rule, link.gap.split("; ")[0])
+        return "Agent: fix %s (%s)." % (link.rule, link.gaps[0])
     if report.status == NOT_PROVEN:
         unread = next((x for x in report.links if x.result == NOT_RUN and x.unread), None)
         if unread:
@@ -1336,7 +1341,7 @@ def evidence_box(report):
 def gaps_box(report):
     width, out, items = COLUMNS[4][1], [], []
     for link in report.links:
-        for part in filter(None, link.gap.split("; ")):
+        for part in link.gaps:
             if part == "an earlier link is not passed":
                 continue
             warning = part.startswith("warning: ")
