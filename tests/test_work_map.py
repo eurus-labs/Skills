@@ -829,6 +829,39 @@ class TestGitHub(Case):
                 self.assertEqual(result.status(), "not proven")
                 self.assertFalse([a for a, _ in fake.calls if "T%202" in a[4] or "&b" in a[4] or "T 2" in a[4]])
 
+    def test_next_step_names_who_can_act(self):
+        card = ".livingprocess/cards/T-1.md"
+        verdict = ".livingprocess/verdicts/T-1/change-judge-1.json"
+        for kwargs, path in ((dict(card="T 2"), ".livingprocess/cards/T 2.md"),
+                             (dict(name="change-judge-a&b.json"),
+                              ".livingprocess/verdicts/T-1/change-judge-a&b.json"),
+                             (dict(text="[1, 2]"), verdict), (dict(text="{"), verdict)):
+            with self.subTest(**kwargs):
+                world = World()
+                pull = world.good()
+                world.judge(pull, **kwargs)
+                world.planned(pulls=[pull])
+                step = self.check(world, problem()).document["problems"][0]["next_step"]
+                self.assertTrue(step.startswith("Agent: repair "), step)
+                self.assertIn(path, step)
+                self.assertNotIn("Owner", step)
+        for broken in (card, verdict):
+            with self.subTest(not_utf8=broken):
+                world, pull = self.one_good()
+                record = world.responses[world.file_path(APP, broken, pull["head"]["sha"])]
+                record["body"]["content"] = base64.b64encode(b"\xff\xfe").decode("ascii")
+                step = self.check(world, problem()).document["problems"][0]["next_step"]
+                self.assertTrue(step.startswith("Agent: repair "), step)
+                self.assertIn(broken, step)
+        # A real read failure stays the owner's, also beside a file that needs repair.
+        world = World()
+        pull = world.good()
+        world.judge(pull, text="[1]")
+        world.planned(pulls=[pull])
+        world.put(world.checks_path(APP, pull["head"]["sha"]), status=403)
+        step = self.check(world, problem()).document["problems"][0]["next_step"]
+        self.assertTrue(step.startswith("Owner: make GitHub readable"), step)
+
     def test_all_pages_read(self):
         world, pull = self.one_good()
         head = pull["head"]["sha"]

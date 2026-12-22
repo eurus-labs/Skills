@@ -63,6 +63,10 @@ class Unreadable(Exception):
     """Something needed could not be read."""
 
 
+class NotText(Unreadable):
+    """The file was read, but its bytes are not UTF-8 text."""
+
+
 def clean(text):
     """One line of printable text: no control, format, surrogate or line-separator character."""
     out = []
@@ -322,7 +326,7 @@ class GitHub:
         try:
             return base64.b64decode("".join(data["content"].split()), validate=True).decode("utf-8-sig")
         except ValueError:
-            raise Unreadable("%s is not UTF-8 text" % path)
+            raise NotText("%s is not UTF-8 text" % path)
 
     def pages(self, path, repo, key=None):
         """(items, problem): every page of a list. `problem` is non-empty when the list is not complete."""
@@ -567,6 +571,7 @@ class Link:
     plan: object = None
     pull: object = None
     head_status: str = "unknown"      # R5: the plan's status at the PR head, for the picture
+    repair: list = field(default_factory=list)     # R7: files in the PR that an agent has to repair
 
     def record(self):
         return {"rule": self.rule, "from": clean(", ".join(t for t, _ in self.source)),
@@ -710,10 +715,14 @@ def rule_r6(pull):
 
 @dataclass
 class Evidence:
-    """One source of proof: its state is passed, failed, running or missing; `unread` lists gaps in reading."""
+    """One source of proof: its state is passed, failed, running or missing.
+
+    `unread` holds what GitHub did not give, `repair` (path, reason) a card or verdict that is itself wrong.
+    """
     state: str = "missing"
     note: str = ""
     unread: list = field(default_factory=list)
+    repair: list = field(default_factory=list)
 
 
 def ci_evidence(github, pull):
@@ -746,26 +755,28 @@ def ci_evidence(github, pull):
     return found
 
 
-def lp_text(github, pull, path, unread):
+def lp_text(github, pull, path, found):
     """A card or verdict file at the PR head; MISSING when removed, None when it could not be read."""
     if not safe_value(path):
-        unread.append("the path %r is not requested: it fails the pattern" % clean(path[:120]))
+        found.repair.append((path, "the path %r is not requested: it fails the pattern" % clean(path[:120])))
         return None
     try:
         return github.file_text(pull.ref.repo, path, pull.head)
+    except NotText as exc:
+        found.repair.append((path, str(exc)))
     except Unreadable as exc:
-        unread.append("%s is not readable: %s" % (path, exc))
-        return None
+        found.unread.append("%s is not readable: %s" % (path, exc))
+    return None
 
 
-def card_names(github, pull, files, unread):
+def card_names(github, pull, files, evidence):
     """The cards among the PR's files, without one that another of them supersedes."""
     cards, superseded = [], set()
     for path in files.names:
         found = CARD_FILE.match(path)
         if not found:
             continue
-        text = lp_text(github, pull, path, unread)
+        text = lp_text(github, pull, path, evidence)
         if text is MISSING:
             continue
         cards.append(found.group(1))
@@ -806,7 +817,7 @@ def judge_evidence(github, pull, files, plan_paths):
     found = Evidence(note="not run")
     if files.problem:
         found.unread.append(files.problem)
-    cards, superseded = card_names(github, pull, files, found.unread)
+    cards, superseded = card_names(github, pull, files, found)
     passes, holds, stale = set(), [], {}   # stale: one reason per card
     for path in files.names:
         match = VERDICT_FILE.match(path)
@@ -815,7 +826,7 @@ def judge_evidence(github, pull, files, plan_paths):
         card = match.group(1)
         if card not in cards:
             continue
-        text = lp_text(github, pull, path, found.unread)
+        text = lp_text(github, pull, path, found)
         if text is MISSING or text is None:
             continue
         try:
@@ -823,7 +834,7 @@ def judge_evidence(github, pull, files, plan_paths):
         except ValueError:
             verdict = None
         if not isinstance(verdict, dict):
-            found.unread.append("%s is not a JSON object" % path)
+            found.repair.append((path, "%s is not a JSON object" % path))
             continue
         commit = verdict.get("commit")
         if not (isinstance(commit, str) and SHA.match(commit)):
@@ -888,6 +899,7 @@ def rule_r7(github, pull, files, plan_paths):
     failed = ["%s failed: %s" % (n, e.note) for n, e in sources.items() if e.state == "failed"]
     waiting = ["CI is running"] if sources["CI"].state == "running" else []
     unread = list(dict.fromkeys(r for e in sources.values() for r in e.unread))
+    repair = dict(r for e in sources.values() for r in e.repair)
     missing = []
     if sources["CI"].state == "missing":
         missing.append("CI is missing (%s)" % sources["CI"].note)
@@ -896,11 +908,11 @@ def rule_r7(github, pull, files, plan_paths):
                        % (sources["change-judge"].note, sources["verify"].note))
     if pull.state == "merged" and all(e.state == "missing" for e in sources.values()):
         missing.insert(0, "merged without evidence")
-    result = decide(failed, waiting, unread + missing)
+    result = decide(failed, waiting, unread + list(repair.values()) + missing)
     passed = ["%s: %s" % (n, e.note) for n, e in sources.items() if e.state == "passed"]
-    gap = failed + waiting + unread + (missing if result != PASSED else [])
+    gap = failed + waiting + unread + list(repair.values()) + (missing if result != PASSED else [])
     link = Link("R7", [(str(pull.ref), pull.ref.url)], [("CI checks", pull.ref.url + "/checks")], result,
-                "; ".join(passed), gap, bool(unread), pull=pull)
+                "; ".join(passed), gap, bool(unread), pull=pull, repair=list(repair))
     return link, sources
 
 
@@ -1030,7 +1042,7 @@ def problem_status(report):
         return BROKEN
     merged_unproven = any(x.rule in ("R5", "R7") and x.result == NOT_RUN and x.pull is not None
                           and x.pull.state == "merged" for x in links)
-    if merged_unproven or any(x.result == NOT_RUN and x.unread for x in links):
+    if merged_unproven or any(x.result == NOT_RUN and (x.unread or x.repair) for x in links):
         return NOT_PROVEN
     if any(x.result == WAITING for x in links):
         return WAITING
@@ -1060,6 +1072,10 @@ def next_step(report):
         unread = next((x for x in report.links if x.result == NOT_RUN and x.unread), None)
         if unread:
             return "Owner: make GitHub readable (gh sign-in and access), then run again."
+        repair = ["%s in %s" % (path, x.source[0][0]) for x in report.links if x.result == NOT_RUN
+                  for path in x.repair]
+        if repair:
+            return "Agent: repair %s, then run again." % ", ".join(repair)
         link = first(report, NOT_RUN, "R5", "R7")
         return "Agent: supply the missing proof for %s (%s)." % (link.source[0][0], link.rule)
     if report.status == WAITING:
