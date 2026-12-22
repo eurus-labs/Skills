@@ -1,0 +1,149 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.2",
+  "card_fingerprint": "sha256:781299edbbbf42e35a3706686bcf787e54b7b73b9f4cda7e244f15aa2d423c22",
+  "commit": "a57b15a11c4dc6a73b5fcee37f793a32f7551e3c",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "CleanCopyTests: two named tests",
+      "result": "passed",
+      "evidence": "The named test module does not exist on the base (unittest: errors=1), the expected state before the build. Observable, one test per claim (disk differs from the commit; an older --head). Both would fail on today's code: shared/scripts/clerk.py run_check (line 526) runs with cwd=root, the working folder."
+    },
+    {
+      "criterion": "AC2",
+      "check": "CleanCopyTests: two named tests",
+      "result": "passed",
+      "evidence": "The named test module does not exist on the base (unittest: errors=1), the expected state before the build. Observable, one test per claim (LF bytes under core.autocrlf=true; committed CRLF kept). The first fails when a check runs in the CRLF working folder or in a worktree made without core.autocrlf=false."
+    },
+    {
+      "criterion": "AC3",
+      "check": "CleanCopyTests: two named tests",
+      "result": "passed",
+      "evidence": "The named test module does not exist on the base (unittest: errors=1), the expected state before the build. Observable: worktree list, temporary folder, status and HEAD are compared, one test for a failed check and one for a timeout; a build that leaves the worktree behind fails them. The 120 s limit is inside run_check (line 536), so it can be shortened in a test."
+    },
+    {
+      "criterion": "AC4",
+      "check": "ExpectTests: three named tests",
+      "result": "passed",
+      "evidence": "The named test module does not exist on the base (unittest: errors=1), the expected state before the build. One test per helper; each lists its refused cases (deleted on disk but committed; changed, added, deleted, unknown path; other letter case, unknown path) and says the result does not depend on the files on disk."
+    },
+    {
+      "criterion": "AC5",
+      "check": "ExpectTests: three named tests",
+      "result": "passed",
+      "evidence": "The named test module does not exist on the base (unittest: errors=1), the expected state before the build. One test for blob and two for edits; refused cases are concrete (another id, missing path, one extra byte, CRLF instead of LF, old text zero times or twice). What the text leaves out of decision 15 is in row D:15."
+    },
+    {
+      "criterion": "AC6",
+      "check": "ExpectTests.test_ci_accepts_the_newest_green_run_of_the_open_pull_request, test_ci_refuses_every_other_case",
+      "result": "failed",
+      "reason": "The criterion says exit 0 'only when the pull request is open, its head is the commit', but its list of refused cases has none for an open pull request whose head is no longer the commit (a green run exists for the commit, then a new commit was pushed). The card says each test covers every case its criterion lists, so a build that filters runs by the commit and never compares the pull request's head meets every listed case and still exits 0. Fix: add 'and for an open pull request whose head is another commit, although the commit itself has a green run' to the exit-1 list."
+    },
+    {
+      "criterion": "AC7",
+      "check": "ExpectTests: two named tests",
+      "result": "passed",
+      "evidence": "The named test module does not exist on the base (unittest: errors=1), the expected state before the build. Observable; one test for the empty lists, one for the packet using its own Clerk. The second fails if the commit's always-exit-0 clerk.py is run. The loose 'exit 2 or 1' is in row D:15."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -c program: tests/test_living_process.py and two FeatureMapTests",
+      "result": "passed",
+      "evidence": "Run on the base: 133 tests OK and 2 tests OK, 56 s (limit 120 s); tests/test_living_process.py also passes in a detached worktree outside the clone (51 s). It can fail: in a scratch clone a committed tests/test_living_process_checks.py without a manifest mapping gave FAILED (failures=1). Passing on the base is expected, it guards existing behavior."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 against AC1, AC2, AC3",
+      "result": "passed",
+      "evidence": "exact commit and 'not the working folder' -> AC1; core.autocrlf=false -> AC2; outside the repository folder, removed after a failure or a timeout -> AC3."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 against AC4 to AC7",
+      "result": "failed",
+      "reason": "Three parts of the decision text have no check. (1) Plan line 'exit 0 when the claim holds, 1 when it does not, 2 on a usage error': AC7 accepts 'exit 2 or 1, never 0', and no other criterion asks for exit 2, so a build that never exits 2 passes; card T-57.3 AC2 relies on 'an `expect` call with a usage error (exit 2)'. (2) Plan line 'They read the commit (`--at`, default `HEAD`), never the files on disk': AC4 checks this ('whatever the files on disk hold') only for absent, unchanged and no-match; AC5 has no case for blob or edits where the disk differs from the commit, so a build that reads the working file there passes every listed case. (3) Plan line 'print one JSON object': only AC4 asks for it, so blob, edits and ci can print anything. Fix: in AC7 require exit 2 for a missing path or text and for an unknown revision, and fix one exit code for edits without a usable list; in AC5 add 'each prints one JSON object, whatever the files on disk hold' with a case where the disk is right and the commit wrong; in AC6 add 'prints one JSON object'."
+    },
+    {
+      "criterion": "D:20",
+      "check": "decision 20 against AC5",
+      "result": "passed",
+      "evidence": "AC5 checks path, old and new through the byte comparison, 'applied in order', and refuses an old text found zero times or twice; AC7 refuses a missing section and an empty list."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "All new behavior is in this file and is exercised by the named tests; AC8 guards the old behavior."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 (materialize.py --check) compare the 5 copies with the source and fail when one is stale."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_clerk_version_0_4_1 compares its bytes with the generated copy and fails when it was not updated."
+    },
+    {
+      "criterion": "F:tests/test_living_process_checks.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "Every check of AC1 to AC7 names a test in this file and errors while it is missing."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "In a scratch clone the FeatureMapTests path test failed without the mapping of the new test file and passed with it."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC8",
+      "result": "failed",
+      "reason": "No named check fails when this file is left unchanged. In a scratch clone the new test file was mapped in manifest.json only: both FeatureMapTests of AC8 passed. test_the_index_lists_every_feature_file_and_nothing_else compares only the feature file names, the path test reads only manifest.json, and test_feature_index_maps_skills_gate_paths has four fixed other paths. Card line without a check: 'In `.github/verification/`, only the mapping of the new test file.' Fix: add to AC8 a named test that the index (verify.parse_index and map_paths) gives tests/test_living_process_checks.py to plugin-living-process under owns, for example in tests/test_living_process_checks.py."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "'Must not happen' example",
+      "result": "passed",
+      "evidence": "'a check passes because the file on disk is right while the commit is wrong (AC1), or an empty list counts as success (AC7)'; both criteria have a named test that fails when it happens."
+    },
+    {
+      "criterion": "scope",
+      "check": "card: files, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "Both lists are specific and not empty; no path in files: is forbidden by Must not change; the files shared with later cards of plan 57 are named as shared, each card judged on its own commits; the existing test file is guarded, not listed."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.2",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only ('owner_only path: .livingprocess/bin/clerk.py'); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.2",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 10 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Someone could meet every word and miss the meaning: plan line '1 when it does not, 2 on a usage error' has no criterion that asks for exit 2; plan line 'never the files on disk' is not checked for blob and edits; card line 'In `.github/verification/`, only the mapping of the new test file' is not checked for features/README.md. Fixes are in rows D:15 and F:.github/verification/features/README.md."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold on three gaps: AC6 lists no refused case for a pull request whose head has moved on; decision 15 is not fully checked (exit 2 on a usage error, blob and edits ignoring the disk, one JSON object from blob, edits and ci); nothing checks the features/README.md mapping. The intent row repeats the last two. Notes, not deciding: (a) AC3 names a failed check and a timeout but not a passing check; decision 14 says the worktree is removed 'afterwards', so a passing case is worth adding. (b) For AC5, use a pair of edits where the second old text exists only after the first, so 'at that point' in decision 20 is exercised; card T-57.3 AC3 counts old texts 'in the base', which differs for such a pair. (c) CI runs each tests/test_*.py as a script, so the new file needs unittest.main(). (d) test_ci_refuses_every_other_case holds many cases; a subTest per case would show which one failed. (e) The goal holds two features, the clean copy and the expect helpers; if it has to be split, T-57.2.1 clean copy (AC1 to AC3, AC8) and T-57.2.2 helpers (AC4 to AC8)."
+}
