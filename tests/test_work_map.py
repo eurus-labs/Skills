@@ -1989,6 +1989,11 @@ class TestRepository(unittest.TestCase):
         self.assertNotIn("the plugin has no script", feature)
         for word in ("validate", "work_map.py", "tests/test_work_map.py"):
             self.assertIn(word, feature)
+        self.assertNotIn("not written yet", feature)
+        self.assertIn("has three skills", feature)
+        self.assertIn("the three skills and the skill `implement`", feature)
+        self.assertIn("for `validate`, 24", feature)
+        self.assertTrue(os.path.isfile(os.path.join(SKILL, "SKILL.md")))
 
     def test_fixture_documents(self):
         for name in ("work-map.md", "responses.json", "README.md"):
