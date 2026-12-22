@@ -3,10 +3,9 @@
 Status: approved
 Date: 2026-12-22
 Branch: `feat/living-process-severity-grading`
-Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c`. The plan builds on the living-process plugin as Skills
-PR 139 (branch `feat/living-process-auto-gates`, head `c8cd8fa72fb32a80e9e1ed63c8413cb812bfcccb`, Clerk 0.4.1) will
-release it. Building starts only after PR 139 is merged: the coder rebases this branch on the new `main` and re-checks
-the Baseline table first.
+Baseline: `feat/living-process-auto-gates` (Skills PR 139) at `59a9d2e`, Clerk 0.4.1. The owner said to start without
+waiting for PR 139 to merge (22 Dec 09:50Z), so this branch is stacked on PR 139's branch. It is rebased on `main` once
+PR 139 merges, and its pull request is merged only after that.
 Target: `shared/scripts/clerk.py`, `shared/references/livingprocess/`, `plugins/living-process/`,
 `tests/test_living_process.py`; the LivingProcess repository's `spec/`; the installed Clerk copies in the companion
 repositories.
@@ -112,7 +111,7 @@ Change step (change judge):
 
 | Item | How | Weight / gate | Fail when any |
 | --- | --- | --- | --- |
-| `AC<n>` | program | gate | the card's command does not exit 0 on the head, or does not fail on the base |
+| `AC<n>` | program | gate | the card's command does not exit 0 on the head, or passes on the base although the criterion is not tagged `[keeps]` |
 | `D:<id>` | ai | 1 / no | (0) a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names (the judge quotes the sentence and the code line) |
 | `F:<path>` | ai | 1 / no | (0) the file's change contradicts the card's goal or a criterion's text, for such an input |
 | `intent` | ai | 1 / no | as in the plan step, on the built code |
@@ -248,6 +247,38 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
 13. **No language-specific gate** (owner, 22 Dec 08:53Z): LivingAgent gets no repository gate; `gates` and
     `normal_use` stay optional and empty by default; nothing in this plan's files is written in a language other than
     English.
+14. **Checks run in a clean copy of the commit** (owner, 22 Dec 09:50Z, with decisions 15 and 16). A command a card
+    names is run in a temporary `git worktree` of the exact commit, outside the repository folder, with
+    `core.autocrlf=false`. The worktree is removed afterwards, also when a command fails or times out. The commit under
+    judgment, not the working folder, decides every result.
+15. **Tested check helpers**, `clerk.py expect <helper>`, replace long inline programs in cards. They read the commit
+    (`--at`, default `HEAD`), never the files on disk, print one JSON object and exit 0 when the claim holds, 1 when it
+    does not, 2 on a usage error. An empty list never passes. The helpers are:
+    - `absent <path>...`: no such file or folder is in the commit.
+    - `unchanged --since <rev> <path>...`: these paths are the same in both commits.
+    - `no-match --text <text> <path>...`: no file under these paths contains the text, ignoring case.
+    - `blob <path>=<id>...`: each path has exactly this Git blob id.
+    - `edits --card <id> --since <rev>`: every file named in the card's `## Exact edits` equals its content at `<rev>`
+      with the edits applied, byte for byte.
+    - `ci --pr <n> --workflow <file>`: the pull request is open, its head is the commit, and the newest run of that
+      workflow for that pull request and commit ended in success. It calls `gh`, the Clerk's only network use.
+    When a card names `clerk.py expect`, the Clerk that builds the packet runs its own copy, not the one in the commit,
+    so a change cannot alter its own check.
+16. **`clerk.py card lint <card.md> [--base <rev>]`** checks each criterion's command before a judge sees the card, and
+    `card freeze` refuses a card from a plan that has a lint error. Errors: the command does not parse or has a backtick
+    inside its code span; it holds an unfilled placeholder such as `<clone>`; it needs a shell (`&&`, `|`, `>`); it
+    starts a script without its interpreter; its `python3 -c` program does not compile; on the base it cannot run, or it
+    passes without the tag `[keeps]`, or it fails with that tag; an `## Exact edits` text does not occur exactly once in
+    the base; an `expect` check still fails after the exact edits are applied to a clean copy. Warnings: an inline
+    program or `git` command that reads the files on disk, `any(...)` or `all(...)` in an inline program, a substring
+    test on text, a result that can change without a commit (`gh`, an `origin/` ref), any other check that fails after
+    the exact edits, and a file that another live card of the same change also lists when neither card names the other.
+17. **`clerk.py agree <verdict> <verdict>`** compares two verdicts on the same card, sheet and commit, item by item, as
+    in "How the plan proves that two judges agree"; `calibrate` reports the same shares per pair of judges.
+18. **What runs where.** `gate` never runs a card's commands: in CI it recomputes the score from the rows and compares
+    the sheet with the templates and the trusted config. The program rows are compared with the Clerk's own run by
+    `verdict check --run-checks`, which the judge runs. The templates are a constant inside `clerk.py`, because the
+    installed Clerk is one file.
 
 ## Scope
 
@@ -256,9 +287,9 @@ In:
 - Part A, LivingProcess repository: `spec/sheet.md` (the sheet format and the templates above), `spec/verdict.md`
   (format `/1`, the rule change of decision 11, `notes`, `/0` reading), `spec/calibration.md` (agreement between
   judges as a measure), `CHANGELOG.md`.
-- Part B, Skills: `shared/scripts/clerk.py` (`sheet`, sheet in `card freeze` and the lock, sheet in `packet`,
+- Part B, Skills: `shared/scripts/clerk.py` (clean copy, `expect`, `card lint`, `sheet`, sheet in `card freeze` and the lock, sheet in `packet`,
   `verdict check` for `/1`, scoring, record `notes`, `agree`, `calibrate` agreement), `shared/references/livingprocess/`
-  (`sheet.md`, `sheet.schema.json`, `sheet-templates.json`, `verdict.md`, `verdict.schema.json`, `calibration.md`),
+  (`sheet.md`, `sheet.schema.json`, `verdict.md`, `verdict.schema.json`, `calibration.md`),
   materialized copies, `plugins/living-process/skills/{write-task-card,judge-plan,judge-change,build-card,run-living-process,calibrate-judges}/SKILL.md`,
   the three agents, `plugins/living-process/evals/` (new cases, not run), README, manifests (0.5.0), `catalog.json`,
   `CHANGELOG.md`, `tests/test_living_process.py`, `.livingprocess/config.json` (`pass_mark`) and
@@ -275,7 +306,7 @@ Out:
 
 ## Baseline
 
-Checked on PR 139's head `c8cd8fa`. The coder re-checks each line after PR 139 merges.
+Checked on PR 139's head `59a9d2e`. Re-checked after each rebase.
 
 | Existing | Keep, change, or remove |
 | --- | --- |
@@ -293,11 +324,11 @@ Checked on PR 139's head `c8cd8fa`. The coder re-checks each line after PR 139 m
 ## Tech stack and constraints
 
 Default (stdlib Python, `AGENTS.md`, `tools/validate.py`, `.github/verification/verify check`). Living-process is
-followed for the build: the conductor writes the cards with write-task-card after approval, Codex judges, Sonnet
-builds, the Clerk runs in shadow mode.
+followed for the build: the conductor writes the cards with write-task-card after approval, a fresh Claude Opus judges
+the cards, Sonnet builds, Codex judges the final code (owner, 22 Dec 09:51Z), the Clerk runs in shadow mode.
 
 Model per part: Opus plans, writes the cards, the sheet templates' wording and reviews; Sonnet writes Parts A, B and C;
-Codex judges. Haiku is not used: no part is large and mechanical.
+a fresh Opus judges cards and Codex judges code. Haiku is not used: no part is large and mechanical.
 
 ## Acceptance criteria
 
@@ -311,6 +342,11 @@ Part A (LivingProcess):
 Part B (Skills), each a test in `tests/test_living_process.py`, run by
 `PYTHONPATH=tests python3 -m unittest tests.test_living_process -v`:
 
+- [ ] A check that reads a file sees the committed content when the working file differs, and gives the same result in
+  a CRLF checkout.
+- [ ] Each `expect` helper fails on an empty list and on a wrong commit; `expect ci` fails on an older green run beside a
+  newer red one, on another pull request's run and on a closed pull request.
+- [ ] `clerk.py card lint` reports each error of decision 16 on a fixture card, and `card freeze` refuses that card.
 - [ ] `clerk.py sheet --card <id>` gives the same items as today's checklist for that card, with the templates' text,
   and the same file twice in a row.
 - [ ] Editing the sheet after `card freeze` makes the packet say the lock does not match.
@@ -343,51 +379,15 @@ Part C:
 | A serious bug on an input nobody named ships as a note (the stdin encoding case above) | Repository `gates` and `normal_use` in `config.json` name the traps for every round |
 | Card authors lower weights to get past the pass mark | Weights are in the frozen sheet the owner can read; the range is 1 to 3; gates have no weight |
 | Two judges still read a condition differently | `agree` shows the item; its wording is rewritten; the sample set measures it |
-| PR 139 changes the Clerk again before it merges | Building waits for the merge; the coder re-checks the Baseline table |
+| PR 139 changes the Clerk again before it merges | This branch is stacked on it: rebase, run the tests again, re-check the Baseline table |
+| A check needs files git does not track (an installed package folder), which a clean copy lacks | The check says so by failing on the base run of `card lint`, before any judge sees the card; name a check that installs or avoids them |
 | An old Clerk in a companion repository meets a `/1` verdict | It refuses the unknown format; Part C updates the copies right after Part B |
 
-## Proposed addition A1: a card lint script (22 Dec, awaiting the owner's OK)
+## What decisions 14 to 16 would have caught
 
-Not approved yet: the owner suggested it on 22 Dec 09:45Z, after card T-55.4 reached v9 on small mistakes in its own
-check commands. Until the owner says OK, the coder ignores this section.
-
-Three changes, all in `shared/scripts/clerk.py`. The list of mistakes comes from the PR 139 thread's review of
-T-55.4's eight rounds (project file `workflow/plan55-t554-retro.md`).
-
-1. **Checks run in a clean copy of the commit.** Today `clerk.py packet --run-checks` runs every check in the working
-   folder (`run_check`, `cwd=root`), whatever `--head` says. The Clerk will instead make a temporary `git worktree`
-   at the exact commit, with `core.autocrlf=false`, run the checks there and remove it. A check then always sees the
-   committed files with LF line endings, so "reads the disk instead of the commit" and "CRLF on Windows" stop being
-   possible for every card at once. The sheet's plan-step rule gains: a failure that needs another checkout (a dirty
-   working tree, CRLF files) is a note.
-2. **Tested check helpers**, so cards stop writing long inline programs. A card's check calls, for example:
-   - `clerk.py expect absent HEAD -- <paths>`: none of the paths is in the commit;
-   - `clerk.py expect unchanged <base> HEAD -- <paths>`: the commit leaves these files as they were;
-   - `clerk.py expect no-match HEAD -- <paths> -e <text>...`: no committed file mentions the text;
-   - `clerk.py expect edits --card <id>`: each file equals the base plus the card's `## Exact edits`, byte for byte;
-   - `clerk.py expect blob HEAD:<path> <id>`: the committed file has this exact content;
-   - `clerk.py expect ci --pr <n> --workflow <name> --head <sha>`: the pull request is open, and the newest run of that
-     workflow for that pull request and head is green.
-   Each helper fails on an empty list and is tested once, in `tests/test_living_process.py`, instead of each card
-   proving its own program.
-3. **`clerk.py card lint --card <id> --base <rev>`**, run by write-task-card before freezing and by `card freeze`
-   (which refuses to freeze on an error). It checks each acceptance criterion's command:
-   - it parses (quoting, backticks inside the code span), and it names no unfilled placeholder such as
-     `<LivingOS-clone>`;
-   - it needs no shell (`&&`, `|`, `>`), because the Clerk runs commands without one;
-   - a script is started through its interpreter (`python3 path`), not as an extensionless file, which fails on Windows;
-   - a `python3 -c` program compiles;
-   - it gives the expected result on the base in a clean worktree: fails for a criterion about new work, passes for a
-     criterion tagged `[keeps]` (something that must stay unchanged);
-   - when the card has an `## Exact edits` block: each old text occurs exactly once in the base, and after the edits
-     are applied in a clean worktree every check passes (a dry build);
-   - warnings (no error) for an inline program where a helper exists: reading repository files from disk, `git grep`
-     or `git diff` without `HEAD`, `any(...)` over CI runs, `all(...)` that can see an empty list, a substring test
-     on prose ("contains X"), and `origin/` refs or `gh` results that can change without a commit;
-   - a warning when another live card of the same change lists the same file in `files:` and neither card says which
-     part is its own.
-
-Past holds it would have caught:
+The owner suggested a script against small mistakes on 22 Dec 09:45Z, after card T-55.4 reached v9, and approved it at
+09:50Z. The list of mistakes comes from the PR 139 thread's review of T-55.4's eight rounds (project file
+`workflow/plan55-t554-retro.md`).
 
 | Hold | Mistake | Caught by |
 | --- | --- | --- |
@@ -400,16 +400,10 @@ Past holds it would have caught:
 | T-55.3-v5 `scope` | two cards listed the same files without saying which part is whose | lint warning |
 
 What it cannot catch: whether a substring check on prose matches what the text means (lint only warns; the
-`expect edits` helper is the real fix), whether the checks cover what the plan means (a decision with no check, a missing case), a
+`expect edits` and `expect blob` helpers are the real fix), whether the checks cover what the plan means (a decision with no check, a missing case), a
 loophole only a deliberately wrong build passes, or bugs in the built code. Those stay with the judge and the sheet.
 For example T-55.4-v8 `AC4` (the CHANGELOG bullet landed under the wrong heading) passes the dry build and is still
 the judge's call.
-
-Extra acceptance criteria if approved: tests that a check reading a file sees the committed content when the working
-file differs; that each `expect` helper fails on an empty list and on a wrong commit, and `expect ci` on an older
-green run beside a newer red one, on another PR's run and on a closed PR; that a CRLF working copy does not change a check's result; that `card lint` reports each mistake in the
-list above on a fixture card and refuses `card freeze`; that a card with exact edits fails lint when an old text occurs
-twice.
 
 ## Open questions
 
