@@ -1534,5 +1534,47 @@ class TestRepository(unittest.TestCase):
         self.assertEqual(glob.glob(os.path.join(FIXTURE, "*.html")), [])
 
 
+class TestSkill(unittest.TestCase):
+    """AC3, AC5 to AC7 of card T-56.2: the skill's text, its place in the READMEs and its eval cases."""
+
+    PLUGIN = os.path.join(REPO, "plugins", "verification")
+    SENTENCES = (
+        "With no path given, use `.github/verification/work-map.md` at the repository root.",
+        "Write or update the work-map file with the person, in the format of `references/work-map-format.md`.",
+        "Only a person writes `Confirmed:`; never add or change that line yourself.",
+        "`scripts/work_map.py` reads GitHub over the network through `gh api`, with GET requests only.",
+        "Give the person the path of the page, which is the last line the script prints.",
+        "Explain every gap, `failed` links first, and say who acts next.",
+        "Report every `not run` and `waiting (person)` link with its reason; never call it passed.",
+        "Run no project check here; when proof is missing, name `verify` as the next step.",
+    )
+
+    @staticmethod
+    def read(*parts):
+        with open(os.path.join(REPO, *parts), encoding="utf-8") as handle:
+            return handle.read()
+
+    def skill(self):
+        return self.read("plugins", "verification", "skills", "validate", "SKILL.md")
+
+    def test_sentences(self):
+        text = " ".join(self.skill().split())
+        for sentence in self.SENTENCES:
+            self.assertIn(sentence, text)
+
+    def test_one_feature(self):
+        text = self.skill()
+        self.assertEqual(len(re.findall(r"(?m)^## Features$", text)), 1)
+        table = [line for line in text.split("\n## Features\n")[1].split("\n## ")[0].split("\n")
+                 if line.startswith("|")]
+        self.assertEqual(len(table), 3, table)          # the header, the rule under it and one row
+        self.assertRegex(table[1], r"^\|( *-+ *\|)+$")
+        self.assertEqual(table[2].split("|")[1].strip(), "work map")
+        self.assertEqual(re.findall(r"(?m)^### Feature: (.*)$", text), ["work map"])
+        section = re.split(r"(?m)^##+ ", text.split("### Feature: work map\n")[1])[0]
+        commands = [line for block in re.findall(r"(?ms)^```bash\n(.*?)^```", section) for line in block.split("\n")]
+        self.assertTrue([c for c in commands if re.match(r"python3 scripts/work_map\.py check\b", c)], commands)
+
+
 if __name__ == "__main__":
     unittest.main()

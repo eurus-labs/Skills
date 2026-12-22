@@ -1822,7 +1822,7 @@
           ]
         }
       ],
-      "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — and verify changes, the full codebase, or specific feature areas with evidence and one honest verdict.",
+      "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — verify changes, the full codebase, or specific feature areas with evidence and one honest verdict, and validate with a work map that every problem has a plan, a merged pull request and proof.",
       "name": "verification",
       "runs": [
         {
@@ -1878,9 +1878,17 @@
             }
           },
           "name": "verify"
+        },
+        {
+          "description": "Validate that work is finished, not only written, by following each problem to its plan, its pull request and the evidence that it works, and writing one HTML page, the…",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "validate"
         }
       ],
-      "version": "0.5.0"
+      "version": "0.6.0"
     },
     {
       "cases": [
