@@ -2370,6 +2370,10 @@ class TestSkill(unittest.TestCase):
             "the old block in a comment before": all_wrong.replace(tag, "<!-- %s -->\n%s" % (real, tag)),
             "the old block in a comment after": all_wrong + "<!-- %s -->\n" % real,
             "a comment on the right page": page + "<!-- note -->\n",
+            "the right record in the text before": wrong.replace("<main>", "<main>\n<p>%s</p>" % record),
+            "the right verdict in the text before": page.replace('"verdict": "failed",', '"verdict": "validated",')
+                                                    .replace("<main>", '<main>\n<p>"verdict": "failed",</p>'),
+            "a comment inside the right page": page.replace("<main>", "<main><!-- note -->"),
             "an unterminated pre": "<svg></svg>\n" + real[:-len("</pre>")],
             "text after the page": page + "W-1 is broken\n",
             "a duplicated record": with_problems(lambda p: p.append(dict(p[0]))),
