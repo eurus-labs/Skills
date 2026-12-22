@@ -73,6 +73,60 @@
       "situation": {
         "type": "none"
       }
+    },
+    "none-validate-presentation": {
+      "kind": "trigger",
+      "description": "should fire no skill in this plugin: judging a talk for its audience is validate-presentation's",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Validate my presentation for the audience: will it convince the finance managers?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-run-validate-tool": {
+      "kind": "trigger",
+      "description": "should fire no skill in this plugin: running a script and reading its output needs none",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Run tools/validate.py and tell me what it prints.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "none-review-pull-request": {
+      "kind": "trigger",
+      "description": "should fire no skill in this plugin: reviewing a pull request is review-code's",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Review this PR and tell me what you would change.",
+      "situation": {
+        "type": "none"
+      }
     }
   }
 }

@@ -1575,6 +1575,172 @@ class TestSkill(unittest.TestCase):
         commands = [line for block in re.findall(r"(?ms)^```bash\n(.*?)^```", section) for line in block.split("\n")]
         self.assertTrue([c for c in commands if re.match(r"python3 scripts/work_map\.py check\b", c)], commands)
 
+    CASES = (  # name, folder, prompt, the skill that must fire, the skills that must stay quiet
+        ("validate-the-work", "validate",
+         "Validate the work we did this month: I want to know which problems are really solved, not just which PRs "
+         "merged.", "validate", ("verify", "setup-verification")),
+        ("validate-one-problem", "validate",
+         "Is problem W-3 in our work map really solved? Follow it from the plan to the merged PR and the proof.",
+         "validate", ("verify", "setup-verification")),
+        ("validate-plans-without-pr", "validate", "Which plans have no PR yet?",
+         "validate", ("verify", "setup-verification")),
+        ("validate-show-work-map", "validate", "Show me the work map.",
+         "validate", ("verify", "setup-verification")),
+        ("validate-every-link", "validate", "Check that every problem has a plan, a PR and proof that it works.",
+         "validate", ("verify", "setup-verification")),
+        ("validate-leaves-branch-to-verify", "validate", "Verify this branch against its issue before I merge it.",
+         "verify", ("validate", "setup-verification")),
+        ("none-validate-presentation", "_plugin",
+         "Validate my presentation for the audience: will it convince the finance managers?",
+         None, ("validate", "verify", "setup-verification")),
+        ("none-run-validate-tool", "_plugin", "Run tools/validate.py and tell me what it prints.",
+         None, ("validate", "verify", "setup-verification")),
+        ("none-review-pull-request", "_plugin", "Review this PR and tell me what you would change.",
+         None, ("validate", "verify", "setup-verification")),
+    )
+    PLUGIN_CASES_OF_BEFORE = ("none-implement-feature", "none-one-failing-test", "none-review-code",
+                              "none-write-tests")
+    BEHAVIOR = "validate-work-map-offline"
+    SKILLS = ("validate", "verify", "setup-verification")
+
+    @staticmethod
+    def runner():
+        """The repository's eval runner, so that the graders are applied exactly as in a real run."""
+        sys.path.insert(0, os.path.join(REPO, "tools"))
+        try:
+            import run_eval
+        finally:
+            sys.path.pop(0)
+        return run_eval
+
+    def entries(self, folder):
+        loaded = self.runner().definitions.load_plugin_evals(self.PLUGIN)
+        return {e["name"]: e for e in loaded if e["folder"] == folder}
+
+    def fired_by(self, grader, skill):
+        """Whether the runner's grader holds after one call of `skill`, and after none."""
+        grade = self.runner().grade_tool_used
+        call = {"tool": "Skill", "input": {"skill": "verification:" + skill}}
+        return grade(grader, [call])["verdict"], grade(grader, [])["verdict"]
+
+    def assert_skill_graders(self, graders, fires, quiet):
+        found = []
+        for grader in graders:
+            self.assertEqual((grader["type"], grader["tool"]), ("tool_used", "Skill"), grader)
+            named = [s for s in self.SKILLS if self.fired_by(grader, s) != self.fired_by(grader, "another")]
+            self.assertEqual(len(named), 1, grader)
+            if grader.get("max") is None:
+                self.assertEqual(self.fired_by(grader, named[0]), ("correct", "incorrect"), grader)
+                self.assertGreaterEqual(grader.get("min", 1), 1, grader)
+                found.append(("fires", named[0]))
+            else:
+                self.assertEqual((grader.get("min"), grader["max"], grader.get("arm")), (0, 0, "both"), grader)
+                self.assertEqual(self.fired_by(grader, named[0]), ("incorrect", "correct"), grader)
+                found.append(("quiet", named[0]))
+        wanted = [("fires", fires)] if fires else []
+        self.assertEqual(sorted(found), sorted(wanted + [("quiet", s) for s in quiet]))
+
+    def assert_cases(self, folder, entries):
+        for name, where, prompt, fires, quiet in self.CASES:
+            if where != folder:
+                continue
+            with self.subTest(case=name):
+                entry = entries[name]
+                case = entry["cases"]
+                self.assertEqual((case["kind"], case["prompt"], case["situation"]),
+                                 ("trigger", prompt, {"type": "none"}))
+                self.assertEqual((entry["graders"]["llm"], entry["graders"]["human"]), ([], []))
+                self.assert_skill_graders(entry["graders"]["code"], fires, quiet)
+
+    def test_trigger_cases(self):
+        entries = self.entries("validate")
+        self.assertEqual({n for n, e in entries.items() if e["cases"]["kind"] == "trigger"},
+                         {c[0] for c in self.CASES if c[1] == "validate"})
+        self.assert_cases("validate", entries)
+
+    def test_plugin_cases(self):
+        entries = self.entries("_plugin")
+        self.assertEqual(set(entries),
+                         set(self.PLUGIN_CASES_OF_BEFORE) | {c[0] for c in self.CASES if c[1] == "_plugin"})
+        self.assert_cases("_plugin", entries)
+
+    def behavior(self):
+        return self.entries("validate")[self.BEHAVIOR]
+
+    def test_behavior_case(self):
+        entries = self.entries("validate")
+        self.assertEqual([n for n, e in entries.items() if e["cases"]["kind"] != "trigger"], [self.BEHAVIOR])
+        case, graders = self.behavior()["cases"], self.behavior()["graders"]["code"]
+        self.assertEqual(case["kind"], "behavior")
+        self.assertEqual(case["situation"],
+                         {"type": "fixture", "path": "fixtures/24-work-map", "exclude": ["README.md"]})
+        for words in ("`responses.json`", "`out/`"):
+            self.assertIn(words, case["prompt"])
+        used = [g for g in graders if g["type"] == "tool_used"]
+        self.assert_skill_graders(used, "validate", ())
+        self.assertEqual([g["path"] for g in graders if g["type"] == "file_exists"], ["out/work-map.html"])
+        self.assertEqual({g["target"]["path"] for g in graders if g["type"] == "regex"},
+                         {"out/work-map.html", "work-map.md"})
+
+    def real_page(self):
+        """The case's workspace after the real script ran in it: (workspace, the files before the run)."""
+        runner = self.runner()
+        folder = tempfile.mkdtemp(prefix="test-work-map-skill-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        workspace = runner.build_workspace(self.behavior()["cases"]["situation"], REPO, os.path.join(folder, "w"))
+        self.assertFalse(os.path.exists(os.path.join(workspace, "README.md")))
+        before = runner.files_in(workspace)
+        run = subprocess.run([sys.executable, SCRIPT, "check", "work-map.md", "--offline", "responses.json",
+                              "--out", "out"], cwd=workspace, capture_output=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 1, run.stderr)
+        return workspace, before
+
+    def rejected(self, workspace, before):
+        """The ids of the behavior case's file graders that do not hold in `workspace`."""
+        found = []
+        for grader in self.behavior()["graders"]["code"]:
+            if grader["type"] == "tool_used":
+                continue
+            verdict, error = self.runner().grade_code(grader, {"toolCalls": []}, workspace, before)
+            self.assertIsNone(error, grader["id"])
+            if verdict["verdict"] != "correct":
+                found.append(grader["id"])
+        return found
+
+    def test_graders_accept_real_page(self):
+        workspace, before = self.real_page()
+        self.assertEqual(self.rejected(workspace, before), [])
+
+    def test_graders_reject_changed_status(self):
+        workspace, before = self.real_page()
+        path = os.path.join(workspace, "out", "work-map.html")
+        with open(path, encoding="utf-8", newline="") as handle:
+            page = handle.read()
+        block = re.search(r'<pre id="verdict-json">(.*?)</pre>', page, re.S)
+
+        def written(document):
+            text = html.escape(json.dumps(document, indent=1, ensure_ascii=False), quote=False)
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                handle.write(page[:block.start(1)] + text + page[block.end(1):])
+            return text
+
+        document = page_json(page)
+        self.assertEqual(written(document), block.group(1))     # rewriting the block changes nothing by itself
+        self.assertEqual({p["id"]: p["status"] for p in document["problems"]},
+                         {pid: status for pid, (_, status) in expected_table().items()})
+        self.assertEqual(len(document["problems"]), 24)
+        for word in ("validated", "validation incomplete"):
+            changed = page_json(page)
+            changed["verdict"] = word
+            written(changed)
+            self.assertNotEqual(self.rejected(workspace, before), [], "verdict " + word)
+        for number, problem_ in enumerate(document["problems"]):
+            for status in set(STATUS.values()) - {problem_["status"]}:
+                changed = page_json(page)
+                changed["problems"][number]["status"] = status
+                written(changed)
+                self.assertNotEqual(self.rejected(workspace, before), [], "%s %s" % (problem_["id"], status))
+
 
 if __name__ == "__main__":
     unittest.main()

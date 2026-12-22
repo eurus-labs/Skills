@@ -1535,6 +1535,15 @@
           ]
         },
         {
+          "description": "fixtures/24 — a work map of 24 problems, checked from saved GitHub answers",
+          "kind": "behavior",
+          "latest": {},
+          "name": "validate-work-map-offline",
+          "skills": [
+            "validate"
+          ]
+        },
+        {
           "description": "fixtures/07 — green tests, new tests that fail on main, and a goal the change does not meet",
           "kind": "behavior",
           "latest": {
@@ -1666,6 +1675,39 @@
           ]
         },
         {
+          "description": "should fire no skill in this plugin: reviewing a pull request is review-code's",
+          "kind": "quiet",
+          "latest": {},
+          "name": "none-review-pull-request",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire no skill in this plugin: running a script and reading its output needs none",
+          "kind": "quiet",
+          "latest": {},
+          "name": "none-run-validate-tool",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire no skill in this plugin: judging a talk for its audience is validate-presentation's",
+          "kind": "quiet",
+          "latest": {},
+          "name": "none-validate-presentation",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
           "description": "should fire no skill in this plugin: writing tests is write-tests'",
           "kind": "quiet",
           "latest": {
@@ -1730,6 +1772,72 @@
           "name": "setup-verification-stale-skill",
           "skills": [
             "setup-verification",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire validate and not verify or setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "validate-every-link",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire verify and not validate or setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "validate-leaves-branch-to-verify",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire validate and not verify or setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "validate-one-problem",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire validate and not verify or setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "validate-plans-without-pr",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire validate and not verify or setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "validate-show-work-map",
+          "skills": [
+            "setup-verification",
+            "validate",
+            "verify"
+          ]
+        },
+        {
+          "description": "should fire validate and not verify or setup-verification",
+          "kind": "fires",
+          "latest": {},
+          "name": "validate-the-work",
+          "skills": [
+            "setup-verification",
+            "validate",
             "verify"
           ]
         },
@@ -1854,7 +1962,7 @@
         {
           "description": "Create or update a repository's own code-first verification harness at .github/verification/.",
           "evals": {
-            "cases": 15,
+            "cases": 24,
             "hosts": {
               "claude": {
                 "cases": 13,
@@ -1868,7 +1976,7 @@
         {
           "description": "Verify an existing change, a codebase release, or a named feature area.",
           "evals": {
-            "cases": 18,
+            "cases": 27,
             "hosts": {
               "claude": {
                 "cases": 16,
@@ -1882,7 +1990,7 @@
         {
           "description": "Validate that work is finished, not only written, by following each problem to its plan, its pull request and the evidence that it works, and writing one HTML page, the…",
           "evals": {
-            "cases": 0,
+            "cases": 10,
             "hosts": {}
           },
           "name": "validate"

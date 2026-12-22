@@ -525,7 +525,7 @@ class RealRepository(unittest.TestCase):
                     quiet_cases += 1
                     self.assertTrue(entry["name"].startswith(entry["folder"]), entry["name"])
                     self.assertEqual(entry["expected"]["related_skill_ids"], [], entry["name"])
-        self.assertEqual((none_cases, quiet_cases), (12, 46))
+        self.assertEqual((none_cases, quiet_cases), (15, 46))
 
 
 class Verdicts(unittest.TestCase):
