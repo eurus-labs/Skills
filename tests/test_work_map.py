@@ -1255,6 +1255,28 @@ class TestGitHub(Case):
         self.assert_numbers_out_of_range_are_refused()
         self.assert_strict_pull_answers()
         self.assert_undecodable_gh_output_is_refused()
+        self.assert_no_missing_field_still_validates()
+
+    def assert_no_missing_field_still_validates(self):
+        """Every field a rule reads, taken away one at a time from the answers of a validated map."""
+        world, pull = self.one_good()
+        head = pull["head"]["sha"]
+        commit = sha("judged T-1 %s" % head)
+        answers = [(world.search_path(APP, BRANCH), lambda b: [b[0], b[0]["head"]]),
+                   (world.files_path(APP, 7), lambda b: [b[0]]),
+                   (world.checks_path(APP, head), lambda b: [b, b["check_runs"][0]]),
+                   (world.compare_path(APP, commit, head), lambda b: [b, b["files"][0]])]
+        text = problem(confirmed="owner, today")
+        self.assertEqual(self.check(world, text).document["verdict"], "validated")
+        for path, objects in answers:
+            kept = world.responses[path]
+            for number, found in enumerate(objects(kept["body"])):
+                for key in set(found) - {"name", "full_name"}:
+                    with self.subTest(path=path, number=number, key=key):
+                        world.responses[path] = json.loads(json.dumps(kept))
+                        del objects(world.responses[path]["body"])[number][key]
+                        self.assertNotEqual(self.check(world, text).document["verdict"], "validated")
+            world.responses[path] = kept
 
     def assert_strict_pull_answers(self):
         world, pull = self.one_good()
