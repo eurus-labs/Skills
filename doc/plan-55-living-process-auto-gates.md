@@ -169,3 +169,7 @@ Part 3:
 None. The owner answered on 2026-12-20: all four repositories (LivingAgent once it has `main`), shadow first then the
 owner switches to enforce, the owner's approval of the head commit also clears a pull request with no card, and no
 Claude Code hook.
+
+## Owner update (2026-12-22)
+
+LivingAgent setup is deferred until Plan 1 is complete. This supersedes the earlier rollout timing in Decision 9; the three other repositories stay in the current shadow-mode rollout.
