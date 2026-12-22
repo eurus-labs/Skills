@@ -454,7 +454,7 @@ class Install(Server):
                             "site", "test", "commands.json")
         with open(path, encoding="utf-8") as fh:
             table = json.load(fh)
-        self.assertEqual(table["exe"], ebs.HOSTS)
+        self.assertEqual(table["exe"], ebs.install_hosts())
         self.assertEqual(table["marketplace"], ebs.MARKETPLACE)
         self.assertGreaterEqual(len(table["cases"]), 14)
         with patch("shutil.which", side_effect=on_path("copilot", "claude")):
@@ -1435,6 +1435,40 @@ class MigratedRun(Server):
         with patch("shutil.which", side_effect=on_path("claude")):
             status, data = self.request("POST", "/api/run", {"plugin": "nosuchplugin", "case": "a", "host": "claude"})
         self.assertEqual(status, 400)
+
+    def test_install_false_host_is_offered_for_runs_only(self):
+        self.assertIn("agy", ebs.HOSTS)
+        self.assertNotIn("agy", ebs.install_hosts())
+        with patch("shutil.which", side_effect=on_path("copilot", "claude", "agy")), \
+                patch.object(ebs, "list_json", return_value=([], None)):
+            found = ebs.installed()
+        self.assertNotIn("agy", found)
+        with patch("shutil.which", side_effect=on_path("agy")):
+            status, data = self.request("POST", "/api/install", {"host": "agy", "action": "install", "plugin": "testing"})
+            self.assertEqual(status, 400)
+            self.assertIn("not supported", data["error"])
+            status, data = self.request("POST", "/api/run",
+                                        {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+                                         "effort": "minimal"})
+            self.assertEqual(status, 400)
+            self.assertIn("reasoning effort", data["error"])
+        commands, job = self.run_and_wait({"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+                                           "effort": "medium"}, which=("agy",))
+        self.assertEqual(job["status"], "done")
+        self.assertEqual(commands[0][commands[0].index("--host") + 1], "agy")
+        self.assertEqual(commands[0][commands[0].index("--reasoning-effort") + 1], "medium")
+
+    def test_judge_host_is_passed_to_run_eval_and_copilot_judge_is_refused(self):
+        commands, job = self.run_and_wait({"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+                                           "judge_host": "agy"}, which=("agy",))
+        self.assertEqual(job["status"], "done")
+        self.assertEqual(commands[0][commands[0].index("--judge-host") + 1], "agy")
+        with patch("shutil.which", side_effect=on_path("agy", "copilot")):
+            status, data = self.request("POST", "/api/run",
+                                        {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+                                         "judge_host": "copilot"})
+        self.assertEqual(status, 400)
+        self.assertIn("cannot run as the LLM judge", data["error"])
 
 
 class StaticPage(unittest.TestCase):

@@ -2009,5 +2009,268 @@ class Cli(unittest.TestCase):
         self.assertTrue(budget.exhausted())
 
 
+import eval_hosts  # noqa: E402
+from eval_hosts import agy as agy_host  # noqa: E402
+
+
+class NoHostNamesInRunner(unittest.TestCase):
+    """Plan 54, Decision 3: tools/run_eval.py asks the host adapter and never names a host."""
+
+    def test_no_host_literals(self):
+        with open(os.path.join(REPO, "tools", "run_eval.py"), encoding="utf-8") as fh:
+            text = fh.read()
+        for forbidden in ('"copilot"', "'copilot'", '"agy"', "'agy'", 'host == "claude"', "host == 'claude'"):
+            self.assertNotIn(forbidden, text)
+        self.assertEqual(eval_hosts.DEFAULT_JUDGE_HOST, "claude")
+
+
+class HostInterface(unittest.TestCase):
+    """Plan 54, Decision 1: every registered host fills the Host interface and run_agent returns a RunRecord."""
+
+    def test_every_host_fills_the_interface(self):
+        self.assertGreaterEqual(set(eval_hosts.HOSTS), {"claude", "copilot", "agy"})
+        with tempfile.TemporaryDirectory(prefix="run-eval-iface-") as tmp:
+            ws = os.path.join(tmp, "ws")
+            out = os.path.join(tmp, "out")
+            agent_tmp = os.path.join(tmp, "tmp")
+            for d in (ws, out, agent_tmp):
+                os.makedirs(d)
+            fake_stream = {"code": 0, "timed_out": False, "stopped": False, "seconds": 0.1,
+                           "stderr": "", "start_error": None, "interrupted": False}
+            for host_id, host in eval_hosts.HOSTS.items():
+                with self.subTest(host=host_id):
+                    self.assertIsInstance(host, eval_hosts.Host)
+                    self.assertEqual(host.id, host_id)
+                    for attr in ("label", "short", "exe"):
+                        val = getattr(host, attr)
+                        self.assertIsInstance(val, str)
+                        self.assertTrue(val, attr)
+                    for attr in ("reports_cost", "tool_events_verified", "can_judge", "install_actions"):
+                        self.assertIsInstance(getattr(host, attr), bool, attr)
+                    self.assertIsInstance(host.efforts, tuple)
+                    for method in ("check", "sandbox_problem", "prepare", "run_agent", "judge"):
+                        self.assertTrue(callable(getattr(host, method)), method)
+                    self.assertIsNot(type(host).run_agent, eval_hosts.Host.run_agent)
+                    ctx = eval_hosts.RunContext(
+                        case={"name": "c", "prompt": "p", "max_turns": 2, "allowed_tools": ["Read"]},
+                        arm="without", workspace=ws, plugin_copy=None, out_dir=out,
+                        base="c-%s-1" % host_id, model=None, effort=None, timeout=30,
+                        sandbox=False, temp_dir=agent_tmp, budget=run_eval.Budget(1.0),
+                        plugin="demo", skills=("alpha",),
+                    )
+                    with mock.patch.object(eval_hosts.process, "run_streaming", return_value=fake_stream), \
+                            mock.patch.object(eval_hosts.copilot, "run_copilot_polled", return_value=(None, 0.1)):
+                        record = host.run_agent(ctx)
+                    self.assertIsInstance(record, eval_hosts.RunRecord)
+                    self.assertEqual(record.host, host_id)
+
+
+class AgyFake(Fake):
+    """Fake with an `agy` executable on PATH and an isolated fake home directory."""
+
+    def setUp(self):
+        super().setUp()
+        path = os.path.join(self.bin, "agy")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("#!%s\nimport runpy, sys\nsys.argv = ['fake', 'agy'] + sys.argv[1:]\nrunpy.run_path(%r, run_name='__main__')\n"
+                     % (sys.executable, FAKE))
+        os.chmod(path, 0o755)
+        self.fake_home_dir = os.path.join(self.tmp, "home")
+        os.makedirs(self.fake_home_dir, exist_ok=True)
+        home_patch = mock.patch.dict(os.environ, {"HOME": self.fake_home_dir, "USERPROFILE": self.fake_home_dir})
+        home_patch.start()
+        self.addCleanup(home_patch.stop)
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class AgyRuns(AgyFake):
+    """Plan 54, Decisions 5 and 7: Antigravity CLI agent runs, plugin layout, sandbox refusal and grading."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        fires = {"id": "fires-alpha", "type": "tool_used", "tool": "Skill",
+                 "input_match": '"skill"\\s*:\\s*"(?:[\\w-]+:)?alpha"'}
+        used_read = {"id": "used-read", "type": "tool_used", "tool": "Read"}
+        bashy = demo_case(allowed_tools=["Read", "Write", "Bash", "Skill"])
+        self.plugin = make_demo(self.repo, {
+            "files": {"case": demo_case(), "code": [FILE_EXISTS, NOTES_REGEX]},
+            "bashy": {"case": bashy, "code": [FILE_EXISTS]},
+            "tools": {"case": demo_case(), "code": [fires, used_read]},
+        })
+        dump(os.path.join(self.plugin, ".claude-plugin", "plugin.json"),
+             {"name": "demo", "version": "0.1.0", "description": "Demo plugin."})
+
+    def test_with_and_without_arms_graded(self):
+        self.scenario(agy={
+            "with": {"transcript": "agy/skill-agy-manifest.stream.jsonl", "files": {"notes.md": "hello there\n"}},
+            "without": {"transcript": "agy/ok.stream.jsonl"},
+        })
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--case", "files",
+                                           "--model", "gemini-4-neon-medium", "--reasoning-effort", "medium")
+        self.assertEqual(code, 0, message or out)
+        calls = {c["arm"]: c for c in self.calls("agy")}
+        self.assertEqual(sorted(calls), ["with", "without"])
+        with_call, without_call = calls["with"], calls["without"]
+        self.assertIn("demo", with_call["agy_plugins"])
+        self.assertIn("skills", with_call["agy_plugins"]["demo"]["listing"])
+        self.assertNotIn("evals", with_call["agy_plugins"]["demo"]["listing"])
+        self.assertEqual(json.loads(with_call["agy_plugins"]["demo"]["manifest"]),
+                         {"name": "demo", "version": "0.1.0", "description": "Demo plugin."})
+        self.assertEqual(without_call["agy_plugins"], {})
+        self.assertNotIn(".agents", without_call["listing"])
+        for arm, call in calls.items():
+            argv = call["argv"]
+            self.assertEqual(flag_value(argv, "--output-format"), "stream-json", arm)
+            self.assertEqual(flag_value(argv, "--print-timeout"), "600s", arm)
+            self.assertEqual(flag_value(argv, "--model"), "gemini-4-neon-medium", arm)
+            self.assertEqual(flag_value(argv, "--effort"), "medium", arm)
+        doc, folder = self.result(self.plugin)
+        self.assertEqual((doc["host"], doc["model"], doc["reasoningEffort"]),
+                         ("agy", "gemini-4-neon-medium", "medium"))
+        self.assertEqual(doc["costUsd"], 0.0)
+        self.assertIn("costNote", doc)
+        with_run = doc["cases"][0]["arms"]["with"][0]
+        without_run = doc["cases"][0]["arms"]["without"][0]
+        self.assertEqual((with_run["score"], without_run["score"]), (1.0, 0.0))
+        self.assertEqual(doc["cases"][0]["aggregates"], {"score": 1.0, "delta": 1.0})
+        self.assertEqual((with_run["isolation"], with_run["error"], with_run["costUsd"]), ("unverified", None, None))
+        self.assertEqual(with_run["usage"]["total_tokens"], 17920)
+        evidence = self.evidence(folder, with_run)
+        self.assertIn("banana", evidence["reply"])
+        self.assertEqual([c["tool"] for c in evidence["toolCalls"]], ["read_file"], "ACTIVE+DONE deduplicated")
+        self.assertNotIn(".agents", evidence["diff"])
+        self.assertEqual(list(evidence["changes"]), ["notes.md"])
+        without_evidence = self.evidence(folder, without_run)
+        self.assertEqual(without_evidence["reply"].strip(), "ok")
+
+    def test_empty_output_is_fatal(self):
+        self.scenario(agy={"exit": 0})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--case", "files", "--arms", "with")
+        self.assertEqual(code, 0, message or out)
+        doc, _ = self.result(self.plugin)
+        run = doc["cases"][0]["arms"]["with"][0]
+        self.assertEqual(run["error"], agy_host.AGY_EMPTY_OUTPUT_ERROR)
+        self.assertEqual((run["graders"], run["score"]), ([], None))
+
+    def test_bash_case_refused_without_no_sandbox(self):
+        self.scenario(agy={"transcript": "agy/ok.stream.jsonl"})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--case", "bashy", "--arms", "with")
+        self.assertEqual(code, 1)
+        self.assertIn(agy_host.AGY_SANDBOX_PROBLEM, message)
+        self.assertIn("bashy", message)
+        self.assertIn("--no-sandbox", message)
+        self.assertEqual(self.calls(), [])
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--case", "bashy", "--arms", "with",
+                                           "--no-sandbox")
+        self.assertEqual(code, 0, message or out)
+        self.assertNotIn("--sandbox", self.calls("agy")[0]["argv"])
+        doc, _ = self.result(self.plugin)
+        self.assertEqual(doc["cases"][0]["arms"]["with"][0]["sandbox"], "off")
+
+    def test_global_plugin_refused(self):
+        global_dir = os.path.join(self.fake_home_dir, ".gemini", "config", "plugins", "demo")
+        os.makedirs(global_dir)
+        self.scenario(agy={"transcript": "agy/ok.stream.jsonl"})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--case", "files", "--arms", "with")
+        self.assertEqual(code, 1)
+        self.assertIn("demo", message)
+        self.assertIn(os.path.realpath(global_dir), message)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(os.path.exists(os.path.join(self.plugin, "evals", "results")))
+
+    def test_tool_used_goes_to_person(self):
+        self.scenario(agy={"transcript": "agy/skill-agy-manifest.stream.jsonl"})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--case", "tools", "--arms", "with")
+        self.assertEqual(code, 0, message or out)
+        doc, folder = self.result(self.plugin)
+        run = doc["cases"][0]["arms"]["with"][0]
+        evidence = self.evidence(folder, run)
+        self.assertFalse(run["skillCallsVerified"])
+        self.assertFalse(evidence["toolCallsVerified"])
+        self.assertEqual(run["pendingReview"], ["fires-alpha", "used-read"])
+        by = {g["id"]: g for g in run["graders"]}
+        for gid in ("fires-alpha", "used-read"):
+            self.assertIsNone(by[gid]["verdict"])
+            self.assertEqual(by[gid]["review"], {"status": "pending", "human": None})
+        self.assertEqual(evidence["graders"]["fires-alpha"]["question"], "Did Antigravity use the skill `alpha`?")
+
+
+@unittest.skipIf(os.name == "nt", "the fake hosts are scripts with a shebang line")
+class AgyJudge(AgyFake):
+    """Plan 54, Decisions 4 and 5: `--judge-host agy`, invalid replies, and `--judge-host copilot` refusal."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = os.path.join(self.tmp, "repo")
+        self.plugin = make_demo(self.repo, {"judged": {"case": demo_case(), "code": [FILE_EXISTS], "llm": [VERDICT]}})
+
+    def test_agy_judge_verdict(self):
+        self.scenario(agy={"transcript": "agy/ok.stream.jsonl", "files": {"notes.md": "hello\n"}},
+                      agy_judge={"file": "agy/judge.json"})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--judge-host", "agy", "--arms", "with")
+        self.assertEqual(code, 0, message or out)
+        doc, folder = self.result(self.plugin)
+        self.assertEqual((doc["judgeHost"], doc["judgeModel"], doc["costUsd"]), ("agy", None, 0.0))
+        run = doc["cases"][0]["arms"]["with"][0]
+        llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+        self.assertEqual(llm["verdict"], {"explanation": "ok", "verdict": "correct"})
+        self.assertIsNone(llm["error"])
+        self.assertEqual(run["score"], 1.0)
+        jcalls = self.calls("agy_judge")
+        self.assertEqual(len(jcalls), 1)
+        argv = jcalls[0]["argv"]
+        self.assertEqual(flag_value(argv, "-p"), agy_host.AGY_JUDGE_PROMPT)
+        self.assertEqual(flag_value(argv, "--output-format"), "json")
+        self.assertIn("--json-schema", argv)
+        self.assertNotIn("--model", argv)
+        self.assertEqual(jcalls[0]["listing"], ["judge-input.md"])
+        self.assertIn("notes.md", jcalls[0]["judge_input"])
+        self.assertIn("The reply is the evidence.", jcalls[0]["judge_input"])
+        # Also verify --judge-model and response-string fallback
+        shutil.rmtree(os.path.join(self.plugin, "evals", "results"))
+        os.remove(self.log)
+        self.scenario(agy={"transcript": "agy/ok.stream.jsonl", "files": {"notes.md": "hello\n"}},
+                      agy_judge={"mode": "response-string", "verdict": "incorrect"})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--judge-host", "agy",
+                                           "--judge-model", "gemini-4-carbon-medium", "--arms", "with")
+        self.assertEqual(code, 0, message or out)
+        doc, _ = self.result(self.plugin)
+        self.assertEqual((doc["judgeHost"], doc["judgeModel"]), ("agy", "gemini-4-carbon-medium"))
+        self.assertEqual(flag_value(self.calls("agy_judge")[0]["argv"], "--model"), "gemini-4-carbon-medium")
+        llm = [g for g in doc["cases"][0]["arms"]["with"][0]["graders"] if g["id"] == "verdict"][0]
+        self.assertEqual(llm["verdict"]["verdict"], "incorrect")
+
+    def test_invalid_reply_is_error(self):
+        bad_cases = (
+            {"mode": "invalid-json"},
+            {"mode": "bad-enum"},
+            {"mode": "missing-explanation"},
+            {"mode": "exit1"},
+            {"file": "agy/ok.json"},
+        )
+        for spec in bad_cases:
+            with self.subTest(spec=spec):
+                shutil.rmtree(os.path.join(self.plugin, "evals", "results"), ignore_errors=True)
+                self.scenario(agy={"transcript": "agy/ok.stream.jsonl", "files": {"notes.md": "hello\n"}},
+                              agy_judge=spec)
+                code, out, message = self.run_tool(self.plugin, "--host", "agy", "--judge-host", "agy", "--arms", "with")
+                self.assertEqual(code, 0, message or out)
+                doc, _ = self.result(self.plugin)
+                run = doc["cases"][0]["arms"]["with"][0]
+                llm = [g for g in run["graders"] if g["id"] == "verdict"][0]
+                self.assertIsNone(llm["verdict"])
+                self.assertTrue(llm["error"], spec)
+                self.assertEqual(run["pendingReview"], [])
+                self.assertEqual(run["score"], 1.0, "an errored judge is never scored as incorrect")
+
+    def test_copilot_cannot_judge(self):
+        self.scenario(agy={"transcript": "agy/ok.stream.jsonl"})
+        code, out, message = self.run_tool(self.plugin, "--host", "agy", "--judge-host", "copilot", "--arms", "with")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot run as the LLM judge", message)
+        self.assertEqual(self.calls(), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

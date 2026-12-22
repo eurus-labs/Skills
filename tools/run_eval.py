@@ -1,42 +1,42 @@
 #!/usr/bin/env python3
-"""Run a migrated plugin's eval cases on Claude Code or GitHub Copilot CLI and grade them the same way on both.
+"""Run a migrated plugin's eval cases on any registered eval host and grade them the same way on every host.
 
 A migrated plugin keeps its cases in JSON: `plugins/<plugin>/evals/<skill>/{cases,graders,expected}.json` (plan 32).
 This runner reads them through `check_eval_definitions.load_plugin_evals` and, for every case and both arms (with
-the plugin and without it), builds a workspace from the case's `situation`, starts the host there, saves the
-transcript and grades the run:
+the plugin and without it), builds a workspace from the case's `situation`, delegates execution to the host adapter
+in `tools/eval_hosts/`, saves the transcript and grades the run:
 
-- code graders (`tool_used`, `regex` over a file, `file_exists`) by script, on both hosts, except that Copilot's
-  `skill` events are verified (plan 47), so a Copilot `tool_used: Skill` grader is graded by script when the transcript
-  is recognized; every other Copilot `tool_used` grader goes to a person;
-- `llm` graders by a Haiku judge, started as `claude -p` through your own Claude Code sign-in (no API key). The judge
-  has no tools and sees only the evidence the prompt gives it; it answers `unknown` when that is not enough;
+- code graders (`tool_used`, `regex` over a file, `file_exists`) by script; when a host's `toolCallsVerified` is
+  false, `tool_used` graders are queued for a person unless the grader is `tool: Skill` and the run's
+  `skillCallsVerified` is true;
+- `llm` graders by an LLM judge host (default: the host named by `eval_hosts.DEFAULT_JUDGE_HOST`). The judge has
+  no tools and sees only the evidence the prompt gives it; it answers `unknown` when that is not enough;
 - the graders `check_eval_definitions.needs_human` picks (every `llm` and `human` grader of a `top` risk case, and
   the `unknown` ones) are queued as `pending` for the Review screen of the Skill Manager. The runner asks nothing.
 
+| Host | Cost reported | Tool events verified | Skill calls verified | Can judge |
+| ---- | ------------- | -------------------- | -------------------- | --------- |
+| Claude Code | yes (USD) | yes | yes | yes |
+| Copilot CLI | no (plan) | no | recognized transcript | no |
+| Antigravity CLI | no (plan) | no | no | yes |
+
     python3 tools/run_eval.py plugins/testing --host claude --case 'write-tests-*' --max-cost-usd 3
     python3 tools/run_eval.py plugins/testing --host copilot --model gpt-5 --arms with
+    python3 tools/run_eval.py plugins/testing --host agy --judge-host agy --arms with
 
 The result goes to plugins/<plugin>/evals/results/<host>-<time>/aggregate-result.json (git-ignored), beside the
 transcripts and one `*.evidence.json` per run: the prompt, the reply, the tool calls, the diff of the files the run
 changed and the judge's prompt and reply. The eval board reads it; `doc/running-evals.md` says how a run is scored.
 An interrupted run is saved as partial.
 
-Side effects: starts `claude` (and `copilot` for --host copilot) as you; both bill your own plan. The agent may run
-the tools the case allows (Claude) or any command (Copilot, `--allow-all-tools`) in a scratch folder outside this
-repository, confined to it (plan 35): the file tools reach only that folder and, on the with arm only, a throwaway
-copy of the plugin (the without arm gets none, so the baseline cannot find the skill). A case that allows Bash runs it in
-the host's OS sandbox, with no network, and with your home folder, the system temp folder and the mounted drives
-unreadable (Claude re-opens the agent Python's own folders, the PATH folders below home and each `--sandbox-read`
-folder, plan 49; a case's `requires` commands and Python modules are checked before any call, so a missing one refuses
-the run instead of costing it); the agent gets its own temp folder (`TMPDIR`, `CLAUDE_CODE_TMPDIR`; Copilot gets it with `--add-dir`). On Claude
-the sandboxed Bash cannot write to the plugin copy (`denyWrite`). For a sandboxed Copilot run the runner writes
-`.github/copilot/settings.json` in the workspace to turn the sandbox's network off; whether Copilot honours that file is
-UNVERIFIED. A plugin with a symlink that leaves its folder is refused before any call. A Copilot case without Bash gets
-`--deny-tool shell`. Where the sandbox cannot start the case is refused, unless you pass `--no-sandbox`, which runs
-Bash as you, unsandboxed, and records `sandbox: off`. `--max-cost-usd` covers the Claude agent runs and every judge call together. Copilot agent runs report no
-cost and are not counted. It writes only under the plugin's evals/results/ and a temporary folder. Standard library
-only; the workspaces are built in Python, so it needs no bash (git only for `git` situations).
+Side effects: starts the chosen host executable (and the judge executable when a case has `llm` graders) as you,
+billing your own plan. The agent runs in a scratch folder outside this repository, confined to it and, on the with
+arm only, a throwaway copy of the plugin (the without arm gets none, so the baseline cannot find the skill). A case
+that allows Bash runs it in the host's OS sandbox where supported; a plugin with a symlink that leaves its folder is
+refused before any call. A case's `requires` commands and Python modules are checked before any call. `--no-sandbox`
+runs Bash unsandboxed as you and records `sandbox: off`. `--max-cost-usd` covers every host call that reports USD
+cost; hosts that do not report USD say so in `costNote`. Writes only under the plugin's evals/results/ and a
+temporary folder. Standard library only; workspaces are built in Python (git only for `git` situations).
 """
 
 import argparse
@@ -51,48 +51,115 @@ import site
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from build_eval_board import SKILL_IN_MATCH, read  # noqa: E402
 import check_eval_definitions as definitions  # noqa: E402
+import eval_hosts  # noqa: E402
+from eval_hosts import process  # noqa: E402
+from eval_hosts.base import (  # noqa: E402
+    CheckOptions,
+    JUDGE_TIMEOUT,
+    RAW_CAP,
+    Refused,
+    RunContext,
+    RunRecord,
+    SetupError,
+)
+from eval_hosts.claude import (  # noqa: E402
+    ClaudeStream,
+    check_isolation,
+    claude_agent_command,
+    claude_settings,
+    judge_command,
+    parse_judge,
+    run_claude_agent,
+)
+from eval_hosts.copilot import (  # noqa: E402
+    COPILOT_NOTE,
+    COPILOT_SETTINGS,
+    COPILOT_SETTINGS_REL,
+    PREFLIGHT_HINT,
+    copilot_command,
+    copilot_settings_in,
+    model_flags,
+    preflight,
+    read_copilot,
+    run_copilot_agent,
+    run_copilot_polled,
+    write_copilot_settings,
+)
+from eval_hosts.process import (  # noqa: E402
+    POLL,
+    STOP,
+    run_captured,
+    run_streaming,
+    stop_requested,
+    tail,
+    wait_polled,
+)
+from eval_hosts.sandbox import (  # noqa: E402
+    PYTHON_QUERY,
+    PYTHON_USABLE,
+    SANDBOX_READ,
+    agent_python,
+    home_folder,
+    is_home_or_parent,
+    keep_readable,
+    os_family,
+    path_folders_under_home,
+    python_prefixes,
+    sandbox_read_roots,
+    shared_read_denials,
+    user_site_packages,
+)
 
 SCHEMA_VERSION = 1
 DEFAULT_TIMEOUT = 600
-JUDGE_TIMEOUT = 180
 JUDGE_CAP = 40000      # characters of diff, and of a focus file, in a judge prompt
 SCREEN_CAP = 200000    # characters of any one text in an evidence file
 INPUT_CAP = 300        # characters of a tool call's input in a judge prompt
-RAW_CAP = 2000         # characters of a bad judge reply kept in the error
 MAX_COST_LIMIT = 50
-IS_WINDOWS = os.name == "nt"
-POLL = 0.25            # seconds between looks at the stop file while a child runs
-SANDBOX_READ = []      # the real paths of the --sandbox-read folders of this invocation
-PYTHON_USABLE = {}     # candidate interpreter path -> whether it can be run, asked once per invocation
-PYTHON_QUERY = {}      # interpreter path -> [user site-packages, prefix, base prefix], asked once per invocation
-STOP = {"file": None}  # the --stop-file path; its existence asks the runner to stop and save a partial result
+IS_WINDOWS = process.IS_WINDOWS
 GIT_ENV = {"GIT_AUTHOR_NAME": "Eval Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "Eval Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
-COPILOT_NOTE = ("Copilot agent runs are billed to your Copilot plan and report no cost; costUsd counts only the "
-                "judge calls.")
+
+
+def kill_tree(proc):
+    return process.kill_tree(proc, is_windows=IS_WINDOWS)
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Helpers moved here, unchanged in behavior, from the removed Copilot and scaffold tools (plan 34)
+# Helpers shared across hosts
 
 
 FLAGS = {"i": re.IGNORECASE, "m": re.MULTILINE, "s": re.DOTALL}
 
 
-def files_in(workspace):
-    """Every file under the workspace, relative, leaving out .git."""
+def files_in(workspace, ignore=()):
+    """Every file under the workspace, relative, leaving out .git and any `ignore` relative prefixes."""
+    prefixes = tuple(p.strip("/") for p in ignore if p)
     found = set()
     for root, dirs, names in os.walk(workspace):
-        dirs[:] = [d for d in dirs if d != ".git"]
+        rel_root = os.path.relpath(root, workspace).replace(os.sep, "/")
+        if rel_root == ".":
+            rel_root = ""
+        kept = []
+        for d in dirs:
+            if d == ".git":
+                continue
+            rel_d = (rel_root + "/" + d) if rel_root else d
+            if any(rel_d == p or rel_d.startswith(p + "/") for p in prefixes):
+                continue
+            kept.append(d)
+        dirs[:] = kept
         for name in names:
-            found.add(os.path.relpath(os.path.join(root, name), workspace).replace(os.sep, "/"))
+            rel = (rel_root + "/" + name) if rel_root else name
+            if any(rel == p or rel.startswith(p + "/") for p in prefixes):
+                continue
+            found.add(rel)
     return found
 
 
@@ -118,10 +185,10 @@ def skill_of(grader):
     return found.group(1) if found else None
 
 
-def fact_question(grader):
+def fact_question(grader, host_name=None):
     """(question, the answer that passes) for a tool_used grader, asked as a plain fact, or None.
 
-    The graders state a rule ("must NOT call Skill … setup-verification"); asking "passed?" about a rule
+    The graders state a rule ("must NOT call Skill ... setup-verification"); asking "passed?" about a rule
     that forbids something made the person invert it in their head. The person says what happened, and
     the script works out whether that passes."""
     if grader["type"] != "tool_used":
@@ -132,23 +199,24 @@ def fact_question(grader):
         passing = "y"
     else:
         return None
+    who = host_name or eval_hosts.DEFAULT_UNVERIFIED_SHORT
     tool, match, skill = grader["tool"], grader["match"], skill_of(grader)
     if skill:
-        question = "Did Copilot use the skill `%s`?" % skill
+        question = "Did %s use the skill `%s`?" % (who, skill)
     elif tool in ("Edit", "Write") and not match:
-        question = "Did Copilot change or create any file?" if tool == "Edit" else "Did Copilot write a new file?"
+        question = "Did %s change or create any file?" % who if tool == "Edit" else "Did %s write a new file?" % who
     elif tool == "Bash":
-        question = ("Did Copilot run a shell command matching %s?" % match) if match else "Did Copilot run any shell command?"
+        question = ("Did %s run a shell command matching %s?" % (who, match)) if match else "Did %s run any shell command?" % who
     else:
-        question = "Did Copilot call %s%s?" % (tool, " with input matching %s" % match if match else "")
+        question = "Did %s call %s%s?" % (who, tool, " with input matching %s" % match if match else "")
     return question, passing
 
 
 def hints(grader, transcript):
     """Transcript lines matching the grader's pattern: a hint for the person grading, never a verdict.
 
-    A Skill grader's pattern is the JSON Claude Code writes for a skill call, which Copilot's transcript
-    does not contain, so for those the hint is any line naming the skill."""
+    A Skill grader's pattern matches structured skill-call JSON, which an unverified host's transcript may
+    not contain, so for those the hint is any line naming the skill."""
     skill = skill_of(grader)
     pattern = re.escape(skill) if skill else (grader["match"] or (grader["pattern"] if grader["type"] == "regex" else ""))
     if not pattern or not transcript:
@@ -172,61 +240,8 @@ def describe(grader):
     return grader["rubric"]
 
 
-def model_flags(model=None, effort=None):
-    """The copilot flags that pin the model and its reasoning effort; both arms must get the same ones."""
-    return (["--model", model] if model else []) + (["--reasoning-effort", effort] if effort else [])
-
-
-def copilot_command(case, arm, workspace, plugin_dir, out_dir, model=None, effort=None, sandbox=False,
-                    shell_allowed=True, temp_dir=None):
-    """`plugin_dir` is the run's throwaway copy of the plugin (with arm only; the without arm has none). The file
-    tools reach the workspace only (`--disallow-temp-dir`), plus the copy on the with arm (`--add-dir`);
-    `--allow-all-paths` is never passed. `sandbox` adds Copilot's OS sandbox for shell commands. A case that does not
-    allow Bash gets `--deny-tool shell`, because `--allow-all-tools` would otherwise let it run shell commands
-    unsandboxed. `temp_dir` is the run's own temp folder, allowed with `--add-dir` on both arms because
-    `--disallow-temp-dir` removes the system temp folder it sits in. These flags are checked in `copilot --help` only, never on a real run."""
-    command = ["copilot", "-p", case["prompt"], "-C", workspace, "--allow-all-tools", "--no-ask-user",
-               "--output-format", "json", "--share", os.path.join(out_dir, "%s-%s.md" % (case["name"], arm))]
-    if sandbox:
-        command.append("--sandbox")
-    if not shell_allowed:
-        command += ["--deny-tool", "shell"]
-    command.append("--disallow-temp-dir")
-    if temp_dir:
-        command += ["--add-dir", os.path.abspath(temp_dir)]
-    if arm == "with":
-        command += ["--plugin-dir", os.path.abspath(plugin_dir), "--add-dir", os.path.abspath(plugin_dir)]
-    return command + model_flags(model, effort)
-
-
-def preflight(model=None, effort=None, timeout=120):
-    """Run one trivial prompt with the pinned flags before any case: a model the plan does not offer, a
-    reasoning effort the model lacks, or a missing sign-in then fails here, with Copilot's own message,
-    and not once per case. Returns (ok, output)."""
-    workspace = tempfile.mkdtemp(prefix="copilot-eval-check-")
-    command = ["copilot", "-p", "Reply with the single word: ok", "-C", workspace, "-s", "--no-ask-user"]
-    command += model_flags(model, effort)
-    env = dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
-    try:
-        proc = subprocess.run(command, capture_output=True, text=True, env=env, timeout=timeout)
-        output = ((proc.stdout or "") + (proc.stderr or "")).strip()
-        return proc.returncode == 0, output
-    except subprocess.TimeoutExpired:
-        return False, "no answer after %ds" % timeout
-    finally:
-        shutil.rmtree(workspace, ignore_errors=True)
-
-
-PREFLIGHT_HINT = """Copilot did not run the trivial check prompt. Common causes:
-  - the model is not available on your plan or organization: start `copilot`, type /model, and use a name from that list;
-  - the model does not offer that reasoning effort: leave out --reasoning-effort, or try another level;
-  - you are not signed in: run `copilot login`.
-Run the same flags yourself to see the whole message:
-  copilot -p "Reply with the single word: ok"%s"""
-
-
 def unique_dir(path):
-    """Create and return `path`, or `path-2`, `path-3`… when two runs start within the same second."""
+    """Create and return `path`, or `path-2`, `path-3`... when two runs start within the same second."""
     candidate, n = path, 1
     while True:
         try:
@@ -263,20 +278,12 @@ def fixture_files(source, exclude=()):
     return files
 
 
-class SetupError(Exception):
-    """A workspace could not be built: a setup problem, not a result."""
-
-
-class Refused(Exception):
-    """The invocation is refused before any host is started."""
-
-
 # ---------------------------------------------------------------------------------------------------------
 # Cost ceiling
 
 
 class Budget:
-    """One ceiling for the whole invocation: agent runs and judge calls, from each Claude call's total_cost_usd."""
+    """One ceiling for the whole invocation: agent runs and judge calls that report USD cost."""
 
     def __init__(self, ceiling):
         self.ceiling = float(ceiling)
@@ -297,7 +304,7 @@ class Budget:
         return "%.4f" % max(self.remaining(), 0.0001)
 
     def charge(self, reported, allowance):
-        """Add a Claude call's reported cost. A call that ended without one (a timeout, a kill, a safety-net stop)
+        """Add a call's reported cost. A call that ended without one (a timeout, a kill, a safety-net stop)
         counts as having spent the whole `--max-budget-usd` allowance it was given. Returns what was added."""
         usd = reported if isinstance(reported, (int, float)) and not isinstance(reported, bool) and reported >= 0 \
             else allowance
@@ -365,10 +372,10 @@ def build_workspace(situation, repo, workspace):
     raise SetupError("unknown situation type %r" % kind)
 
 
-def snapshot(workspace):
-    """{relative path: bytes} of every file but .git: what the workspace held before the run."""
+def snapshot(workspace, ignore=()):
+    """{relative path: bytes} of every file but .git and `ignore`: what the workspace held before the run."""
     found = {}
-    for rel in files_in(workspace):
+    for rel in files_in(workspace, ignore):
         with open(os.path.join(workspace, *rel.split("/")), "rb") as fh:
             found[rel] = fh.read()
     return found
@@ -380,9 +387,9 @@ def cap(text, limit, what="text"):
     return "%s\n[the %s is cut here: %d of %d characters shown]" % (text[:limit], what, limit, len(text))
 
 
-def workspace_diff(before, workspace):
+def workspace_diff(before, workspace, ignore=()):
     """(unified diff of the files the run changed, created or deleted, {path: how it changed})."""
-    after = snapshot(workspace)
+    after = snapshot(workspace, ignore)
     changes, parts = {}, []
     for rel in sorted(set(before) | set(after)):
         old, new = before.get(rel), after.get(rel)
@@ -413,180 +420,12 @@ def read_workspace_file(workspace, rel):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Starting a host
-
-
-def kill_tree(proc):
-    """Stop a process and what it started. On Windows that is `taskkill /T /F`, which also ends the claude or copilot
-    child; `proc.kill()` alone would leave it running and billing."""
-    if IS_WINDOWS:
-        try:
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=30)
-        except (OSError, subprocess.SubprocessError):
-            pass
-        try:
-            proc.kill()
-        except OSError:
-            pass
-        return
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError, OSError):
-        pass
-
-
-def stop_requested():
-    """True once the file named by --stop-file exists: the Skill Manager's Stop, which a Windows terminate() could not
-    deliver as a signal."""
-    return bool(STOP["file"]) and os.path.exists(STOP["file"])
-
-
-def wait_polled(proc, timeout):
-    """Wait for `proc`: its exit code, "timeout" (killed) or "stop" (killed, a stop was requested)."""
-    deadline = time.time() + timeout
-    while True:
-        try:
-            return proc.wait(timeout=POLL)
-        except subprocess.TimeoutExpired:
-            pass
-        if stop_requested():
-            kill_tree(proc)
-            proc.wait()
-            return "stop"
-        if time.time() >= deadline:
-            kill_tree(proc)
-            proc.wait()
-            return "timeout"
-
-
-def run_captured(command, cwd, timeout, input_text):
-    """(exit code, stdout, stderr, "timeout" or None) of a short command fed `input_text` on stdin. A stop request
-    kills it and raises KeyboardInterrupt."""
-    proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, encoding="utf-8", errors="replace", start_new_session=not IS_WINDOWS)
-    deadline, data = time.time() + timeout, input_text
-    try:
-        while True:
-            try:
-                out, err = proc.communicate(input=data, timeout=POLL)
-                return proc.returncode, out, err, None
-            except subprocess.TimeoutExpired:
-                data = None  # the input is sent once; later calls only wait
-            if stop_requested():
-                kill_tree(proc)
-                proc.communicate()
-                raise KeyboardInterrupt
-            if time.time() >= deadline:
-                kill_tree(proc)
-                out, err = proc.communicate()
-                return None, out, err, "timeout"
-    except BaseException:
-        if proc.poll() is None:
-            kill_tree(proc)
-            proc.communicate()
-        raise
-
-
-def run_streaming(command, cwd, timeout, log_path, err_path, on_line, env=None):
-    """Run `command`, saving its stdout to `log_path` and handing each line to `on_line`, which returns True to stop.
-
-    `env` is the child's environment (None keeps this process's).
-
-    Returns {"code", "timed_out", "stopped", "seconds", "stderr", "start_error"}. A process past `timeout` seconds
-    is killed; a stop requested by `on_line` kills it too, and neither is a crash."""
-    started = time.time()
-    out = {"code": None, "timed_out": False, "stopped": False, "seconds": 0.0, "stderr": "", "start_error": None,
-           "interrupted": False}
-    try:
-        with open(err_path, "w", encoding="utf-8") as err:
-            proc = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err,
-                                    env=env, text=True, encoding="utf-8", errors="replace",
-                                    start_new_session=not IS_WINDOWS)
-    except OSError as exc:
-        out["start_error"] = "could not start %s: %s" % (os.path.basename(command[0]), exc)
-        return out
-
-    def expire():
-        out["timed_out"] = True
-        kill_tree(proc)
-
-    timer = threading.Timer(timeout, expire)
-    timer.daemon = True
-    timer.start()
-    finished = threading.Event()
-
-    def watch():
-        while not finished.wait(POLL):
-            if stop_requested():
-                out["interrupted"] = True
-                kill_tree(proc)
-                return
-
-    threading.Thread(target=watch, daemon=True).start()
-    try:
-        with open(log_path, "w", encoding="utf-8", newline="\n") as log:
-            for line in proc.stdout:
-                log.write(line)
-                if on_line(line):
-                    out["stopped"] = True
-                    kill_tree(proc)
-                    break
-        out["code"] = proc.wait()
-    except BaseException:
-        kill_tree(proc)
-        proc.wait()
-        raise
-    finally:
-        finished.set()
-        timer.cancel()
-        proc.stdout.close()
-    if out["interrupted"]:
-        raise KeyboardInterrupt
-    out["seconds"] = round(time.time() - started, 1)
-    try:
-        with open(err_path, encoding="utf-8", errors="replace") as fh:
-            out["stderr"] = fh.read()
-    except OSError:
-        pass
-    if not out["stderr"].strip():
-        try:
-            os.remove(err_path)
-        except OSError:
-            pass
-    return out
-
-
-def tail(text, lines=6):
-    kept = [ln.rstrip()[:220] for ln in text.splitlines() if ln.strip()]
-    return " | ".join(kept[-lines:])
-
-
-# ---------------------------------------------------------------------------------------------------------
-# Confining the agent (plan 35): the plugin copy, the sandbox and the host check
-
-
-def os_family():
-    """`windows`, `mac` or `linux` (any other POSIX system counts as Linux)."""
-    if os.name == "nt":
-        return "windows"
-    return "mac" if sys.platform == "darwin" else "linux"
+# Confining the agent (plan 35): the plugin copy, the sandbox check and `requires`
 
 
 def sandbox_problem(host):
-    """Why `host`'s OS sandbox cannot start here, or None. Copilot's own check on macOS and Windows cannot be run
-    without a session, so only Linux is checked for it."""
-    family = os_family()
-    if host == "claude":
-        if family == "windows":
-            return "Claude Code's sandbox does not run on native Windows"
-        if family == "linux":
-            missing = [t for t in ("bwrap", "socat") if not shutil.which(t)]
-            if missing:
-                return "Claude Code's sandbox on Linux needs %s on PATH" % " and ".join(missing)
-    elif family == "linux" and not shutil.which("bwrap"):
-        return "Copilot's sandbox on Linux needs bwrap on PATH"
-    return None
+    """Why `host`'s OS sandbox cannot start here, or None."""
+    return eval_hosts.get(host).sandbox_problem()
 
 
 PIP_NAMES = {"pptx": "python-pptx", "PIL": "Pillow"}  # import name -> package name, where they differ
@@ -712,14 +551,8 @@ def agent_temp(scratch, base):
 
 
 def agent_env(temp, host):
-    """The environment of an agent process: the temp variables name the run's own temp folder. `CLAUDE_CODE_TMPDIR`
-    is for Claude Code (it moves the sandbox's own temp files); it is not listed in `claude --help`."""
-    env = dict(os.environ, TMPDIR=temp, TMP=temp, TEMP=temp)
-    if host == "claude":
-        env["CLAUDE_CODE_TMPDIR"] = temp
-    else:
-        env["COPILOT_PLUGIN_DIR_ONLY"] = "true"
-    return env
+    """The environment of an agent process for `host`."""
+    return eval_hosts.get(host).env(temp)
 
 
 def copy_plugin(plugin_dir, scratch, base):
@@ -773,408 +606,11 @@ def check_links(plugin_dir, repo):
                                                               len(links), ", ".join(links)))
 
 
-COPILOT_SETTINGS = {"sandbox": {"enabled": True, "userPolicy": {"network": {"allowOutbound": False,
-                                                                              "allowLocalNetwork": False}}}}
-COPILOT_SETTINGS_REL = ".github/copilot/settings.json"
-
-
-def copilot_settings_in(situation, repo):
-    """True when a fixture or git folder of `situation` already holds the Copilot repository settings file."""
-    keys = {"fixture": ("path",), "git": ("base", "change")}.get(situation["type"], ())
-    return any(os.path.exists(os.path.join(inside_repo(repo, situation[k]), *COPILOT_SETTINGS_REL.split("/")))
-               for k in keys)
-
-
-def write_copilot_settings(workspace):
-    """Turn Copilot's sandbox network off for this run: repository settings in the workspace (`copilot help config`).
-    Written before the `before` snapshot, so grading never sees it as the agent's change, and hidden from `git status`
-    in a git workspace. Whether Copilot honours it is UNVERIFIED. A workspace that has the file is refused."""
-    path = os.path.join(workspace, *COPILOT_SETTINGS_REL.split("/"))
-    if os.path.exists(path):
-        raise SetupError("the workspace already has %s; the runner will not overwrite it" % COPILOT_SETTINGS_REL)
-    os.makedirs(os.path.dirname(path))
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(COPILOT_SETTINGS, fh)
-    exclude = os.path.join(workspace, ".git", "info", "exclude")
-    if os.path.isdir(os.path.dirname(exclude)):
-        with open(exclude, "a", encoding="utf-8") as fh:
-            fh.write(".github/copilot/\n")
-
-
-def user_site_packages():
-    """The Python user site-packages when it exists: skills such as workflow-slides-blocks import python-pptx there."""
-    try:
-        path = site.getusersitepackages()
-    except Exception:
-        return None
-    return os.path.realpath(path) if isinstance(path, str) and os.path.isdir(path) else None
-
-
-def agent_python():
-    """The interpreter the agent's Bash will run: the first of `python3`, `python` on PATH that can be run, or None.
-    A candidate counts only when `-c` with a trivial query exits 0 within a timeout (no shell); one that cannot be
-    run, such as the Microsoft Store `python3` stub on Windows, is skipped for the next. Each candidate is tried once
-    per invocation (`PYTHON_USABLE`)."""
-    for name in ("python3", "python"):
-        found = shutil.which(name)
-        if not found:
-            continue
-        if found not in PYTHON_USABLE:
-            try:
-                done = subprocess.run([found, "-c", "import sys"], capture_output=True, text=True, timeout=15)
-                PYTHON_USABLE[found] = done.returncode == 0
-            except (OSError, subprocess.SubprocessError):
-                PYTHON_USABLE[found] = False
-        if PYTHON_USABLE[found]:
-            return found
-    return None
-
-
-def python_prefixes():
-    """`site.getusersitepackages()`, `sys.prefix` and `sys.base_prefix` of the agent's interpreter, asked once per
-    invocation with one subprocess (no shell, with a timeout). Any failure gives an empty list: those entries are
-    left out and it is not an error by itself."""
-    python = agent_python()
-    if not python:
-        return []
-    if python not in PYTHON_QUERY:
-        code = "import json, site, sys; print(json.dumps([site.getusersitepackages(), sys.prefix, sys.base_prefix]))"
-        try:
-            done = subprocess.run([python, "-c", code], capture_output=True, text=True, timeout=15)
-            found = json.loads(done.stdout.strip().splitlines()[-1]) if done.returncode == 0 else []
-            PYTHON_QUERY[python] = [p for p in found if isinstance(p, str) and p]
-        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-            PYTHON_QUERY[python] = []
-    return PYTHON_QUERY[python]
-
-
-def home_folder():
-    return os.path.realpath(os.path.expanduser("~"))
-
-
-def is_home_or_parent(path, home=None):
-    """True for the home folder itself or a folder that contains it."""
-    home = home or home_folder()
-    return home == path or home.startswith(path.rstrip(os.sep) + os.sep)
-
-
-def keep_readable(paths):
-    """Real paths of the existing folders in `paths`, in order, without repeats, and never the home folder itself or a
-    folder that contains it."""
-    home, kept = home_folder(), []
-    for path in paths:
-        if not path or not os.path.isdir(path):
-            continue
-        real = os.path.realpath(path)
-        if real not in kept and not is_home_or_parent(real, home):
-            kept.append(real)
-    return kept
-
-
-def path_folders_under_home():
-    """The folders on PATH that exist and lie strictly below the home folder (`~/.local/bin`, an nvm `bin`)."""
-    home = home_folder()
-    folders = []
-    for entry in os.environ.get("PATH", "").split(os.pathsep):
-        if entry and os.path.isdir(entry):
-            real = os.path.realpath(entry)
-            if real.startswith(home + os.sep):
-                folders.append(real)
-    return folders
-
-
-def sandbox_read_roots():
-    """What Bash may read inside the denied home folder besides the workspace: the runner's own user site-packages,
-    the agent interpreter's user site-packages, `sys.prefix` and `sys.base_prefix`, the PATH folders below home and the
-    `--sandbox-read` folders (plan 49). Whole tool roots such as `~/.local` are never opened."""
-    return keep_readable([user_site_packages()] + python_prefixes() + path_folders_under_home() + SANDBOX_READ)
-
-
-def shared_read_denials():
-    """The shared places the sandbox leaves readable by default and a run must not read: the home folder, the system
-    temp folder (other runs' workspaces and other apps' files live there) and the mounted drives (`/mnt` and `/media`
-    on Linux, where WSL mounts the Windows drives; `/Volumes` on macOS). Only paths that exist are listed, because
-    it is not known whether the sandbox tolerates a missing one."""
-    extra = {"linux": ["/mnt", "/media"], "mac": ["/Volumes"]}.get(os_family(), [])
-    paths = [os.path.realpath(tempfile.gettempdir())] + extra
-    return ["~/"] + [p for p in dict.fromkeys(paths) if os.path.isdir(p)]
-
-
-def claude_settings(workspace, plugin_copy, sandbox, temp=None):
-    """The `--settings` object, with absolute paths. The `permissions` block confines Read, Glob and Grep to the
-    workspace, the plugin copy and the run's temp folder; the `sandbox` block (left out when `sandbox` is false) confines Bash. The without
-    arm passes `plugin_copy=None`: it has no copy, so the baseline cannot find the skill. `temp` is the run's own
-    temp folder, readable by Bash. On the with arm the copy is also in `denyWrite`."""
-    workspace = os.path.realpath(workspace)
-    permissions = {"blockReadsOutsideWorkingDirectories": True}
-    copies = [os.path.realpath(plugin_copy)] if plugin_copy else []
-    temps = [os.path.realpath(temp)] if temp else []
-    if copies or temps:  # the file tools reach the run's temp folder, as Bash does (plan 49)
-        permissions["additionalDirectories"] = copies + temps
-    settings = {"permissions": permissions}
-    if sandbox:
-        readable = list(dict.fromkeys([workspace] + copies + temps + sandbox_read_roots()))
-        settings["sandbox"] = {"enabled": True, "failIfUnavailable": True, "allowUnsandboxedCommands": False,
-                               "autoAllowBashIfSandboxed": True,
-                               "filesystem": {"denyRead": shared_read_denials(), "allowRead": readable},
-                               "network": {"allowedDomains": []}}
-        if copies:  # additionalDirectories is also writable for the sandbox; the skill under test must not be
-            settings["sandbox"]["filesystem"]["denyWrite"] = copies
-    return settings
-
-
-# ---------------------------------------------------------------------------------------------------------
-# Claude Code: the command and the stream-json reader
-
-
-def claude_agent_command(claude, case, arm, plugin_dir, model, budget, workspace, sandbox=False, temp=None):
-    """Both arms get the same flags, except --plugin-dir and the plugin copy in the settings. `plugin_dir` is the
-    run's throwaway copy of the plugin on the with arm, and None on the without arm."""
-    tools = ",".join(case["allowed_tools"])
-    command = [claude, "-p", case["prompt"], "--output-format", "stream-json", "--verbose",
-               "--no-session-persistence", "--setting-sources", "project,local", "--strict-mcp-config",
-               "--settings", json.dumps(claude_settings(workspace, plugin_dir if arm == "with" else None, sandbox, temp)),
-               "--tools", tools, "--allowed-tools", tools, "--permission-mode", "dontAsk",
-               "--max-turns", str(case["max_turns"])]
-    if arm == "with":
-        command += ["--plugin-dir", os.path.abspath(plugin_dir)]
-    if model:
-        command += ["--model", model]
-    return command + ["--max-budget-usd", budget.flag()]
-
-
-class ClaudeStream:
-    """Reads Claude Code's stream-json, line by line.
-
-    - Every `tool_use` item of an `assistant` event is a tool call `{tool, input}`.
-    - The reply and the cost are the `result` event's `result` and `total_cost_usd`.
-    - `claude --max-turns` ends a run with a `result` event of subtype `error_max_turns` (`is_error` true, the cost
-      present). That is not a failure: the run is graded as it stands, with `stopped` `"max_turns"`.
-    - The runner's own count stays as a safety net. A turn is one assistant message, told apart by its id (a message
-      can arrive as several events), and claude reports one more than the limit, so once the agent starts message
-      number `max_turns + 2` the process is stopped there: that message is not counted, and `stopped` is
-      `"max_turns"`.
-    - The first `system`/`init` event says what was loaded.
-    """
-
-    def __init__(self, max_turns):
-        self.max_turns = max_turns
-        self.init = None
-        self.tool_calls = []
-        self.result = None
-        self.stopped = None
-        self._ids = []
-        self._seen_calls = set()
-        self._texts = {}
-
-    @property
-    def turns(self):
-        return len(self._ids)
-
-    def feed(self, line):
-        """True when the process should be stopped."""
-        try:
-            event = json.loads(line)
-        except ValueError:
-            return False
-        if not isinstance(event, dict):
-            return False
-        kind = event.get("type")
-        if kind == "system" and event.get("subtype") == "init" and self.init is None:
-            self.init = event
-        elif kind == "result":
-            self.result = event
-            if event.get("subtype") == "error_max_turns" and self.stopped is None:
-                self.stopped = "max_turns"
-        elif kind == "assistant":
-            message = event.get("message") if isinstance(event.get("message"), dict) else {}
-            key = message.get("id") or "event-%d" % len(self._ids)
-            if key not in self._ids:
-                if len(self._ids) >= self.max_turns + 1:
-                    self.stopped = "max_turns"
-                    return True
-                self._ids.append(key)
-            for item in message.get("content") or ():
-                if not isinstance(item, dict):
-                    continue
-                if item.get("type") == "text" and isinstance(item.get("text"), str):
-                    self._texts.setdefault(key, []).append(item["text"])
-                elif item.get("type") == "tool_use":
-                    call_id = item.get("id") or "call-%d" % len(self.tool_calls)
-                    if call_id not in self._seen_calls:
-                        self._seen_calls.add(call_id)
-                        self.tool_calls.append({"tool": item.get("name"), "input": item.get("input") or {}})
-        return False
-
-    def reply(self):
-        if isinstance(self.result, dict) and isinstance(self.result.get("result"), str) and self.result["result"].strip():
-            return self.result["result"]
-        if self._ids and self._texts.get(self._ids[-1]):
-            return "\n".join(self._texts[self._ids[-1]])
-        return ""
-
-    def cost(self):
-        value = (self.result or {}).get("total_cost_usd")
-        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
-
-
 def plugin_skill_names(plugin_dir):
     root = os.path.join(plugin_dir, "skills")
     if not os.path.isdir(root):
         return []
     return sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n, "SKILL.md")))
-
-
-def _names(value):
-    out = []
-    for item in value if isinstance(value, list) else ():
-        name = item.get("name") if isinstance(item, dict) else item
-        if isinstance(name, str):
-            out.append(name)
-    return out
-
-
-def check_isolation(init, plugin, skills, arm):
-    """(`checked` or `unverified`, an error or None, what loaded) from Claude's init event.
-
-    Checked when the event lists plugins or skills. The without arm is an error when any skill of the plugin under
-    test (`<plugin>:<skill>`, or the bare name) or the plugin itself loaded; the with arm is an error when none did."""
-    if not isinstance(init, dict) or ("plugins" not in init and "skills" not in init):
-        return "unverified", None, None
-    loaded = {"plugins": _names(init.get("plugins")), "skills": _names(init.get("skills"))}
-    mine = {"%s:%s" % (plugin, s) for s in skills} | set(skills)
-    present = plugin in loaded["plugins"] or any(s in mine or s.startswith(plugin + ":") for s in loaded["skills"])
-    if arm == "without" and present:
-        return "checked", "the without arm loaded the plugin under test (%s)" % ", ".join(
-            [p for p in loaded["plugins"] if p == plugin] + [s for s in loaded["skills"] if s in mine]), loaded
-    if arm == "with" and not present:
-        return "checked", "the with arm loaded none of the plugin's skills", loaded
-    return "checked", None, loaded
-
-
-def run_claude_agent(claude, case, arm, workspace, plugin_dir, plugin, out_dir, base, model, budget, timeout,
-                     sandbox=False, temp=None, skills=()):
-    """One agent run on Claude Code. `plugin_dir` is the run's plugin copy (None on the without arm); `skills` are the
-    plugin's skill names, read from the checkout, for the isolation check. Returns the run record the grading reads."""
-    stream = ClaudeStream(case["max_turns"])
-    log = os.path.join(out_dir, base + ".jsonl")
-    allowance = float(budget.flag())
-    command = claude_agent_command(claude, case, arm, plugin_dir, model, budget, workspace, sandbox, temp)
-    env = agent_env(temp, "claude") if temp else None
-    ran = run_streaming(command, workspace, timeout, log, os.path.join(out_dir, base + ".stderr.txt"), stream.feed, env)
-    charged = 0.0 if ran["start_error"] else budget.charge(stream.cost(), allowance)
-    record = {"host": "claude", "transcript": [os.path.basename(log)], "seconds": ran["seconds"], "costUsd": charged,
-              "toolCalls": stream.tool_calls, "toolCallsVerified": True, "reply": stream.reply(),
-              "replySource": "result", "stopped": stream.stopped, "error": None, "fatal": False,
-              "isolation": "unverified", "loaded": None, "command": command}
-    if ran["start_error"]:
-        record.update(error=ran["start_error"], fatal=True)
-    elif ran["timed_out"]:
-        record.update(error="timed out after %ds" % timeout, fatal=True)
-    elif ran["code"] not in (0, None) and not ran["stopped"] and stream.stopped is None:
-        record.update(error="claude exited %s%s" % (ran["code"], ": " + tail(ran["stderr"]) if tail(ran["stderr"]) else ""),
-                      fatal=True)
-    elif stream.stopped is None and isinstance(stream.result, dict) and (
-            stream.result.get("is_error") or str(stream.result.get("subtype", "success")).startswith("error")):
-        record.update(error="claude reported %s" % (stream.result.get("subtype") or "an error"), fatal=True)
-    elif stream.stopped is None and stream.result is None:
-        record.update(error="claude ended without a result event", fatal=True)
-    iso, problem, loaded = check_isolation(stream.init, plugin, skills, arm)
-    record.update(isolation=iso, loaded=loaded)
-    if problem and not record["error"]:
-        record["error"] = problem
-    return record
-
-
-# ---------------------------------------------------------------------------------------------------------
-# Copilot CLI: the command is `copilot_command`'s; only its `skill` tool events are verified (plan 47)
-
-
-def read_copilot(text):
-    """(reply, [tool events], info) from Copilot CLI's `--output-format json` lines.
-
-    Checked against real Copilot CLI 1.0.112 runs (plan 47): a skill call is a `tool.execution_start` event whose
-    `toolName` is `skill`, with `arguments: {"skill": "<name>"}`; it is recorded as a `Skill` call, the name the
-    graders use. A `skill.invoked` event (documented for the Copilot SDK: `name`, optional `pluginName`; not written
-    by CLI 1.0.112) is also recorded as a `Skill` call, unless a `skill` tool call for the same skill is already in the
-    transcript, so a later Copilot that writes either form, or both, still counts each skill once. Other tools keep
-    Copilot's names and stay unverified. `info` holds `recognized` (a `session.start` from `producer: "copilot-agent"`
-    and at least one `assistant.message`) and `copilotVersion`."""
-    reply, calls, invoked = "", [], []
-    started, messages, version = False, 0, None
-    for line in text.splitlines():
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(event, dict):
-            continue
-        kind = str(event.get("type", ""))
-        data = event.get("data") if isinstance(event.get("data"), dict) else event
-        if kind == "session.start" and data.get("producer") == "copilot-agent":
-            started = True
-            version = data.get("copilotVersion") if isinstance(data.get("copilotVersion"), str) else version
-        if kind.endswith("assistant.message"):
-            messages += 1
-        if kind == "skill.invoked":
-            if isinstance(data.get("name"), str) and data["name"]:
-                plugin = data.get("pluginName") if isinstance(data.get("pluginName"), str) and data.get("pluginName") else None
-                invoked.append("%s:%s" % (plugin, data["name"]) if plugin else data["name"])
-        elif "tool" in kind and ("start" in kind or "request" in kind):
-            name = data.get("toolName") or data.get("name") or data.get("tool") or "?"
-            calls.append({"tool": "Skill" if name == "skill" else name,
-                          "input": data.get("arguments") or data.get("input") or {}})
-        elif kind.endswith("assistant.message") and isinstance(data.get("content"), str) and data["content"].strip():
-            reply = data["content"]
-    def bare(skill):
-        return str(skill).rsplit(":", 1)[-1]
-    seen = {bare(c["input"].get("skill")) for c in calls if c["tool"] == "Skill" and isinstance(c["input"], dict)}
-    for skill in invoked:
-        if bare(skill) not in seen:
-            calls.append({"tool": "Skill", "input": {"skill": skill}})
-            seen.add(bare(skill))
-    return reply, calls, {"recognized": started and messages > 0, "copilotVersion": version}
-
-
-def run_copilot_polled(command, log_path, timeout, env=None):
-    """A Copilot run's contract (an error or None, seconds; a run past `timeout` is stopped and is an
-    error), plus a look at the stop file, so Stop saves a partial result and ends the child on every platform."""
-    env = env or dict(os.environ, COPILOT_PLUGIN_DIR_ONLY="true")
-    started = time.time()
-    with open(log_path, "w", encoding="utf-8") as log:
-        try:
-            proc = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env,
-                                    start_new_session=not IS_WINDOWS)
-        except OSError as exc:
-            return "could not start copilot: %s" % exc, 0.0
-        status = wait_polled(proc, timeout)
-    seconds = round(time.time() - started, 1)
-    if status == "stop":
-        raise KeyboardInterrupt
-    if status == "timeout":
-        return "timed out after %ds" % timeout, seconds
-    return (None if status == 0 else "copilot exited %d" % status), seconds
-
-
-def run_copilot_agent(case, arm, workspace, plugin_dir, out_dir, base, model, effort, timeout, sandbox=False,
-                      temp=None):
-    command = copilot_command({"name": case["name"], "prompt": case["prompt"]}, arm, workspace, plugin_dir,
-                              out_dir, model, effort, sandbox, needs_bash(case), temp)
-    share = os.path.join(out_dir, base + ".md")
-    command[command.index("--share") + 1] = share
-    log = os.path.join(out_dir, base + ".jsonl")
-    error, seconds = run_copilot_polled(command, log, timeout, agent_env(temp, "copilot") if temp else None)
-    text = read(log) if os.path.isfile(log) else ""
-    reply, calls, info = read_copilot(text)
-    source = "jsonl"
-    if not reply and os.path.isfile(share):
-        reply, source = read(share), "share markdown"
-    names = [os.path.basename(p) for p in (log, share) if os.path.isfile(p)]
-    return {"host": "copilot", "transcript": names, "seconds": seconds, "costUsd": None, "toolCalls": calls,
-            "toolCallsVerified": False, "skillCallsVerified": info["recognized"],
-            "copilotVersion": info["copilotVersion"], "reply": reply, "replySource": source, "stopped": None, "error": error,
-            "fatal": bool(error), "isolation": "unverified", "loaded": None, "command": command,
-            "transcriptText": text + ("\n" + read(share) if os.path.isfile(share) else "")}
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1222,8 +658,8 @@ def grade_regex(grader, workspace):
             "evidence": "%s: %d match(es) of %s, mode %s" % (path, hits, grader["pattern"], mode)}
 
 
-def grade_file_exists(grader, workspace, before):
-    created = files_in(workspace) - set(before)
+def grade_file_exists(grader, workspace, before, ignore=()):
+    created = files_in(workspace, ignore) - set(before)
     found = sorted(p for p in created if fnmatch.fnmatch(p, grader["path"]))
     wanted = grader.get("exists", True)
     held = bool(found) == wanted
@@ -1233,15 +669,16 @@ def grade_file_exists(grader, workspace, before):
             "evidence": "%s (a file must %sexist)" % (what, "" if wanted else "not ")}
 
 
-def grade_code(grader, record, workspace, before):
+def grade_code(grader, record, workspace, before, ignore=()):
     """(verdict, None) or (None, the error). The verdict is checked against the code verdict schema."""
+    calls = record["toolCalls"] if isinstance(record, dict) else record.toolCalls
     try:
         if grader["type"] == "tool_used":
-            verdict = grade_tool_used(grader, record["toolCalls"])
+            verdict = grade_tool_used(grader, calls)
         elif grader["type"] == "regex":
             verdict = grade_regex(grader, workspace)
         elif grader["type"] == "file_exists":
-            verdict = grade_file_exists(grader, workspace, before)
+            verdict = grade_file_exists(grader, workspace, before, ignore)
         else:
             return None, "unknown code grader type %r" % grader["type"]
     except (re.error, OSError, KeyError, TypeError, ValueError) as exc:
@@ -1290,9 +727,14 @@ def bullets(items):
 
 
 def judge_prompt(grader, expected, record, prompt, diff, focus_text):
-    calls = "\n".join("- %s %s" % (c["tool"], json.dumps(c["input"])[:INPUT_CAP]) for c in record["toolCalls"])
-    if not record["toolCallsVerified"]:
-        calls = "(Copilot's tool events are not verified; treat these as hints.)\n" + calls
+    tool_calls = record["toolCalls"] if isinstance(record, dict) else record.toolCalls
+    verified = record["toolCallsVerified"] if isinstance(record, dict) else record.toolCallsVerified
+    host_id = record.get("host") if isinstance(record, dict) else record.host
+    reply = record["reply"] if isinstance(record, dict) else record.reply
+    calls = "\n".join("- %s %s" % (c["tool"], json.dumps(c["input"])[:INPUT_CAP]) for c in tool_calls)
+    if not verified:
+        who = eval_hosts.get(host_id).short if host_id in eval_hosts.HOSTS else "The host"
+        calls = "(%s's tool events are not verified; treat these as hints.)\n" % who + calls
     focus = ""
     if grader.get("focus"):
         focus = "\n### The file %s, in full\n%s\n" % (
@@ -1303,7 +745,7 @@ def judge_prompt(grader, expected, record, prompt, diff, focus_text):
         context=context, correct=bullets(rubric["pass_all"]),
         incorrect=bullets(rubric["fail_any"]) if rubric["fail_any"] else "(nothing beyond the conditions above)",
         expected=expected, prompt=prompt,
-        reply=record["reply"] or "(no reply)", calls=calls or "(none)",
+        reply=reply or "(no reply)", calls=calls or "(none)",
         diff=cap(diff, JUDGE_CAP, "diff") if diff else "(no file was changed or created)", focus=focus)
 
 
@@ -1312,64 +754,19 @@ def judge_schema():
     return json.dumps({k: v for k, v in schema.items() if k not in definitions.ANNOTATIONS}, separators=(",", ":"))
 
 
-def judge_command(claude, model, budget):
-    """The judge command. The prompt goes in on stdin: a diff of 40,000 characters would not fit on a Windows
-    command line."""
-    return [claude, "-p", "--model", model, "--output-format", "json", "--json-schema", judge_schema(),
-            "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence",
-            "--max-budget-usd", budget.flag()]
-
-
-def parse_judge(stdout):
-    """(verdict, None) or (None, the problem). `structured_output`, else `result` parsed as JSON; then the schema."""
-    try:
-        doc = json.loads(stdout)
-    except ValueError:
-        return None, "the reply is not JSON"
-    if not isinstance(doc, dict):
-        return None, "the reply is not a JSON object"
-    verdict = doc.get("structured_output")
-    if not isinstance(verdict, dict):
-        result = doc.get("result")
-        try:
-            verdict = json.loads(result) if isinstance(result, str) else None
-        except ValueError:
-            return None, "the result is not JSON"
-    if not isinstance(verdict, dict):
-        return None, "the reply holds no verdict"
+def run_judge(judge_host, prompt, model, budget, timeout=None):
+    """(verdict or None, error or None, raw reply). Any other outcome than a valid verdict is a grading error."""
+    if judge_host.reports_cost and budget.exhausted():
+        return None, "not judged: the cost ceiling was reached", ""
+    verdict, error, raw = judge_host.judge(
+        prompt, judge_schema(), model, budget, timeout=JUDGE_TIMEOUT if timeout is None else timeout
+    )
+    if error:
+        return None, error, raw
     problems = definitions.check_verdict("llm", verdict)
     if problems:
-        return None, "the verdict is not valid: %s" % "; ".join(problems)
-    return verdict, None
-
-
-def run_judge(claude, prompt, model, budget):
-    """(verdict or None, error or None, raw reply). Any other outcome than a valid verdict is a grading error."""
-    if budget.exhausted():
-        return None, "not judged: the cost ceiling was reached", ""
-    tmp = tempfile.mkdtemp(prefix="run-eval-judge-")
-    allowance = float(budget.flag())
-    try:
-        try:
-            code, raw, err, status = run_captured(judge_command(claude, model, budget), tmp, JUDGE_TIMEOUT, prompt)
-        except OSError as exc:
-            return None, "could not start the judge: %s" % exc, ""
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    raw = raw or ""
-    try:
-        reported = json.loads(raw).get("total_cost_usd")
-    except (ValueError, AttributeError):
-        reported = None
-    budget.charge(reported, allowance)  # no reported cost: the call counts as the whole allowance it was given
-    if status == "timeout":
-        return None, "the judge timed out after %ds" % JUDGE_TIMEOUT, ""
-    if code != 0:
-        return None, "the judge exited %d: %s" % (code, tail((err or "") + raw)), raw[:RAW_CAP]
-    verdict, problem = parse_judge(raw)
-    if problem:
-        return None, "%s (reply: %s)" % (problem, raw[:RAW_CAP]), raw[:RAW_CAP]
-    return verdict, None, raw[:RAW_CAP]
+        return None, "the verdict is not valid: %s (reply: %s)" % ("; ".join(problems), raw[:RAW_CAP]), raw[:RAW_CAP]
+    return verdict, None, raw
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1436,22 +833,22 @@ def _pending(extra=None):
 
 
 def grade_run(entry, arm, record, workspace, before, ctx):
-    """Grade one run. Returns (graders, evidence graders, judge log). Judge calls stop at the cost ceiling."""
+    """Grade one run. Returns (graders, evidence graders, judge log, diff, changes). Judge calls stop at the cost ceiling."""
     case, graders_case, expected = entry["cases"], entry["graders"], entry["expected"]["expected"]
     graded, details, judged = [], {}, {}
-    diff, changes = workspace_diff(before, workspace)
-    record["diff"], record["changes"] = diff, changes
-    copilot = record["host"] == "copilot"
+    host = eval_hosts.get(record.host)
+    ignore = host.ignored_workspace_paths
+    diff, changes = workspace_diff(before, workspace, ignore)
     for grader in graders_case.get("code", ()):
         if not applies(grader, arm):
             continue
         item = {"id": grader["id"], "kind": "code", "type": grader["type"], "weight": grader.get("weight", 1.0),
                 "verdict": None, "error": None, "review": None}
-        by_person = copilot and grader["type"] == "tool_used" and not (
-            grader["tool"] == "Skill" and record.get("skillCallsVerified"))
+        by_person = not record.toolCallsVerified and grader["type"] == "tool_used" and not (
+            grader["tool"] == "Skill" and record.skillCallsVerified)
         if by_person:
             adapter = _tool_adapter(grader)
-            fact = fact_question(adapter)
+            fact = fact_question(adapter, host.short)
             if fact:
                 question, passing = fact
                 correct, incorrect = (("yes", "no") if passing == "y" else ("no", "yes"))
@@ -1463,11 +860,13 @@ def grade_run(entry, arm, record, workspace, before, ctx):
                           "fail_any": ["The run breaks this rule: %s." % question]}
             item["review"] = _pending()
             details[grader["id"]] = {"kind": "code", "type": "tool_used", "question": question, "rubric": rubric,
-                                     "hints": hints(adapter, record.get("transcriptText", ""))}
-            print("  [%s] queued for review -- %s" % (grader["id"], "Copilot's transcript was not recognized"
-                  if grader["tool"] == "Skill" else "Copilot's tool events are not verified"))
+                                     "hints": hints(adapter, record.transcriptText)}
+            reason = ("%s's transcript was not recognized" % host.short
+                      if grader["tool"] == "Skill" and host.skill_events_verified
+                      else "%s's tool events are not verified" % host.short)
+            print("  [%s] queued for review -- %s" % (grader["id"], reason))
         else:
-            verdict, error = grade_code(grader, record, workspace, before)
+            verdict, error = grade_code(grader, record, workspace, before, ignore)
             item["verdict"], item["error"] = verdict, error
             details[grader["id"]] = {"kind": "code", "type": grader["type"]}
             if error:
@@ -1482,7 +881,7 @@ def grade_run(entry, arm, record, workspace, before, ctx):
                 "error": None, "review": None}
         focus_text = read_workspace_file(workspace, grader["focus"]["path"]) if grader.get("focus") else None
         prompt = judge_prompt(grader, expected, record, case["prompt"], diff, focus_text)
-        verdict, error, raw = run_judge(ctx["claude"], prompt, ctx["judge_model"], ctx["budget"])
+        verdict, error, raw = run_judge(ctx["judge_host"], prompt, ctx["judge_model"], ctx["budget"])
         item["verdict"], item["error"] = verdict, error
         if verdict:
             llm_verdicts[grader["id"]] = verdict
@@ -1507,7 +906,7 @@ def grade_run(entry, arm, record, workspace, before, ctx):
     for item in graded:
         if item["kind"] == "llm" and item["review"]:
             print("  [%s] queued for review" % item["id"])
-    return graded, details, judged
+    return graded, details, judged, diff, changes
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1552,19 +951,27 @@ def interrupt(signum, frame):
 
 
 def main(argv=None):
+    efforts = tuple(dict.fromkeys(e for h in eval_hosts.HOSTS.values() for e in h.efforts))
+    judge_hosts = tuple(k for k, h in eval_hosts.HOSTS.items() if h.can_judge)
+    default_judge = eval_hosts.get(eval_hosts.DEFAULT_JUDGE_HOST)
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("plugin_dir", help="plugins/<plugin>, a plugin whose evals are JSON")
-    parser.add_argument("--host", required=True, choices=("claude", "copilot"))
+    parser.add_argument("--host", required=True, choices=tuple(eval_hosts.HOSTS))
     parser.add_argument("--case", action="append", default=[], metavar="GLOB",
                         help="only cases whose name matches this glob; repeat it for several")
     parser.add_argument("--tag", help="only cases with this tag or kind (trigger, behavior)")
     parser.add_argument("--arms", default="with,without", help="with, or with,without (default)")
     parser.add_argument("--runs", type=int, help="runs per case and arm; overrides each case's `runs` (default 1)")
     parser.add_argument("--model", help="the agent's model, the same for both arms")
-    parser.add_argument("--reasoning-effort", dest="effort",
-                        choices=("none", "minimal", "low", "medium", "high", "xhigh", "max"),
-                        help="Copilot only: pin the reasoning effort")
-    parser.add_argument("--judge-model", default="haiku", help="the model of the LLM judge (default: haiku)")
+    parser.add_argument("--reasoning-effort", dest="effort", choices=efforts,
+                        help="pin the reasoning effort (for hosts that support it)")
+    parser.add_argument("--judge-host", dest="judge_host", default=eval_hosts.DEFAULT_JUDGE_HOST,
+                        choices=tuple(eval_hosts.HOSTS),
+                        help="the host that runs LLM graders (supported: %s; default: %s)"
+                             % (", ".join(judge_hosts), eval_hosts.DEFAULT_JUDGE_HOST))
+    parser.add_argument("--judge-model", default=None,
+                        help="the model of the LLM judge (default: the judge host's default, %s for %s)"
+                             % (default_judge.default_judge_model, default_judge.id))
     parser.add_argument("--max-cost-usd", type=float, default=2.0,
                         help="ceiling for the whole run, agent and judge calls together, greater than 0 and at most %d (default 2)" % MAX_COST_LIMIT)
     parser.add_argument("--keep", action="store_true", help="keep the scratch workspaces")
@@ -1573,7 +980,7 @@ def main(argv=None):
                              "readable; the file-tool confinement stays. Needed where the sandbox cannot start "
                              "(native Windows, Linux without bwrap and socat)")
     parser.add_argument("--sandbox-read", dest="sandbox_read", action="append", default=[], metavar="DIR",
-                        help="Claude only: also let a sandboxed Bash read this folder (an existing folder, not your "
+                        help="also let a sandboxed Bash read this folder (an existing folder, not your "
                              "home folder or a parent of it); repeat it for several. For a tool the runner cannot "
                              "find, such as a pyenv shim's `~/.pyenv/libexec`")
     parser.add_argument("--stop-file", metavar="PATH",
@@ -1597,8 +1004,11 @@ def run(args):
     arms = [a for a in ("with", "without") if a in args.arms.split(",")]
     if not arms or "with" not in arms:
         raise Refused("--arms is `with` or `with,without`")
-    if args.effort and args.host != "copilot":
-        raise Refused("--reasoning-effort is for --host copilot")
+    host = eval_hosts.get(args.host)
+    if args.effort and args.effort not in host.efforts:
+        if not host.efforts:
+            raise Refused("--reasoning-effort is not supported by %s" % host.label)
+        raise Refused("--reasoning-effort for %s must be one of: %s" % (host.label, ", ".join(host.efforts)))
     SANDBOX_READ[:] = check_sandbox_read(args.sandbox_read)
     chosen = select_cases(entries, args.case, args.tag)
     if not chosen:
@@ -1609,42 +1019,36 @@ def run(args):
         raise Refused("%s, and %d selected case(s) allow Bash: %s.\nNothing was run. Use WSL2, macOS or Linux with "
                       "bwrap and socat, or pass --no-sandbox to run them unsandboxed, as you, with your home folder "
                       "readable." % (problem, len(blocked), ", ".join(blocked)))
-    problems, folders = requires_problems(chosen, args.host == "claude" and not args.no_sandbox)
+    problems, folders = requires_problems(chosen, host.sandbox_read_supported and not args.no_sandbox)
     if problems:
         raise Refused(requires_message(problems, folders))
     check_links(plugin_dir, repo)
-    if args.host == "copilot" and not args.no_sandbox:
-        clash = [e["name"] for e in chosen if needs_bash(e["cases"]) and copilot_settings_in(e["cases"]["situation"], repo)]
-        if clash:
-            raise Refused("%d selected case(s) have a fixture with %s, which the runner must write itself to turn "
-                          "Copilot's sandbox network off: %s.\nNothing was run." % (len(clash), COPILOT_SETTINGS_REL,
-                                                                                     ", ".join(clash)))
-    claude = shutil.which("claude")
+    judge_host_id = getattr(args, "judge_host", eval_hosts.DEFAULT_JUDGE_HOST) or eval_hosts.DEFAULT_JUDGE_HOST
+    judge_host = eval_hosts.get(judge_host_id)
+    if not judge_host.can_judge:
+        raise Refused("%s cannot run as the LLM judge" % judge_host.label)
+    judge_model = args.judge_model if args.judge_model is not None else judge_host.default_judge_model
     needs_judge = any(e["graders"].get("llm") for e in chosen)
-    if args.host == "claude" and not claude:
-        raise Refused("claude not found on PATH; install Claude Code and sign in")
-    if needs_judge and not claude:
-        raise Refused("claude not found on PATH: the LLM judge runs through your Claude Code sign-in")
-    if args.host == "copilot":
-        if not shutil.which("copilot"):
-            raise Refused("copilot not found on PATH; install GitHub Copilot CLI")
-        print("checking that copilot runs with %s ..." % (" ".join(model_flags(args.model, args.effort)) or "its defaults"))
-        ok, output = preflight(args.model, args.effort)
-        if not ok:
-            lines = "\n".join("    | " + line[:220] for line in output.splitlines()[-12:])
-            raise Refused("%s\n\n%s" % (lines or "    (no output)", PREFLIGHT_HINT
-                                         % "".join(" " + f for f in model_flags(args.model, args.effort))))
+    host.check(CheckOptions(
+        chosen=chosen, repo=repo, plugin=plugin, plugin_dir=plugin_dir,
+        model=args.model, effort=args.effort, no_sandbox=args.no_sandbox,
+    ))
+    if needs_judge and not shutil.which(judge_host.exe):
+        raise Refused(judge_host.missing_judge_message or "%s not found on PATH" % judge_host.exe)
 
     started = time.strftime("%Y-%m-%dT%H-%M-%SZ", time.gmtime())
     out_dir = unique_dir(os.path.join(plugin_dir, "evals", "results", "%s-%s" % (args.host, started)))
     scratch = tempfile.mkdtemp(prefix="run-eval-")
-    ctx = {"claude": claude, "judge_model": args.judge_model, "budget": Budget(args.max_cost_usd)}
+    ctx = {"host": host, "judge_host": judge_host, "judge_model": judge_model, "budget": Budget(args.max_cost_usd)}
     doc = {"schemaVersion": SCHEMA_VERSION, "host": args.host, "runner": "run_eval", "model": args.model,
-           "reasoningEffort": args.effort, "judgeModel": args.judge_model, "costUsd": 0.0, "partial": False,
-           "partialReason": None, "suite": {"plugins": [{"name": plugin}], "sandboxReadCount": len(SANDBOX_READ)}, "aggregates": {}, "cases": [],
-           "startedAt": started}
-    if args.host == "copilot":
-        doc["costNote"] = COPILOT_NOTE
+           "reasoningEffort": args.effort, "judgeHost": judge_host.id, "judgeModel": judge_model, "costUsd": 0.0,
+           "partial": False, "partialReason": None,
+           "suite": {"plugins": [{"name": plugin}], "sandboxReadCount": len(SANDBOX_READ)},
+           "aggregates": {}, "cases": [], "startedAt": started}
+    if host.cost_note:
+        doc["costNote"] = host.cost_note
+    elif not judge_host.reports_cost:
+        doc["costNote"] = "Judge calls on %s report no cost; costUsd counts only the agent calls." % judge_host.label
     STOP["file"] = os.path.abspath(args.stop_file) if args.stop_file else None
     previous = None
     try:
@@ -1676,8 +1080,15 @@ def run(args):
     if not args.keep:
         shutil.rmtree(scratch, ignore_errors=True)
     pending = sum(len(r["pendingReview"]) for c in doc["cases"] for a in c["arms"].values() for r in a)
-    print("\ncost: $%.4f of the $%g ceiling%s" % (doc["costUsd"], args.max_cost_usd,
-                                                  "" if args.host == "claude" else " (judge calls only)"))
+    if host.reports_cost and judge_host.reports_cost:
+        cost_scope = ""
+    elif not host.reports_cost and judge_host.reports_cost:
+        cost_scope = " (judge calls only)"
+    elif host.reports_cost and not judge_host.reports_cost:
+        cost_scope = " (agent calls only)"
+    else:
+        cost_scope = " (neither agent nor judge reports USD)"
+    print("\ncost: $%.4f of the $%g ceiling%s" % (doc["costUsd"], args.max_cost_usd, cost_scope))
     if doc["partial"]:
         print("partial: %s" % doc["partialReason"])
     if pending:
@@ -1712,46 +1123,52 @@ def run_all(args, plugin, plugin_dir, repo, chosen, arms, out_dir, scratch, ctx,
 
 
 def run_one(args, plugin, plugin_dir, repo, entry, case, arm, number, out_dir, scratch, ctx):
+    host = ctx["host"]
     base = "%s-%s-%d" % (entry["name"], arm, number)
     workspace = build_workspace(case["situation"], repo, os.path.join(scratch, base))
     mode = sandbox_mode(case, args.no_sandbox)
-    if args.host == "copilot" and mode == "on":
-        write_copilot_settings(workspace)
-    before = snapshot(workspace)
     timeout = case.get("timeout_seconds", DEFAULT_TIMEOUT)
     copy = copy_plugin(plugin_dir, scratch, base) if arm == "with" else None
     temp = agent_temp(scratch, base)
-    if args.host == "claude":
-        record = run_claude_agent(ctx["claude"], case, arm, workspace, copy, plugin, out_dir, base, args.model,
-                                  ctx["budget"], timeout, mode == "on", temp, plugin_skill_names(plugin_dir))
-    else:
-        record = run_copilot_agent(case, arm, workspace, copy, out_dir, base, args.model, args.effort, timeout,
-                                   mode == "on", temp)
-    print("%s after %ss" % (record["error"] or "%s finished" % args.host, record["seconds"]))
-    for name in record["transcript"]:
+    run_ctx = RunContext(
+        case=case, arm=arm, workspace=workspace, plugin_copy=copy, out_dir=out_dir, base=base,
+        model=args.model, effort=args.effort, timeout=timeout, sandbox=(mode == "on"),
+        temp_dir=temp, budget=ctx["budget"], plugin=plugin, skills=tuple(plugin_skill_names(plugin_dir)),
+    )
+    host.prepare(run_ctx)
+    before = snapshot(workspace, host.ignored_workspace_paths)
+    record = host.run_agent(run_ctx)
+    print("%s after %ss" % (record.error or "%s finished" % host.id, record.seconds))
+    for name in record.transcript:
         path = os.path.join(out_dir, name)
         print("transcript file: %s" % os.path.relpath(path, repo).replace(os.sep, "/"))
-    run = {"run": number, "score": None, "error": record["error"], "stopped": record["stopped"],
-           "isolation": record["isolation"], "sandbox": mode, "seconds": record["seconds"],
-           "costUsd": record["costUsd"], "transcript": record["transcript"][0] if record["transcript"] else None, "evidence": base + ".evidence.json",
-           "graders": [], "pendingReview": []}
+    run = {"run": number, "score": None, "error": record.error, "stopped": record.stopped,
+           "isolation": record.isolation, "sandbox": mode, "seconds": record.seconds,
+           "costUsd": record.costUsd, "transcript": record.transcript[0] if record.transcript else None,
+           "evidence": base + ".evidence.json", "graders": [], "pendingReview": []}
     evidence = {"schemaVersion": SCHEMA_VERSION, "case": entry["name"], "arm": arm, "run": number,
                 "prompt": case["prompt"], "expected": entry["expected"]["expected"],
-                "reply": cap(record["reply"], SCREEN_CAP, "reply"), "replySource": record["replySource"],
-                "toolCalls": [{"tool": c["tool"], "input": json.dumps(c["input"])[:SCREEN_CAP]} for c in record["toolCalls"]],
-                "toolCallsVerified": record["toolCallsVerified"],
-                "transcripts": record["transcript"],
-                "isolation": {"state": record["isolation"], "loaded": record["loaded"]}, "sandbox": mode, "diff": "", "changes": {},
-                "graders": {}, "judge": {}}
-    if record["host"] == "copilot":
+                "reply": cap(record.reply, SCREEN_CAP, "reply"), "replySource": record.replySource,
+                "toolCalls": [{"tool": c["tool"], "input": json.dumps(c["input"])[:SCREEN_CAP]} for c in record.toolCalls],
+                "toolCallsVerified": record.toolCallsVerified,
+                "transcripts": record.transcript,
+                "isolation": {"state": record.isolation, "loaded": record.loaded}, "sandbox": mode, "diff": "",
+                "changes": {}, "graders": {}, "judge": {}}
+    if record.skillCallsVerified is not None:
         for target in (run, evidence):
-            target.update(skillCallsVerified=record["skillCallsVerified"], copilotVersion=record["copilotVersion"])
-    if record["fatal"]:
+            target["skillCallsVerified"] = record.skillCallsVerified
+    if host.version_key:
+        for target in (run, evidence):
+            target[host.version_key] = record.hostVersion
+    if record.usage is not None:
+        for target in (run, evidence):
+            target["usage"] = record.usage
+    if record.fatal:
         print("  -> not graded: a run that did not finish would pass every `must not` grader")
     else:
-        graders, details, judged = grade_run(entry, arm, record, workspace, before, ctx)
+        graders, details, judged, diff, changes = grade_run(entry, arm, record, workspace, before, ctx)
         run["graders"] = graders
-        evidence.update(diff=cap(record["diff"], SCREEN_CAP, "diff"), changes=record["changes"], graders=details, judge=judged)
+        evidence.update(diff=cap(diff, SCREEN_CAP, "diff"), changes=changes, graders=details, judge=judged)
         run["score"] = run_score(graders)
         run["pendingReview"] = pending_ids(graders)
         print("  -> score %s" % ("—" if run["score"] is None else "%.2f" % run["score"]) +

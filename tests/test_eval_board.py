@@ -410,7 +410,7 @@ class Page(unittest.TestCase):
         page = board.board([], {})
         # Hosts are data: one list, embedded in the page and read by the server.
         self.assertIn('"hosts": [{"id": "copilot"', page)
-        self.assertEqual([h["id"] for h in board.HOSTS], ["copilot", "claude"])
+        self.assertEqual([h["id"] for h in board.HOSTS], ["copilot", "claude", "agy"])
         self.assertNotIn('const HOSTS = ["', page, "the page has no host list of its own")
         # Search and the status filters.
         self.assertIn('id="q"', page)
@@ -847,6 +847,35 @@ class SkillsTab(unittest.TestCase):
         self.assertIn('data-install="marketplace-remove"', got["doneBody"])
         self.assertNotIn('data-install="marketplace-remove"', got["unregisteredBody"], "Remove needs a registered marketplace")
         self.assertRegex(got["unregisteredBody"], r'data-install="install-all"[^>]*disabled')
+
+
+class HostInstallAndJudge(unittest.TestCase):
+    """Plan 54, Decisions 4 and 6: install: false hosts hide install controls; results carry judgeHost."""
+
+    def test_agy_has_install_false_and_install_controls_skip_it(self):
+        by_id = {h["id"]: h for h in board.HOSTS}
+        self.assertIn("agy", by_id)
+        self.assertFalse(by_id["agy"]["install"])
+        self.assertTrue(by_id["agy"]["canJudge"])
+        self.assertTrue(by_id["claude"]["install"])
+        self.assertTrue(by_id["copilot"]["install"])
+        page = board.board([], {}, {"token": "t", "signature": "s"})
+        self.assertIn("const installHosts = () => HOSTS.filter(h => h.install !== false);", page)
+        self.assertIn('name="judge_host"', page)
+
+    def test_load_results_carries_judge_host_and_defaults_missing_to_claude(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def write(name, doc):
+                path = os.path.join(tmp, name, "aggregate-result.json")
+                os.makedirs(os.path.dirname(path))
+                with open(path, "w", encoding="utf-8") as fh:
+                    json.dump(doc, fh)
+                return path
+            agy_res = write("agy-1", dict(result([case("a", 0.9)]), host="agy", judgeHost="agy", judgeModel="gemini-4-carbon-medium"))
+            old_res = write("claude-1", dict(result([case("a", 0.8)]), host="claude", judgeModel="haiku"))
+            runs = {r["stamp"]: r for r in board.load_results([("p", agy_res), ("p", old_res)])["p/a"]}
+        self.assertEqual((runs["agy-1"]["judgeHost"], runs["agy-1"]["judgeModel"]), ("agy", "gemini-4-carbon-medium"))
+        self.assertEqual((runs["claude-1"]["judgeHost"], runs["claude-1"]["judgeModel"]), ("claude", "haiku"))
 
 
 if __name__ == "__main__":

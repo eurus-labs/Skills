@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""A stand-in for `claude` and `copilot` in tests/test_run_eval.py. It calls no model and no network.
+"""A stand-in for `claude`, `copilot` and `agy` in tests/test_run_eval.py. It calls no model and no network.
 
-The test's bin folder holds two tiny scripts named `claude` and `copilot` that run this file. What it does comes
+The test's bin folder holds tiny scripts named `claude`, `copilot` and `agy` that run this file. What it does comes
 from the JSON file named by $FAKE_SCENARIO:
 
     {"log": "<file each call is appended to>",
      "agent": {"with": STEP, "without": STEP},          # a Claude agent run, by whether --plugin-dir was given
      "agent_by_prompt": {"<text in the prompt>": {"with": STEP, "without": STEP}},
      "judge": {"mode": "valid", "verdict": "correct", "cost": 0.01},
-     "copilot": STEP}
+     "copilot": STEP,
+     "agy": STEP or {"with": STEP, "without": STEP},
+     "agy_judge": {"mode": "valid", "verdict": "correct", "file": "agy/judge.json"}}
     STEP = {"transcript": "<file in this folder>", "files": {"<path>": "<text>"}, "sleep": 0, "exit": 0,
             "plugin_files": {"<path>": "<text>"}}   # plugin_files go into the --plugin-dir folder
 
 The canned Claude transcripts follow the stream-json shape of plan 33, Decision 4. The canned Copilot ones use the
-field names of real Copilot CLI 1.0.112 runs (plan 47), with local paths replaced by placeholders.
+field names of real Copilot CLI 1.0.112 runs (plan 47), with local paths replaced by placeholders. The canned
+Antigravity (`agy`) transcripts under `agy/` come from real `agy 1.6.1` probe runs (plan 54, Part A).
 """
 
 import json
@@ -136,8 +139,61 @@ def copilot(argv, scenario):
     play(step, argv)
 
 
+def agy(argv, scenario):
+    if "--json-schema" in argv:
+        judge = scenario.get("agy_judge") or scenario.get("judge") or {}
+        schema_arg = argv[argv.index("--json-schema") + 1]
+        schema_text = read_text(os.path.dirname(schema_arg), os.path.basename(schema_arg)) if os.path.isfile(schema_arg) else schema_arg
+        log(scenario, {"kind": "agy_judge", "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir(".")),
+                       "judge_input": read_text(os.getcwd(), "judge-input.md"), "schema": schema_text, "pid": os.getpid()})
+        if judge.get("file"):
+            with open(os.path.join(HERE, judge["file"]), encoding="utf-8") as fh:
+                print(fh.read().rstrip("\n"))
+            sys.exit(judge.get("exit", 0))
+        mode = judge.get("mode", "valid")
+        if mode == "sleep":
+            time.sleep(30)
+        if mode == "exit1":
+            print("agy judge failed", file=sys.stderr)
+            sys.exit(1)
+        if mode == "invalid-json":
+            print("this is not JSON " + "x" * 3000)
+            sys.exit(0)
+        verdict = {"verdict": judge.get("verdict", "correct"), "explanation": "Because of the evidence."}
+        if mode == "missing-explanation":
+            verdict.pop("explanation")
+        if mode == "bad-enum":
+            verdict["verdict"] = "maybe"
+        doc = {"conversation_id": "fake-agy-judge", "status": "SUCCESS", "response": json.dumps(verdict) + "\n",
+               "duration_seconds": 1.0, "num_turns": 1}
+        if mode != "response-string":
+            doc["structured_output"] = verdict
+        print(json.dumps(doc))
+        sys.exit(0)
+    plugins_root = os.path.join(os.getcwd(), ".agents", "plugins")
+    arm = "with" if os.path.isdir(plugins_root) else "without"
+    agy_plugins = {}
+    if os.path.isdir(plugins_root):
+        for name in sorted(os.listdir(plugins_root)):
+            pdir = os.path.join(plugins_root, name)
+            if os.path.isdir(pdir):
+                agy_plugins[name] = {
+                    "listing": sorted(os.listdir(pdir)),
+                    "manifest": read_text(pdir, ".antigravity-plugin/plugin.json"),
+                }
+    log(scenario, {"kind": "agy", "arm": arm, "argv": argv, "cwd": os.getcwd(), "listing": sorted(os.listdir(".")),
+                   "agy_plugins": agy_plugins, "git_exclude": read_text(os.getcwd(), ".git/info/exclude"),
+                   "pid": os.getpid(), "temp_env": temp_env()})
+    steps = scenario.get("agy") or {}
+    if isinstance(steps, dict) and ("with" in steps or "without" in steps):
+        step = steps.get(arm) or {}
+    else:
+        step = steps
+    play(step, argv)
+
+
 if __name__ == "__main__":
     name = os.path.basename(sys.argv[1])
     with open(os.environ["FAKE_SCENARIO"], encoding="utf-8") as fh:
         scenario = json.load(fh)
-    {"claude": claude, "copilot": copilot}[name](sys.argv[2:], scenario)
+    {"claude": claude, "copilot": copilot, "agy": agy}[name](sys.argv[2:], scenario)
