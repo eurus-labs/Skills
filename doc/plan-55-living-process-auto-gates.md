@@ -193,3 +193,10 @@ The owner decided these on 2026-12-22, after Codex stopped on PR 139. Sonnet wri
     target or any folder between `--root` and the target is a symlink, or when the resolved path is outside `--root`,
     and writes nothing. Clerk and living-process versions go to 0.4.1; the Skills copy and the companion pull requests
     (LivingOS 7, livingprocess 1) are updated with `setup_repo.py --update`.
+
+## Owner update 3 (2026-12-22): supersedes loops
+
+13. **A supersedes loop skips nothing.** When cards in the set name each other in a loop through `supersedes:` (T-1 names
+    T-2 and T-2 names T-1, or a longer loop), `clerk.py gate` keeps a record for every card of the loop, so each one is
+    judged and can block. Cards outside a loop keep decision 11. — rejected: leaving it, because two cards written to
+    name each other would make the gate pass with no record at all.
