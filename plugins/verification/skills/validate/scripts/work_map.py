@@ -58,6 +58,7 @@ SHA = re.compile(r"[0-9a-fA-F]{7,40}\Z")
 HEAD_SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)\Z")
+COMMENT = re.compile(r" {0,3}<!--")
 PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 CARD_FILE = re.compile(r"\.livingprocess/cards/([^/]+)\.md\Z")
 VERDICT_FILE = re.compile(r"\.livingprocess/verdicts/([^/]+)/change-judge-[^/]*\.json\Z")
@@ -118,9 +119,16 @@ def markdown_parts(text):
     """("line", line) for each line outside a fence and ("block", content) for each closed fenced block.
 
     A fence closes only with its own character, at least as long, and nothing but spaces after it.
+    Outside a fence, the lines of an HTML comment block are neither: it starts where a line starts with
+    `<!--` and ends with the line that holds `-->`, or with the text.
     """
-    fence, body = "", []
+    fence, body, comment = "", [], False
     for line in split_lines(text):
+        if not fence:
+            opened = None if comment else COMMENT.match(line)
+            if comment or opened:
+                comment = "-->" not in line[opened.end() if opened else 0:]
+                continue
         mark = FENCE.match(line)
         if not fence:
             if mark and not (mark.group(1)[0] == "`" and "`" in mark.group(2)):

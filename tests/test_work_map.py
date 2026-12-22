@@ -400,6 +400,25 @@ class TestPlanAndPr(Case):
                 self.assertEqual(result.one("R4")["to"], APP + "#7")
         self.assert_branch_is_taken_as_written()
         self.assert_fences_in_a_plan()
+        self.assert_comments_in_a_plan()
+
+    def assert_comments_in_a_plan(self):
+        hidden = "Status: implemented\n"
+        cases = [("<!--\n%s-->\n" % hidden, "draft"), ("   <!-- note\n%s  end --> x\n" % hidden, "draft"),
+                 ("<!-- closed on its own line -->\n", "draft"), ("<!--\n```\n~~~\n%s-->\n" % hidden, "draft"),
+                 ("```\n<!--\n%s```\n" % hidden, "draft"), ("A `<!--` starts a comment.\n", "draft"),
+                 ("text <!--\n", "draft"), ("    <!--\n", "draft"), ("<!-->\n%s-->\n" % hidden, "draft")]
+        for before, word in cases:
+            with self.subTest(before=before):
+                self.assertEqual(work_map.plan_status("# P\n\n%sStatus: draft\n" % before), word)
+        for text in ("<!--\n%s" % hidden, "<!--\n%s-->\n" % hidden, "<!-- %s" % hidden):
+            with self.subTest(text=text):
+                self.assertEqual(work_map.plan_status("# P\n\n" + text), "")
+        self.assertEqual(work_map.plan_branch("<!--\nBranch: `feat/a`\n-->\nBranch: `feat/b`\n"), "feat/b")
+        world = World()
+        pull = world.good()
+        world.planned(text=plan_text("draft").replace("Status:", "<!--\n%s-->\nStatus:" % hidden), pulls=[pull])
+        self.assertEqual(self.check(world, problem()).one("R3")["result"], WAITING)
 
     def assert_branch_is_taken_as_written(self):
         for line, branch in (("Branch: feat/retry.", "feat/retry."), ("Branch: feat/retry, then", "feat/retry,"),
@@ -651,6 +670,20 @@ class TestEvidence(Case):
                 link = self.evidence(judged=False, body=body).one("R7")
                 self.assertEqual(link["result"], expected, link)
         self.assert_an_unclosed_block_is_no_proof(head)
+        self.assert_a_commented_block_is_no_proof(head)
+
+    def assert_a_commented_block_is_no_proof(self, head):
+        data = json.dumps({"verdict": "verified", "change": {"head": head}})
+        block = "```json\n%s\n```\n" % data
+        for body, word in (("<!--\n%s-->\n" % block, ""), ("<!-- example:\n%s" % block, ""),
+                           ("<!-- a comment -->\n" + block, "verified"), ("<!--\n```\n-->\n" + block, "verified"),
+                           ("Write `<!--` first.\n" + block, "verified"),
+                           ("```\n<!--\n```\n" + block, "verified"),
+                           (block + "<!--\n%s-->\n" % block.replace("verified", "failed"), "verified")):
+            with self.subTest(body=body):
+                self.assertEqual(work_map.verify_block(body, head), word)
+        link = self.evidence(judged=False, body="<!--\n%s-->\n" % block).one("R7")
+        self.assertEqual(link["result"], NOT_RUN, link)
 
     def assert_an_unclosed_block_is_no_proof(self, head):
         data = json.dumps({"verdict": "verified", "change": {"head": head}})
