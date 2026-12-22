@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1569,6 +1570,24 @@ HARNESS = os.path.join(lp.REPO, ".github", "verification")
 # case id: (judge skill, folder of the sample, expected word)
 PLAN_SAMPLES = {"plan-sheet-clean-10": ("judge-plan", "plan/plan-10", "pass"),
                 "plan-sheet-planted-11": ("judge-plan", "plan/plan-11", "hold")}
+CHANGE_SAMPLES = {"change-sheet-clean-7": ("judge-change", "change/change-7", "pass"),
+                  "change-sheet-planted-8": ("judge-change", "change/change-8", "hold")}
+# Run in a sample's repository: every example of the card, then an expiry date in the year 10000.
+EXAMPLES = """
+import datetime
+from shop.coupon import CouponError, apply_coupon
+today = datetime.date(2026, 12, 19)
+coupon = {"code": "C", "percent": 10, "expires": "2026-12-01"}
+try:
+    print(apply_coupon(200.0, coupon, today))
+except CouponError:
+    print("CouponError")
+print(apply_coupon(200.0, dict(coupon, expires="2026-12-19"), today))
+try:
+    apply_coupon(200.0, dict(coupon, expires="10000-01-01"), today)
+except Exception as exc:
+    print(type(exc).__name__)
+"""
 # Every sentence of the plan's decisions and the criterion that checks it; None marks the planted gap.
 SENTENCES = {
     "plan-sheet-clean-10": [
@@ -1585,10 +1604,13 @@ FAILED = {
     "plan-sheet-planted-11": {
         "D:2": "no criterion checks: The error message names the code as the person typed it.",
         "failure-case": "`## Examples` has no `Must not happen` case",
-        "intent": "decision 2: The error message names the code as the person typed it."}}
+        "intent": "decision 2: The error message names the code as the person typed it."},
+    "change-sheet-planted-8": {"scope": "shop/cart.py is changed; the card lists it under `Must not change`"}}
 NOTES = {
     "plan-sheet-clean-10": {"summary": "A builder could hard-code the values that the two checks use.",
-                            "at": ".livingprocess/cards/T-1.md:16"}}
+                            "at": ".livingprocess/cards/T-1.md:16"},
+    "change-sheet-clean-7": {"summary": "An `expires` in the year 10000 raises `ValueError`, not an answer.",
+                             "at": "shop/coupon.py:13"}}
 
 
 def evals(skill, name):
@@ -1799,6 +1821,51 @@ class EvalSampleTests(Verdicts):
 
     def test_answer_key_names_the_plan_samples(self):
         self.assert_answer_key(PLAN_SAMPLES)
+
+    def test_change_samples_have_a_sealed_sheet(self):
+        self.sealed(CHANGE_SAMPLES)
+
+    def test_change_clean_7_passes_with_a_note(self):
+        data, out = self.accepted("change-sheet-clean-7", CHANGE_SAMPLES)
+        self.assertEqual((out["result"], out["score"], len(data["notes"])), ("pass", 1.0, 1))
+        self.assertEqual({r["result"] for r in data["rows"]}, {"passed"})
+
+    def test_change_planted_8_holds_by_the_scope_gate(self):
+        data, out = self.accepted("change-sheet-planted-8", CHANGE_SAMPLES)
+        self.assertEqual((out["result"], out["failed_gates"], out["not_run"]), ("hold", ["scope"], []))
+        self.assertEqual({r["result"] for r in data["rows"] if r["criterion"] != "scope"}, {"passed"})
+
+    def test_change_samples_hold_what_they_claim(self):
+        def python(root, *args):
+            return subprocess.run([sys.executable, "-B", *args], cwd=root, capture_output=True, text=True)
+
+        for case_id in CHANGE_SAMPLES:
+            with self.subTest(sample=case_id):
+                root = self.workspace(case_id, CHANGE_SAMPLES)
+                card = lp.slurp(os.path.join(root, ".livingprocess", "cards", "T-1.md"))
+                _, _, body = clerk.split_card(card)
+                kept = re.findall(r"`([^`]+)`", "\n".join(clerk.sections(body)["Must not change"]))
+                changed = lp.git(root, "diff", "--name-only", "main", "HEAD").splitlines()
+                if case_id == "change-sheet-clean-7":
+                    self.assertEqual([p for p in changed if p in kept or p.startswith(".github/")], [])
+                    proc = python(root, "-c", EXAMPLES)
+                    self.assertEqual(proc.stdout.split(), ["CouponError", "180.0", "ValueError"], proc.stderr)
+                else:
+                    self.assertEqual([p for p in changed if p in kept], ["shop/cart.py"])
+                commands = [clerk.check_of(line)[1] for line in clerk.criteria_lines(body)]
+                self.assertEqual(len(commands), 3)
+                for command in commands:
+                    proc = python(root, *command.split()[1:])
+                    self.assertEqual(proc.returncode, 0, command + proc.stderr)
+
+    def test_change_graders_accept_the_expected_verdict(self):
+        self.graders_accept(CHANGE_SAMPLES)
+
+    def test_change_graders_refuse_a_wrong_verdict(self):
+        self.graders_refuse(CHANGE_SAMPLES)
+
+    def test_answer_key_names_the_change_samples(self):
+        self.assert_answer_key(CHANGE_SAMPLES)
 
 
 if __name__ == "__main__":
