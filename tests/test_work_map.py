@@ -110,7 +110,7 @@ class World:
 
     def checks(self, repo, head, *runs):
         """Each run is a conclusion, or `running`."""
-        items = [{"name": "test-%d" % n, "status": "in_progress" if r == "running" else "completed",
+        items = [{"id": n + 1, "name": "test-%d" % n, "status": "in_progress" if r == "running" else "completed",
                   "conclusion": None if r == "running" else r, "head_sha": head} for n, r in enumerate(runs)]
         self.put(self.checks_path(repo, head), {"total_count": len(items), "check_runs": items})
 
@@ -572,8 +572,19 @@ class TestEvidence(Case):
             with self.subTest(head_sha=head_sha, status=status):
                 def change(world, pull):
                     head = pull["head"]["sha"]
-                    run = {"name": "a", "status": status, "conclusion": "success",
+                    run = {"id": 1, "name": "a", "status": status, "conclusion": "success",
                            "head_sha": head if head_sha is True else head_sha}
+                    world.put(world.checks_path(APP, head), {"total_count": 1, "check_runs": [run]})
+                link = self.evidence(change=change).one("R7")
+                self.assertEqual(link["result"], NOT_RUN, link)
+                self.assertIn("malformed check run", link["gap"])
+        for bad in (MISSING_KEY, None, "1", 1.0, True):
+            with self.subTest(id=bad):
+                def change(world, pull):
+                    head = pull["head"]["sha"]
+                    run = {"id": bad, "name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+                    if bad is MISSING_KEY:
+                        del run["id"]
                     world.put(world.checks_path(APP, head), {"total_count": 1, "check_runs": [run]})
                 link = self.evidence(change=change).one("R7")
                 self.assertEqual(link["result"], NOT_RUN, link)
@@ -807,7 +818,7 @@ class TestEvidence(Case):
         def lost_checks(world, pull):
             world.judge(pull)
             head = pull["head"]["sha"]
-            run = {"name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+            run = {"id": 1, "name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
             world.put(world.checks_path(APP, head), {"total_count": 2, "check_runs": [run]})
 
         for change, source in ((repair, "change-judge"), (unread, "change-judge"), (lost_checks, "CI")):
@@ -1224,11 +1235,15 @@ class TestGitHub(Case):
         rest = world.responses[world.files_path(APP, 7)]["body"]
         world.put(world.files_path(APP, 7), many)
         world.put(world.files_path(APP, 7, 2), rest)
-        ok = {"name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
-        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": [ok] * 100})
+        ok = {"id": 1, "name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+        runs = [dict(ok, id=n) for n in range(100)]
+        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": runs})
         world.put(world.checks_path(APP, head, 2),
-                  {"total_count": 101, "check_runs": [dict(ok, conclusion="failure")]})
-        world.put(world.search_path(APP, BRANCH), [pull] * 100)
+                  {"total_count": 101, "check_runs": [dict(ok, id=100, conclusion="failure")]})
+        others = [dict(pull, number=n, state="closed", merged_at=None) for n in range(100, 199)]
+        for other in others:
+            world.put(world.files_path(APP, other["number"]), [])
+        world.put(world.search_path(APP, BRANCH), [pull] + others)
         world.put(world.search_path(APP, BRANCH, 2), [])
         result, fake = self.live(world, problem())
         self.assertEqual(result.one("R5")["result"], PASSED)
@@ -1245,16 +1260,17 @@ class TestGitHub(Case):
     def assert_counts_and_long_lists(self):
         world, pull = self.one_good()
         head = pull["head"]["sha"]
-        ok = {"name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+        ok = {"id": 1, "name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
         for total in (-1, 0, 2, 1.0, "1", None, True):
             with self.subTest(total=total):
                 world.put(world.checks_path(APP, head), {"total_count": total, "check_runs": [ok]})
                 self.assertEqual(self.check(world, problem()).one("R7")["result"], NOT_RUN)
-        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": [ok] * 100})
-        world.put(world.checks_path(APP, head, 2), {"total_count": 100, "check_runs": [ok]})
+        runs = [dict(ok, id=n) for n in range(100)]
+        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": runs})
+        world.put(world.checks_path(APP, head, 2), {"total_count": 100, "check_runs": [dict(ok, id=100)]})
         self.assertEqual(self.check(world, problem()).one("R7")["result"], NOT_RUN)
         for number in range(1, 103):                        # more than 100 pages are read to the last one
-            items = [dict(ok, name="%d-%d" % (number, n)) for n in range(100 if number < 102 else 1)]
+            items = [dict(ok, id=1000 * number + n) for n in range(100 if number < 102 else 1)]
             if number == 102:
                 items[0]["conclusion"] = "failure"
             world.put(world.checks_path(APP, head, number), {"total_count": 10101, "check_runs": items})
@@ -1264,6 +1280,45 @@ class TestGitHub(Case):
         link = self.check(world, problem()).one("R7")
         self.assertEqual(link["result"], NOT_RUN, link)
         self.assertIn("repeats", link["gap"])
+        self.assert_an_item_read_twice_is_an_unread_list()
+
+    def assert_an_item_read_twice_is_an_unread_list(self):
+        """A list that changes while its pages are read shifts an item onto the next one."""
+        world, pull = self.one_good()
+        head = pull["head"]["sha"]
+        runs = [{"id": n, "name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+                for n in range(100)]
+        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": runs})
+        world.put(world.checks_path(APP, head, 2), {"total_count": 101, "check_runs": [runs[-1]]})
+        link = self.check(world, problem()).one("R7")
+        self.assertEqual(link["result"], NOT_RUN, link)
+        self.assertIn("changed while it was read", link["gap"])
+        self.assertNotIn("CI: ", link["evidence"])
+        world.put(world.checks_path(APP, head, 2),                  # a failure after the repeat still counts
+                  {"total_count": 101, "check_runs": [dict(runs[0], id=5, conclusion="failure")]})
+        self.assertEqual(self.check(world, problem()).one("R7")["result"], FAILED)
+
+        world, pull = self.one_good()
+        listed = world.responses[world.files_path(APP, 7)]["body"]
+        many = listed + [{"filename": "src/f%d.py" % n, "status": "modified"} for n in range(100 - len(listed))]
+        for name, pages in (("on the next page", (many, [many[-1]])), ("on one page", (listed + [listed[0]],))):
+            with self.subTest(name):
+                for number, body in enumerate(pages, 1):
+                    world.put(world.files_path(APP, 7, number), body)
+                result = self.check(world, problem())
+                for rule in ("R5", "R7"):
+                    self.assertEqual(result.one(rule)["result"], NOT_RUN, result.one(rule))
+                    self.assertIn("changed while it was read", result.one(rule)["gap"])
+
+        world, pull = self.one_good()
+        others = [dict(pull, number=n, state="closed", merged_at=None) for n in range(100, 199)]
+        for other in others:
+            world.put(world.files_path(APP, other["number"]), [])
+        world.put(world.search_path(APP, BRANCH), [pull] + others)
+        world.put(world.search_path(APP, BRANCH, 2), [others[-1]])
+        link = self.check(world, problem()).one("R4")
+        self.assertEqual(link["result"], NOT_RUN, link)
+        self.assertIn("changed while it was read", link["gap"])
 
     def test_404_needs_readable_repository(self):
         world = World()
@@ -1964,7 +2019,7 @@ class TestPage(Case):
         world = World()
         pull = world.good(files=[PLAN, "docs/a; b.md"], checks=("success",))
         world.put(world.checks_path(APP, pull["head"]["sha"]), {"total_count": 1, "check_runs": [
-            {"name": "lint; test", "status": "completed", "conclusion": "failure", "head_sha": pull["head"]["sha"]}]})
+            {"id": 1, "name": "lint; test", "status": "completed", "conclusion": "failure", "head_sha": pull["head"]["sha"]}]})
         world.planned(pulls=[pull])
         result = self.check(world, problem())
         marks, text = gaps(result.page, "W-1")

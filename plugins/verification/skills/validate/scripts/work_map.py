@@ -390,9 +390,14 @@ class GitHub:
         except ValueError:
             raise NotText("%s is not UTF-8 text" % path)
 
-    def pages(self, path, repo, key=None):
-        """(items, problem): every page of a list. `problem` is non-empty when the list is not complete."""
-        items, totals, seen, page = [], [], [], 1
+    def pages(self, path, repo, identity, key=None):
+        """(items, problem): every page of a list. `problem` is non-empty when the list is not complete.
+
+        `identity` names the field that tells items apart, and its type. An item read twice means the list
+        changed between two pages, so another one may have been skipped.
+        """
+        name, kind = identity
+        items, totals, seen, known, twice, page = [], [], [], set(), False, 1
         joiner = "&" if "?" in path else "?"
         try:
             while True:
@@ -402,10 +407,16 @@ class GitHub:
                     raise Unreadable("a page of the list repeats an earlier one")
                 items += data
                 totals.append(total)
+                for value in (field_of(item, name) for item in data):
+                    if type(value) is kind:          # an item without one is refused by its reader
+                        twice = twice or value in known
+                        known.add(value)
                 if len(data) < PAGE_SIZE:
                     break
                 seen.append(data)
                 page += 1
+            if twice:
+                raise Unreadable("the list changed while it was read: an item is in it twice")
             if key is not None and any(total != len(items) for total in totals):
                 raise Unreadable("the list is shorter than GitHub says, or its count is wrong")
         except Unreadable as exc:
@@ -488,7 +499,8 @@ def read_compare(data):
 def read_check(item, head):
     """(`running`, `good` or `bad`, name) of a check run on the commit `head`."""
     status, commit, name = field_of(item, "status"), field_of(item, "head_sha"), field_of(item, "name")
-    if status not in CHECK_STATUSES or not isinstance(commit, str) or commit.lower() != head:
+    if type(field_of(item, "id")) is not int or status not in CHECK_STATUSES or not isinstance(commit, str) \
+            or commit.lower() != head:
         raise Unreadable("malformed check run")
     state = "running" if status != "completed" else \
         "good" if item.get("conclusion") in GOOD_CONCLUSIONS else "bad"
@@ -652,7 +664,8 @@ def listed_pull(github, ref):
 def branch_search(github, repo, branch):
     """(pulls on the branch, reason the search is not complete)."""
     head = "%s:%s" % (repo.split("/")[0], branch)
-    items, problem = github.pages("repos/%s/pulls?state=all&head=%s" % (repo, quote(head, safe=":/")), repo)
+    items, problem = github.pages("repos/%s/pulls?state=all&head=%s" % (repo, quote(head, safe=":/")), repo,
+                                  ("number", int))
     pulls = []
     for item in items:
         try:
@@ -664,7 +677,7 @@ def branch_search(github, repo, branch):
 
 def pull_files(github, pull):
     ref = pull.ref
-    items, problem = github.pages("repos/%s/pulls/%d/files" % (ref.repo, ref.number), ref.repo)
+    items, problem = github.pages("repos/%s/pulls/%d/files" % (ref.repo, ref.number), ref.repo, ("filename", str))
     entries = {}
     for item in items:
         try:
@@ -672,7 +685,7 @@ def pull_files(github, pull):
         except Unreadable as exc:
             problem = problem or str(exc)
             continue
-        entries.setdefault(entry.name, entry)        # a file listed twice counts once
+        entries.setdefault(entry.name, entry)        # one that is in it twice makes the list unread
     if len(items) >= PR_FILES_LIMIT:
         problem = problem or "GitHub lists no more than %d files" % PR_FILES_LIMIT
     if problem:
@@ -877,7 +890,8 @@ class Evidence:
 
 def ci_evidence(github, pull):
     ref = pull.ref
-    items, problem = github.pages("repos/%s/commits/%s/check-runs" % (ref.repo, pull.head), ref.repo, "check_runs")
+    items, problem = github.pages("repos/%s/commits/%s/check-runs" % (ref.repo, pull.head), ref.repo, ("id", int),
+                                  "check_runs")
     bad, running, good = [], 0, 0
     for item in items:
         try:
