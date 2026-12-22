@@ -230,7 +230,7 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
    program veto cannot be overruled") and principle 5 ("no evidence, no pass").
 6. **Pass mark and repository gates live in `.livingprocess/config.json`** (`pass_mark`, `normal_use`, `gates`), which
    is `owner_only`, and are copied into the sheet at freeze, so neither the card author nor a judge can tune them for
-   one card. Default `pass_mark` is the owner's answer to open question 2.
+   one card. Default `pass_mark` is 0.9 (decision 12).
 7. **`run_eval.py`'s person rule is kept as it is today in living-process**: a card of size `owner_only` still ends at
    the owner, and a `not run` row still holds. A judge has no `unknown` answer; `not run` with the reason plays that
    role. Rejected: adding `unknown` as a fifth result word, because the four words are a LivingProcess principle.
@@ -239,13 +239,22 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
 9. **The spec changes first** in the LivingProcess repository (`spec/verdict.md`, a new `spec/sheet.md`,
    `spec/calibration.md`); the Skills copies in `shared/references/livingprocess/` name the source commit.
 10. **Clerk and plugin version 0.5.0**; `setup_repo.py --update` brings installed copies up to date.
+11. **The rule "Scores are notes" changes** (owner, 22 Dec 08:54Z). In `spec/verdict.md` the line "**Scores are
+    notes.** A judge may add 1–5 scores for people to read; they never decide anything." becomes: "**The Clerk's score decides, a judge's
+    does not.** The Clerk computes one score per verdict from the frozen grading sheet: the points of passed items over
+    the points of passed and failed items. The work passes when no gate failed, no row is `not run`, and the score
+    reaches the pass mark in the repository's config. A judge's own 1–5 scores stay notes."
+12. **Default pass mark 0.9** in `.livingprocess/config.json` (owner, 22 Dec 08:54Z).
+13. **No language-specific gate** (owner, 22 Dec 08:53Z): LivingAgent gets no repository gate; `gates` and
+    `normal_use` stay optional and empty by default; nothing in this plan's files is written in a language other than
+    English.
 
 ## Scope
 
 In:
 
 - Part A, LivingProcess repository: `spec/sheet.md` (the sheet format and the templates above), `spec/verdict.md`
-  (format `/1`, the rule change of open question 1, `notes`, `/0` reading), `spec/calibration.md` (agreement between
+  (format `/1`, the rule change of decision 11, `notes`, `/0` reading), `spec/calibration.md` (agreement between
   judges as a measure), `CHANGELOG.md`.
 - Part B, Skills: `shared/scripts/clerk.py` (`sheet`, sheet in `card freeze` and the lock, sheet in `packet`,
   `verdict check` for `/1`, scoring, record `notes`, `agree`, `calibrate` agreement), `shared/references/livingprocess/`
@@ -296,7 +305,7 @@ Part A (LivingProcess):
 
 - [ ] `spec/sheet.md` defines every field of the sheet table above and both template tables — checked by `grep -n`
   for each field name and item id in `spec/sheet.md`, and by the owner reading the diff.
-- [ ] `spec/verdict.md` holds the owner's wording from open question 1 and no longer holds "pass` only if every row" for
+- [ ] `spec/verdict.md` holds the new wording of decision 11 and no longer holds "pass` only if every row" for
   `/1` — checked by `grep -n`.
 
 Part B (Skills), each a test in `tests/test_living_process.py`, run by
@@ -339,10 +348,5 @@ Part C:
 
 ## Open questions
 
-1. **The LivingProcess rule on scores.** `spec/verdict.md` says today: "**Scores are notes.** A judge may add 1–5
-   scores for people to read; they never decide anything." Proposed new text: "**The Clerk's score decides, a judge's
-   does not.** The Clerk computes one score per verdict from the frozen grading sheet: the points of passed items over
-   the points of passed and failed items. The work passes when no gate failed, no row is `not run`, and the score
-   reaches the pass mark in the repository's config. A judge's own 1–5 scores stay notes." Agree?
-2. **The pass mark.** 0.9 (planner's recommendation: on today's verdicts it passes T-55.4-v6 and LivingAgent rounds 2 to
-   4, and still holds T-55.3-v5 at 0.78), or another number?
+None. The owner answered both questions of the earlier draft on 22 Dec 08:54Z ("Ok"); they are decisions 11 and 12.
+The paid agreement run is asked separately, after Part B.
