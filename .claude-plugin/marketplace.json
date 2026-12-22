@@ -66,7 +66,7 @@
       "name": "living-process",
       "source": "./plugins/living-process",
       "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON.",
-      "version": "0.4.0"
+      "version": "0.4.1"
     }
   ]
 }

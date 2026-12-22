@@ -7,7 +7,10 @@ what a caller sees. No network and no model call; nothing writes to this checkou
     python3 tests/test_living_process.py
 """
 
+import contextlib
 import glob
+import importlib.util
+import io
 import json
 import os
 import re
@@ -16,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLERK = os.path.join(REPO, "shared", "scripts", "clerk.py")
@@ -1347,30 +1351,36 @@ class TestAutoGate(unittest.TestCase):
         setup_section = skill.split("## Setup", 1)[1].split("## ", 1)[0]
         self.assertIn("scripts/setup_repo.py", setup_section)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        for needle in ("0.4.0", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
+        for needle in ("0.4.1", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
             self.assertIn(needle, readme, needle)
 
-    def test_clerk_version_0_4_0(self):
+    def test_clerk_version_0_4_1(self):
         src = slurp(CLERK)
-        self.assertIn("# clerk-version: 0.4.0", src)
-        self.assertIn('VERSION = "0.4.0"', src)
+        self.assertIn("# clerk-version: 0.4.1", src)
+        self.assertIn('VERSION = "0.4.1"', src)
         proc = clerk("--version")
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout.strip(), "clerk.py 0.4.0")
+        self.assertEqual(proc.stdout.strip(), "clerk.py 0.4.1")
         copies = glob.glob(os.path.join(PLUGIN, "skills", "*", "scripts", "clerk.py"))
         self.assertEqual(len(copies), 5)
         for copy in copies:
             text = slurp(copy)
-            self.assertIn("# clerk-version: 0.4.0", text, copy)
-            self.assertIn('VERSION = "0.4.0"', text, copy)
+            self.assertIn("# clerk-version: 0.4.1", text, copy)
+            self.assertIn('VERSION = "0.4.1"', text, copy)
+        proc = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "materialize.py"), "--check"],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        with open(os.path.join(REPO, ".livingprocess", "bin", "clerk.py"), "rb") as installed:
+            with open(MATERIALIZED, "rb") as source:
+                self.assertEqual(installed.read(), source.read())
 
-    def test_living_process_version_0_4_0(self):
+    def test_living_process_version_0_4_1(self):
         for rel in (
             ("plugins", "living-process", ".github", "plugin", "plugin.json"),
             ("plugins", "living-process", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.4.0", rel)
+            self.assertEqual(data["version"], "0.4.1", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
@@ -1378,7 +1388,10 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.4.0", rel)
+            self.assertEqual(entry["version"], "0.4.1", rel)
+        readme = slurp(os.path.join(PLUGIN, "README.md"))
+        self.assertIn("0.4.1", readme)
+        self.assertNotIn("0.4.0", readme)
 
     def _reasoning_skill(self, name):
         return slurp(os.path.join(REPO, "plugins", "reasoning", "skills", name, "SKILL.md"))
@@ -1522,7 +1535,7 @@ class TestAutoGate(unittest.TestCase):
         cfg = json.loads(slurp(cfg_path))
         self.assertEqual(cfg["mode"], "shadow")
         self.assertEqual(slurp(cfg_path), slurp(src_cfg))
-        self.assertIn("# clerk-version: 0.4.0", slurp(clerk_dst))
+        self.assertIn("# clerk-version: 0.4.1", slurp(clerk_dst))
         self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
         self.assertEqual(slurp(wf_dst), slurp(src_wf))
         proc = subprocess.run([sys.executable, "-B", setup, "--check", "--root", REPO],
@@ -1594,6 +1607,239 @@ class TestAutoGate(unittest.TestCase):
         for path, area in expected_owners.items():
             self.assertIn(("owns", path), manifest_hits.get(area, []), (area, path, manifest_hits))
             self.assertIn(("owns", path), index_hits.get(area, []), (area, path, index_hits))
+
+
+class TestSupersededGate(unittest.TestCase):
+    """Plan 55 decision 11: without --card the gate skips a card another card in the same set supersedes."""
+
+    def card(self, cid, supersedes=None):
+        text = CARD.replace("card: T-1", "card: " + cid)
+        if supersedes:
+            text = text.replace("status: waiting\n", "status: waiting\nsupersedes: %s\n" % supersedes)
+        return text
+
+    def add_cards(self, repo, *chain):
+        prev = None
+        for cid in chain:
+            repo.add_card(self.card(cid, prev), cid)
+            prev = cid
+        return commit(repo.root, "cards")
+
+    def judge(self, repo, cid, role, word, supersedes=None):
+        head = git(repo.root, "rev-parse", "HEAD")
+        data = verdict(cid, fingerprint(self.card(cid, supersedes)), head, role, word)
+        repo.write_verdict("%s.json" % role, data, cid)
+
+    def build_and_pass(self, repo, cid, supersedes):
+        spit(repo.path("shop", "coupon.py"), "def apply():\n    return 1\n")
+        commit(repo.root, "feat: build")
+        self.judge(repo, cid, "change-judge", "pass", supersedes)
+        commit(repo.root, "verdicts")
+
+    def gate(self, repo, *extra):
+        code, out = clerk_json("gate", "--enforce", *extra, root=repo.root)
+        return code, out, {r["card"]: r for r in out["records"]}
+
+    def has_record(self, repo, cid):
+        return os.path.exists(repo.path(".livingprocess", "records", cid + ".json"))
+
+    def test_changed_since_skips_superseded_cards(self):
+        for word in ("hold", "pass"):
+            with self.subTest(superseded_verdict=word):
+                repo = Repo(self)
+                self.add_cards(repo, "T-1", "T-2")
+                self.judge(repo, "T-1", "plan-judge", word)
+                self.judge(repo, "T-2", "plan-judge", "pass", "T-1")
+                self.build_and_pass(repo, "T-2", "T-1")
+                code, out, records = self.gate(repo, "--changed-since", repo.base)
+                self.assertEqual((code, out["ready"], list(records)), (0, True, ["T-2"]), out)
+                self.assertFalse(self.has_record(repo, "T-1"))
+                # A named card is still evaluated.
+                _, _, named = self.gate(repo, "--card", "T-1", "--base", repo.base)
+                self.assertEqual(list(named), ["T-1"])
+
+    def test_default_mode_skips_superseded_and_keeps_other_holds(self):
+        repo = Repo(self)
+        self.add_cards(repo, "T-1", "T-2")
+        repo.add_card(self.card("T-3"), "T-3")
+        commit(repo.root, "another card")
+        self.judge(repo, "T-1", "plan-judge", "hold")
+        self.judge(repo, "T-2", "plan-judge", "pass", "T-1")
+        self.judge(repo, "T-3", "plan-judge", "hold")
+        self.build_and_pass(repo, "T-2", "T-1")
+        code, out, records = self.gate(repo)
+        self.assertEqual((code, out["ready"], sorted(records)), (1, False, ["T-2", "T-3"]), out)
+        self.assertTrue(records["T-2"]["ready"], out)
+        self.assertEqual((records["T-3"]["outcome"], records["T-3"]["ready"]), ("hold", False))
+        self.assertFalse(self.has_record(repo, "T-1"))
+        self.assertTrue(self.has_record(repo, "T-3"))
+
+    def test_hold_blocks_when_superseder_is_outside_the_change(self):
+        repo = Repo(self)
+        base = self.add_cards(repo, "T-1", "T-2")
+        self.judge(repo, "T-1", "plan-judge", "hold")
+        commit(repo.root, "verdict on the old card")
+        code, out, records = self.gate(repo, "--changed-since", base)
+        self.assertEqual((code, out["ready"], list(records)), (1, False, ["T-1"]), out)
+        self.assertEqual(records["T-1"]["outcome"], "hold")
+
+    def test_person_approve_counts_holds_along_a_three_card_chain(self):
+        for first_hold in (True, False):
+            with self.subTest(hold_on_first_card=first_hold):
+                repo = Repo(self)
+                head = self.add_cards(repo, "T-1", "T-2", "T-3")
+                if first_hold:
+                    self.judge(repo, "T-1", "plan-judge", "hold")
+                self.judge(repo, "T-3", "plan-judge", "hold", "T-2")
+                person = verdict("T-3", fingerprint(self.card("T-3", "T-2")), head, "plan-judge", "approve", rows=[])
+                person["judge"] = {"role": "plan-judge", "kind": "person"}
+                person["reason"] = "accepted gaps: D:4 is checked by hand"
+                repo.write_verdict("person.json", person, "T-3")
+                self.build_and_pass(repo, "T-3", "T-2")
+                code, out, records = self.gate(repo, "--changed-since", repo.base)
+                self.assertEqual(list(records), ["T-3"], out)
+                rec = records["T-3"]
+                if first_hold:
+                    self.assertEqual((code, rec["ready"], rec.get("plan_approved_by")), (0, True, "person"), out)
+                    self.assertTrue(any("after 2 plan-judge holds" in r for r in rec["reasons"]), rec["reasons"])
+                else:
+                    self.assertEqual((code, rec["outcome"], rec.get("plan_approved_by")), (1, "hold", None), out)
+                    self.assertTrue(any("there are 1" in r for r in rec["reasons"]), rec["reasons"])
+
+
+class TestSetupSymlink(unittest.TestCase):
+    """Plan 55 decision 12: setup_repo.py writes nothing when a path it would write leaves --root."""
+
+    SETUP = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "setup_repo.py")
+    SKILL = os.path.join(PLUGIN, "skills", "run-living-process")
+    SOURCES = {
+        ".livingprocess/config.json": os.path.join(SKILL, "assets", "config.json"),
+        ".livingprocess/bin/clerk.py": MATERIALIZED,
+        ".github/workflows/living-process-check.yml": os.path.join(SKILL, "references", "living-process-check.yml"),
+    }
+    PARENTS = (".livingprocess", ".livingprocess/bin", ".github", ".github/workflows")
+    CREATED = (".livingprocess/cards", ".livingprocess/verdicts", ".livingprocess/records")
+    MODES = ((), ("--update",))
+
+    def fresh(self, mode):
+        """(temp folder, root, outside folder). For --update the root is installed, with stale files to replace."""
+        tmp = tempfile.mkdtemp(prefix="lp-link-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        root, outside = os.path.join(tmp, "root"), os.path.join(tmp, "outside")
+        os.makedirs(root)
+        spit(os.path.join(outside, "keep.txt"), "keep\n")
+        if mode:
+            self.assertEqual(self.run_setup(root).returncode, 0)
+            spit(self.path(root, ".livingprocess/bin/clerk.py"), "# old clerk\n")
+            spit(self.path(root, ".github/workflows/living-process-check.yml"), "# old workflow\n")
+        return tmp, root, outside
+
+    def path(self, root, rel):
+        return os.path.join(root, *rel.split("/"))
+
+    def run_setup(self, root, *mode):
+        return subprocess.run([sys.executable, "-B", self.SETUP, "--root", root, *mode],
+                              capture_output=True, text=True)
+
+    def link(self, target, path, is_dir=False):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            os.symlink(target, path, target_is_directory=is_dir)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest("cannot create symlinks here: %s" % exc)
+
+    def snapshot(self, tmp):
+        """Every entry under tmp, links not followed: a link's target, a file's bytes and mode, or a folder."""
+        seen = {}
+        for dirpath, dirnames, filenames in os.walk(tmp):
+            for name in dirnames + filenames:
+                path = os.path.join(dirpath, name)
+                if os.path.islink(path):
+                    entry = ("link", os.readlink(path))
+                elif os.path.isdir(path):
+                    entry = ("dir",)
+                else:
+                    with open(path, "rb") as fh:
+                        entry = ("file", fh.read(), os.stat(path).st_mode)
+                seen[os.path.relpath(path, tmp)] = entry
+        return seen
+
+    def assert_refused(self, tmp, root, mode, rel):
+        before = self.snapshot(tmp)
+        proc = self.run_setup(root, *mode)
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("REFUSED %s: is a symlink" % rel, proc.stdout, proc.stderr)
+        self.assertEqual(self.snapshot(tmp), before)
+
+    def test_refuses_a_symlinked_target(self):
+        for mode in self.MODES:
+            for rel, source in self.SOURCES.items():
+                for where in ("inside", "outside", "dangling"):
+                    with self.subTest(mode=mode, target=rel, link=where):
+                        tmp, root, outside = self.fresh(mode)
+                        dst = self.path(root, rel)
+                        real = os.path.join(root if where == "inside" else outside, "real-file")
+                        if where != "dangling":
+                            # Setup gets the very content it would write, so only the link can make it refuse.
+                            spit(real, "# old\n" if mode else slurp(source))
+                        if os.path.exists(dst):
+                            os.remove(dst)
+                        self.link(real, dst)
+                        self.assert_refused(tmp, root, mode, rel)
+
+    def linked_folder(self, mode, rel, where):
+        tmp, root, outside = self.fresh(mode)
+        dst = self.path(root, rel)
+        real = os.path.join(root if where == "inside" else outside, "real-folder")
+        if os.path.isdir(dst):
+            shutil.move(dst, real)
+        elif where != "dangling":
+            os.makedirs(real)
+        if where == "dangling":
+            shutil.rmtree(real, ignore_errors=True)
+        self.link(real, dst, is_dir=True)
+        return tmp, root
+
+    def test_refuses_a_symlinked_parent_folder(self):
+        for mode in self.MODES:
+            for rel in self.PARENTS:
+                for where in ("inside", "outside", "dangling"):
+                    with self.subTest(mode=mode, folder=rel, link=where):
+                        tmp, root = self.linked_folder(mode, rel, where)
+                        self.assert_refused(tmp, root, mode, rel)
+
+    def test_refuses_a_symlinked_folder_to_create(self):
+        for mode in self.MODES:
+            for rel in self.CREATED:
+                for where in ("inside", "outside", "dangling"):
+                    with self.subTest(mode=mode, folder=rel, link=where):
+                        tmp, root = self.linked_folder(mode, rel, where)
+                        self.assert_refused(tmp, root, mode, rel)
+
+    def test_refuses_a_resolved_path_outside_the_root(self):
+        spec = importlib.util.spec_from_file_location("setup_repo_under_test", self.SETUP)
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            spec.loader.exec_module(module)
+        realpath = os.path.realpath
+        for mode in self.MODES:
+            for rel in tuple(self.SOURCES) + self.PARENTS + self.CREATED:
+                with self.subTest(mode=mode, path=rel):
+                    tmp, root, outside = self.fresh(mode)
+                    moved = self.path(root, rel)
+
+                    def fake(path, *args, **kwargs):
+                        if os.fspath(path) == moved:
+                            return os.path.join(realpath(outside), "elsewhere")
+                        return realpath(path, *args, **kwargs)
+
+                    before = self.snapshot(tmp)
+                    printed = io.StringIO()
+                    with mock.patch("os.path.realpath", fake), contextlib.redirect_stdout(printed):
+                        code = module.main(["--root", root, *mode])
+                    self.assertNotEqual(code, 0, printed.getvalue())
+                    self.assertIn("REFUSED %s: resolves outside --root" % rel, printed.getvalue())
+                    self.assertEqual(self.snapshot(tmp), before)
 
 
 class PluginTests(unittest.TestCase):

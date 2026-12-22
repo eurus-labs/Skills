@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.4.0 runs in **shadow mode**: it reports and does not block until the
+valid verdict can take part later. Version 0.4.1 runs in **shadow mode**: it reports and does not block until the
 owner switches it on.
 
 ## Install
@@ -26,7 +26,8 @@ Claude Code:
 3. `build-card` — the maker builds the card on a branch.
 4. `judge-change` — a second independent judge checks the head commit against the card.
 5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both judges passed, and the change
-   verdict is for the head commit. It writes `.livingprocess/records/<id>.json`.
+   verdict is for the head commit. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a card
+   that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 
 `run-living-process` conducts the order from the main session and sets a repository up with
@@ -81,7 +82,8 @@ Run `python3 plugins/living-process/skills/run-living-process/scripts/setup_repo
 `.livingprocess/`, `.livingprocess/bin/clerk.py`, and `.github/workflows/living-process-check.yml` (without
 `--update` it refuses to overwrite any different existing file). Use `--check` to verify drift without writing
 anything, and `--update` to replace an older `clerk.py` and workflow without touching `config.json`, `cards/`,
-`verdicts/`, or `records/`.
+`verdicts/`, or `records/`. Setup and `--update` write nothing when a file or folder they would create or write is
+a symlink, sits under one, or resolves outside `--root`.
 
 To make the check block merging, the owner marks the `living-process-check / clerk` workflow check as required
 in the repository's branch protection or ruleset, requires pull-request reviews, and sets the repository
@@ -106,7 +108,7 @@ must approve.
 
 ## Notes
 
-- `clerk.py` (0.4.0) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+- `clerk.py` (0.4.1) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.lock`, `.livingprocess/records/` and nothing else, and makes no network call.
   `packet --run-checks` runs the commands a card names as its checks, so read a card before judging it.
 - `setup_repo.py` is standard-library Python 3.12+, writes `.livingprocess/` and

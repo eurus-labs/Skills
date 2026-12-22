@@ -2,7 +2,8 @@
 """Set up, check, or update the LivingProcess gate files in a repository.
 
 Standard library only, Python 3.12+. Writes only inside --root (writes nothing with --check).
-Makes no network call.
+Makes no network call. Setup and --update write nothing when a path they would create or write, or a folder
+between --root and it, is a symlink, or resolves outside --root.
 
     setup_repo.py --root <repo>           # create files and folders; refuse to overwrite a different file
     setup_repo.py --root <repo> --check   # write nothing; exit 1 when clerk.py or workflow differs or is missing
@@ -63,6 +64,29 @@ def clerk_version(data):
 
 def target_path(root, rel):
     return os.path.join(root, *rel.split("/"))
+
+
+def unsafe_paths(root):
+    """(rel, problem) for every path setup may create or write, and every folder above it, that leaves --root.
+
+    A symlink is refused even when it points inside the root; the resolved-path test also catches what is not
+    a symlink but still leads elsewhere, such as a Windows directory junction.
+    """
+    rels = set()
+    for rel in tuple(SOURCES) + DIRS:
+        parts = rel.split("/")
+        rels.update("/".join(parts[:n]) for n in range(1, len(parts) + 1))
+    base = os.path.normcase(os.path.realpath(root))
+    found = []
+    for rel in sorted(rels):
+        path = target_path(root, rel)
+        if os.path.islink(path):
+            found.append((rel, "is a symlink"))
+            continue
+        real = os.path.normcase(os.path.realpath(path))
+        if not real.startswith(os.path.join(base, "")):
+            found.append((rel, "resolves outside --root"))
+    return found
 
 
 def load_sources():
@@ -165,6 +189,11 @@ def main(argv=None):
         return 2
     if args.check:
         return check_repo(root, sources)
+    unsafe = unsafe_paths(root)
+    if unsafe:
+        for rel, problem in unsafe:
+            print("REFUSED %s: %s; nothing was written" % (rel, problem))
+        return 1
     if args.update:
         return update_repo(root, sources)
     return setup_repo(root, sources)

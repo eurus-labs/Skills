@@ -2,7 +2,7 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.4.0
+# clerk-version: 0.4.1
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -33,7 +33,7 @@ import shlex
 import subprocess
 import sys
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 FORMAT = "livingprocess.verdict/0"
 LP_DIR = ".livingprocess"
 SIZES = ("small", "big", "owner_only")
@@ -958,6 +958,19 @@ def cards_in_change(files):
     return sorted(ids)
 
 
+def drop_superseded(root, ids):
+    """`ids` without the cards that another card in `ids` names in its `supersedes:` header."""
+    superseded = set()
+    for cid in ids:
+        try:
+            prev = split_card(read_text(card_path(root, cid)))[0].get("supersedes")
+        except (ClerkError, ValueError):
+            continue
+        if prev != cid:
+            superseded.add(prev)
+    return [cid for cid in ids if cid not in superseded]
+
+
 def owner_approval(reviews_path, owners_arg, head):
     """True when reviews_path holds an APPROVED review on `head` by a login in the comma-separated `owners_arg`."""
     if not reviews_path:
@@ -1011,6 +1024,8 @@ def cmd_gate(args):
     else:
         cdir = os.path.join(root, LP_DIR, "cards")
         ids = sorted(f[:-3] for f in os.listdir(cdir) if f.endswith(".md")) if os.path.isdir(cdir) else []
+    if not args.card:
+        ids = drop_superseded(root, ids)
     for cid in ids:
         rec = evaluate_card(root, cid, cfg, head, base)
         if base:
