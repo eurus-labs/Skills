@@ -1465,7 +1465,7 @@ def pull_box(report, pull):
         for link in r5:
             plan = link.plan
             carries = "yes" if plan.ref.path in files.names else "no" if known else "unknown"
-            body += rows(width, "Carries %s: %s" % (plan.ref.path.rsplit("/", 1)[-1], carries), 2)
+            body += rows(width, "Carries %s: %s" % (plan.ref.path.rsplit("/", 1)[-1], carries), None)
             body += rows(width, "Plan Status at head: " + link.head_status)
             changed, outside = outside_scope(plan, files.entries) if plan.scope and known else (0, [])
             count = "not readable" if not known else str(len(files.entries))

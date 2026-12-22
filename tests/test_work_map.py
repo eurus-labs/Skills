@@ -1694,6 +1694,7 @@ class TestPage(Case):
         self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
         self.assert_every_problem_drawn()
         self.assert_plan_number_shown()
+        self.assert_long_plan_name_keeps_its_answer()
         self.assert_one_reason_is_one_gap()
         self.assert_warnings_listed_last()
 
@@ -1710,6 +1711,14 @@ class TestPage(Case):
                 result = self.check(world, problem(plans=path))
                 card = next(g for g in lanes(result.page)["W-1"].findall(SVG + "g") if "Criteria:" in joined(g))
                 self.assertEqual(words(card)[1], shown)
+
+    def assert_long_plan_name_keeps_its_answer(self):
+        path = "doc/plan-53-%s.md" % "-".join(["consistent"] * 8)
+        world = World()
+        pull = world.good(path=path)
+        world.planned(path=path, pulls=[pull])
+        result = self.check(world, problem(plans=path))
+        self.assertIn("Carries%s:yes" % path[4:], joined(lanes(result.page)["W-1"]))
 
     def assert_every_problem_drawn(self):
         """Every plan, PR, evidence line and gap of every fixture problem, read from the saved answers."""
