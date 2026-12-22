@@ -1,0 +1,98 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.2-v3",
+  "card_fingerprint": "sha256:c24fda17ce884b0f0838e0d094495b49c4c4ed48f059cf1dbdf1281d2bb10046",
+  "commit": "1e05105655bf87c78ff106731f4eb2225cfee2ea",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "git rev-parse HEAD:plugins/verification/skills/verify/SKILL.md HEAD:plugins/verification/.github/plugin/plugin.json HEAD:plugins/verification/.claude-plugin/plugin.json",
+      "result": "passed",
+      "evidence": "Packet and independent HEAD commands returned 56e0efb2d24e0c61ce70230622c70a0321ff2adf, 9addc7f6178adc75d3815741b969e1986cf9a3ce, and 9addc7f6178adc75d3815741b969e1986cf9a3ce. Base returned 1d43613f1980a79be5fb791956262a59c5eca8c9 and 4153622bbf85ce7b8a82eaf13159854c1f8b1cab twice."
+    },
+    {
+      "criterion": "AC2",
+      "check": "git show HEAD:plugins/verification/skills/validate/SKILL.md | sed -n 3p | sha256sum",
+      "result": "passed",
+      "evidence": "The supplied Linux manual result and an independent SHA-256 of line 3 including LF extracted from the HEAD archive both equal 6c0c2e7cb0e9827b5f95811f648cfd584e2c516726e95c04e852fdb4bb6fbd37. Base git cat-file -e returns 1 because the file is absent."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_sentences tests.test_work_map.TestSkill.test_one_feature",
+      "result": "passed",
+      "evidence": "Both tests passed in the Linux packet and Windows scratch HEAD. Replacing 'Only a person writes' with 'Anyone writes' failed test_sentences. Replacing the feature row 'work map' with 'other' failed test_one_feature. Prior findings: the CI-running interpretation is settled (SKILL.md:52-54,88, and a merged PR with running CI gives R7 waiting (person) and Nobody yet: wait for CI). The not-applicable definition is settled (SKILL.md:89, fixture W-14 R7 not applicable). The signed-in gh prerequisite is settled (SKILL.md:107-109, actual offline run succeeds without invoking gh). The command example is settled (SKILL.md:58-63 and test_one_feature runs the instantiated command from a different folder). Exit 3 is settled (SKILL.md:79 and a forced page-write failure after successful --save returns 3 with the saved file present). The remaining documentation inconsistency is recorded separately."
+    },
+    {
+      "criterion": "AC4",
+      "check": "git diff --numstat origin/main...HEAD -- CHANGELOG.md .github/plugin/marketplace.json .claude-plugin/marketplace.json && git show HEAD:CHANGELOG.md | awk '/^## \\[/{u=/Unreleased/} u' | grep -c '(plan 56; .verification. 0.6.0)'",
+      "result": "passed",
+      "evidence": "Manual Linux exit 0 and independent numstat showed 2/2 for each marketplace and 1/0 for CHANGELOG.md. Inspected changes to both verification entries and the one new Unreleased line. The marker occurs once on HEAD and zero times in the base."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_readmes",
+      "result": "passed",
+      "evidence": "Packet and Windows scratch HEAD passed. Substituting the base root README failed test_readmes because validate is absent. Inspected plugins/verification/README.md:57-68,99-124 and CHANGELOG.md:19. The README and changelog now include not applicable, settling the corresponding prior omission. The README distinguishes live gh from offline use, settling the prior prerequisite omission. Twenty-two trigger and eight behavior cases match the actual definitions."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_trigger_cases tests.test_work_map.TestSkill.test_plugin_cases",
+      "result": "passed",
+      "evidence": "Both packet tests and Windows scratch HEAD passed. Changing validate-show-work-map's prompt to 'Ignore the work map.' failed test_trigger_cases. Removing none-review-pull-request from all three _plugin definition files failed test_plugin_cases. Inspected the six validate trigger sets and all three new _plugin near-miss sets with their exact prompts and Skill tool_used graders. The four existing _plugin cases are unchanged in the card's own diff."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_behavior_case tests.test_work_map.TestSkill.test_graders_accept_real_page tests.test_work_map.TestSkill.test_graders_reject_changed_status",
+      "result": "failed",
+      "evidence": "The three named tests pass in the packet and Windows scratch HEAD. Changing the W-1 grader pattern to an impossible string fails test_graders_accept_real_page. The original page, fixture exclusion, prompt, required skill, and ordinary mutations of verdict/status satisfy the checks. Prior concrete bypasses using the correct W-1 record in a comment, old correct block in a comment and unterminated pre are now rejected. The underlying AC7 finding remains unsettled. The actual runner grade_code rejected zero file graders for valid JSON whose real W-1 status is broken and whose nested shadow object supplies the old literal W-1 id/title/status record. The actual W-1 id and status keys used JSON escapes, with no duplicate member names. The runner also rejected zero graders for an escaped duplicate status or verdict key, decoded by JSON as broken or validated respectively, and for a malformed JSON block with the colon after generated_at removed. These graders still permit the wrong JSON status or verdict that AC7 prohibits."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py && python3 tools/build_catalog.py --check && python3 tools/check_eval_definitions.py && python3 tests/test_check_eval_definitions.py && python3 tests/test_run_eval.py",
+      "result": "passed",
+      "evidence": "The supplied Linux manual log reports exit 0, 10 plugins and 31 skills validated, current catalog, valid eval definitions, 70 and 146 tests passed. Independently ran the first four commands in Windows scratch HEAD, all exit 0. Changing one plugin manifest version failed validate.py. Changing an eval description failed build_catalog.py --check. Removing expected case validate-show-work-map failed check_eval_definitions.py. Removing the near-miss none-review-pull-request from all three files failed test_owners_follow_the_rules on (14,46) versus (15,46). Independently counted fixture/git situations from committed case JSON: base 18/23, HEAD 19/23."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card-owned commits ef015af^..2169658 and 94eabe8..dbb960a vs files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Inspected name-status per commit and both net diffs. Original four commits touch exactly the declared 19 files. Nine fix commits touch only CHANGELOG.md, plugins/verification/README.md, validate/SKILL.md, validate/graders.json and tests/test_work_map.py (TestSkill and its shlex import). Existing eval cases are preserved, the two count-test files change only the allowed values and name, verify changes only its description, marketplace changes only its verification entry, and README/catalog/changelog changes are confined to the stated registration. Engine, reference, fixture, feature-documentation and engine-test changes belong to the other card."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect card-owned manifests, documentation, eval definitions and new tests for injection, unsafe paths, secrets and bypassed checks",
+      "result": "failed",
+      "evidence": "Read the card-owned manifest, skill and README changes, eval cases/graders/expected definitions and TestSkill. No exposed credential or unsafe executable command found. Prior specific comment and unterminated-pre bypasses and the direct invented confirmation are rejected now. The failed security row remains unsettled. The actual code grader accepts an incorrect verdict/status concealed by JSON escapes or nested records, and accepts moving the existing W-1 confirmation into W-2 underneath a heading prefixed with U+00A0. The real map parser recognizes that heading, whereas the confirmation regex does not. Both were reproduced in scratch without any real eval."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The eval's JSON checks remain bypassable even with syntactically valid JSON and unique property names. In the real page replace W-1's id and status keys with JSON-escaped keys \"\\u0069d\" and \"\\u0073tatus\", set the actual status to broken, and add a nested shadow object containing the original literal id/title/status triple, keeping its matching indentation and trailing comma. The real runner rejects no file grader and JSON parsing gives W-1 status broken. Also reproduced inserting an escaped second status or verdict key (decoded as broken or validated) and removing the colon after generated_at, which made JSON parsing fail while every file grader passed. The runbook's regular-expression limitation cannot justify acceptance of a valid but wrong JSON document against AC7 and decision 12.",
+      "expected_at": ".livingprocess/cards/T-56.2-v3.md:24; .livingprocess/cards/T-56.2-v3.md:83; doc/plan-56-validate-work-map.md:208",
+      "actual_at": "plugins/verification/evals/validate/graders.json:234; plugins/verification/evals/validate/graders.json:244; plugins/verification/evals/validate/graders.json:253; tools/run_eval.py:647"
+    },
+    {
+      "summary": "The direct changed-confirmation reproduction is settled, but moving the existing W-1 confirmation to W-2 remains undetected if the W-2 heading begins with U+00A0 (nonbreaking space). All file graders pass, while parse_map assigns the former W-1 confirmation to W-2. The regex recognizes heading boundaries with only space and tab, but the parser uses str.strip(). The two confirmations are unchanged as strings and have incorrect problem ownership.",
+      "expected_at": ".livingprocess/cards/T-56.2-v3.md:59; plugins/verification/skills/validate/SKILL.md:26; doc/plan-56-validate-work-map.md:40",
+      "actual_at": "plugins/verification/evals/validate/graders.json:469; plugins/verification/evals/validate/graders.json:478; plugins/verification/skills/validate/scripts/work_map.py:223"
+    },
+    {
+      "summary": "The new missing-gh explanation says links after the unread link are not applicable. A live run with gh absent and a single problem with a plan ref returned exit 2 with R2 not run, R3-R7 not applicable, and R8 not run. The earlier table describes R8 correctly, but the later instruction omits this exception and may lead to omission of the R8 gap. AC3's exact text and covered plan requirements are met.",
+      "expected_at": ".livingprocess/cards/T-56.2-v3.md:63; doc/plan-56-validate-work-map.md:105; plugins/verification/skills/validate/SKILL.md:87",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:101"
+    },
+    {
+      "summary": "Additional uncovered false-pass probe: with the genuine fixture page, change only W-9's R2 result from not run (GitHub inaccessible) to passed in the JSON and leave its problem status unchanged. No file grader rejects the page. The fixture itself reports R2 correctly and the full truth-table test passed. Decision 12 expressly requires verdict and problem statuses, so this link-level grader coverage gap alone does not fail AC7.",
+      "expected_at": "doc/plan-56-validate-work-map.md:40; doc/plan-56-validate-work-map.md:208; plugins/verification/skills/validate/SKILL.md:27",
+      "actual_at": "plugins/verification/evals/validate/graders.json:229; plugins/verification/evals/validate/graders.json:319"
+    }
+  ],
+  "reason": "Round 2 hold on AC7 and security. The prior seven suspected bugs were revisited. The old incorrect/missing-block examples and altered confirmation are rejected in their original forms, but the two grader weaknesses remain through new inputs. The five prior documentation findings (CI waiting, not applicable including the README, offline prerequisites, example command, and exit 3) are settled as described in AC3 and AC5. Runbook assessments: (1) the description's four results are frozen by AC2, so the reason holds. (2) Status: implemented? no returns implemented, consistent with decision 7's known-word rule, so the reason holds. (3) Skipped-only CI returns passed as decision 7 specifies. (4) Decision 7 expressly uses comparison status and a 300-file cutoff, with no independent comparison file count required. The stated below-limit truncation limitation gives no basis to fail this card. (5) Real Windows junction probes exited 3 for a junction used as output folder, a deeper output beneath an in-repository junction, and --save beneath it, leaving the target untouched. --save WORK-MAP.HTML colliding with work-map.html also exited 3 and wrote neither. An actual junction above a repository leading to an ordinary output folder returned 1 and wrote the fixture page, consistent with the stated boundary. This engine behavior belongs to the other card. (6) The regex-versus-parser reason does not hold against AC7 and decision 12, as demonstrated by the valid JSON containing a wrong status. (7) The three PR 139-dependent checks are explicitly excluded in decision 11 and the card, so the reason holds. The full fixture link truth table passed on Windows HEAD. The packet lock matches and the supplied Linux manual checks cover the Clerk shell limitation. All mutations and probes were performed outside the repository, no actual eval ran, and the working tree remained clean. The Clerk verdict format check returned ok: true."
+}

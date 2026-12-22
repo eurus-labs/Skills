@@ -1,0 +1,113 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.1-v5",
+  "card_fingerprint": "sha256:ef8de7ee462837d41296a6b4115c8ecf1b06f5cfdf0bbf1df0705357c50acefd",
+  "commit": "1e05105655bf87c78ff106731f4eb2225cfee2ea",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_work_map.TestRules.test_truth_table",
+      "result": "passed",
+      "evidence": "Packet exit 0 (1 test). Windows HEAD test_truth_table passed, comparing all 24 IDs, R1–R8, statuses, verdict and exit against the literal table (tests/test_work_map.py:249-310). Scratch mutation changing failed map verdict to validation incomplete failed (2 != 1)."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_work_map.TestPlanAndPr.test_shared_branch_three_plans tests.test_work_map.TestPlanAndPr.test_listed_pr_taken_by_plan tests.test_work_map.TestPlanAndPr.test_listed_pr_checked_alone tests.test_work_map.TestPlanAndPr.test_closed_beside_merged tests.test_work_map.TestPlanAndPr.test_branch_line_with_prose tests.test_work_map.TestPlanAndPr.test_implemented_without_branch tests.test_work_map.TestPlanAndPr.test_open_pr_still_approved tests.test_work_map.TestPlanAndPr.test_scope_warning tests.test_work_map.TestPlanAndPr.test_failed_wins_in_r5 tests.test_work_map.TestPlanAndPr.test_no_plan_without_prs",
+      "result": "failed",
+      "evidence": "Packet exit 0 (10 tests). All ten passed on Windows HEAD. Scratch removal of carrier selection failed test_shared_branch_three_plans. Prior Branch, PR association, rename and status findings settled. Additional offline reproduction with a 100-entry PR files page followed by a one-entry page duplicating its last file produced R5 passed and validated despite an overlapping, unproven file list (work_map.py:383-403,655-670)."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_work_map.TestEvidence.test_ci_states tests.test_work_map.TestEvidence.test_verdict_currency tests.test_work_map.TestEvidence.test_three_cards_need_three_passes tests.test_work_map.TestEvidence.test_superseded_card_skipped tests.test_work_map.TestEvidence.test_verify_block tests.test_work_map.TestEvidence.test_failed_source_wins tests.test_work_map.TestEvidence.test_reasons_named",
+      "result": "failed",
+      "evidence": "Packet exit 0 (7 tests). All seven passed on Windows HEAD. Scratch removal of changed-path currency check failed test_verdict_currency (3 failures). At HEAD a later failed verify block with a valid tab-terminated closing fence was ignored after a verified block, yielding R7 passed and validated. A subsequent failed block nested in a list was also ignored. Overlapping check-run pages with a duplicated ID counted as complete, and an orphan non-object verdict beside a verified block was omitted from the read checks."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_work_map.TestVerdict.test_status_order tests.test_work_map.TestVerdict.test_exit_codes tests.test_work_map.TestVerdict.test_malformed_maps_exit_3_with_line tests.test_work_map.TestVerdict.test_other_errors_exit_3 tests.test_work_map.TestVerdict.test_map_file_unchanged",
+      "result": "failed",
+      "evidence": "Packet exit 0 (5 tests). All five passed on Windows HEAD. Scratch changing exit 1 to 0 failed test_exit_codes. CR-only invalid UTF-8 now reports line 2 and duplicate title fails. Explicit empty --offline, --save and --out arguments returned 2 instead of 3, with --offline triggering a mocked live call, --save ignored, and --out writing to an implicit temporary folder."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_work_map.TestFormat.test_reference_example_parses tests.test_work_map.TestFormat.test_reference_lists_every_key tests.test_work_map.TestFormat.test_plan_ref_branch tests.test_work_map.TestFormat.test_unsafe_refs",
+      "result": "passed",
+      "evidence": "Packet exit 0 (4 tests). All four passed on Windows HEAD. work-map-format.md:24-54 now agrees with the parser about the single title and ID grammar. Scratch removal of the '..' restriction failed test_unsafe_refs for both a path and a ref."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_work_map.TestGitHub.test_only_the_seven_get_shapes tests.test_work_map.TestGitHub.test_branch_search_all_states tests.test_work_map.TestGitHub.test_untrusted_values_not_requested tests.test_work_map.TestGitHub.test_all_pages_read tests.test_work_map.TestGitHub.test_404_needs_readable_repository tests.test_work_map.TestGitHub.test_unreadable_is_not_run tests.test_work_map.TestGitHub.test_save_then_offline tests.test_work_map.TestGitHub.test_standard_library_only",
+      "result": "failed",
+      "evidence": "Packet exit 0 (8 tests). All eight passed on Windows HEAD. Scratch GET-to-POST mutation failed test_only_the_seven_get_shapes using mocked gh. The former 100-page cap, bad counts, unsafe orphan paths, invalid commit reason and UTF-8 failures are settled. Partial page overlap is accepted as complete, a safe-named orphan change-judge file with [] is ignored even beside a verify pass, and an explicitly empty --offline starts live processing instead of refusing the unreadable file."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_work_map.TestOutput.test_one_file_written tests.test_work_map.TestOutput.test_output_folders tests.test_work_map.TestOutput.test_symlink_refused tests.test_work_map.TestOutput.test_stdout_two_lines tests.test_work_map.TestOutput.test_page_json_equals_stdout",
+      "result": "failed",
+      "evidence": "Packet exit 0 (5 tests on Linux). Windows ran four successfully and skipped test_symlink_refused. Scratch renaming work-map.html failed test_one_file_written. Actual NTFS junction inside a scratch repository was refused for page and save (exit 3, no files). Actual Windows uppercase save/page alias was refused (exit 3, no files). A separately located junction outside the scratch repository still allowed page and save writes to its target through a nested folder (exit 2). An empty --out argument also selected an unnamed temporary folder."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_work_map.TestPage.test_order_and_tables tests.test_work_map.TestPage.test_picture_fields tests.test_work_map.TestPage.test_header_and_colours tests.test_work_map.TestPage.test_links tests.test_work_map.TestPage.test_outside_text_escaped tests.test_work_map.TestPage.test_no_script_or_external_resource tests.test_work_map.TestPage.test_svg_valid_and_1800_wide tests.test_work_map.TestPage.test_nothing_overlaps tests.test_work_map.TestRepository.test_manifest_and_features tests.test_work_map.TestRepository.test_fixture_documents",
+      "result": "failed",
+      "evidence": "Packet exit 0 (10 tests). All ten passed on Windows HEAD. Scratch WIDTH=1700 failed test_svg_valid_and_1800_wide. Earlier truncation of outside files, running CI note, missing PR address, plan number, table-per-link and feature documentation reproductions are settled. New offline reproduction shows R4 passed with an invalid Branch note in JSON but 'No gap' in SVG. R8's gap is omitted even in the fixture. A standalone listed closed PR with a readable file-list answer has no files-changed field in the SVG."
+    },
+    {
+      "criterion": "scope",
+      "check": "Own commits b9587ea^..e58e22a, 3a47fc5, 7d3f9bc, 38d9212^..94eabe8, fa53934, 1e05105 vs card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Inspected each commit's changed paths. Eleven distinct paths, all in the card list: work_map.py, work-map-format.md, fixtures/24-work-map/{README.md,responses.json,work-map.md}, fixtures/{EXPECTED.md,README.md}, tests/test_work_map.py (new on this card), manifest.json and the two feature documents. Changes owned by T-56.2-v3 and verdict-record commits excluded as instructed."
+    },
+    {
+      "criterion": "security",
+      "check": "Read code and fixes for unsafe file paths, request construction, injection, secrets and disabled checks",
+      "result": "failed",
+      "evidence": "Read work_map.py:54-64,107-111,277-403,436-485,642-670,898-1032,1351-1352,1572-1575,1686-1729,1736-1909. Request arguments and HTML escaping are constrained. No additional request shape, secret or disabled check found. Actual Windows junction external to the scratch repo allowed writes through the link. An empty --offline also reaches the live-call path."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "A valid last failed verify block is ignored when its closing fence ends in a tab. Offline body contains fenced verified JSON naming the full head followed by fenced failed JSON naming that same head and closing with three backticks plus TAB. verify_block returned verified, R7 passed, and map verdict validated. A valid failed JSON fence indented four spaces inside an ordered list also gave validated. The parser accepts only space-terminated closers and top-level fences.",
+      "expected_at": "doc/plan-56-validate-work-map.md:137",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:60,118-142,1035-1051"
+    },
+    {
+      "summary": "Pagination accepts partial page overlap. With 100 distinct check-run IDs on page 1 and the last ID repeated as the sole item of page 2, both total_count=101, CI and R7 passed and map validated. A 100-entry PR file page plus a one-entry page repeating its last filename likewise produced R5/R7 passed. The whole-page-repeat test cannot detect partial overlap. Counting entries or silently deduplicating files does not establish completeness when data changes during pagination.",
+      "expected_at": "doc/plan-56-validate-work-map.md:79",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:383-403,655-670,868-895"
+    },
+    {
+      "summary": "A valid-pattern change-judge verdict path for a card absent from the PR's card file list is skipped before checking the verdict object. Added .livingprocess/verdicts/orphan/change-judge-bad.json containing [] beside a valid verify block and successful CI, with no change-judge pass. R7 passed with no gap and map validated. AC6 and decision 6 require a non-object verdict file in the PR to count as unread.",
+      "expected_at": "doc/plan-56-validate-work-map.md:83-85",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:991-1004"
+    },
+    {
+      "summary": "Explicit empty CLI option values are silently treated as absent. With a valid map and mocked GitHub, --offline \"\" returned 2, invoked the live path once and wrote a page. --save \"\" returned 2 without saving any answers. --out \"\" returned 2 and wrote to a new temporary folder. The named empty file or directory is invalid, and --offline must replay without gh or exit 3.",
+      "expected_at": "doc/plan-56-validate-work-map.md:85-89,145-159",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1880-1904"
+    },
+    {
+      "summary": "The junction guard applies to ancestors only inside the current Git root/current directory. On Windows an actual NTFS junction at a sibling path linked to a different scratch directory. From a scratch Git root, --out <junction>/nested and separately --save <junction>/nested/answers.json returned 2 and wrote work-map.html and answers.json in the junction target. The same junction inside the scratch root returned 3 before either write. The outside destination was an explicit junction unrelated to the repository's system ancestors.",
+      "expected_at": "doc/plan-56-validate-work-map.md:154",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1746-1773,1821-1839"
+    },
+    {
+      "summary": "The picture suppresses gaps on passed links unless prefixed warning, and excludes R8's gap outright. With Branch: `feat/x&y`, a good listed PR and Confirmed, R4 passed with gap 'its Branch value ... is not a usable branch name', but the picture said 'No gap'. A failed implemented-plan/no-PR run had the R8 gap 'an earlier link is not passed' in JSON and no corresponding picture mark. Decision 10 calls for each gap with its mark.",
+      "expected_at": "doc/plan-56-validate-work-map.md:174",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:765-790,1552-1569"
+    },
+    {
+      "summary": "A standalone listed closed PR (No plan: small change, PRs: #7) whose saved PR files answer lists src/retry.py has no files-changed field in its SVG card. follow_pull returns before loading the file list for closed standalone PRs. R7 is correctly not applicable, but decision 10 still requires files changed for its PR card.",
+      "expected_at": "doc/plan-56-validate-work-map.md:172-173",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1192-1204,1460-1494"
+    }
+  ],
+  "reason": "Second round at exact HEAD. Packet lock matches and all eight named checks exit 0 on Linux. Independent Windows Python 3.15.2 run of all Part A test classes: 53 run, 52 passed, one skipped (Windows symlinks). Actual junction and case checks were also run. The script and tests are absent on the base. Each AC has an observed failing behavioral mutation in a disposable scratch copy. No repository file was edited. Clerk verdict check returned ok=true.\n\nPrior verdict findings, in their original order:\n1. Settled. Whole-word status tests reject approved123 and related invalid words.\n2. Settled. Four-backtick fences containing triple-backtick lines are handled correctly.\n3. Settled. Exact branch text is preserved, including trailing punctuation and inner spaces.\n4. Settled. Unrelated head.ref returns not run.\n5. Settled. Open PR with junk merged_at is refused.\n6. Settled. previous_filename warning and malformed rename tests pass.\n7. Settled. A different check-run SHA is refused.\n8. Settled. Negative and inconsistent counts are refused.\n9. Settled. Test reads 102 pages.\n10. Settled. Incomplete rename comparison is refused.\n11. Settled. Plan-judge hold is ignored.\n12. Settled. Quoted supersedes tests pass.\n13. Settled. Unsafe orphan verdict path is rejected before filtering.\n14. Settled. Invalid commit reason is present beside verify pass.\n15. Prior malformed closing fence settled. Valid tab and list fences expose new last-block failures.\n16. Settled. Malformed active verdict alongside good verdict no longer paints a green mark.\n17. Settled. Invalid UTF-8 gh_record test passes.\n18. Partially settled. Real junction inside root refused. External explicit junction still writes as described.\n19. Settled. Real uppercase page/save alias refused, as were trailing-dot and trailing-space aliases.\n20. Settled. CR-only invalid byte reports line 2.\n21. Settled. Second title refused and ID restriction documented.\n22. Settled. 100,000-character wrap test passes within its timeout.\n23. Settled for the capped filenames and long gap text. Remaining skipped gaps are separately identified.\n24. Settled. Running CI passed/total and SHA asserted.\n25. Settled. Missing listed #8 beside #7 has clickable address and mark.\n26. Settled. Bare heading gets number from plan filename.\n27. Settled. Table per link.\n28. Settled. Feature document and fixture 24 current.\n29. README/body result vocabulary settled. Pinned description still omits not applicable, owned by other card.\n30. Settled. CI exception in skill.\n31. Settled. Requirements distinguish offline/live.\n32. Prior fabricated fragments rejected by 27 file graders, although malformed JSON interior is still accepted by regex graders, owned by other card.\n33. Changed/moved Confirmed lines now rejected by the actual grader.\n\nLeft-as-it-is reasons:\n- Description hash is a binding requirement of T-56.2-v3 and outside this card.\n- Status: implemented? no returns implemented, which fits the known-word rule.\n- Skipped-only CI counts good per decision 7.\n- Comparison truncation below 300 cannot be deduced from a response without a file count given the specified comparison contract.\n- System symlink ancestors of the repository such as /tmp can be allowed under the named-path rule. The reason does not justify writing through an arbitrary explicit junction elsewhere, which was reproduced.\n- Regex grader limitations and tools/run_eval.py are outside this card.\n- The PR 139-dependent red tests are explicitly excluded by decision 11 and card scope.\n\nNo row failed merely for these exclusions. Hold for the remaining reproduced faults, including links passed without proof."
+}
