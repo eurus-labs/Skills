@@ -398,11 +398,13 @@ class TestPlanAndPr(Case):
                 self.assertNotIn("not `implemented`", result.one("R5")["gap"])
 
     def test_scope_warning(self):
-        target = "`src/*.py`, `lib/**/gen.py`, `config`, `assets/`, `site/img`"
+        self.assert_many_stars_finish()
+        target = "`src/*.py`, `lib/**/gen.py`, `config`, `assets/`, `site/img`, `gen/*/*/*/*/*/*/*.txt`"
         scope = "- `tests/fixtures`\nOut of scope:\n\n- `secret/keys.py`\n"
         inside = [PLAN, "src/a.py", "lib/x/y/gen.py", "lib/gen.py", "assets/a/b.png", "site/img/x.png",
-                  "tests/fixtures/one/two.json", ".livingprocess/records/r.json"]
-        outside = ["src/deep/b.py", "lib/x/other.py", "site/index.html", "secret/keys.py", "tests/test_a.py"]
+                  "tests/fixtures/one/two.json", ".livingprocess/records/r.json", "gen/a/b/c/d/e/f/g.txt"]
+        outside = ["src/deep/b.py", "lib/x/other.py", "site/index.html", "secret/keys.py", "tests/test_a.py",
+                   "gen/a/g.txt"]
         world = World()
         pull = world.good(files=inside + outside)
         world.planned(text=plan_text(target=target, scope=scope), pulls=[pull])
@@ -410,6 +412,15 @@ class TestPlanAndPr(Case):
         self.assertEqual(link["result"], PASSED)
         warned = sorted(re.findall(r"warning: (\S+) is outside the plan", link["gap"]))
         self.assertEqual(warned, sorted(outside))
+
+    def assert_many_stars_finish(self):
+        """In a child process, so that a matcher that backtracks fails at the time limit and does not hang."""
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import work_map; "
+                "p, f = '**a' * 12 + 'c', 'a' * 120; "
+                "print(work_map.covers(p, f), work_map.covers(p, f + 'c'))")
+        run = subprocess.run([sys.executable, "-c", code, os.path.dirname(work_map.__file__)],
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.stdout.split(), ["False", "True"], run.stderr)
 
     def test_failed_wins_in_r5(self):
         world = World()

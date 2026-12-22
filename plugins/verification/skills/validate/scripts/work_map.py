@@ -423,9 +423,7 @@ def scope_paths(text):
         if section == "Scope" and line.startswith("Out"):
             out = True
         if line.startswith("Target:") or (section == "Scope" and not out):
-            # Many `*` in one word would make matching it take very long; no real scope path has them.
-            found += [w for w in re.findall(r"`([^`\s]+)`", line)
-                      if ("/" in w or "." in w) and w.count("*") <= 6]
+            found += [w for w in re.findall(r"`([^`\s]+)`", line) if "/" in w or "." in w]
     return list(dict.fromkeys(found))
 
 
@@ -452,10 +450,24 @@ def fill_plan(plan, text):
 
 def covers(pattern, path):
     """A scope path covers itself and everything under it; `*` stays in one folder, `**` crosses folders."""
-    tokens = re.split(r"(\*\*/|\*\*|\*)", pattern.rstrip("/"))
-    wild = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}
-    rx = "".join(wild.get(t, re.escape(t)) for t in tokens)
-    return re.match(rx + r"(?:/.*)?\Z", path) is not None
+    reached = {0}       # the positions of `path` the pattern can be at; no backtracking
+    for token in re.split(r"(\*\*/|\*\*|\*)", pattern.rstrip("/")):
+        if token not in ("*", "**", "**/"):
+            reached = {at + len(token) for at in reached if path.startswith(token, at)}
+            continue
+        stop = "/" if token == "*" else "\n"
+        ends, inside = set(reached) if token == "**/" else set(), False
+        for at in range(len(path) + 1):
+            inside = inside or at in reached
+            char = path[at:at + 1]
+            if inside:
+                if token != "**/":
+                    ends.add(at)
+                elif char == "/":
+                    ends.add(at + 1)
+                inside = char != stop
+        reached = ends
+    return any(at == len(path) or (path[at] == "/" and "\n" not in path[at:]) for at in reached)
 
 
 def outside_scope(plan, files):
