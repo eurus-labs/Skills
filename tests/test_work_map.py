@@ -17,6 +17,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -2094,7 +2095,24 @@ class TestSkill(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^### Feature: (.*)$", text), ["work map"])
         section = re.split(r"(?m)^##+ ", text.split("### Feature: work map\n")[1])[0]
         commands = [line for block in re.findall(r"(?ms)^```bash\n(.*?)^```", section) for line in block.split("\n")]
-        self.assertTrue([c for c in commands if re.match(r"python3 scripts/work_map\.py check\b", c)], commands)
+        full = r"""python3 "<this skill's folder>/scripts/work_map\.py" check\b"""
+        command = [c for c in commands if re.match(full, c)]
+        self.assertEqual(len(command), 1, commands)
+        self.assert_command_runs(command[0])
+
+    def assert_command_runs(self, command):
+        """The command as written runs from a repository that does not hold the script."""
+        folder = tempfile.mkdtemp(prefix="test-work-map-command-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        place = os.path.join(folder, ".github", "verification")
+        os.makedirs(place)
+        shutil.copy(os.path.join(FIXTURE, "work-map.md"), place)
+        argv = shlex.split(command.replace("<this skill's folder>", SKILL.replace(os.sep, "/")))
+        self.assertEqual(argv[0], "python3")
+        argv = [sys.executable] + argv[1:] + ["--offline", os.path.join(FIXTURE, "responses.json"), "--out", "out"]
+        run = subprocess.run(argv, cwd=folder, capture_output=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(folder, "out", "work-map.html")))
 
     def test_readmes(self):
         row = next(line for line in self.read("README.md").split("\n")

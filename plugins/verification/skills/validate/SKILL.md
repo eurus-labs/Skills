@@ -55,11 +55,11 @@ To add a feature later: one row in this table, its own `### Feature: <name>` sec
 
 ### Feature: work map
 
-`scripts/work_map.py` is in this skill's folder. Stay in the repository that holds the work map and give the
-script's full path:
+`scripts/work_map.py` is in this skill's folder, not in the person's repository. Stay at the root of the repository
+that holds the work map, and put this skill's folder in place of the placeholder:
 
 ```bash
-python3 scripts/work_map.py check .github/verification/work-map.md
+python3 "<this skill's folder>/scripts/work_map.py" check .github/verification/work-map.md
 ```
 
 - `--out DIR` chooses the folder of the page. Without it the page goes into `.verify/validate-<run-id>/` when the
