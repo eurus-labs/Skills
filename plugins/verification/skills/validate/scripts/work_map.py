@@ -1246,11 +1246,11 @@ def follow_pull(github, report, pull):
     report.pulls.append(pull)
     report.links.append(rule_r6(pull))
     source = [(str(pull.ref), pull.ref.url)]
+    if pull.ref not in report.files:                 # also when closed: its card shows the files changed
+        report.files[pull.ref] = pull_files(github, pull)
     if pull.state == "closed":
         report.links.append(Link("R7", source, [("evidence", "")], NA, "closed without merge", pull=pull))
         return
-    if pull.ref not in report.files:
-        report.files[pull.ref] = pull_files(github, pull)
     plan_paths = {x.plan.ref.path for x in report.of("R5", pull=pull)}
     link, report.sources[pull.ref] = rule_r7(github, pull, report.files[pull.ref], plan_paths)
     report.links.append(link)

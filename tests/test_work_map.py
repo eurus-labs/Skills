@@ -1920,6 +1920,7 @@ class TestPage(Case):
         self.assert_one_reason_is_one_gap()
         self.assert_warnings_listed_last()
         self.assert_every_gap_is_drawn()
+        self.assert_closed_pr_alone_shows_its_files()
 
     def assert_every_gap_is_drawn(self):
         """Also a reason on a passed or not applicable link, and the one of R8."""
@@ -1945,6 +1946,20 @@ class TestPage(Case):
         self.assertLess(text.index(waiting), text.index(later))           # real gaps first, then notes
         self.assertLess(text.index(later), text.index(note))
         self.assertNotIn("Nogap", text)
+
+    def assert_closed_pr_alone_shows_its_files(self):
+        seen = []
+        for status, shown in ((200, "Files:2"), (403, "Files:notreadable")):
+            with self.subTest(status=status):
+                world = World()
+                world.pull(7, ["src/retry.py", "docs/a.md"], state="closed", listed=True)
+                if status != 200:
+                    world.put(world.files_path(APP, 7), status=status)
+                result = self.check(world, problem(plans="", no_plan="small change", prs="#7"))
+                card = next(g for g in lanes(result.page)["W-1"].findall(SVG + "g") if "PR#7" in joined(g))
+                self.assertIn(shown, joined(card))
+                seen.append(([result.one(r)["result"] for r in ("R6", "R7")], result.status(), result.code))
+        self.assertEqual(seen, [([FAILED, NA], "broken", 1)] * 2)
 
     def assert_plan_number_shown(self):
         for path, title, shown in (("doc/plan-12-retry.md", "# Retry", "Plan 12 \u2014 Retry"),
