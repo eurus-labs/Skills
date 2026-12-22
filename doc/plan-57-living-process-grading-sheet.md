@@ -15,7 +15,7 @@ Coder: sonnet — new file format, Clerk scoring and skill text across three rep
 ## What changed from draft 1
 
 Draft 1 (commit `82cbc2e`) let the judge grade each finding Blocking, Should fix or Nit after the fact, borrowed from
-`review-code`. The owner chose instead the way `tools/run_eval.py` grades (22 Dec 08:04Z, "cách 3") and said what they
+`review-code`. The owner chose instead the way `tools/run_eval.py` grades (22 Dec 08:04Z) and said what they
 need: "one standard schema that limits unclear grading" (08:04Z), then agreed (08:05Z) to: questions, method, evidence,
 weights and pass conditions fixed before judging; no new questions from the judge midway; anything else found is a note,
 except a few fixed serious cases; two judges given the same work reach the same result. This draft replaces the
@@ -60,7 +60,7 @@ File `.livingprocess/cards/<card>.sheet.json`, made by `clerk.py sheet --card <i
 | `format` | `livingprocess.sheet/1` |
 | `card` | The card id |
 | `pass_mark` | Copied from `config.json` at freeze, a number from 0 to 1 |
-| `normal_use` | Copied from `config.json` `normal_use`: sentences naming the inputs and environments of ordinary use in this repository (for example "Vietnamese text read from stdin on Windows") |
+| `normal_use` | Copied from `config.json` `normal_use`: sentences naming the inputs and environments of ordinary use in this repository (for example "Windows paths with backslashes"); empty by default |
 | `items[]` | One entry per question, below |
 | `items[].id` | Same ids as today's checklist: `AC<n>`, `D:<id>`, `F:<path>`, `failure-case`, `scope`, `size`, `one-run`, `intent`, plus `lock`, `security` (change step) and `N:<n>` (one per `config.json` `gates` entry) |
 | `items[].step` | `plan` or `change`: which judge answers it |
@@ -187,14 +187,14 @@ The planner's reading (not yet confirmed by the owner), with weights 1 and pass 
 | --- | --- | --- | --- |
 | LivingAgent T-3.1-v2 change, round 1 (`cc78134`) | hold, 8 failed rows, 5 bugs | gate `scope` failed (a file under `docs/runbooks/` against `Must not change`) | hold |
 | round 2 (`63cfbf9`) | hold, 7 failed rows, 4 bugs | all named tests passed (AC gates pass); the 4 bugs need inputs nobody names → notes | pass, 4 notes |
-| round 3 (`5cea20d`) | hold, 8 failed rows, 6 bugs | the "Đ" bug (Vietnamese text lost when Windows reads stdin as CP1252) fails gate `N:1` if LivingAgent's config names that gate (open question 3); the other 5 are notes | hold with the gate; pass without it |
+| round 3 (`5cea20d`) | hold, 8 failed rows, 6 bugs | all 6 bugs need inputs the card and plan do not name, including non-ASCII text lost when Windows reads stdin as CP1252 → notes | pass, 6 notes (the work would already have stopped at round 2) |
 | round 4 (`e655b06`) | hold, 4 failed rows, 3 bugs | 3 bugs on unnamed inputs → notes | pass, 3 notes |
 | Skills T-55.4-v6 plan | hold, 9 failed rows | 1 failed row, score 0.97 | pass, 9 notes |
 | Skills T-55.3-v5 plan | hold, 11 failed rows, 7 bugs | 5 failed: `AC8` (an older green CI run beside a newer red one passes, which every CI re-run produces), `D:8`, `D:9` (sentences with no check), `scope` (files also owned by other cards), `intent`; `AC3`, `AC4` fail only because the work is not built (expected state) | hold, score 18 of 23 ≈ 0.78 |
 
-Honest cost: the "Đ" bug existed in round 2 and was not found until round 3. With the gate in the sheet from round 1,
-the judge is asked about it in every round, so it is likely found in round 1; without the gate it would have shipped
-as a note at most.
+Honest cost: the stdin encoding bug existed in round 2 and was found only in round 3, so under this sheet it would not
+have been found before the work passed. A repository that wants such a case checked every round names it in
+`config.json` `gates`; LivingAgent gets no such gate (owner, 22 Dec 08:53Z).
 
 ## How the plan proves that two judges agree
 
@@ -255,8 +255,7 @@ In:
   `CHANGELOG.md`, `tests/test_living_process.py`, `.livingprocess/config.json` (`pass_mark`) and
   `.livingprocess/bin/clerk.py` via `setup_repo.py --update`.
 - Part C, after Part B merges: `setup_repo.py --update` in LivingOS, livingprocess and (when set up) LivingAgent, with
-  LivingAgent's `gates` entry if the owner says yes to open question 3; then the agreement sample run if the owner
-  says yes to its cost.
+  no repository gates; then the agreement sample run if the owner says yes to its cost.
 
 Out:
 
@@ -332,7 +331,7 @@ Part C:
 | Risk | How it is handled |
 | --- | --- |
 | The templates miss a real kind of problem, so it only ever becomes a note | Notes reach the owner in every pull request; a note the owner calls serious becomes a new template condition or a repository gate (learning loop) |
-| A serious bug on an input nobody named ships as a note (the "Đ" case) | Repository `gates` and `normal_use` in `config.json` name the traps for every round |
+| A serious bug on an input nobody named ships as a note (the stdin encoding case above) | Repository `gates` and `normal_use` in `config.json` name the traps for every round |
 | Card authors lower weights to get past the pass mark | Weights are in the frozen sheet the owner can read; the range is 1 to 3; gates have no weight |
 | Two judges still read a condition differently | `agree` shows the item; its wording is rewritten; the sample set measures it |
 | PR 139 changes the Clerk again before it merges | Building waits for the merge; the coder re-checks the Baseline table |
@@ -345,7 +344,5 @@ Part C:
    does not.** The Clerk computes one score per verdict from the frozen grading sheet: the points of passed items over
    the points of passed and failed items. The work passes when no gate failed, no row is `not run`, and the score
    reaches the pass mark in the repository's config. A judge's own 1–5 scores stay notes." Agree?
-2. **The pass mark.** 0.9 (planner's recommendation: on today's verdicts it passes T-55.4-v6 and LivingAgent rounds 2
-   and 4, and still holds T-55.3-v5 at 0.78), or another number?
-3. **LivingAgent's first repository gate**: "Vietnamese text read from stdin or written to the console on Windows is
-   kept unchanged" (planner's recommendation: yes).
+2. **The pass mark.** 0.9 (planner's recommendation: on today's verdicts it passes T-55.4-v6 and LivingAgent rounds 2 to
+   4, and still holds T-55.3-v5 at 0.78), or another number?
