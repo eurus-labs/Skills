@@ -380,6 +380,28 @@ class TestPlanAndPr(Case):
                 result = self.check(world, problem())
                 self.assertEqual(result.one("R4")["result"], PASSED)
                 self.assertEqual(result.one("R4")["to"], APP + "#7")
+        self.assert_branch_is_taken_as_written()
+        self.assert_fences_in_a_plan()
+
+    def assert_branch_is_taken_as_written(self):
+        for line, branch in (("Branch: feat/retry.", "feat/retry."), ("Branch: feat/retry, then", "feat/retry,"),
+                             ("Branch: ` feat/retry `", " feat/retry "), ("Branch: `feat/retry `", "feat/retry ")):
+            with self.subTest(line=line):
+                self.assertEqual(work_map.plan_branch("# P\n%s\n" % line), branch)
+        world = World()
+        world.planned(text=plan_text(branch="").replace("Target:", "Branch: ` feat/retry `\nTarget:"), branch="")
+        link = self.check(world, problem()).one("R4")
+        self.assertIn("not a usable branch name", link["gap"])
+        self.assertEqual(link["result"], NOT_RUN)
+
+    def assert_fences_in_a_plan(self):
+        inside = "Status: implemented\n"
+        for fence in ("````\n```\n%s```\n````\n", "```\n~~~\n%s```\n", "~~~\n```\n%s~~~\n",
+                      "```\n``` not-a-close\n%s```\n", "```\n%s"):
+            with self.subTest(fence=fence):
+                self.assertEqual(work_map.plan_status("# P\n\n%sStatus: draft\n" % (fence % inside)),
+                                 "" if fence == "```\n%s" else "draft")
+        self.assertEqual(work_map.plan_status("``` `inline` ```\nStatus: draft\n"), "draft")
 
     def test_implemented_without_branch(self):
         world = World()
@@ -400,6 +422,14 @@ class TestPlanAndPr(Case):
                 self.assertEqual(result.one("R5")["result"], expected)
                 self.assertEqual("does not carry" in result.one("R5")["gap"], not carried)
                 self.assertNotIn("not `implemented`", result.one("R5")["gap"])
+        self.assert_status_is_a_whole_word()
+
+    def assert_status_is_a_whole_word(self):
+        for line, word in (("approved", "approved"), ("approved (owner)", "approved"), ("approved, then", "approved"),
+                           ("implemented.", "implemented"), ("draft; later", "draft"), ("approved123", ""),
+                           ("implemented-x", ""), ("approved_x", ""), ("approved\u00e9", "")):
+            with self.subTest(line=line):
+                self.assertEqual(work_map.plan_status("# P\n\nStatus: %s\n" % line), word)
 
     def test_scope_warning(self):
         self.assert_many_stars_finish()
@@ -556,6 +586,16 @@ class TestEvidence(Case):
         self.assertEqual(link["result"], PASSED, link)
         self.assertIn("pass on T-2", link["evidence"])
         self.assertNotIn("T-1", link["evidence"] + link["gap"])
+        self.assert_quoted_supersedes()
+
+    def assert_quoted_supersedes(self):
+        for value in ('"T-1"', "'T-1'", "'T-0', \"T-1\"  # old"):
+            with self.subTest(value=value):
+                def change(world, pull):
+                    world.judge(pull, "T-1", verdict="hold")
+                    world.judge(pull, "T-2", supersedes=value)
+                link = self.evidence(judged=False, change=change).one("R7")
+                self.assertEqual(link["result"], PASSED, link)
 
     def test_verify_block(self):
         head = sha("%s#7" % APP)
@@ -575,6 +615,16 @@ class TestEvidence(Case):
             with self.subTest(body=body):
                 link = self.evidence(judged=False, body=body).one("R7")
                 self.assertEqual(link["result"], expected, link)
+        self.assert_an_unclosed_block_is_no_proof(head)
+
+    def assert_an_unclosed_block_is_no_proof(self, head):
+        data = json.dumps({"verdict": "verified", "change": {"head": head}})
+        for body in ("```json\n%s\n```not-a-closing-fence\n" % data, "````json\n%s\n```\n" % data,
+                     "```json\n%s\n~~~\n" % data, "```json\n%s\n" % data):
+            with self.subTest(body=body):
+                self.assertEqual(work_map.verify_block(body, head), "")
+        for body in ("````json\n%s\n`````  \n" % data, "~~~\r\n%s\r\n~~~\r\n" % data):
+            self.assertEqual(work_map.verify_block(body, head), "verified")
 
     def test_failed_source_wins(self):
         head = sha("%s#7" % APP)
@@ -673,6 +723,17 @@ class TestVerdict(Case):
         code, out, err = invoke(["check", path, "--out", self.dir])
         self.assertEqual((code, out), (3, ""))
         self.assertIn("line 2:", err)
+        self.assert_line_numbers_and_one_title(path)
+
+    def assert_line_numbers_and_one_title(self, path):
+        for data, line in ((b'## W-1 T\rProblem: "caf\xe9"\r', 2), (b'## W-1 T\r\n\r\nProblem: "\xe9"', 3),
+                           (b'\xef\xbb\xbf# M\r## W-1 T\n\xff', 3), (b'# Map\n\n# Again\n## W-1 T\nProblem: x\n', 3)):
+            with self.subTest(data=data):
+                with open(path, "wb") as handle:
+                    handle.write(data)
+                code, out, err = invoke(["check", path, "--out", self.dir])
+                self.assertEqual((code, out), (3, ""))
+                self.assertIn("work map line %d:" % line, err)
 
     def test_other_errors_exit_3(self):
         world, _ = self.one_good()
@@ -736,6 +797,10 @@ class TestFormat(Case):
         self.assertEqual([str(p) for p in second.prs], ["northwind-tools/billing#1"])
 
     def test_reference_lists_every_key(self):
+        self.assertIn("first character is a letter or a digit", " ".join(reference().split()))
+        for pid in ("-1", ".1", "_1"):
+            with self.assertRaisesRegex(work_map.UsageError, "line 1"):
+                work_map.parse_map("## %s T\nProblem: x\n" % pid)
         listed = re.findall(r"^\| `([^`:]+):` \|", reference(), re.M)
         self.assertEqual(sorted(listed), sorted(work_map.KEYS))
         for key in listed:

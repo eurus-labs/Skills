@@ -15,6 +15,7 @@ is shown. An answer that cannot be understood is "could not be read", never `pas
 
 import argparse
 import base64
+import codecs
 import datetime
 import html
 import json
@@ -56,6 +57,7 @@ SAFE_VALUE = re.compile(r"[A-Za-z0-9._/+-]+\Z")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}\Z")
 HEAD_SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)\Z")
 PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 CARD_FILE = re.compile(r"\.livingprocess/cards/([^/]+)\.md\Z")
 VERDICT_FILE = re.compile(r"\.livingprocess/verdicts/([^/]+)/change-judge-[^/]*\.json\Z")
@@ -106,6 +108,30 @@ def safe_value(value):
     return (isinstance(value, str) and bool(SAFE_VALUE.match(value)) and ".." not in value
             and not value.startswith(("-", "/")) and not value.endswith("/") and "//" not in value
             and "." not in value.split("/"))
+
+
+def split_lines(text):
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
+def markdown_parts(text):
+    """("line", line) for each line outside a fence and ("block", content) for each closed fenced block.
+
+    A fence closes only with its own character, at least as long, and nothing but spaces after it.
+    """
+    fence, body = "", []
+    for line in split_lines(text):
+        mark = FENCE.match(line)
+        if not fence:
+            if mark and not (mark.group(1)[0] == "`" and "`" in mark.group(2)):
+                fence, body = mark.group(1), []
+            else:
+                yield "line", line
+        elif mark and mark.group(1).startswith(fence) and not mark.group(2).strip(" "):
+            fence = ""
+            yield "block", "\n".join(body)
+        else:
+            body.append(line)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -176,7 +202,7 @@ def parse_pr_ref(text):
 
 def parse_map(text):
     """The problems of a work map, or UsageError naming the line."""
-    problems, seen_keys, current, start = [], set(), None, 0
+    problems, seen_keys, current, start, titled = [], set(), None, 0, False
 
     def fail(number, why):
         raise UsageError("work map line %d: %s" % (number, why))
@@ -185,10 +211,12 @@ def parse_map(text):
         if current and not current.quote:
             fail(start, "%s has no `Problem:`" % current.id)
 
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    for number, raw in enumerate(lines, 1):
+    for number, raw in enumerate(split_lines(text), 1):
         line = raw.strip()
-        if not line or (line.startswith("# ") and current is None):
+        if not line:
+            continue
+        if line.startswith("# ") and current is None and not titled:
+            titled = True
             continue
         if line.startswith("## "):
             close()
@@ -473,20 +501,14 @@ class Plan:
 
 def prose_lines(text):
     """The lines outside fenced blocks, so an example in a plan is not read as the plan's own key."""
-    fence = ""
-    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        mark = re.match(r"\s{0,3}(```|~~~)", line)
-        if mark and fence in ("", mark.group(1)):
-            fence = "" if fence else mark.group(1)
-        elif not fence:
-            yield line
+    return (part for kind, part in markdown_parts(text) if kind == "line")
 
 
 def plan_status(text):
     """The known word on the first `Status:` line, else ""."""
     for line in prose_lines(text):
         if line.startswith("Status:"):
-            word = re.match(r"Status:\s*([A-Za-z-]*)", line).group(1).lower()
+            word = re.match(r"Status:\s*([\w-]*)", line).group(1).lower()     # the whole word
             return word if word in PLAN_WORDS else ""
     return ""
 
@@ -498,9 +520,9 @@ def plan_branch(text):
             rest = line[len("Branch:"):]
             ticked = re.search(r"`([^`]*)`", rest)
             if ticked:
-                return ticked.group(1).strip()
+                return ticked.group(1)          # as written; a value that fails the pattern is no branch
             words = rest.split()
-            return words[0].rstrip(",;.") if words else ""
+            return words[0] if words else ""
     return ""
 
 
@@ -867,6 +889,12 @@ def lp_text(github, pull, path, found):
     return None
 
 
+def unquoted(value):
+    """A front-matter value without its spaces and its own quotes."""
+    value = value.strip()
+    return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
+
+
 def card_names(github, pull, files, evidence):
     """The cards among the PR's files, without one that another of them supersedes."""
     cards, superseded = [], set()
@@ -880,14 +908,14 @@ def card_names(github, pull, files, evidence):
         cards.append(found.group(1))
         if text is None:
             continue
-        lines = text.replace("\r\n", "\n").split("\n")
+        lines = split_lines(text)
         if lines and lines[0].strip() == "---":
             for line in lines[1:]:
                 if line.strip() == "---":
                     break
                 if line.startswith("supersedes:"):
                     value = re.split(r"\s#", line.partition(":")[2])[0]
-                    superseded.update(v.strip() for v in value.split(",") if v.strip())
+                    superseded.update(unquoted(v) for v in value.split(",") if v.strip())
     return [c for c in cards if c not in superseded], superseded
 
 
@@ -959,8 +987,9 @@ def judge_evidence(github, pull, files, plan_paths):
 def verify_block(body, head):
     """The verdict word of the last `verify` JSON block in the PR body that names the PR head."""
     word = ""
-    for _, block in re.findall(r"^ {0,3}(```|~~~)[^\n]*\n(.*?)^ {0,3}\1", body.replace("\r\n", "\n"),
-                               re.M | re.S):
+    for kind, block in markdown_parts(body):
+        if kind != "block":
+            continue
         try:
             data = strict_json(block)
         except ValueError:
@@ -1702,10 +1731,12 @@ def read_map(path):
             raw = handle.read()
     except OSError as exc:
         raise UsageError("cannot read the work map %s: %s" % (path, exc.strerror or exc))
+    data = raw[len(codecs.BOM_UTF8):] if raw.startswith(codecs.BOM_UTF8) else raw
     try:
-        return raw.decode("utf-8-sig")
+        return data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise UsageError("work map line %d: not UTF-8 text" % (raw[:exc.start].count(b"\n") + 1))
+        before = data[:exc.start].decode("utf-8")          # its lines are counted as the parser counts them
+        raise UsageError("work map line %d: not UTF-8 text" % len(split_lines(before)))
 
 
 class Parser(argparse.ArgumentParser):

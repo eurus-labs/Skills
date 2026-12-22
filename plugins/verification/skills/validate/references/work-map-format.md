@@ -24,9 +24,9 @@ PRs: northwind-tools/billing#1
 
 A file holds, in this order:
 
-- an optional title line that starts with `# `;
-- one or more problems. A problem starts with `## <id> <title>`. The id is letters, digits, `.`, `_` or `-`
-  (`W-1`), and each id is used once;
+- at most one title line, which starts with `# ` and comes before the first problem;
+- one or more problems. A problem starts with `## <id> <title>`. The id is ASCII letters, digits, `.`, `_` or
+  `-`, its first character is a letter or a digit (`W-1`), and each id is used once;
 - under a problem, one `Key: value` line per key, each key at most once. A value is never empty and never wraps
   onto a second line.
 
