@@ -346,6 +346,51 @@ Part C:
 | PR 139 changes the Clerk again before it merges | Building waits for the merge; the coder re-checks the Baseline table |
 | An old Clerk in a companion repository meets a `/1` verdict | It refuses the unknown format; Part C updates the copies right after Part B |
 
+## Proposed addition A1: a card lint script (22 Dec, awaiting the owner's OK)
+
+Not approved yet: the owner suggested it on 22 Dec 09:45Z, after card T-55.4 reached v9 on small mistakes in its own
+check commands. Until the owner says OK, the coder ignores this section.
+
+Two changes, both in `shared/scripts/clerk.py`:
+
+1. **Checks run in a clean copy of the commit.** Today `clerk.py packet --run-checks` runs every check in the working
+   folder (`run_check`, `cwd=root`), whatever `--head` says. The Clerk will instead make a temporary `git worktree`
+   at the exact commit, with `core.autocrlf=false`, run the checks there and remove it. A check then always sees the
+   committed files with LF line endings, so "reads the disk instead of the commit" and "CRLF on Windows" stop being
+   possible for every card at once. The sheet's plan-step rule gains: a failure that needs another checkout (a dirty
+   working tree, CRLF files) is a note.
+2. **`clerk.py card lint --card <id> --base <rev>`**, run by write-task-card before freezing and by `card freeze`
+   (which refuses to freeze on an error). It checks each acceptance criterion's command:
+   - it parses, and it names no unfilled placeholder such as `<LivingOS-clone>`;
+   - it needs no shell (`&&`, `|`, `>`), because the Clerk runs commands without one;
+   - a script is started through its interpreter (`python3 path`), not as an extensionless file, which fails on Windows;
+   - a `python3 -c` program compiles;
+   - it gives the expected result on the base in a clean worktree: fails for a criterion about new work, passes for a
+     criterion tagged `[keeps]` (something that must stay unchanged);
+   - when the card has an `## Exact edits` block: each old text occurs exactly once in the base, and after the edits
+     are applied in a clean worktree every check passes (a dry build);
+   - it warns (no error) when a command reads remote state that can change without a commit (`gh`, `origin/` refs).
+
+Past holds it would have caught:
+
+| Hold | Mistake | Caught by |
+| --- | --- | --- |
+| T-55.3-v2 change judge, 5 rows `not run` | placeholders left in commands, `&&` without a shell, extensionless `verify` on Windows | lint |
+| T-55.4-v7 `AC2`-`AC4`, T-55.3-v6 2 bugs, T-55.3-v7 `AC3`, `AC4`, `AC7` | checks broke on a CRLF checkout | clean worktree |
+| T-55.4-v8 `AC2`, `AC3` | a CRLF line in the working tree | clean worktree |
+| T-55.4-v9 `AC1`, `AC5`, `AC7` (the whole hold) | checks read the working folder, not the commit | clean worktree |
+| T-55.3-v4, v5 `AC3`, `AC4` | marked failed only because the work was not built yet | lint's base run shows it as expected |
+
+What it cannot catch: whether the checks cover what the plan means (a decision with no check, a missing case), a
+loophole only a deliberately wrong build passes, or bugs in the built code. Those stay with the judge and the sheet.
+For example T-55.4-v8 `AC4` (the CHANGELOG bullet landed under the wrong heading) passes the dry build and is still
+the judge's call.
+
+Extra acceptance criteria if approved: tests that a check reading a file sees the committed content when the working
+file differs; that a CRLF working copy does not change a check's result; that `card lint` reports each mistake in the
+list above on a fixture card and refuses `card freeze`; that a card with exact edits fails lint when an old text occurs
+twice.
+
 ## Open questions
 
 None. The owner answered both questions of the earlier draft on 22 Dec 08:54Z ("Ok"); they are decisions 11 and 12.
