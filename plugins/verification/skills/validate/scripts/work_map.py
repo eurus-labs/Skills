@@ -1938,6 +1938,9 @@ def run(argv):
     command.add_argument("--save", help="record every GitHub answer in this file")
     command.add_argument("--out", help="folder for work-map.html")
     args = parser.parse_args(argv)
+    for name in ("offline", "save", "out"):
+        if getattr(args, name) == "":        # given, but naming nothing: not the same as not given
+            raise UsageError("--%s is empty: name a %s" % (name, "folder" if name == "out" else "file"))
 
     problems = parse_map(read_map(args.work_map))
     saved = load_saved(args.offline) if args.offline else None

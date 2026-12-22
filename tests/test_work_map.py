@@ -940,6 +940,27 @@ class TestVerdict(Case):
                 code, stdout, stderr = invoke(argv)
                 self.assertEqual((code, stdout), (3, ""))
                 self.assertIn("work_map: ", stderr)
+        self.assert_an_empty_option_is_refused(work, saved)
+
+    def assert_an_empty_option_is_refused(self, work, saved):
+        folder = os.path.join(self.dir, "empty-option")
+        os.makedirs(folder)
+        out = os.path.join(folder, "out")
+        asked = mock.Mock(side_effect=AssertionError("refused before any GitHub call"))
+        before = os.getcwd()
+        os.chdir(folder)
+        try:
+            for extra in (["--offline", "", "--out", out], ["--offline", saved, "--out", out, "--save", ""],
+                          ["--offline", saved, "--out", ""], ["--save=", "--out", out], ["--offline="]):
+                made = mock.Mock(side_effect=AssertionError("refused before anything is made"))
+                with self.subTest(extra=extra), mock.patch.object(work_map.GitHub, "get", asked), \
+                        mock.patch.object(work_map, "output_folder", made):
+                    code, stdout, stderr = invoke(["check", work] + extra)
+                    self.assertEqual((code, stdout), (3, ""))
+                    self.assertRegex(stderr, "work_map: --(offline|save|out) is empty")
+        finally:
+            os.chdir(before)
+        self.assertEqual(os.listdir(folder), [])
 
     def test_map_file_unchanged(self):
         world, _ = self.one_good()
