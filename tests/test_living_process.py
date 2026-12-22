@@ -1706,6 +1706,73 @@ class TestSupersededGate(unittest.TestCase):
                     self.assertEqual((code, rec["outcome"], rec.get("plan_approved_by")), (1, "hold", None), out)
                     self.assertTrue(any("there are 1" in r for r in rec["reasons"]), rec["reasons"])
 
+    def linked_repo(self, links, held=()):
+        """Cards with the given `supersedes:` links ({card: older card}), each with a plan-judge verdict (hold for
+        the cards in `held`) and a change-judge pass on one built commit."""
+        repo = Repo(self)
+        for cid, prev in links.items():
+            repo.add_card(self.card(cid, prev), cid)
+        commit(repo.root, "cards")
+        for cid, prev in links.items():
+            self.judge(repo, cid, "plan-judge", "hold" if cid in held else "pass", prev)
+        spit(repo.path("shop", "coupon.py"), "def apply():\n    return 1\n")
+        commit(repo.root, "feat: build")
+        for cid, prev in links.items():
+            self.judge(repo, cid, "change-judge", "pass", prev)
+        commit(repo.root, "verdicts")
+        return repo
+
+    def assert_gate(self, repo, extra, kept, held=()):
+        """Exactly the cards in `kept` get a record, each with its own result; a card in `held` blocks."""
+        shutil.rmtree(repo.path(".livingprocess", "records"), ignore_errors=True)
+        code, out, records = self.gate(repo, *extra)
+        self.assertEqual((code, out["ready"], sorted(records)), (1 if held else 0, not held, sorted(kept)), out)
+        for cid in kept:
+            self.assertTrue(self.has_record(repo, cid), cid)
+            expected = ("hold", False) if cid in held else ("ok", True)
+            self.assertEqual((records[cid]["outcome"], records[cid]["ready"]), expected, (cid, out))
+
+    def modes(self, repo):
+        return (("--changed-since", repo.base), ())
+
+    TWO = {"T-1": "T-2", "T-2": "T-1"}
+    THREE = {"T-1": "T-2", "T-2": "T-3", "T-3": "T-1"}
+
+    def test_two_card_loop_hold_on_first_card(self):
+        repo = self.linked_repo(self.TWO, held=("T-1",))
+        self.assert_gate(repo, ("--changed-since", repo.base), self.TWO, held=("T-1",))
+
+    def test_two_card_loop_hold_on_second_card(self):
+        repo = self.linked_repo(self.TWO, held=("T-2",))
+        self.assert_gate(repo, ("--changed-since", repo.base), self.TWO, held=("T-2",))
+
+    def test_self_loop_keeps_its_record(self):
+        repo = self.linked_repo({"T-1": "T-1"}, held=("T-1",))
+        self.assert_gate(repo, ("--changed-since", repo.base), ["T-1"], held=("T-1",))
+
+    def test_three_card_loop_judges_each_card(self):
+        for cid in self.THREE:
+            with self.subTest(held=cid):
+                repo = self.linked_repo(self.THREE, held=(cid,))
+                self.assert_gate(repo, (), self.THREE, held=(cid,))
+
+    def test_loop_where_every_card_passes_is_ready(self):
+        for links in (self.TWO, self.THREE):
+            repo = self.linked_repo(links)
+            for extra in self.modes(repo):
+                with self.subTest(cards=len(links), mode=extra[:1]):
+                    self.assert_gate(repo, extra, links)
+
+    def test_chain_into_a_loop(self):
+        links = dict(self.THREE, **{"T-4": "T-5", "T-5": "T-1"})
+        kept = ["T-1", "T-2", "T-3", "T-4"]
+        for held in (("T-5",), ("T-4",)):
+            repo = self.linked_repo(links, held=held)
+            for extra in self.modes(repo):
+                with self.subTest(held=held, mode=extra[:1]):
+                    self.assert_gate(repo, extra, kept, held=[c for c in held if c in kept])
+                    self.assertFalse(self.has_record(repo, "T-5"))
+
 
 class TestSetupSymlink(unittest.TestCase):
     """Plan 55 decision 12: setup_repo.py writes nothing when a path it would write leaves --root."""

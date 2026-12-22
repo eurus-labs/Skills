@@ -959,16 +959,26 @@ def cards_in_change(files):
 
 
 def drop_superseded(root, ids):
-    """`ids` without the cards that another card in `ids` names in its `supersedes:` header."""
-    superseded = set()
+    """`ids` without the cards that another card in `ids` names in its `supersedes:` header. The cards of a
+    `supersedes:` loop inside `ids` (a card naming itself included) are all kept."""
+    prev = {}
     for cid in ids:
         try:
-            prev = split_card(read_text(card_path(root, cid)))[0].get("supersedes")
+            prev[cid] = split_card(read_text(card_path(root, cid)))[0].get("supersedes")
         except (ClerkError, ValueError):
             continue
-        if prev != cid:
-            superseded.add(prev)
-    return [cid for cid in ids if cid not in superseded]
+
+    def in_loop(cid):
+        seen, cur = set(), prev.get(cid)
+        while cur in prev and cur not in seen:
+            if cur == cid:
+                return True
+            seen.add(cur)
+            cur = prev[cur]
+        return False
+
+    superseded = set(prev.values())
+    return [cid for cid in ids if cid not in superseded or in_loop(cid)]
 
 
 def owner_approval(reviews_path, owners_arg, head):
