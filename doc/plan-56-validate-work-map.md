@@ -77,9 +77,10 @@ unchanged, except the scope rule in decision 7 (see there).
    `contents/<path>?ref=<ref>`, `pulls?state=all&head=<owner>:<branch>` (without `state=all` GitHub lists open PRs
    only), `pulls/<n>`, `pulls/<n>/files`, `commits/<sha>/check-runs` and `compare/<sha>...<sha>`. Lists are read
    100 at a time to the last page. Every value that goes
-   into a request (owner, repository, path, ref, and also a plan's `Branch:` and a verdict's `commit`) is checked against
-   a fixed pattern first (no `..`, no leading `-`, no `&`, `?` or `#`); a value that fails is not requested and its link
-   is `not run`. No shell is used. `--save FILE`
+   into a request is checked against a fixed pattern first: no `..`, no leading `-`, no space, `&`, `?`, `#` or `://`.
+   A ref in the work map that fails does not parse (decision 8). A plan's `Branch:` that fails counts as no `Branch:`,
+   and a verdict whose `commit` is not 7 to 40 hex characters is not current; neither is requested, the rules of
+   decision 7 then apply as they stand, and the link names the reason. No shell is used. `--save FILE`
    records the time and every response in one JSON file, and `--offline FILE` replays it without `gh`, so both runs
    give the same JSON, `generated_at` included. With `gh` missing, not
    signed in, slow (60 s limit per call) or a request refused or not in the saved file, the link that needed it is
@@ -106,10 +107,11 @@ unchanged, except the scope rule in decision 7 (see there).
    - **`not applicable`** (with its reason): a link that has nothing to follow because an earlier link found no plan or
      no PR; R2, R3 and R5 for a problem with `No plan:`; R4 for a `draft` plan with no PR; R7 for a PR closed without
      merge.
-   - **Which PR belongs to a plan (R4):** candidates are the PRs in the plan's repository on its `Branch:` plus the
-     listed ones in that repository. When some candidates carry the plan file, only those count (one branch may have
-     served several plans, as with PR 136 and PR 137). A PR closed without merge is dropped when another
-     candidate that counts is open or merged; a dropped PR is not checked at all, listed or not. Any other listed PR
+   - **Which PR belongs to a plan (R4):** candidates are the PRs in the plan's repository on its `Branch:` (the first
+     backticked word on that line, or the first word when none is) plus the listed ones in that repository. When some candidates carry the plan file, only those count (one branch may have
+     served several plans, as with PR 136 and PR 137). A candidate closed without merge, with
+     or without the plan file, is dropped for that plan when a candidate that counts is open or merged; a PR that is
+     dropped and that no other plan takes is not checked at all, listed or not. Any other listed PR
      that no plan takes is checked on its own with R6 and R7.
    - **Files outside the plan (part of R5)**: scope paths are the backticked words holding a `/` or a `.` on
      the plan's `Target:` line and in its `## Scope` before the first line that starts with `Out`. A path covers
@@ -123,7 +125,7 @@ unchanged, except the scope rule in decision 7 (see there).
      that another of them names in `supersedes:`. A card's verdicts are the
      `.livingprocess/verdicts/<card>/change-judge-*.json` files among the PR's files, read at the PR head. A verdict is
      current when, between its `commit` and the PR head, only `.livingprocess/` files and the plan file changed
-     and `compare` says `ahead` or `identical`.
+     and `compare` says `ahead` or `identical`; with 300 files or more in the answer (GitHub's limit) it is not current.
      Failed when a current verdict is `hold`; passed when there is a card and every card has a current `pass`; else
      missing (a card without any verdict included).
    - **`verify` (R7):** the last JSON block in the PR body with a `verdict` word of `verify`, whose `change.head` is a
@@ -136,7 +138,7 @@ unchanged, except the scope rule in decision 7 (see there).
    as in `verify`: `failed` (any problem `broken`), `validated` (every problem `solved`), else `validation
    incomplete`. Exit code 1 / 0 / 2 for these three, and 3 when nothing could be checked: a wrong argument, an
    `--offline` file that cannot be read, an output folder or `--save` file that cannot be written, or a work-map file that does not parse (the message names the line,
-   line 1 for a map with no problem). A map with no problem, a repeated id or key, an unknown key, a missing `Problem:`, or `Plans:` together with `No plan:` does not
+   line 1 for a map with no problem). A map with no problem, a ref that fails the pattern of decision 6, a repeated id or key, an unknown key, a missing `Problem:`, or `Plans:` together with `No plan:` does not
    parse. `solved` needs the person's `Confirmed:` line (owner, 2026-12-20 14:21Z): green links prove the planned
    work was done, not that the pain is gone; the script never writes the map file. — rejected: all links passed counts
    as solved.
@@ -176,7 +178,7 @@ unchanged, except the scope rule in decision 7 (see there).
 11. **Two parts, two cards** (living-process one-run rule), built in order on this branch: 11a, then 11b. Both cards
     get their change judge on the final head, because part B's commits would void an earlier verdict on part A.
     - **11a, the engine:** `work_map.py check <work-map.md> [--offline FILE] [--save FILE] [--out DIR]`, the format
-      reference, `fixtures/24-work-map/` with a work map and saved responses that give the truth table below, tests,
+      reference, `fixtures/24-work-map/` with a work map and `responses.json` (the saved answers) that give the truth table below, tests,
       the fixture's rows in `fixtures/README.md` and `fixtures/EXPECTED.md`, and the new files' owner in the
       verification manifest and feature files. `tools/validate.py` fails until part B adds `SKILL.md`.
     - **11b, the skill:** `plugins/verification/skills/validate/SKILL.md` (when to use / not use, hard rules, the
