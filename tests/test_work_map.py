@@ -2076,6 +2076,12 @@ class TestSkill(unittest.TestCase):
         for words in ("found or could read no plan or pull request", "`No plan:`", "draft plan",
                       "closed without merge"):
             self.assertIn(words, self.table_row("`not applicable`"))
+        needs = " ".join(self.skill().split("\n## Requirements\n")[1].split("\n## ")[0].split())
+        for words in ("A live run also needs the GitHub CLI `gh`, signed in", "`--offline` needs neither `gh` nor",
+                      "Without `gh` a live run still writes the page"):
+            self.assertIn(words, needs)
+        self.assertIn("the link that could not be read is `not run` with the reason, and the links after it have "
+                      "nothing to follow", " ".join(self.skill().split()))
 
     def test_one_feature(self):
         text = self.skill()
@@ -2104,6 +2110,8 @@ class TestSkill(unittest.TestCase):
         self.assertIn("marks every link " + marks, text)
         entry = next(line for line in self.read("CHANGELOG.md").split("\n") if "`verification` 0.6.0" in line)
         self.assertIn("marks every link " + marks, entry)
+        self.assertIn("a live run needs a signed-in `gh`; `--offline` needs neither `gh` nor network", text)
+        self.assertIn("without `gh` it still writes the page, with what it could not read `not run`", text)
         for stale in ("One skill sets up", "the other runs", "two skills", "No bundled scripts"):
             self.assertNotIn(stale.lower(), text.lower())
         kinds = []

@@ -96,12 +96,15 @@ Each problem gets the first status that fits:
 | `in progress` | Another link is still `not run`, for example an approved plan with no pull request yet. |
 | `solved` | Every other link passed or does not apply, and a person wrote `Confirmed:`. |
 
-**When `gh` is missing or not signed in**, the links that need GitHub are `not run` with the reason. Say so, ask
-the person to install it or to run `gh auth login` themselves, then run again. Never ask for a token.
+**When `gh` is missing or not signed in**, the link that could not be read is `not run` with the reason, and the
+links after it have nothing to follow (`not applicable`). Say so, ask the person to install it or to run
+`gh auth login` themselves, then run again. Never ask for a token.
 
 ## Requirements
 
-Python 3.12+ and the GitHub CLI `gh`, signed in, with read access to the repositories the work map names.
+Python 3.12+. A live run also needs the GitHub CLI `gh`, signed in, with read access to the repositories the work
+map names; `--offline` needs neither `gh` nor a network. Without `gh` a live run still writes the page, with what it
+could not read `not run`.
 
 ## Bundled resources
 

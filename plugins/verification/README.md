@@ -97,8 +97,10 @@ target become `Suspected bugs` citing both sides.
   `.verify/<run-id>/` (or a temporary directory without a harness). With your agreement in change mode, it creates and
   removes a temporary `git worktree` of the base.
 - `validate` bundles `scripts/work_map.py` (standard-library Python 3.12+) and the work-map format reference. The
-  script reads GitHub over the network with `gh api`, GET requests only, for the repositories the work map names,
-  so it needs a signed-in `gh`. It writes one file, `work-map.html` (and the `--save` file when asked).
+  script reads GitHub over the network with `gh api`, GET requests only, for the repositories the work map names:
+  a live run needs a signed-in `gh`; `--offline` needs neither `gh` nor network; without `gh` it still writes
+  the page, with what it could not read `not run`. It writes one file, `work-map.html` (and the `--save` file when
+  asked).
 - `setup-verification` and `verify` bundle no script or reference file: every rule is in their `SKILL.md`.
 
 ## Evals
