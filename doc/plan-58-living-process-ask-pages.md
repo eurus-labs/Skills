@@ -61,7 +61,7 @@ check, before each step, whether a script could do the step.
 11. **The picture is optional and comes last.** Part B adds `--picture <steps.json>` to `html`: an
     isometric step-through picture (boxes, arrows, before/after steps) drawn from a small JSON file, shown
     in level 2, at most 7 nodes. It is for plans and new designs, never required for a card. Part B is
-    built only if the owner keeps it (Open question 1) — rejected: a picture on every ask, because placing
+    built after Part A — rejected: a picture on every ask, because placing
     each picture is hand work and most asks are infrastructure where three blocks are enough.
 
 ## Scope
@@ -73,13 +73,13 @@ In:
   `plugins/living-process/skills/run-living-process/SKILL.md` (Decision 8), the plugin's `skills` array,
   version, README, both `plugin.json` copies, `marketplace.json` entries, the root catalog row,
   `catalog.json` (rebuilt), and the new paths' mapping in `.github/verification/`.
-- Part B (only if Open question 1 keeps it): `scripts/step_picture.py`, `--picture` on `html`, its tests.
+- Part B: `scripts/step_picture.py`, `--picture` on `html`, its tests.
 - Before the build, in the LivingProcess repository: `spec/ask.md` (Decision 10).
 
 Out:
 
 - Which questions go to the owner and which the sessions decide alone (a proposed table is in Open
-  question 2). The script does not enforce it.
+  question 1). The script does not enforce it.
 - Any change to the task card, verdict, sheet, Clerk or gates.
 - Any code in LivingAgent or LivingOS.
 - Animated transitions between steps, automatic layout of pictures.
@@ -118,16 +118,16 @@ folder and the `-o`/`--out` paths the user gives.
 | Short blocks hide something the owner needed | `## Details` always links to the full plan or card; `lint` refuses an ask without a Problem or without options |
 | Sessions keep posting long messages anyway | `ask-owner` says the chat message is the output of `text`, not free prose |
 | Merge conflicts with PR 139 and plan 57 | Decision 9: build only after both merge, on a rebased branch |
-| Word limits do not fit Vietnamese text well | Limits count whitespace-separated words in any language; Open question 3 if the owner finds them too tight |
+| Word limits do not fit Vietnamese text well | Limits count whitespace-separated words in any language; adjusted after a week of use if too tight |
 | Picture work grows | Part B is optional, capped at 7 nodes, and built last |
 
 ## Open questions
 
-1. Keep Part B (the picture)? Proposed: yes, only for plans and new designs, never for cards. Asked in the
-   project thread; the build of Part B waits for the answer.
-2. Which questions go to the owner? Proposed, not decided: ask the owner about plans and changes of
+Settled with the plan's approval on 2026-12-22: Part B (the picture) is kept, for plans and new designs only,
+never for cards; the word limits (40, 40, 25, 150) are the starting values, to adjust after a week of use.
+
+1. Which questions go to the owner? Proposed, not decided: ask the owner about plans and changes of
    direction, money, security or data-loss risk, and merges to `main`; sessions decide alone, and log, the
    cards inside an approved plan, fixes and new judging rounds after a hold, technical details and test
    design, and who does what in which order; after three holds on one card the session changes the
    approach instead of patching, and asks only if that changes the plan.
-3. Are the word limits (40, 40, 25, 150) right? Proposed: start with them and adjust after a week of use.
