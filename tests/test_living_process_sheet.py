@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The Clerk's grading sheet (shared/scripts/clerk.py): `sheet`, the seal of `card freeze`, `gate` and `packet`.
+"""The Clerk's grading sheet (shared/scripts/clerk.py): `sheet`, the seal of `card freeze`, `gate`, `packet` and the
+`/1` verdicts graded by the sheet.
 
 Each test builds a temporary git repository. The Clerk is loaded as a module and `main` is called in this process,
 so exit codes and output are what a caller sees. No network and no model call; nothing writes to this checkout.
@@ -15,6 +16,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -573,6 +575,593 @@ class PacketTests(unittest.TestCase):
         line = next(ln for ln in lp.slurp(INDEX).split("\n") if ln.startswith("- [plugin-living-process]"))
         owned = line.split("owns:", 1)[1].split("— uses:", 1)[0]
         self.assertIn("`tests/test_living_process_sheet.py`", owned)
+
+
+# A criterion that fails on the base and passes once shop/new.py exists, one that always passes, one with no command.
+BUILT = """python3 -c 'import os, sys; sys.exit(not os.path.exists("shop/new.py"))'"""
+WORK_CARD = lp.CARD.replace("status: waiting\n", "status: waiting\ndecisions: 3\nfiles: shop/new.py\n").replace(
+    "- AC1 expired coupon raises \u2014 check: `python3 -c pass` [confirmed: owner, 2026-12-18]\n",
+    "- AC1 the new file is there - check: `%s` [covers: 3] [observed]\n"
+    "- AC2 python still runs - check: `python3 -c pass` [keeps] [observed]\n"
+    "- AC3 a person looks at it [observed]\n" % BUILT)
+
+
+def scored_card(files):
+    """A card whose plan step has `files` + 4 scored items (AC1, the files, failure-case, scope, intent)."""
+    names = ", ".join("shop/f%d.py" % n for n in range(files))
+    return lp.CARD.replace("status: waiting\n", "status: waiting\nfiles: %s\n" % names)
+
+
+def one_criterion(command, tag=""):
+    return lp.CARD.replace("`python3 -c pass`", "`%s`%s" % (command, tag))
+
+
+class Graded(Case):
+    """A frozen card with its sheet, committed as the base of the change, then the work as the judged commit."""
+
+    def __init__(self, test, text=WORK_CARD, config=None, weights=(), work=("shop/new.py",)):
+        super().__init__(test, text, config)
+        sheet = self.make()
+        for step, item_id, weight in weights:
+            item(sheet, step, item_id)["weight"] = weight
+        self.write(sheet)
+        self.frozen()
+        self.base = lp.commit(self.root, "card")
+        for path in work:
+            lp.spit(self.repo.path(*path.split("/")), "Y = 2\n")
+        self.head = lp.commit(self.root, "work") if work else self.base
+        self.fp = lp.slurp(self.lock).strip()
+
+    def rows(self, step, results=None):
+        results = dict(results or {})
+        rows = []
+        for entry in (i for i in self.read()["items"] if i["step"] == step):
+            result = results.pop(entry["id"], "passed")
+            row = {"criterion": entry["id"], "check": "read", "result": result}
+            if result in ("passed", "failed"):
+                row["evidence"] = "shop/new.py:1"
+            else:
+                row["reason"] = "no tool here"
+            if result == "failed":
+                row["condition"] = "fail_any[0]" if entry["fail_any"] else "pass_all[0]"
+            rows.append(row)
+        assert not results, results
+        return rows
+
+    def verdict(self, step="change", results=None, word="pass", **more):
+        data = {"format": "livingprocess.verdict/1", "card": "T-1", "card_fingerprint": self.fp, "commit": self.head,
+                "judge": {"role": step + "-judge", "kind": "ai"}, "verdict": word, "rows": self.rows(step, results)}
+        data.update(more)
+        return data
+
+    def check(self, data, *extra):
+        path = self.repo.path("verdict.json")
+        lp.spit(path, json.dumps(data))
+        return run_json("verdict", "check", path, *extra, root=self.root)
+
+    def run_checks(self, data, base=None):
+        return self.check(data, "--run-checks", "--base", base or self.base)
+
+
+class Verdicts(unittest.TestCase):
+    """Shared assertions; no tests of its own."""
+
+    def assert_accepted(self, answer):
+        code, out = answer
+        self.assertEqual((code, out["ok"], out["errors"]), (0, True, []), out)
+        return out
+
+    def assert_refused(self, answer, needle):
+        code, out = answer
+        self.assertEqual((code, out["ok"]), (1, False), out)
+        self.assertIn(needle, " | ".join(out["errors"]))
+        return out
+
+
+class VerdictTests(Verdicts):
+    def test_rows_must_be_the_items_of_the_step(self):
+        case = Graded(self)
+        for step, foreign in (("plan", "security"), ("change", "size")):
+            good = case.verdict(step)
+            with self.subTest(step=step, rows="complete"):
+                self.assert_accepted(case.check(good))
+            changes = {
+                "missing": (good["rows"][1:], "no row for item `AC1`"),
+                "doubled": (good["rows"] + good["rows"][:1], "more than one row for `AC1`"),
+                "of the other step": (good["rows"] + [dict(good["rows"][0], criterion=foreign)],
+                                      "`%s`, which is not an item" % foreign),
+                "not on the sheet": (good["rows"] + [dict(good["rows"][0], criterion="AC9")], "`AC9`, which is not"),
+            }
+            for name, (rows, needle) in changes.items():
+                with self.subTest(step=step, rows=name):
+                    self.assert_refused(case.check(dict(good, rows=rows)), needle)
+
+    def test_a_failed_row_names_a_condition_of_its_item_with_evidence(self):
+        case = Graded(self)
+        good = case.verdict("plan", {"D:3": "failed"}, "hold")  # 7 of 8 points
+        row = next(r for r in good["rows"] if r["criterion"] == "D:3")
+        with self.subTest("a listed condition"):
+            self.assert_accepted(case.check(good))
+        with self.subTest("a listed pass condition"):
+            data = case.verdict("change", {"AC1": "failed"}, "hold")
+            data["rows"][0]["condition"] = "pass_all[1]"
+            self.assert_accepted(case.check(data))
+        for name, change in (("no evidence", {"evidence": ""}), ("no condition", {"condition": None}),
+                             ("past the list", {"condition": "fail_any[9]"}), ("no place", {"condition": "fail_any"}),
+                             ("an empty list", {"condition": "pass_all[0]"}), ("a number", {"condition": 0}),
+                             ("a sentence of its own", {"condition": "the code looks fragile"})):
+            with self.subTest(name):
+                bad = dict(row, **change)
+                rows = [bad if r is row else r for r in good["rows"]]
+                self.assert_refused(case.check(dict(good, rows=rows)),
+                                    "needs `evidence`" if name == "no evidence" else "`condition`")
+
+    def test_passed_needs_evidence_and_not_run_a_reason(self):
+        case = Graded(self)
+        for result, word, key in (("passed", "pass", "evidence"), ("not run", "hold", "reason"),
+                                  ("not applicable", "pass", "reason")):
+            good = case.verdict("plan", {"D:3": result}, word)
+            with self.subTest(result=result, given=True):
+                self.assert_accepted(case.check(good))
+            with self.subTest(result=result, given=False):
+                next(r for r in good["rows"] if r["criterion"] == "D:3").pop(key)
+                self.assert_refused(case.check(good), "`%s`" % key)
+
+    def test_unknown_is_not_an_answer(self):
+        case = Graded(self)
+        data = case.verdict("plan", word="hold")
+        for result in ("unknown", "", None):
+            with self.subTest(result=result):
+                data["rows"][0]["result"] = result
+                self.assert_refused(case.check(data), "`result` must be one of")
+
+    def test_a_program_row_is_never_not_applicable(self):
+        case = Graded(self)
+        for step, item_id in (("plan", "size"), ("plan", "one-run"), ("plan", "lock"), ("change", "AC1"),
+                              ("change", "AC3"), ("change", "lock")):
+            data = case.verdict(step, {item_id: "not applicable"})
+            for options in ((), ("--run-checks", "--base", case.base)):
+                with self.subTest(step=step, item=item_id, run_checks=bool(options)):
+                    self.assert_refused(case.check(data, *options), "never `not applicable`")
+
+    def test_another_role_or_card_is_refused(self):
+        case = Graded(self)
+        lp.spit(case.repo.path(".livingprocess", "cards", "T-2.md"), WORK_CARD.replace("card: T-1", "card: T-2"))
+        good = case.verdict("plan")
+        with self.subTest("the same card named"):
+            self.assert_accepted(case.check(good, "--card", "T-1"))
+        for role in ("code-judge", "judge"):
+            with self.subTest(role=role):
+                self.assert_refused(case.check(dict(good, judge={"role": role, "kind": "ai"})), "plan-judge or")
+        for kind, word in (("person", "approve"), ("program", "pass")):
+            with self.subTest(kind=kind):
+                data = dict(good, judge={"role": "plan-judge", "kind": kind}, verdict=word)
+                self.assert_refused(case.check(data), "`judge.kind` must be ai")
+        with self.subTest("--card names another card"):
+            self.assert_refused(case.check(good, "--card", "T-2"), "not T-2")
+        for name, fp in (("of the card alone", clerk.fingerprint(WORK_CARD)), ("any other", "sha256:" + "0" * 64)):
+            with self.subTest(fingerprint=name):
+                self.assert_refused(case.check(dict(good, card_fingerprint=fp)), "`card_fingerprint` is not")
+        with self.subTest("a broken lock is named"):
+            lp.spit(case.card, WORK_CARD.replace("Expired coupons are rejected.", "Changed."))
+            now = clerk.sealed_fingerprint(lp.slurp(case.card), clerk.read_sheet(case.card))
+            self.assert_refused(case.check(dict(good, card_fingerprint=now)), "the lock does not match")
+
+    def test_a_card_without_a_sheet_refuses_format_1(self):
+        case = Graded(self)
+        good = case.verdict("plan")
+        with self.subTest("no card"):
+            self.assert_refused(case.check(dict(good, card="T-9")), "no grading sheet")
+        with self.subTest("a card with no lock"):
+            os.remove(case.lock)
+            self.assert_refused(case.check(good), "not frozen")
+        with self.subTest("a card frozen without a sheet"):
+            os.remove(case.sheet)
+            fp = clerk.fingerprint(WORK_CARD)
+            lp.spit(case.lock, fp + "\n")
+            data = dict(good, card_fingerprint=fp)
+            self.assert_refused(case.check(data), "no grading sheet")
+            self.assert_refused(case.check(data, "--card", "T-1"), "no grading sheet")
+
+    def test_notes_need_summary_and_place(self):
+        case = Graded(self)
+        good = case.verdict("plan", notes=[{"summary": "a date in the year 9999", "at": "shop/new.py:1"}])
+        with self.subTest("both fields"):
+            self.assert_accepted(case.check(good))
+        for name, notes in (("no summary", [{"at": "a"}]), ("no place", [{"summary": "s"}]),
+                            ("empty summary", [{"summary": " ", "at": "a"}]), ("empty place", [{"summary": "s",
+                                                                                                "at": ""}]),
+                            ("not an object", ["s"]), ("not a list", {"summary": "s", "at": "a"})):
+            with self.subTest(name):
+                self.assert_refused(case.check(dict(good, notes=notes)), "notes")
+        bug = {"summary": "s", "expected_at": "a:1", "actual_at": "b:2"}
+        for name, bugs in (("suspected_bugs", [bug]), ("an empty suspected_bugs", [])):
+            with self.subTest(name):
+                self.assert_refused(case.check(dict(good, suspected_bugs=bugs)), "no `suspected_bugs`")
+
+    def test_notes_do_not_change_the_result(self):
+        case = Graded(self)
+        notes = [{"summary": "a serious doubt %d" % n, "at": "shop/new.py:1"} for n in range(30)]
+        for name, results, word in (("pass", {}, "pass"), ("hold", {"security": "failed"}, "hold")):
+            with self.subTest(name):
+                plain = self.assert_accepted(case.check(case.verdict("change", results, word)))
+                noted = self.assert_accepted(case.check(case.verdict("change", results, word, notes=notes)))
+                self.assertEqual((noted["result"], noted["score"]), (word, plain["score"]))
+
+
+class ScoreTests(Verdicts):
+    def graded(self, files, config=None, weights=()):
+        return Graded(self, scored_card(files), config, weights, work=())
+
+    def result(self, case, results, word, step="plan"):
+        out = self.assert_accepted(case.check(case.verdict(step, results, word)))
+        self.assertEqual(out["result"], word)
+        return out
+
+    def test_a_failed_gate_holds_although_every_other_item_passed(self):
+        case = Graded(self, config={"gates": ["No new dependency."]})
+        for step, item_id in (("plan", "size"), ("plan", "one-run"), ("plan", "lock"), ("change", "AC1"),
+                              ("change", "scope"), ("change", "security"), ("change", "N:1"), ("change", "lock")):
+            with self.subTest(step=step, item=item_id):
+                out = self.result(case, {item_id: "failed"}, "hold", step)
+                self.assertEqual((out["score"], out["failed_gates"]), (1.0, [item_id]))
+
+    def test_not_run_holds(self):
+        case = Graded(self)
+        for step, item_id in (("plan", "D:3"), ("plan", "size"), ("change", "AC3"), ("change", "intent"),
+                              ("change", "security")):
+            with self.subTest(step=step, item=item_id):
+                self.assertEqual(self.result(case, {item_id: "not run"}, "hold", step)["score"], 1.0)
+
+    def test_the_pass_mark_is_reached_exactly(self):
+        for files, config, failed, score, word in ((6, None, 1, 0.9, "pass"), (6, None, 2, 0.8, "hold"),
+                                                   (5, None, 1, 8 / 9, "hold"),
+                                                   (6, {"pass_mark": 0.7}, 3, 0.7, "pass"),
+                                                   (6, {"pass_mark": 1}, 0, 1.0, "pass"),
+                                                   (6, {"pass_mark": 1}, 1, 0.9, "hold")):
+            with self.subTest(scored=files + 4, failed=failed, pass_mark=config):
+                case = self.graded(files, config)
+                out = self.result(case, {"F:shop/f%d.py" % n: "failed" for n in range(failed)}, word)
+                self.assertEqual(out["score"], score)
+
+    def test_weights_and_not_applicable(self):
+        case = self.graded(6, weights=(("plan", "intent", 3),))  # 9 items of weight 1 and one of weight 3
+        with self.subTest("the item of weight 3 fails"):
+            self.assertEqual(self.result(case, {"intent": "failed"}, "hold")["score"], 0.75)
+        with self.subTest("an item of weight 1 fails"):
+            self.assertEqual(self.result(case, {"scope": "failed"}, "pass")["score"], 11 / 12)
+        with self.subTest("not applicable is not counted as passed"):
+            case = self.graded(6)
+            out = self.result(case, {"scope": "not applicable", "intent": "failed"}, "hold")
+            self.assertEqual(out["score"], 8 / 9)
+        with self.subTest("nor as failed"):
+            self.assertEqual(self.result(case, {"scope": "not applicable"}, "pass")["score"], 1.0)
+
+    def test_nothing_to_score_is_1(self):
+        case = self.graded(1, {"pass_mark": 1})
+        everything = {i: "not applicable" for i in ("AC1", "F:shop/f0.py", "failure-case", "scope", "intent")}
+        with self.subTest("all gates passed or not applicable"):
+            self.assertEqual(self.result(case, everything, "pass")["score"], 1.0)
+        with self.subTest("a gate still holds"):
+            self.assertEqual(self.result(case, dict(everything, lock="failed"), "hold")["score"], 1.0)
+
+    def test_verdict_check_prints_the_score(self):
+        case = Graded(self)
+        out = self.result(case, {"security": "failed", "F:shop/new.py": "failed"}, "hold", "change")
+        self.assertEqual((out["score"], out["pass_mark"], out["failed_gates"], out["result"]),
+                         (2 / 3, 0.9, ["security"], "hold"))
+
+    def test_a_pass_that_should_be_hold_is_refused(self):
+        case = Graded(self)
+        for name, results in (("a failed gate", {"security": "failed"}), ("a low score", {"D:3": "failed"}),
+                              ("not run", {"intent": "not run"})):
+            with self.subTest(name):
+                answer = case.check(case.verdict("change", results, "pass"))
+                out = self.assert_refused(answer, "says `pass`, the sheet and the rows give `hold`")
+                self.assertEqual(out["result"], "hold")
+
+    def test_a_hold_that_should_be_pass_is_refused(self):
+        case = self.graded(6)
+        for name, results in (("everything passed", {}), ("the pass mark reached", {"scope": "failed"}),
+                              ("not applicable", {"scope": "not applicable"})):
+            with self.subTest(name):
+                answer = case.check(case.verdict("plan", results, "hold"))
+                out = self.assert_refused(answer, "says `hold`, the sheet and the rows give `pass`")
+                self.assertEqual(out["result"], "pass")
+
+
+class ProgramRowTests(Verdicts):
+    def assert_only(self, case, item_id, word, step="change", run=None, rows=("passed", "failed", "not run")):
+        """`--run-checks` accepts the row with `word` for this program item and refuses every other word."""
+        for result in rows:
+            with self.subTest(item=item_id, row=result, clerk=word):
+                results = {r["criterion"]: "not run" for r in case.rows(step) if r["criterion"] == "AC3"}
+                results[item_id] = result
+                overall = "pass" if set(results.values()) == {"passed"} else "hold"
+                data = case.verdict(step, results, overall)
+                answer = (run or case.run_checks)(data)
+                if result == word:
+                    self.assert_accepted(answer)
+                else:
+                    self.assert_refused(answer, "`%s`: the row says `%s`, the Clerk's own result is `%s`"
+                                        % (item_id, result, word))
+
+    def test_a_wrong_criterion_row_is_refused_in_both_directions(self):
+        with self.subTest("the work is built"):
+            case = Graded(self)
+            self.assert_only(case, "AC1", "passed")
+        with self.subTest("the work is not built"):
+            case = Graded(self, work=("shop/other.py",))
+            self.assert_only(case, "AC1", "failed")
+
+    def test_a_command_that_cannot_run_or_is_missing_is_not_run(self):
+        with self.subTest("no command"):
+            case = Graded(self)
+            for result in ("passed", "failed"):
+                self.assert_refused(case.run_checks(case.verdict("change", {"AC3": result}, "hold")),
+                                    "`AC3`: the row says `%s`, the Clerk's own result is `not run`" % result)
+            self.assert_accepted(case.run_checks(case.verdict("change", {"AC3": "not run"}, "hold")))
+
+        def only(case):
+            for result in ("passed", "failed", "not run"):
+                data = case.verdict("change", {"AC1": result}, "hold" if result != "passed" else "pass")
+                answer = case.run_checks(data)
+                if result == "not run":
+                    self.assert_accepted(answer)
+                else:
+                    self.assert_refused(answer, "the Clerk's own result is `not run`")
+
+        with self.subTest("program not installed"):
+            only(Graded(self, one_criterion("lp-no-such-program --version")))
+        with self.subTest("time limit reached"), mock.patch.object(clerk, "CHECK_TIMEOUT", 0.3):
+            only(Graded(self, one_criterion("python3 -c 'import time; time.sleep(60)'")))
+        with self.subTest("it cannot run on the base only"):
+            case = Graded(self, one_criterion("./tool.py"), work=())
+            tool = case.repo.path("tool.py")
+            lp.spit(tool, "#!%s\n" % sys.executable)
+            os.chmod(tool, 0o755)
+            case.head = lp.commit(case.root, "tool")
+            if os.name != "nt":
+                only(case)
+
+    def test_checks_run_on_the_judged_commit(self):
+        case = Graded(self)
+        os.remove(case.repo.path("shop", "new.py"))
+        with self.subTest("the files on disk differ"):
+            self.assert_only(case, "AC1", "passed", rows=("passed", "failed"))
+        lp.commit(case.root, "remove it again")
+        with self.subTest("the commit is older than HEAD"):
+            self.assert_only(case, "AC1", "passed", rows=("passed", "failed"))
+        with self.subTest("a file on disk that the commit does not have"):
+            case = Graded(self, work=("shop/other.py",))
+            lp.spit(case.repo.path("shop", "new.py"), "")
+            self.assert_only(case, "AC1", "failed", rows=("passed", "failed"))
+
+    def test_the_change_step_needs_a_base(self):
+        case = Graded(self)
+        with self.subTest("change step"):
+            path = case.repo.path("verdict.json")
+            lp.spit(path, json.dumps(case.verdict("change", {"AC3": "not run"}, "hold")))
+            code, out, err = run("verdict", "check", path, "--run-checks", root=case.root)
+            self.assertEqual((code, out), (2, ""), err)
+            self.assertIn("--base", err)
+        with self.subTest("plan step"):
+            self.assert_accepted(case.check(case.verdict("plan"), "--run-checks"))
+
+    def test_passing_on_the_base_needs_the_keeps_tag(self):
+        for name, command, tag, word in (("passes on both", "python3 -c pass", "", "failed"),
+                                         ("passes on both, kept", "python3 -c pass", " [keeps]", "passed"),
+                                         ("fails on both, kept", "python3 -c 'raise SystemExit(1)'", " [keeps]",
+                                          "failed")):
+            with self.subTest(name):
+                self.assert_only(Graded(self, one_criterion(command, tag)), "AC1", word)
+
+    def test_wrong_size_one_run_and_lock_rows_are_refused(self):
+        def plan(case, item_id, word):
+            self.assert_only(case, item_id, word, "plan", lambda data: case.check(data, "--run-checks"))
+
+        good = Graded(self)
+        for item_id in ("size", "one-run", "lock"):
+            plan(good, item_id, "passed")
+        plan(Graded(self, WORK_CARD.replace("files: shop/new.py", "files: shop/new.py, AGENTS.md")), "size", "failed")
+        plan(Graded(self, config={"one_run_max_files": 1},
+                    text=WORK_CARD.replace("files: shop/new.py", "files: shop/new.py, shop/cart.py")),
+             "one-run", "failed")
+        broken = Graded(self)
+        lp.spit(broken.card, WORK_CARD.replace("Expired coupons are rejected.", "Changed."))
+        plan(broken, "lock", "failed")
+        with self.subTest("a broken lock holds, whatever the rows say"):
+            self.assert_refused(broken.check(broken.verdict("plan")), "give `hold`")
+        with self.subTest("the change step's lock"):
+            self.assert_only(good, "lock", "passed")
+
+    def test_without_run_checks_nothing_runs(self):
+        marker = os.path.join(lp.Repo(self).root, "marker")
+        case = Graded(self, one_criterion("""python3 -c 'open("%s", "w")'""" % marker.replace("\\", "/")))
+        for step, results in (("change", {"AC1": "passed"}), ("plan", {"size": "failed"})):
+            with self.subTest(step):
+                data = case.verdict(step, results, "hold" if step == "plan" else "pass")
+                out = self.assert_accepted(case.check(data))
+                self.assertIn("without --run-checks no command runs", out["run_checks"])
+                self.assertFalse(os.path.exists(marker))
+
+
+class GateTests(Verdicts):
+    def put(self, case, name, data, cid="T-1"):
+        case.repo.write_verdict(name, data, cid)
+
+    def gate(self, case, cid="T-1"):
+        code, out = run_json("gate", "--card", cid, "--base", case.base, root=case.root)
+        self.assertEqual(out["ready"], out["records"][0]["ready"])
+        return out["records"][0]
+
+    def assert_ready(self, case):
+        record = self.gate(case)
+        self.assertEqual((record["outcome"], record["ready"]), ("ok", True), record)
+
+    def test_gate_ignores_a_verdict_with_a_wrong_word_or_rows(self):
+        case = Graded(self)
+        good = {step: case.verdict(step) for step in ("plan", "change")}
+        for step, data in good.items():
+            self.put(case, step + ".json", data)
+        self.assert_ready(case)
+        for step, gate_item in (("plan", "size"), ("change", "security")):
+            rows = good[step]["rows"]
+            wrong = {
+                "pass with a failed gate": case.verdict(step, {gate_item: "failed"}, "pass"),
+                "hold that should be pass": case.verdict(step, word="hold"),
+                "a row missing": dict(good[step], rows=rows[1:]),
+                "a row too many": dict(good[step], rows=rows + rows[:1]),
+                "a condition not on the sheet": case.verdict(step, {gate_item: "failed"}, "hold"),
+                "a program item not applicable": case.verdict(step, {"lock": "not applicable"}),
+                "a suspected bug": dict(good[step], suspected_bugs=[]),
+            }
+            row = next(r for r in wrong["a condition not on the sheet"]["rows"] if r["criterion"] == gate_item)
+            row["condition"] = "fail_any[9]"
+            for name, data in wrong.items():
+                with self.subTest(step=step, verdict=name):
+                    self.put(case, step + ".json", data)
+                    record = self.gate(case)
+                    self.assertFalse(record["ready"], record)
+                    self.assertTrue(any("ignored invalid verdict" in r for r in record["reasons"]), record)
+            self.put(case, step + ".json", good[step])
+        self.assert_ready(case)
+
+    def test_gate_runs_no_card_command(self):
+        marker = os.path.join(lp.Repo(self).root, "marker")
+        case = Graded(self, one_criterion("""python3 -c 'open("%s", "w")'""" % marker.replace("\\", "/")))
+        for step in ("plan", "change"):
+            self.put(case, step + ".json", case.verdict(step))
+        self.assert_ready(case)
+        run_json("gate", "--changed-since", case.base, "--enforce", root=case.root)
+        self.assertFalse(os.path.exists(marker))
+        case.run_checks(case.verdict("change"))  # the command does write the file when it runs
+        self.assertTrue(os.path.exists(marker))
+
+    def test_failed_items_and_notes_reach_the_record_and_the_output(self):
+        case = Graded(self, scored_card(10), work=("shop/f0.py",))
+
+        def noted(step, results=None, word="pass"):
+            return case.verdict(step, results, word, notes=[{"summary": step + " note", "at": step + ".py:1"}])
+
+        def told(record):
+            return sorted(n.get("summary") or n["item"] for n in record["notes"])
+
+        self.put(case, "plan.json", noted("plan", {"scope": "failed"}))
+        self.put(case, "change.json", noted("change", {"intent": "failed"}))
+        with self.subTest("a pass"):
+            record = self.gate(case)
+            self.assertEqual((record["outcome"], record["ready"]), ("ok", True), record)
+            self.assertEqual(told(record), ["change note", "intent", "plan note", "scope"])
+            failed = next(n for n in record["notes"] if n.get("item") == "scope")
+            self.assertEqual((failed["condition"], failed["evidence"]), ("fail_any[0]", "shop/new.py:1"))
+            saved = json.loads(lp.slurp(case.repo.path(".livingprocess", "records", "T-1.json")))
+            self.assertEqual(saved["notes"], record["notes"])
+        with self.subTest("the change judge holds"):
+            self.put(case, "change.json", noted("change", {"security": "failed"}, "hold"))
+            record = self.gate(case)
+            self.assertEqual(record["outcome"], "hold", record)
+            self.assertEqual(told(record), ["change note", "plan note", "scope"])
+        with self.subTest("the plan judge holds"):
+            self.put(case, "plan.json", noted("plan", {"size": "failed"}, "hold"))
+            record = self.gate(case)
+            self.assertEqual((record["outcome"], record["stage"]), ("hold", "plan"), record)
+            self.assertEqual(told(record), ["change note", "plan note"])
+
+    def test_old_format_from_an_ai_judge_is_refused_on_a_sheet_card(self):
+        case = Graded(self)
+
+        def old(role, word):
+            return lp.verdict("T-1", case.fp, case.head, role, word)
+
+        for role in ("plan-judge", "change-judge", "code-judge"):
+            for extra in ((), ("--card", "T-1")):
+                with self.subTest(role=role, options=extra):
+                    self.assert_refused(case.check(old(role, "pass"), *extra), "an AI judge writes")
+        with self.subTest("gate: an old pass counts for nothing"):
+            self.put(case, "plan.json", old("plan-judge", "pass"))
+            self.put(case, "change.json", old("change-judge", "pass"))
+            record = self.gate(case)
+            self.assertFalse(record["ready"], record)
+            self.assertIn("no plan-judge verdict", " ".join(record["reasons"]))
+        with self.subTest("gate: an old hold decides nothing"):
+            self.put(case, "plan.json", case.verdict("plan"))
+            self.put(case, "change.json", case.verdict("change"))
+            self.put(case, "old.json", old("change-judge", "hold"))
+            self.assert_ready(case)
+
+    def test_a_person_can_still_approve_the_plan(self):
+        def person(cid, fp, head):
+            data = lp.verdict(cid, fp, head, "plan-judge", "approve", rows=[])
+            data["judge"] = {"role": "plan-judge", "kind": "person"}
+            data["reason"] = "accepted gaps"
+            return data
+
+        def chain(second_hold=True, first_word="hold"):
+            """T-1 held by a /1 verdict, T-2 that supersedes it held by another, and a person's /0 approve."""
+            case = Graded(self)
+            self.put(case, "hold.json", case.verdict("plan", {"size": "failed"}, first_word))
+            second = case.repo.path(".livingprocess", "cards", "T-2.md")
+            lp.spit(second, WORK_CARD.replace("card: T-1", "card: T-2").replace(
+                "status: waiting\n", "status: waiting\nsupersedes: T-1\n"))
+            self.assertEqual(run("card", "freeze", second, root=case.root)[0], 0)
+            head = lp.commit(case.root, "second card")
+            fp = lp.slurp(second[:-3] + ".lock").strip()
+            if second_hold:
+                case.card, case.sheet = second, second[:-3] + ".sheet.json"
+                hold = case.verdict("plan", {"size": "failed"}, "hold", card="T-2", card_fingerprint=fp, commit=head)
+                self.put(case, "hold.json", hold, "T-2")
+            data = person("T-2", fp, head)
+            self.assert_accepted(case.check(data))
+            self.put(case, "person.json", data, "T-2")
+            return self.gate(case, "T-2")
+
+        with self.subTest("two /1 holds"):
+            self.assertEqual(chain().get("plan_approved_by"), "person")
+        with self.subTest("one /1 hold"):
+            self.assertNotIn("plan_approved_by", chain(second_hold=False))
+        with self.subTest("a /1 hold with a wrong word does not count"):
+            self.assertNotIn("plan_approved_by", chain(first_word="pass"))
+        with self.subTest("two /0 holds"):
+            repo = lp.Repo(self)
+            repo.add_card()
+            text = lp.CARD.replace("card: T-1", "card: T-2").replace("status: waiting\n",
+                                                                    "status: waiting\nsupersedes: T-1\n")
+            repo.add_card(text, "T-2")
+            head = lp.commit(repo.root, "cards")
+            for cid, card in (("T-1", lp.CARD), ("T-2", text)):
+                repo.write_verdict("hold.json", lp.verdict(cid, clerk.fingerprint(card), head, "plan-judge", "hold"),
+                                   cid)
+            repo.write_verdict("person.json", person("T-2", clerk.fingerprint(text), head), "T-2")
+            record = run_json("gate", "--card", "T-2", root=repo.root)[1]["records"][0]
+            self.assertEqual(record.get("plan_approved_by"), "person", record)
+
+    def test_an_owner_only_card_still_ends_at_the_person(self):
+        case = Graded(self, WORK_CARD.replace("size: small", "size: owner_only"))
+        for step in ("plan", "change"):
+            self.put(case, step + ".json", case.verdict(step))
+        record = self.gate(case)
+        self.assertEqual((record["status"], record["outcome"], record["ready"]), ("needs_you", "person", False),
+                         record)
+
+    def test_old_verdicts_keep_the_old_rule_without_a_sheet(self):
+        for result, word, ready in (("passed", "pass", True), ("failed", "hold", False), ("not run", "hold", False)):
+            with self.subTest(result=result):
+                repo = lp.Repo(self)
+                repo.add_card()
+                head = lp.commit(repo.root, "card")
+                fp = clerk.fingerprint(lp.CARD)
+                rows = [{"criterion": "AC1", "check": "x", "result": result, "evidence": "seen", "reason": "why"}]
+                repo.write_verdict("plan.json", lp.verdict("T-1", fp, head, "plan-judge", "pass"))
+                repo.write_verdict("change.json", lp.verdict("T-1", fp, head, "change-judge", word, rows=rows))
+                record = run_json("gate", "--card", "T-1", "--base", repo.base, root=repo.root)[1]["records"][0]
+                self.assertEqual(record["ready"], ready, record)
+                self.assertNotIn("notes", record)
+                path = repo.path("verdict.json")
+                lp.spit(path, json.dumps(lp.verdict("T-1", fp, head, "change-judge", "pass", rows=rows)))
+                code, out = run_json("verdict", "check", path, root=repo.root)
+                self.assertEqual((code, out["ok"]), (0 if ready else 1, ready), out)
+                self.assertEqual(sorted(out), ["errors", "file", "ok"])
 
 
 if __name__ == "__main__":

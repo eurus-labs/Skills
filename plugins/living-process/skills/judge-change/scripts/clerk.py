@@ -16,7 +16,7 @@ exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a us
     clerk.py expect absent <path>... | unchanged --since <rev> <path>... | no-match --text <text> <path>...
     clerk.py expect blob <path>=<id>... | edits --card <id> --since <rev>          (each also takes [--at <rev>])
     clerk.py expect ci --pr <number> --workflow <file> [--at <rev>]
-    clerk.py verdict check <file.json>
+    clerk.py verdict check <file.json> [--card <id>] [--run-checks [--base <rev>]]
     clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce] [--reviews <file.json>] [--owners <logins>]
     clerk.py calibrate <results-dir>
 
@@ -31,25 +31,33 @@ folder makes the sheet when there is none, refuses one that differs from the tem
 weights and added conditions, and seals card and sheet in one lock. `gate` checks a sealed sheet the same way.
 A card frozen without a sheet keeps its lock.
 
+On a card with a sheet an AI judge writes `livingprocess.verdict/1`: one row per item of its step, a `condition` of
+the item on every `failed` row, and `notes` for findings outside the sheet. The Clerk works out `pass` or `hold` from
+the rows and the sheet, and refuses or ignores a verdict whose word differs. `verdict check --run-checks` also works
+out every program item itself, running the card's commands on the verdict's `commit` and, for a change-judge verdict,
+on `--base`; `gate` runs no command of a card. A card without a sheet keeps `livingprocess.verdict/0`.
+
 Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` writes `<card>.lock` beside the card
 and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
 check commands in temporary worktrees as below, and leaves unreferenced git objects when it needs the card or the
 edits in a commit of such a copy, without moving a branch, HEAD or the index; `gate` writes `.livingprocess/records/<id>.json`
 and reads `--reviews` locally when given; `packet --run-checks` runs the backticked commands a card names as its
 checks (no shell, 120 s each), each in its own temporary detached `git worktree` of the `--head` commit outside the
-repository folder, which it adds and removes again. Apart from that it calls git for read-only commands.
+repository folder, which it adds and removes again; `verdict check --run-checks` does the same with the commit of a
+`/1` verdict and with `--base`. Apart from that it calls git for read-only commands.
 
 `expect` reads a commit (`--at`, default HEAD), never the files on disk. A card's check that runs `clerk.py expect`
 is run by the Clerk that builds the packet, not by the copy in the commit. The Clerk itself uses the network in one
 place only: `expect ci` reads GitHub through `gh api`. A check command a card names may do what it likes.
 
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
-above, and only when `--run-checks` is given or `card lint` or `card freeze` lints them.
+above, and only when `--run-checks` (`packet`, `verdict check`) is given or `card lint` or `card freeze` lints them.
 """
 
 import argparse
 import ast
 import contextlib
+import fractions
 import glob
 import hashlib
 import json
@@ -65,6 +73,9 @@ import warnings as python_warnings
 
 VERSION = "0.4.1"
 FORMAT = "livingprocess.verdict/0"
+SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
+STEPS = {"plan-judge": "plan", "change-judge": "change"}
+CONDITION = re.compile(r"(pass_all|fail_any)\[(0|[1-9][0-9]{0,5})\]")
 LP_DIR = ".livingprocess"
 SIZES = ("small", "big", "owner_only")
 STATUSES = ("waiting", "working", "needs_you", "watching", "done")
@@ -923,12 +934,6 @@ def expect_call(argv):
     return None
 
 
-def run_in_copy(argv, root, tree, empty):
-    """The result text of one check command, run in the clean copy `tree`."""
-    code, text = exec_in_copy(argv, root, tree, empty)
-    return "not run: " + text if code is None else "exit %d\n%s" % (code, text)
-
-
 def exec_in_copy(argv, root, tree, empty):
     """(exit code, last lines of output) of one check command run in the clean copy `tree`, or (None, why it could
     not run)."""
@@ -958,18 +963,25 @@ def exec_in_copy(argv, root, tree, empty):
     return proc.returncode, "\n".join(tail)
 
 
-def run_check(root, command, commit):
+def check_code(root, command, commit):
+    """(exit code, last lines of output) of a card's check command on a clean copy of `commit`, or (None, why it
+    could not run)."""
     try:
         argv = shlex.split(command)
     except ValueError as exc:
-        return "not run: cannot parse the command (%s)" % exc
+        return None, "cannot parse the command (%s)" % exc
     if not argv:
-        return "not run: empty command"
+        return None, "empty command"
     try:
         with clean_copy(root, commit) as (tree, empty):
-            return run_in_copy(argv, root, tree, empty)
+            return exec_in_copy(argv, root, tree, empty)
     except (ClerkError, OSError) as exc:
-        return "not run: cannot make a clean copy of the commit (%s)" % exc
+        return None, "cannot make a clean copy of the commit (%s)" % exc
+
+
+def run_check(root, command, commit):
+    code, text = check_code(root, command, commit)
+    return "not run: " + text if code is None else "exit %d\n%s" % (code, text)
 
 
 CARD_LEVEL_ITEMS = (
@@ -1106,8 +1118,9 @@ def check_verdict(data):
     errs = []
     if not isinstance(data, dict):
         return ["the verdict must be a JSON object"]
-    if data.get("format") != FORMAT:
-        errs.append("`format` must be %r" % FORMAT)
+    by_sheet = data.get("format") == SHEET_VERDICT_FORMAT
+    if data.get("format") not in (FORMAT, SHEET_VERDICT_FORMAT):
+        errs.append("`format` must be %r or %r" % (FORMAT, SHEET_VERDICT_FORMAT))
     if not _is_str(data.get("card")):
         errs.append("`card` must be a non-empty string")
     if not (isinstance(data.get("card_fingerprint"), str) and FINGERPRINT.match(data["card_fingerprint"])):
@@ -1159,14 +1172,18 @@ def check_verdict(data):
         elif result in ("not applicable", "not run") and not _is_str(row.get("reason")):
             errs.append("%s: a `%s` row needs a `reason`" % (name, result))
             bad_rows = True
-    if verdict == "pass" and not bad_rows:
+        elif result == "failed" and by_sheet and not _is_str(row.get("evidence")):
+            errs.append("%s: a `failed` row needs `evidence`" % name)
+    if by_sheet:
+        errs += check_sheet_fields(data)
+    elif verdict == "pass" and not bad_rows:
         if not rows:
             errs.append("a `pass` needs at least one row")
         for i, row in enumerate(rows):
             if row.get("result") in ("failed", "not run"):
                 errs.append("rows[%d] (%s): a `pass` cannot hold a `%s` row" % (i, row.get("criterion"),
                                                                                 row["result"]))
-    bugs = data.get("suspected_bugs", [])
+    bugs = [] if by_sheet else data.get("suspected_bugs", [])
     if not isinstance(bugs, list):
         errs.append("`suspected_bugs` must be a list")
     else:
@@ -1185,6 +1202,27 @@ def check_verdict(data):
     cost = data.get("estimated_usd")
     if cost is not None and not (isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0):
         errs.append("`estimated_usd` must be a non-negative number")
+    return errs
+
+
+def check_sheet_fields(data):
+    """What `livingprocess.verdict/1` asks of a verdict beyond its rows: an AI judge of one of the two steps, and
+    `notes` in place of `suspected_bugs`."""
+    errs = []
+    judge = data.get("judge") if isinstance(data.get("judge"), dict) else {}
+    if judge.get("role") not in tuple(STEPS):
+        errs.append("`judge.role` of a %s verdict must be plan-judge or change-judge" % SHEET_VERDICT_FORMAT)
+    if judge.get("kind") != "ai":
+        errs.append("a %s verdict is written by an AI judge: `judge.kind` must be ai" % SHEET_VERDICT_FORMAT)
+    if "suspected_bugs" in data:
+        errs.append("a %s verdict has no `suspected_bugs`: findings outside the sheet go into `notes`"
+                    % SHEET_VERDICT_FORMAT)
+    notes = data.get("notes", [])
+    if not isinstance(notes, list):
+        errs.append("`notes` must be a list")
+    else:
+        errs += ["notes[%d] needs a non-empty `summary` and `at`" % i for i, note in enumerate(notes)
+                 if not (isinstance(note, dict) and _is_str(note.get("summary")) and _is_str(note.get("at")))]
     return errs
 
 
@@ -1209,11 +1247,180 @@ def checklist_errors(data, text):
     return errs
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Verdicts by the grading sheet (`livingprocess.verdict/1`)
+
+
+def step_items(data, sheet):
+    """{id: item} of the sheet's items for the step of the verdict's judge."""
+    step = STEPS[data["judge"]["role"]]
+    return {item["id"]: item for item in sheet["items"] if item["step"] == step}
+
+
+def sheet_row_errors(data, sheet):
+    """Why the rows of a well-formed `/1` verdict do not fit the sheet; empty when they do."""
+    items = step_items(data, sheet)
+    got = [row["criterion"] for row in data["rows"]]
+    errs = ["the verdict has no row for item `%s` of the sheet" % i for i in items if i not in got]
+    errs += ["the verdict has a row for `%s`, which is not an item of this step" % i for i in dict.fromkeys(got)
+             if i not in items]
+    errs += ["the verdict has more than one row for `%s`" % i for i in items if got.count(i) > 1]
+    for row in data["rows"]:
+        item = items.get(row["criterion"])
+        if item is None:
+            continue
+        if item["how"] == "program" and row["result"] == "not applicable":
+            errs.append("`%s` is a program item: its row is never `not applicable`" % item["id"])
+        if row["result"] == "failed":
+            condition = row.get("condition")
+            found = CONDITION.fullmatch(condition) if isinstance(condition, str) else None
+            if not found or int(found.group(2)) >= len(item[found.group(1)]):
+                errs.append("`%s`: a `failed` row names in `condition` a condition of its item, such as "
+                            "fail_any[0]; got %r" % (item["id"], condition))
+    return errs
+
+
+def work_out(data, sheet, lock_ok=True):
+    """The result the rows give by the sheet, for rows that fit it: `verdict check` and `gate` use this one rule.
+    The score and the pass mark are compared as exact fractions, never rounded."""
+    items = step_items(data, sheet)
+    failed_gates, not_run, passed, total = [], [], 0, 0
+    for row in data["rows"]:
+        item = items[row["criterion"]]
+        if row["result"] == "not run":
+            not_run.append(item["id"])
+        elif item["gate"]:
+            if row["result"] == "failed":
+                failed_gates.append(item["id"])
+        elif row["result"] in ("passed", "failed"):
+            total += item["weight"]
+            passed += item["weight"] if row["result"] == "passed" else 0
+    score = fractions.Fraction(passed, total) if total else fractions.Fraction(1)
+    reached = score >= fractions.Fraction(str(sheet["pass_mark"]))
+    result = "pass" if reached and lock_ok and not failed_gates and not not_run else "hold"
+    return {"score": float(score), "pass_mark": sheet["pass_mark"], "failed_gates": failed_gates,
+            "not_run": not_run, "result": result}
+
+
+def word_errors(data, worked):
+    if data["verdict"] == worked["result"]:
+        return []
+    return ["the verdict says `%s`, the sheet and the rows give `%s`" % (data["verdict"], worked["result"])]
+
+
+def sheet_verdict_errors(data, sheet):
+    """Why `gate` does not count a `/1` verdict on the card of this sheet: rows that do not fit it or a wrong word."""
+    return sheet_row_errors(data, sheet) or word_errors(data, work_out(data, sheet))
+
+
+def criterion_word(root, item, commit, base):
+    """(result word, what the Clerk saw) of a criterion's command on the judged commit and on the base."""
+    if item["command"] is None:
+        return "not run", "the criterion names no command"
+    codes = []
+    for where, rev in (("commit", commit), ("base", base)):
+        code, text = check_code(root, item["command"], rev)
+        if code is None:
+            return "not run", "on the %s: %s" % (where, text)
+        codes.append(code)
+    held = codes[0] == 0 and (item["expect"]["base"] == "any" or codes[1] != 0)
+    return "passed" if held else "failed", "exit %d on the commit, %d on the base" % tuple(codes)
+
+
+def program_words(root, items, text, cfg, commit, base, lock_ok):
+    """{id: (result word, what the Clerk saw)} of the program items, by the Clerk's own numbers and runs."""
+    header, _, body = split_card(text)
+    size, _, n_files = compute_size(expand_card_files(root, split_list(header.get("files")), commit), cfg)
+    n_criteria = len(criteria_lines(body))
+    words = {}
+    for item_id, item in items.items():
+        if item["how"] != "program":
+            continue
+        if item_id == "size":
+            held = header.get("size") in SIZES and SIZES.index(header["size"]) >= SIZES.index(size)
+            words[item_id] = ("passed" if held else "failed",
+                              "the Clerk's size is %s, the card says %s" % (size, header.get("size")))
+        elif item_id == "one-run":
+            held = one_run(n_files, cfg, n_criteria)[0]
+            words[item_id] = ("passed" if held else "failed",
+                              "%d files and %d criteria" % (n_files, n_criteria))
+        elif item_id == "lock":
+            words[item_id] = ("passed" if lock_ok else "failed",
+                              "the lock %s the card and sheet" % ("matches" if lock_ok else "does not match"))
+        else:
+            words[item_id] = criterion_word(root, item, commit, base)
+    return words
+
+
+def has_sheet(root, cid):
+    if not CARD_ID.match(cid):
+        return False
+    path = card_path(root, cid)
+    return os.path.isfile(path) and os.path.lexists(sheet_path(path))
+
+
+def check_by_sheet(args, data):
+    """(errors, more output fields) of `verdict check` for a well-formed `/1` verdict."""
+    cid = data["card"]
+    if args.card and args.card != cid:
+        return ["the verdict judges card %s, not %s" % (cid, args.card)], {}
+    if not has_sheet(args.root, cid):
+        return ["card %s has no grading sheet: a %s verdict needs one" % (cid, SHEET_VERDICT_FORMAT)], {}
+    path = card_path(args.root, cid)
+    text, raw = read_text(path), read_sheet(path)
+    if not os.path.isfile(lock_path(path)):
+        return ["the card is not frozen (no .lock file)"], {}
+    sealed = read_text(lock_path(path)).strip()
+    lock_ok = sealed == sealed_fingerprint(text, raw)
+    broken = [] if lock_ok else ["the lock does not match the card and sheet"]
+    cfg = load_config(args.root, args.config)
+    refused = check_sheet(raw, text, cfg)
+    if refused:
+        return broken + ["the grading sheet is refused: " + e for e in refused], {}
+    sheet = parse_sheet(raw)[0]
+    errs = []
+    if data["card_fingerprint"] != sealed:
+        errs += ["`card_fingerprint` is not that of the frozen card and sheet"] + broken
+    errs += sheet_row_errors(data, sheet)
+    if errs:
+        return errs, {}
+    extra = {}
+    if args.run_checks:
+        commit = resolve(args.root, data["commit"])
+        base = resolve(args.root, args.base) if STEPS[data["judge"]["role"]] == "change" else None
+        words = program_words(args.root, step_items(data, sheet), text, cfg, commit, base, lock_ok)
+        for row in data["rows"]:
+            word, seen = words.get(row["criterion"], (row["result"], ""))
+            if row["result"] != word:
+                errs.append("`%s`: the row says `%s`, the Clerk's own result is `%s` (%s)"
+                            % (row["criterion"], row["result"], word, seen))
+        extra = {"run_checks": "the words of program rows are compared with the Clerk's own results"}
+        if errs:
+            return errs, extra
+    worked = work_out(data, sheet, lock_ok)
+    extra.update(worked)
+    if broken:
+        extra["lock"] = broken[0]
+    return word_errors(data, worked), extra
+
+
 def cmd_verdict(args):
     data, errs = load_verdict(args.file)
-    if data is not None and args.card:
-        errs = checklist_errors(data, read_text(card_path(args.root, args.card)))
-    out({"ok": not errs, "file": args.file, "errors": errs})
+    extra = {}
+    if data is not None and data["format"] == SHEET_VERDICT_FORMAT:
+        if args.run_checks and data["judge"]["role"] == "change-judge" and not args.base:
+            raise ClerkError("--run-checks on a change-judge verdict needs --base <rev>")
+        errs, extra = check_by_sheet(args, data)
+        if not args.run_checks:
+            extra["run_checks"] = ("not run: without --run-checks no command runs and the words of program rows are "
+                                   "taken as written")
+    elif data is not None:
+        if args.card:
+            errs = checklist_errors(data, read_text(card_path(args.root, args.card)))
+        if data["judge"]["kind"] == "ai" and any(has_sheet(args.root, c) for c in (args.card, data["card"]) if c):
+            errs = ["the card has a grading sheet: an AI judge writes %s, a %s verdict is refused"
+                    % (SHEET_VERDICT_FORMAT, FORMAT)] + errs
+    out(dict({"ok": not errs, "file": args.file, "errors": errs}, **extra))
     return 0 if not errs else 1
 
 
@@ -1272,21 +1479,53 @@ def supersedes_chain(root, cid):
 
 
 def plan_hold_count(root, cid, fp, current_plan):
-    """Plan-judge `hold` verdicts (AI) on this card and on the cards it supersedes, each on its own card's text."""
+    """Plan-judge `hold` verdicts (AI) on this card and on the cards it supersedes, each on its own card's text.
+    A `/1` hold counts only when it fits that card's sheet."""
     count = len([1 for n, d in current_plan if d["card_fingerprint"] == fp and d["verdict"] == "hold"])
     for prev in supersedes_chain(root, cid):
         try:
             prev_path = card_path(root, prev)
-            prev_fp = sealed_fingerprint(read_text(prev_path), read_sheet(prev_path))
+            prev_sheet = read_sheet(prev_path)
+            prev_fp = sealed_fingerprint(read_text(prev_path), prev_sheet)
         except ClerkError:
             continue
         for vpath in sorted(glob.glob(os.path.join(root, LP_DIR, "verdicts", prev, "*.json"))):
             data, errs = load_verdict(vpath)
             if errs or data["card"] != prev or data["card_fingerprint"] != prev_fp:
                 continue
+            if data["format"] == SHEET_VERDICT_FORMAT and not counts_by_sheet(data, prev_sheet):
+                continue
             if data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "ai" and data["verdict"] == "hold":
                 count += 1
     return count
+
+
+def counts_by_sheet(data, raw):
+    """True when a `/1` verdict fits the sheet with these bytes. An older card's sheet is not checked against
+    today's settings, so one that cannot be read counts for nothing."""
+    sheet = parse_sheet(raw)[0] if raw is not None else None
+    if sheet is None:
+        return False
+    try:
+        return not sheet_verdict_errors(data, sheet)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return False
+
+
+def judge_notes(verdicts, sheet):
+    """The record's `notes`: every note of these `/1` verdicts, and the failed items below the gate level of those
+    that pass."""
+    notes = []
+    for name, data in verdicts:
+        if data["format"] != SHEET_VERDICT_FORMAT:
+            continue
+        items = step_items(data, sheet)
+        if data["verdict"] == "pass":
+            notes += [{"verdict": name, "item": row["criterion"], "condition": row["condition"],
+                       "evidence": row["evidence"]} for row in data["rows"]
+                      if row["result"] == "failed" and not items[row["criterion"]]["gate"]]
+        notes += [{"verdict": name, "summary": n["summary"], "at": n["at"]} for n in data.get("notes", [])]
+    return notes
 
 
 def evaluate_card(root, cid, cfg, head, base):
@@ -1329,7 +1568,8 @@ def evaluate_card(root, cid, cfg, head, base):
             rec["reasons"].append("hold: verdict file %s was deleted since the base; a deleted verdict cannot clear "
                                   "a card, restore it or write a new card" % gone[0])
             return rec
-    valid, cost = [], 0.0
+    parsed = parse_sheet(sheet)[0] if sheet is not None else None
+    valid, old_holds, cost = [], [], 0.0
     vdir = os.path.join(root, LP_DIR, "verdicts", cid)
     for vpath in sorted(glob.glob(os.path.join(vdir, "*.json"))):
         data, errs = load_verdict(vpath)
@@ -1347,6 +1587,20 @@ def evaluate_card(root, cid, cfg, head, base):
             rec["reasons"].append("ignored %s: a %s verdict needs an AI judge, this one is %s"
                                   % (name, data["judge"]["role"], data["judge"]["kind"]))
             continue
+        if data["format"] == FORMAT and parsed is not None and data["judge"]["kind"] == "ai":
+            rec["reasons"].append("ignored %s: the card has a grading sheet, so an AI judge writes %s"
+                                  % (name, SHEET_VERDICT_FORMAT))
+            if data["judge"]["role"] == "plan-judge" and data["verdict"] == "hold":
+                old_holds.append((name, data))  # it decides nothing, but a person's approve still counts it
+            continue
+        if data["format"] == SHEET_VERDICT_FORMAT:
+            if parsed is None:
+                errs = ["the card has no grading sheet"]
+            elif data["card_fingerprint"] == fp:  # a verdict on another version is void, whatever its rows
+                errs = sheet_verdict_errors(data, parsed)
+            if errs:
+                rec["reasons"].append("ignored invalid verdict %s: %s" % (name, errs[0]))
+                continue
         cost += float(data.get("estimated_usd") or 0)
         valid.append((name, data))
     rec["estimated_usd"] = round(cost, 4)
@@ -1375,9 +1629,13 @@ def evaluate_card(root, cid, cfg, head, base):
         plan.append((n, d))
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
     held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
+    change = by_role("change-judge")
+    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp and commit_is_current(root, d["commit"], head)]
+    if parsed is not None:
+        rec["notes"] = judge_notes([(n, d) for n, d in plan if d["card_fingerprint"] == fp] + current, parsed)
     rec["stage"] = "plan"
     if person:
-        holds = plan_hold_count(root, cid, fp, plan)
+        holds = plan_hold_count(root, cid, fp, plan + old_holds)
         if holds >= 2:
             rec["outcome"] = "person"
             rec["plan_approved_by"] = "person"
@@ -1397,14 +1655,12 @@ def evaluate_card(root, cid, cfg, head, base):
         if stale:
             rec["reasons"].append("void: %s judged another version of the card" % stale[0])
         return rec
-    change = by_role("change-judge")
     rec["stage"] = "build"
     if not change:
         rec.update(status="working")
         rec["reasons"].append("no change-judge verdict yet")
         return rec
     rec["stage"] = "change"
-    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp and commit_is_current(root, d["commit"], head)]
     if not current:
         rec["outcome"] = "void"
         rec["reasons"].append("void: every change-judge verdict is for an older commit or another card version; "
@@ -2332,7 +2588,11 @@ def build_parser():
     v = sub.add_parser("verdict", help="check a verdict file")
     v.add_argument("action", choices=("check",))
     v.add_argument("file")
-    v.add_argument("--card", help="a card id: the verdict must have one row per item of the card's checklist")
+    v.add_argument("--card", help="a card id: the verdict must have one row per item of the card's checklist "
+                                  "(a /1 verdict: the card it judges)")
+    v.add_argument("--run-checks", action="store_true",
+                   help="/1: work out the result of every program item and refuse a row that differs")
+    v.add_argument("--base", help="with --run-checks on a change-judge verdict: the commit the change starts from")
     v.set_defaults(func=cmd_verdict)
     g = sub.add_parser("gate", help="check every step happened, in order, on the head commit")
     g.add_argument("--card")
