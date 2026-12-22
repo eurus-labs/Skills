@@ -1,0 +1,191 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.1",
+  "card_fingerprint": "sha256:8536fa2c1d94b7647f08d0758dec60b3a12d34c2b65bcbf181d3c513ee78f0fc",
+  "commit": "8c2602b2f43122778426573cca737b2ff8e49756",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "tests.test_work_map.TestRules.test_truth_table",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. All 24 truth table rows read cell by cell against decisions 7 and 8: every cell and status follows from the rules, including the harder ones (W-9 R3/R4 not applicable, W-15 waiting, W-21 and W-24 not proven, W-22 in progress). A literal table in the test fails on any wrong cell, map verdict or exit code"
+    },
+    {
+      "criterion": "AC2",
+      "check": "the 8 TestRules tests named by AC2",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. Each of the 8 claims has its own test and a wrong rule changes a result. The mixed CI state and the overlapping columns are held under D:7, not here"
+    },
+    {
+      "criterion": "AC3",
+      "check": "the 5 TestVerdict tests named by AC3",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. Order, exit codes, malformed maps, bad argument or folder, and unchanged map bytes each have a test"
+    },
+    {
+      "criterion": "AC4",
+      "check": "the 4 TestFormat tests named by AC4",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. Example, key list both ways, default branch and unsafe refs each have a test"
+    },
+    {
+      "criterion": "AC5",
+      "check": "the 5 TestGitHub tests named by AC5",
+      "result": "failed",
+      "reason": "The clause 'gives the same JSON from `--offline` as from the run that made the `--save` file' cannot hold as written: decision 9 puts `generated_at` in that JSON, and the two runs happen at different times. Two readings: the replay shows the time the data was read, or the time of the replay; only the first gives the same JSON, and the plan does not say it. Fix: say in decision 6 or 9 that `--save` stores the read time and `--offline` shows it as `generated_at` (best, a replay then never looks fresh), or write 'the same JSON except `generated_at`' in AC5"
+    },
+    {
+      "criterion": "AC6",
+      "check": "the 5 TestOutput tests named by AC6",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. One file, three folders, symlink, two stdout lines and page JSON equal to stdout each have a test"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the 8 TestPage tests named by AC7",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. Each claim of the criterion has a test that a wrong page fails; the text of decision 10 that the criterion leaves out is held under D:10"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the 4 TestRepository tests named by AC8",
+      "result": "passed",
+      "evidence": "code not built: run on 8c2602b the named tests end in error (no module tests.test_work_map), so they are shown to fail on base. manifest.json, features/README.md, plugin-verification.md, fixtures/README.md and EXPECTED.md have no entry for fixture 24 today"
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 against AC4",
+      "result": "failed",
+      "reason": "Plan line '`No plan:` (a reason; allowed instead of `Plans:` only together with `PRs:`)' has no check, and has two readings: a parse error (exit 3), as 'allowed only' says, or R1 `failed` (exit 1), as decision 7 'neither' says. Decision 8's list of maps that do not parse does not settle it, because it also leaves out the unsafe refs AC4 calls parse errors. W-7 has neither key, so AC1 does not cover it. Fix: say in decision 4 that `No plan:` without `PRs:` parses and gives R1 `failed` (or the other choice), and name a test for it in AC1, AC2 or AC4"
+    },
+    {
+      "criterion": "D:5",
+      "check": "AC5 test_standard_library_only, AC1, AC7",
+      "result": "passed",
+      "evidence": "AC1 and AC2 check that the script itself applies every rule, AC7 that it writes the page, AC5 that it imports only the standard library"
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 against AC5 and AC4",
+      "result": "failed",
+      "reason": "Plan line 'The script calls only `gh api --method GET`, only for repositories named in the work map: the repository, `contents`, `pulls?head=`, `pulls/<n>`, `pulls/<n>/files`, `commits/<sha>/check-runs` and `compare`' is checked only for method and repository, not for the closed list of requests. This hides a real fault: `pulls?head=` lists only open PRs by default. Tried on 2026-12-22 for the branch of PR 138: without `state=all` GitHub returns no PR, with it PR 138. A coder who follows the plan text passes every offline test and finds no merged PR on real data. Fix: write `pulls?head=<owner>:<branch>&state=all` in decision 6, and in AC5 name a test that every call has one of the seven listed shapes and that the branch lookup asks for all states"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 against AC1 and AC2",
+      "result": "failed",
+      "reason": "Rules with two readings that give different results: (1) R7 columns overlap. `passed` is 'CI passed **and** (change-judge passed **or** `verify` passed)', `failed` is 'CI, change-judge or `verify` failed'. CI passed, judge `pass`, `verify` `failed` (or judge `hold`, `verify` `verified`) fits both; W-17 and W-18 never mix the two, so a false pass is not caught. Fix: say `failed` wins over every other column, add one test for each mix. (2) R4 columns overlap. 'plan `implemented` but no PR' is `failed`, 'plan has no `Branch:` line and no `PRs:`' is `not run`; an `implemented` plan with neither fits both (broken or in progress). It is the real case of plans 1 to 4 here, and the Risks table says `not run`. W-22 is `approved`, so it does not decide. Fix: pick one (the Risks table suggests `not run`), and add a row or test; say the same for a `draft` plan without `Branch:` (`not applicable`). (3) CI with one run failed and one still running: the CI item says 'running when one is not completed; failed on any other conclusion', the R7 cell says 'CI still running, nothing failed'. Waiting or failed. Fix: failed when any completed run has a bad conclusion, even while others run; test it in test_ci_states. (4) R5: a plan with no scope path whose PR also misses the plan file or has the wrong status fits `failed` and `not run`. Fix: the same 'failed wins' sentence. (5) R2 'file missing (`broken link`)' against 'GitHub not readable': GitHub answers 404 both for a missing file or PR and for a private repository the person cannot read. Fix: a 404 on a file or PR means missing only when the request for the repository itself succeeded, else `not run`; say so in decision 6 or 7 and test both. (6) Change-judge 'passed when every card left has a current one': it is not said whether the cards are the card files the PR carries or only the folders with a verdict; a card with no verdict at all is then missing or unseen (a false pass). Fix: name `.livingprocess/cards/<card>.md` files in the PR as the cards, and give test_three_cards_need_three_passes a card with no verdict. Text with no check: (7) 'otherwise, naming what is missing (`merged without evidence` when all three are missing)', 'either is false (each named)' and '**`not applicable`** (with its reason)': AC1 checks only the letters. Fix: one test on the evidence and gap text of W-3, W-6, W-8, W-11 and W-12. (8) 'or one listed in `PRs:`' and 'plus the listed ones in that repository' for a problem that has a plan: only listed PRs without a plan are tested (W-6, W-23, AC2). Fix: a test where a plan without `Branch:` takes a listed PR and gets R4 and R5. (9) 'the last JSON block in the PR body with a `verdict` word' and 'anything else missing': only the head match is tested. Fix: a test with two blocks, and one with `verification incomplete`"
+    },
+    {
+      "criterion": "D:8",
+      "check": "AC1 and the 5 TestVerdict tests",
+      "result": "passed",
+      "evidence": "AC3 covers status order, the four exit codes, each listed malformed map, the line in the message and the unchanged map file; AC1 covers all five statuses and the map verdict"
+    },
+    {
+      "criterion": "D:9",
+      "check": "AC5 test_save_then_offline and the 5 TestOutput tests",
+      "result": "passed",
+      "evidence": "AC6 covers the one file, the three folders, stdout and the exact keys; AC5 covers the `--save` file; AC7 covers no script element"
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 against AC7",
+      "result": "failed",
+      "reason": "Plan lines 'Every plan, PR and CI result is a clickable link to its ... page (CI links to the PR's `/checks` page)' and 'The picture's lane titles link to the problem's section' have no check: AC7 says only where links may go ('links go only to ...'), so a page with no link at all meets it. Fix: add to AC7 that every plan, PR and CI result links to its own page, CI to the PR's `/checks` page, and each lane title to its section, and let test_links count them. In the same edit give the colour of each of the five statuses ('the lane's left bar has the problem status colour'): only four colours are given; the mockup shows grey for both not proven and in progress"
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/scripts/work_map.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "every named test of AC1 to AC7 runs this script"
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/references/work-map-format.md",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "test_reference_example_parses and test_reference_lists_every_key read this file"
+    },
+    {
+      "criterion": "F:fixtures/24-work-map/**",
+      "check": "AC1, AC7",
+      "result": "passed",
+      "evidence": "test_truth_table and test_picture_fields run on this fixture"
+    },
+    {
+      "criterion": "F:fixtures/EXPECTED.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_expected_section needs section 24 with the 24 statuses; the file has no such section today"
+    },
+    {
+      "criterion": "F:fixtures/README.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_fixture_row needs the fixture's row; the file has none today"
+    },
+    {
+      "criterion": "F:tests/test_work_map.py",
+      "check": "AC1 to AC8",
+      "result": "passed",
+      "evidence": "every check runs this file; it does not exist on 8c2602b"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_manifest_owner; plugin-verification owns neither path today"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_manifest_owner and test_feature_files read the index line"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-verification.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_feature_files needs the script and its command; the file names no script today"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples",
+      "result": "passed",
+      "evidence": "two examples, `gh` not signed in shows `passed` (AC5 test_unreadable_is_not_run) and a `<script>` quote as an element (AC7 test_outside_text_escaped)"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change against files:, run with tests/test_export_internal.py",
+      "result": "failed",
+      "reason": "The card says every existing test stays as it is, but the existing tests/test_export_internal.py refuses the web address of GitHub (scheme, host and closing slash together) in any exported file outside a list that the test itself pins. It fails now: 4 failures and 10 errors at 8c2602b, the cause is .livingprocess/cards/T-56.1.md line 23 (AC7); at 589e210, before the card, the export scan is clean. work_map.py with that address as a constant adds a second hit (tried in a scratch clone). Neither tools/internal_export.json nor that test is in `files:`. Fix: in the new version of the card write the address without its scheme (github.com pages), delete or reword the old card file so it leaves the tree, and state in the card that the script, the fixture and the test never hold the address in one piece (host constant without the closing slash, no html_url in the saved responses) and that tests/test_export_internal.py must pass. The other way, two more allowed paths in tools/internal_export.json and in that test, needs both files in `files:` and an exception under Must not change"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-56.1",
+      "result": "passed",
+      "evidence": "clerk: size big, equal to the card's size"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-56.1",
+      "result": "passed",
+      "evidence": "clerk: one_run true, 9 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Yes, someone could meet every word and miss what was meant. Plan line '`pulls?head=`' (D:6): offline tests pass while no merged PR is found on real data. Plan line 'Every plan, PR and CI result is a clickable link' (D:10): a page without links passes. Plan line 'otherwise, naming what is missing' (D:7): the page may show marks without saying what is missing. Fixed by the fixes of D:6, D:10 and D:7"
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold on AC5, D:4, D:6, D:7, D:10, scope and intent; each row gives its fix. The truth table agrees with decisions 7 and 8 in all 24 rows. Notes, none of them a failed row: (a) AC6 'refuses to write through a symlink' is not in the plan it cites; say in decision 9 what is refused (the page file, or also a linked folder) and that it exits 3. (b) Decision 9 does not say how a harness is found or where `.verify/` sits; suggest `.github/verification/manifest.json` under the repository root of the current folder. (c) Decision 7 reads 'the `In:` list', but plan 56 itself writes 'In, part A:'; and backticked words that are not paths, such as `validate` on its `Target:` line, would count as scope. Say which lines and which words count; it changes warnings and, for a plan with no real path, R5. (d) An open PR whose plan is still `approved` at the head gives R5 failed, so normal work in progress shows as broken; a closed PR beside a merged one on the same branch does too. Both follow the rule as written; confirm that is wanted. (e) 'A map with no problem' has no line of its own to name; say line 1. (f) An empty `Confirmed:` line is not defined; it should not count as a confirmation. (g) features/plugin-verification.md says today that the plugin has no script; the card should have that sentence changed. (h) An unreadable `--offline` file is not named among the exit 3 cases."
+}
