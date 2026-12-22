@@ -351,7 +351,8 @@ Part C:
 Not approved yet: the owner suggested it on 22 Dec 09:45Z, after card T-55.4 reached v9 on small mistakes in its own
 check commands. Until the owner says OK, the coder ignores this section.
 
-Two changes, both in `shared/scripts/clerk.py`:
+Three changes, all in `shared/scripts/clerk.py`. The list of mistakes comes from the PR 139 thread's review of
+T-55.4's eight rounds (project file `workflow/plan55-t554-retro.md`).
 
 1. **Checks run in a clean copy of the commit.** Today `clerk.py packet --run-checks` runs every check in the working
    folder (`run_check`, `cwd=root`), whatever `--head` says. The Clerk will instead make a temporary `git worktree`
@@ -359,9 +360,20 @@ Two changes, both in `shared/scripts/clerk.py`:
    committed files with LF line endings, so "reads the disk instead of the commit" and "CRLF on Windows" stop being
    possible for every card at once. The sheet's plan-step rule gains: a failure that needs another checkout (a dirty
    working tree, CRLF files) is a note.
-2. **`clerk.py card lint --card <id> --base <rev>`**, run by write-task-card before freezing and by `card freeze`
+2. **Tested check helpers**, so cards stop writing long inline programs. A card's check calls, for example:
+   - `clerk.py expect absent HEAD -- <paths>`: none of the paths is in the commit;
+   - `clerk.py expect unchanged <base> HEAD -- <paths>`: the commit leaves these files as they were;
+   - `clerk.py expect no-match HEAD -- <paths> -e <text>...`: no committed file mentions the text;
+   - `clerk.py expect edits --card <id>`: each file equals the base plus the card's `## Exact edits`, byte for byte;
+   - `clerk.py expect blob HEAD:<path> <id>`: the committed file has this exact content;
+   - `clerk.py expect ci --pr <n> --workflow <name> --head <sha>`: the pull request is open, and the newest run of that
+     workflow for that pull request and head is green.
+   Each helper fails on an empty list and is tested once, in `tests/test_living_process.py`, instead of each card
+   proving its own program.
+3. **`clerk.py card lint --card <id> --base <rev>`**, run by write-task-card before freezing and by `card freeze`
    (which refuses to freeze on an error). It checks each acceptance criterion's command:
-   - it parses, and it names no unfilled placeholder such as `<LivingOS-clone>`;
+   - it parses (quoting, backticks inside the code span), and it names no unfilled placeholder such as
+     `<LivingOS-clone>`;
    - it needs no shell (`&&`, `|`, `>`), because the Clerk runs commands without one;
    - a script is started through its interpreter (`python3 path`), not as an extensionless file, which fails on Windows;
    - a `python3 -c` program compiles;
@@ -369,7 +381,11 @@ Two changes, both in `shared/scripts/clerk.py`:
      criterion tagged `[keeps]` (something that must stay unchanged);
    - when the card has an `## Exact edits` block: each old text occurs exactly once in the base, and after the edits
      are applied in a clean worktree every check passes (a dry build);
-   - it warns (no error) when a command reads remote state that can change without a commit (`gh`, `origin/` refs).
+   - warnings (no error) for an inline program where a helper exists: reading repository files from disk, `git grep`
+     or `git diff` without `HEAD`, `any(...)` over CI runs, `all(...)` that can see an empty list, a substring test
+     on prose ("contains X"), and `origin/` refs or `gh` results that can change without a commit;
+   - a warning when another live card of the same change lists the same file in `files:` and neither card says which
+     part is its own.
 
 Past holds it would have caught:
 
@@ -380,14 +396,18 @@ Past holds it would have caught:
 | T-55.4-v8 `AC2`, `AC3` | a CRLF line in the working tree | clean worktree |
 | T-55.4-v9 `AC1`, `AC5`, `AC7` (the whole hold) | checks read the working folder, not the commit | clean worktree |
 | T-55.3-v4, v5 `AC3`, `AC4` | marked failed only because the work was not built yet | lint's base run shows it as expected |
+| T-55.3-v5, v6 `AC3`, `AC4`, `AC8` | CI checks accepted an older green run, another PR's run, or a closed PR | the `expect ci` helper |
+| T-55.3-v5 `scope` | two cards listed the same files without saying which part is whose | lint warning |
 
-What it cannot catch: whether the checks cover what the plan means (a decision with no check, a missing case), a
+What it cannot catch: whether a substring check on prose matches what the text means (lint only warns; the
+`expect edits` helper is the real fix), whether the checks cover what the plan means (a decision with no check, a missing case), a
 loophole only a deliberately wrong build passes, or bugs in the built code. Those stay with the judge and the sheet.
 For example T-55.4-v8 `AC4` (the CHANGELOG bullet landed under the wrong heading) passes the dry build and is still
 the judge's call.
 
 Extra acceptance criteria if approved: tests that a check reading a file sees the committed content when the working
-file differs; that a CRLF working copy does not change a check's result; that `card lint` reports each mistake in the
+file differs; that each `expect` helper fails on an empty list and on a wrong commit, and `expect ci` on an older
+green run beside a newer red one, on another PR's run and on a closed PR; that a CRLF working copy does not change a check's result; that `card lint` reports each mistake in the
 list above on a fixture card and refuses `card freeze`; that a card with exact edits fails lint when an old text occurs
 twice.
 
