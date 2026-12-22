@@ -15,6 +15,7 @@ exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a us
     clerk.py expect ci --pr <number> --workflow <file> [--at <rev>]
     clerk.py verdict check <file.json> [--card <id>] [--run-checks [--base <rev>]]
     clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce] [--reviews <file.json>] [--owners <logins>]
+    clerk.py agree <verdict.json> <verdict.json>
     clerk.py calibrate <results-dir>
 
 `card lint` looks for small mistakes in the card's check commands: it reads each command, runs those without an
@@ -33,6 +34,12 @@ the item on every `failed` row, and `notes` for findings outside the sheet. The 
 the rows and the sheet, and refuses or ignores a verdict whose word differs. `verdict check --run-checks` also works
 out every program item itself, running the card's commands on the verdict's `commit` and, for a change-judge verdict,
 on `--base`; `gate` runs no command of a card. A card without a sheet keeps `livingprocess.verdict/0`.
+
+`agree` compares two `/1` verdicts of the same card, fingerprint, commit and judge role item by item: whether the
+results match, the share of `ai` items with the same result word, the items whose word differs and the items both
+failed under different conditions. It refuses a file that `verdict check` refuses, runs no command of a card, and
+exits 0 whether or not the judges agree, 2 when the two files cannot be compared. `calibrate` prints the same two
+shares for each pair of judges that judged samples in common, under `agreement`.
 
 Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` writes `<card>.lock` beside the card
 and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
@@ -57,6 +64,7 @@ import contextlib
 import fractions
 import glob
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -1422,6 +1430,59 @@ def cmd_verdict(args):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Agreement of two judges
+
+
+def cmd_agree(args):
+    paths, pair = (args.first, args.second), []
+
+    def refuse(why):
+        raise ClerkError(printable(why))  # card ids, roles and rows are text from the files
+
+    for path in paths:
+        data, errs = load_verdict(path)
+        if errs:
+            refuse("%s is refused: %s" % (path, errs[0]))
+        if data["format"] != SHEET_VERDICT_FORMAT:
+            refuse("%s is a %s verdict: agree compares only %s verdicts"
+                   % (path, data["format"], SHEET_VERDICT_FORMAT))
+        pair.append(data)
+    a, b = pair
+    # Compared before each file is checked: two versions of a card are named as that, not as one stale file.
+    for name, first, second in (("card", a["card"], b["card"]),
+                                ("judge role", a["judge"]["role"], b["judge"]["role"]),
+                                ("card fingerprint", a["card_fingerprint"], b["card_fingerprint"])):
+        if first != second:
+            refuse("the two verdicts differ in the %s: %s and %s" % (name, first, second))
+    # One commit may be written short in one file and in full in the other.
+    if a["commit"] != b["commit"] and resolve(args.root, a["commit"]) != resolve(args.root, b["commit"]):
+        refuse("the two verdicts differ in the commit: %s and %s" % (a["commit"], b["commit"]))
+    for path, data in zip(paths, pair):
+        errs = check_by_sheet(args, data)[0]  # `verdict check` without --run-checks
+        if errs:
+            refuse("%s is refused: %s" % (path, errs[0]))
+    items = step_items(a, parse_sheet(read_sheet(card_path(args.root, a["card"])))[0])
+    first_rows, second_rows = ({row["criterion"]: row for row in data["rows"]} for data in pair)
+    ai, same, differ, other = 0, 0, [], []
+    for item_id, item in items.items():
+        rows = (first_rows[item_id], second_rows[item_id])
+        words = [row["result"] for row in rows]
+        conditions = [row.get("condition") if row["result"] == "failed" else None for row in rows]
+        if item["how"] == "ai":
+            ai += 1
+            same += words[0] == words[1]
+        if words[0] != words[1]:
+            differ.append({"item": item_id, "how": item["how"], "results": words, "conditions": conditions,
+                           "evidence": [row.get("evidence") for row in rows]})
+        elif conditions[0] != conditions[1]:
+            other.append({"item": item_id, "conditions": conditions})
+    out({"card": a["card"], "step": STEPS[a["judge"]["role"]], "same_result": a["verdict"] == b["verdict"],
+         "results": [a["verdict"], b["verdict"]], "same_item_share": rate(same, ai), "ai_items": ai,
+         "differ": differ, "other_condition": other})
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Gate
 
 
@@ -2464,11 +2525,53 @@ def rate(num, den):
     return round(num / den, 4) if den else None
 
 
+def sample_rows(rows):
+    """{criterion: (result word, whether a program row)} of one sample file's rows. A row without a criterion or a
+    result word, and a criterion named twice, are left out."""
+    found, seen = {}, set()
+    for row in rows or []:
+        if not (isinstance(row, dict) and _is_str(row.get("criterion"))):
+            continue
+        name = row["criterion"]
+        if name in seen:
+            found.pop(name, None)
+        elif row.get("result") in RESULTS:
+            found[name] = (row["result"], row.get("how") == "program")
+        seen.add(name)
+    return found
+
+
+def pair_agreement(answers, judges):
+    """One entry per pair of judges with a sample in common, from {(judge, sample, run): (verdict, rows), or None
+    when two files claim that run}. Run is compared with the same run; a sample is one with the same result when
+    every compared run of it is."""
+    pairs = []
+    for a, b in itertools.combinations(sorted(judges), 2):
+        samples, n_rows, same_rows = {}, 0, 0
+        for (judge, sample, run), first in answers.items():
+            second = answers.get((b, sample, run))
+            if judge != a or first is None or second is None:
+                continue
+            if not all(answer[0] in ("pass", "hold") for answer in (first, second)):
+                continue
+            samples[sample] = samples.get(sample, True) and first[0] == second[0]
+            for name in first[1].keys() & second[1].keys():
+                (word, program), (other_word, other_program) = first[1][name], second[1][name]
+                if not (program or other_program):
+                    n_rows += 1
+                    same_rows += word == other_word
+        if samples:
+            pairs.append({"judges": [a, b], "samples": len(samples),
+                          "same_result_share": rate(sum(samples.values()), len(samples)),
+                          "ai_rows": n_rows, "same_row_share": rate(same_rows, n_rows)})
+    return pairs
+
+
 def cmd_calibrate(args):
     files = sorted(glob.glob(os.path.join(args.dir, "*.json")))
     if not files:
         raise ClerkError("no *.json sample results in %s" % args.dir)
-    judges, rows_out, runs = {}, [], {}
+    judges, rows_out, runs, answers = {}, [], {}, {}
     for path in files:
         try:
             s = json.loads(read_text(path))
@@ -2483,6 +2586,9 @@ def cmd_calibrate(args):
         failed_rows = sorted(str(r.get("criterion")) for r in (s.get("rows") or [])
                              if isinstance(r, dict) and r.get("result") == "failed")
         runs.setdefault((s["judge"], group), []).append((verdict, failed_rows))
+        run = re.search(r"\.run(\d+)\.json\Z", os.path.basename(path))
+        key = (s["judge"], s["sample"], int(run.group(1)) if run else 1)  # a file without a run number is run 1
+        answers[key] = None if key in answers else (verdict, sample_rows(s.get("rows")))
         expected = "hold" if planted else "pass"
         j["samples"] += 1
         j["usd"] += float(s.get("estimated_usd") or 0)
@@ -2520,7 +2626,7 @@ def cmd_calibrate(args):
             "false_passes": j["false_passes"], "false_holds": j["false_holds"], "known_good": j["good"],
             "evidence_validity": rate(j["valid_rows"], j["passed_rows"]), "passed_rows": j["passed_rows"],
             "estimated_usd": round(j["usd"], 4)}
-    out({"judges": report, "samples": rows_out})
+    out({"judges": report, "samples": rows_out, "agreement": pair_agreement(answers, judges)})
     return 0
 
 
@@ -2600,6 +2706,10 @@ def build_parser():
     g.add_argument("--reviews", help="JSON list of pull-request reviews fetched by CI (read offline)")
     g.add_argument("--owners", default="", help="comma-separated owner logins whose APPROVED review clears the gate")
     g.set_defaults(func=cmd_gate)
+    a = sub.add_parser("agree", help="compare two judges' /1 verdicts item by item")
+    a.add_argument("first", metavar="verdict")
+    a.add_argument("second", metavar="verdict")
+    a.set_defaults(func=cmd_agree, card=None, run_checks=False, base=None)
     q = sub.add_parser("calibrate", help="metrics of graded sample results")
     q.add_argument("dir")
     q.set_defaults(func=cmd_calibrate)

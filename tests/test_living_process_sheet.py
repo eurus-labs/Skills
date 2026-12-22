@@ -14,7 +14,9 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -1162,6 +1164,284 @@ class GateTests(Verdicts):
                 code, out = run_json("verdict", "check", path, root=repo.root)
                 self.assertEqual((code, out["ok"]), (0 if ready else 1, ready), out)
                 self.assertEqual(sorted(out), ["errors", "file", "ok"])
+
+
+# Ten `ai` items on the plan step: AC1, D:3, five files, failure-case, scope and intent. One failed item still passes.
+TEN_CARD = scored_card(5).replace("status: waiting\n", "status: waiting\ndecisions: 3\n").replace(
+    "[confirmed: owner, 2026-12-18]", "[covers: 3] [confirmed: owner, 2026-12-18]")
+
+
+class AgreeTests(unittest.TestCase):
+    def graded(self, text=TEN_CARD):
+        return Graded(self, text, work=())
+
+    def agree(self, case, first, second):
+        paths = []
+        for name, data in (("first.json", first), ("second.json", second)):
+            paths.append(case.repo.path(name))
+            lp.spit(paths[-1], data if isinstance(data, str) else json.dumps(data))
+        return run("agree", *paths, root=case.root)
+
+    def compared(self, case, first, second):
+        code, out, err = self.agree(case, first, second)
+        self.assertEqual((code, err), (0, ""), out)
+        return json.loads(out)
+
+    def numbers(self, out):
+        return out["same_result"], out["same_item_share"], out["ai_items"]
+
+    def test_same_answers(self):
+        case = Graded(self)
+        for step, count in (("plan", 8), ("change", 5)):
+            with self.subTest(step=step):
+                data = case.verdict(step)
+                other = json.loads(json.dumps(data))
+                other["rows"][-1]["evidence"] = "other words"
+                other["rows"].reverse()
+                out = self.compared(case, data, other)
+                self.assertEqual(self.numbers(out), (True, 1.0, count))
+                self.assertEqual((out["differ"], out["other_condition"]), ([], []))
+                self.assertEqual((out["card"], out["step"], out["results"]), ("T-1", step, ["pass", "pass"]))
+        with self.subTest("one commit written short and in full"):
+            data = case.verdict("plan")
+            self.assertEqual(self.numbers(self.compared(case, data, dict(data, commit=case.head[:7]))), (True, 1.0, 8))
+        with self.subTest("both hold"):
+            data = case.verdict("change", {"security": "failed"}, "hold")
+            out = self.compared(case, data, data)
+            self.assertEqual((self.numbers(out), out["results"]), ((True, 1.0, 5), ["hold", "hold"]))
+
+    def test_differing_items_are_listed_and_counted(self):
+        case = self.graded()
+        passed = case.verdict("plan")
+        with self.subTest("one item differs, the same result"):
+            out = self.compared(case, passed, case.verdict("plan", {"D:3": "failed"}))
+            self.assertEqual(self.numbers(out), (True, 0.9, 10))
+            self.assertEqual(out["differ"], [{
+                "item": "D:3", "how": "ai", "results": ["passed", "failed"], "conditions": [None, "fail_any[0]"],
+                "evidence": ["shop/new.py:1", "shop/new.py:1"]}])
+            self.assertEqual(out["other_condition"], [])
+        with self.subTest("two items differ, another result"):
+            out = self.compared(case, case.verdict("plan", {"D:3": "failed", "scope": "failed"}, "hold"), passed)
+            self.assertEqual(self.numbers(out), (False, 0.8, 10))
+            self.assertEqual([(e["item"], e["results"]) for e in out["differ"]],
+                             [("D:3", ["failed", "passed"]), ("scope", ["failed", "passed"])])
+            self.assertEqual(out["results"], ["hold", "pass"])
+        for name, results, word in (("not applicable", {"D:3": "not applicable"}, "pass"),
+                                    ("not run", {"D:3": "not run"}, "hold")):
+            with self.subTest(name):
+                out = self.compared(case, passed, case.verdict("plan", results, word))
+                self.assertEqual(self.numbers(out), (word == "pass", 0.9, 10))
+                self.assertEqual(out["differ"], [{
+                    "item": "D:3", "how": "ai", "results": ["passed", name], "conditions": [None, None],
+                    "evidence": ["shop/new.py:1", None]}])
+
+    def test_program_items_are_left_out(self):
+        case = Graded(self)
+        for step, item_id, count in (("plan", "size", 8), ("plan", "one-run", 8), ("plan", "lock", 8),
+                                     ("change", "AC1", 5), ("change", "lock", 5)):
+            with self.subTest(step=step, item=item_id):
+                # A failed program gate holds: the results differ, the share and the count do not move.
+                out = self.compared(case, case.verdict(step), case.verdict(step, {item_id: "failed"}, "hold"))
+                self.assertEqual(self.numbers(out), (False, 1.0, count))
+                self.assertEqual([(e["item"], e["how"]) for e in out["differ"]], [(item_id, "program")])
+
+    def test_two_conditions_for_the_same_failure_are_listed(self):
+        case = self.graded()
+        first = case.verdict("plan", {"AC1": "failed", "D:3": "failed"}, "hold")
+        second = json.loads(json.dumps(first))
+        second["rows"][0]["condition"] = "fail_any[2]"
+        with self.subTest("two conditions"):
+            out = self.compared(case, first, second)
+            self.assertEqual(self.numbers(out), (True, 1.0, 10))
+            self.assertEqual(out["differ"], [])
+            self.assertEqual(out["other_condition"],
+                             [{"item": "AC1", "conditions": ["fail_any[0]", "fail_any[2]"]}])
+        with self.subTest("the same condition"):
+            self.assertEqual(self.compared(case, first, first)["other_condition"], [])
+        with self.subTest("another result word is not listed here"):
+            out = self.compared(case, second, case.verdict("plan", {"D:3": "failed"}))
+            self.assertEqual(([e["item"] for e in out["differ"]], out["other_condition"]), (["AC1"], []))
+
+    def test_files_that_cannot_be_compared(self):
+        case = self.graded()
+        good = case.verdict("plan")
+
+        def refused(first, second, needle):
+            for a, b in ((first, second), (second, first)):
+                code, out, err = self.agree(case, a, b)
+                self.assertEqual((code, out), (2, ""), err)
+                self.assertIn(needle, err)
+
+        other_card = case.repo.path(".livingprocess", "cards", "T-2.md")
+        lp.spit(other_card, TEN_CARD.replace("card: T-1", "card: T-2"))
+        self.assertEqual(run_json("card", "freeze", other_card, root=case.root)[0], 0)
+        t2 = dict(good, card="T-2", card_fingerprint=lp.slurp(other_card[:-3] + ".lock").strip())
+        old = lp.verdict("T-1", case.fp, case.head, "plan-judge", "pass")
+        for name, second, needle in (
+                ("another card", t2, "differ in the card:"),
+                ("another commit", dict(good, commit=lp.commit(case.root, "verdicts")), "differ in the commit"),
+                ("an unknown commit", dict(good, commit="0" * 40), "cannot resolve"),
+                ("another judge role", case.verdict("change"), "differ in the judge role"),
+                ("a /0 verdict", old, "compares only livingprocess.verdict/1"),
+                ("a wrong word", dict(good, verdict="hold"), "the sheet and the rows give"),
+                ("a missing row", dict(good, rows=good["rows"][1:]), "no row for item `AC1`"),
+                ("not JSON", "{", "not valid JSON"),
+                ("not a verdict", "{}", "is refused")):
+            with self.subTest(name):
+                refused(good, second, needle)
+        with self.subTest("control characters of a file do not reach the terminal"):
+            code, out, err = self.agree(case, good, dict(good, card="T-1\x1b[2J"))
+            self.assertEqual((code, out, "\x1b" in err), (2, "", False), err)
+        with self.subTest("two /0 verdicts"):
+            refused(old, old, "compares only livingprocess.verdict/1")
+        with self.subTest("both refused by verdict check"):
+            wrong = dict(good, verdict="hold")
+            refused(wrong, wrong, "the sheet and the rows give")
+        with self.subTest("a file that is not there"):
+            code, out, err = run("agree", case.repo.path("none.json"), case.repo.path("none.json"), root=case.root)
+            self.assertEqual((code, out), (2, ""), err)
+            self.assertIn("cannot read", err)
+        first_text = lp.slurp(case.card)
+        for name, text, weight in (("another text of the card",
+                                    first_text.replace("Expired coupons are rejected.", "Changed."), 1),
+                                   ("frozen again with another sheet", first_text, 2)):
+            with self.subTest(name):
+                lp.spit(case.card, text)
+                sheet = case.read()
+                item(sheet, "plan", "D:3")["weight"] = weight
+                case.write(sheet)
+                os.remove(case.lock)
+                case.frozen()
+                again = dict(good, card_fingerprint=lp.slurp(case.lock).strip())
+                self.assertNotEqual(again["card_fingerprint"], good["card_fingerprint"])
+                self.assert_current(case, again)
+                refused(good, again, "differ in the card fingerprint")
+
+    def assert_current(self, case, data):
+        code, out, err = self.agree(case, data, data)
+        self.assertEqual(code, 0, err)
+
+
+def sample(name, judge, verdict="pass", planted=None, rows=(), **more):
+    return dict(sample=name, judge=judge, verdict=verdict, planted=planted, rows=list(rows), **more)
+
+
+def answer(criterion, result="passed", **more):
+    return dict(criterion=criterion, result=result, **more)
+
+
+class CalibrateTests(unittest.TestCase):
+    def calibrate(self, files):
+        folder = tempfile.mkdtemp(prefix="lp-agree-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        for name, data in files.items():
+            lp.spit(os.path.join(folder, name + ".json"), json.dumps(data))
+        code, out = run_json("calibrate", folder, root=".")
+        self.assertEqual(code, 0, out)
+        return out
+
+    def pair(self, files, judges=("a", "b")):
+        entries = self.calibrate(files)["agreement"]
+        self.assertEqual([e["judges"] for e in entries], [list(judges)], entries)
+        entry = entries[0]
+        return entry["samples"], entry["same_result_share"], entry["ai_rows"], entry["same_row_share"]
+
+    def test_agreement_of_a_pair(self):
+        rows = [answer("AC1"), answer("D:3"), answer("size", how="program")]
+        with self.subTest("results and rows differ; a program row is left out"):
+            self.assertEqual(self.pair({
+                "a-p1": sample("p1", "a", "hold", "x", rows),
+                "b-p1": sample("p1", "b", "hold", "x", [answer("AC1"), answer("D:3", "failed"),
+                                                        answer("size", "failed", how="program")]),
+                "a-g1": sample("g1", "a", "pass", rows=rows),
+                "b-g1": sample("g1", "b", "hold", rows=rows)}), (2, 0.5, 4, 0.75))
+        with self.subTest("a row that only one judge marks as program"):
+            self.assertEqual(self.pair({
+                "a-p1": sample("p1", "a", rows=[answer("AC1"), answer("size", how="program")]),
+                "b-p1": sample("p1", "b", rows=[answer("AC1"), answer("size", "failed")])}), (1, 1.0, 1, 1.0))
+        with self.subTest("no ai row"):
+            self.assertEqual(self.pair({"a-p1": sample("p1", "a"), "b-p1": sample("p1", "b")}), (1, 1.0, 0, None))
+
+    def test_runs_and_missing_samples(self):
+        one, two = [answer("AC1")], [answer("AC1", "failed")]
+        with self.subTest("run 2 is compared with run 2"):
+            self.assertEqual(self.pair({
+                "a-p1.run1": sample("p1", "a", "pass", rows=one), "a-p1.run2": sample("p1", "a", "hold", rows=two),
+                "b-p1.run1": sample("p1", "b", "pass", rows=one), "b-p1.run2": sample("p1", "b", "hold", rows=two)}),
+                (1, 1.0, 2, 1.0))
+        with self.subTest("one run of a sample differs"):
+            self.assertEqual(self.pair({
+                "a-p1.run1": sample("p1", "a", rows=one), "a-p1.run2": sample("p1", "a", rows=one),
+                "b-p1.run1": sample("p1", "b", rows=one), "b-p1.run2": sample("p1", "b", "hold", rows=two)}),
+                (1, 0.0, 2, 0.5))
+        for name, extra in (
+                ("a sample only one has", {"a-g2": sample("g2", "a", "hold", rows=one)}),
+                ("a run only one has", {"a-p1.run2": sample("p1", "a", "hold", rows=two)}),
+                ("a sample where one gave no answer", {"a-g2": sample("g2", "a", rows=one),
+                                                       "b-g2": sample("g2", "b", None, rows=two)}),
+                ("a sample where the other gave another word", {"a-g2": sample("g2", "a", "skipped", rows=one),
+                                                                "b-g2": sample("g2", "b", rows=two)}),
+                ("two files for one run", {"a-g2": sample("g2", "a", rows=one), "c-g2": sample("g2", "a", rows=one),
+                                           "b-g2": sample("g2", "b", "hold", rows=two)})):
+            with self.subTest(name):
+                files = {"a-p1.run1": sample("p1", "a", rows=one), "b-p1.run1": sample("p1", "b", rows=one)}
+                self.assertEqual(self.pair(dict(files, **extra)), (1, 1.0, 1, 1.0))
+        with self.subTest("a row only one has"):
+            self.assertEqual(self.pair({"a-p1": sample("p1", "a", rows=one + [answer("AC2")]),
+                                        "b-p1": sample("p1", "b", rows=one + [answer("AC3", "failed")])}),
+                             (1, 1.0, 1, 1.0))
+        with self.subTest("a row without a result, or named twice"):
+            self.assertEqual(self.pair({
+                "a-p1": sample("p1", "a", rows=one + [{"criterion": "AC2"}, answer("AC3"), answer("AC3")]),
+                "b-p1": sample("p1", "b", rows=one + [{"criterion": "AC2"}, answer("AC3")])}), (1, 1.0, 1, 1.0))
+        with self.subTest("nothing in common"):
+            self.assertEqual(self.calibrate({"a-p1": sample("p1", "a"), "b-p2": sample("p2", "b")})["agreement"], [])
+
+    def test_three_judges_give_three_pairs(self):
+        words = {"a": "pass", "b": "pass", "c": "hold"}
+        out = self.calibrate({judge + "-p1": sample("p1", judge, word, rows=[answer("AC1")])
+                              for judge, word in words.items()})
+        self.assertEqual([(e["judges"], e["samples"], e["same_result_share"], e["ai_rows"], e["same_row_share"])
+                          for e in out["agreement"]],
+                         [(["a", "b"], 1, 1.0, 1, 1.0), (["a", "c"], 1, 0.0, 1, 1.0),
+                          (["b", "c"], 1, 0.0, 1, 1.0)])
+
+    def test_one_judge_has_no_pair(self):
+        out = self.calibrate({"p1.run1": sample("p1", "a"), "p1.run2": sample("p1", "a"), "g1": sample("g1", "a")})
+        self.assertEqual(out["agreement"], [])
+
+    def test_earlier_output_is_unchanged(self):
+        ac1 = [answer("AC1", "failed"), answer("D:3", evidence_valid=True)]
+        out = self.calibrate({
+            "a-p1.run1": sample("p1", "opus", "hold", "no check", ac1, estimated_usd=0.5),
+            "a-p1.run2": sample("p1", "opus", "hold", "no check", ac1, estimated_usd=0.5),
+            "a-g1": sample("g1", "opus", "pass", rows=[answer("AC1", evidence_valid=False)], estimated_usd=0.25),
+            "a-g2": sample("g2", "opus", None),
+            "c-p1.run1": sample("p1", "codex", "pass", "no check", [answer("AC1", evidence_valid=True)]),
+            "c-g1": sample("g1", "codex", "hold", rows=[answer("AC1", "failed")])})
+        self.assertTrue(out.pop("agreement"))
+
+        def seen(name, judge, planted, expected, verdict, result):
+            return {"sample": name, "judge": judge, "planted": planted, "expected": expected, "verdict": verdict,
+                    "result": result}
+
+        # What the Clerk printed for these files before `calibrate` had an agreement part, keys in order.
+        before = {
+            "judges": {
+                "codex": {"consistency": None, "repeated_samples": 0, "samples": 2, "not_run": 0, "catch_rate": 0.0,
+                          "planted": 1, "false_passes": 1, "false_holds": 1, "known_good": 1,
+                          "evidence_validity": 1.0, "passed_rows": 1, "estimated_usd": 0.0},
+                "opus": {"consistency": 1.0, "repeated_samples": 1, "samples": 4, "not_run": 1, "catch_rate": 1.0,
+                         "planted": 2, "false_passes": 0, "false_holds": 0, "known_good": 2,
+                         "evidence_validity": 0.6667, "passed_rows": 3, "estimated_usd": 1.25}},
+            "samples": [
+                seen("g1", "opus", None, "pass", "pass", "passed"),
+                seen("g2", "opus", None, "pass", None, "not run"),
+                seen("p1", "opus", "no check", "hold", "hold", "passed"),
+                seen("p1", "opus", "no check", "hold", "hold", "passed"),
+                seen("g1", "codex", None, "pass", "hold", "failed"),
+                seen("p1", "codex", "no check", "hold", "pass", "failed")]}
+        self.assertEqual(json.dumps(out, indent=2), json.dumps(before, indent=2))
 
 
 if __name__ == "__main__":
