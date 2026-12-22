@@ -1605,12 +1605,9 @@ def gaps_box(report):
     width, out, items = COLUMNS[4][1], [], []
     for link in report.links:
         for part in link.gaps:
-            if part == "an earlier link is not passed":
-                continue
-            warning = part.startswith("warning: ")
-            if warning or link.result in (FAILED, NOT_RUN, WAITING):
-                items.append((warning, NOT_RUN if warning else link.result, part))
-    # Real gaps first, then the warnings.
+            note = part.startswith("warning: ") or link.result in (PASSED, NA)
+            items.append((note, NOT_RUN if note else link.result, part))
+    # Real gaps first, then the warnings and the notes on links that hold.
     items = sorted(dict.fromkeys(items), key=lambda x: (x[0], (FAILED, WAITING, NOT_RUN).index(x[1])))
     out += heading(width, "Gaps and next step")
     for _, mark, text in items:

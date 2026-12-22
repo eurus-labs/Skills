@@ -1919,6 +1919,32 @@ class TestPage(Case):
         self.assert_long_plan_name_keeps_its_answer()
         self.assert_one_reason_is_one_gap()
         self.assert_warnings_listed_last()
+        self.assert_every_gap_is_drawn()
+
+    def assert_every_gap_is_drawn(self):
+        """Also a reason on a passed or not applicable link, and the one of R8."""
+        def card(page):
+            return next(g for g in lanes(page)["W-1"].findall(SVG + "g") if "Gapsandnextstep" in joined(g))
+
+        world = World()
+        pull = world.good(listed=True)
+        world.planned(text=plan_text(branch="feat/x&y"), branch="", pulls=[pull])
+        result = self.check(world, problem(prs="#7", confirmed="owner, today"))
+        link = result.one("R4")
+        self.assertEqual((link["result"], result.status()), (PASSED, "solved"), link)
+        self.assertNotIn("warning:", link["gap"])
+        self.assertIn(re.sub(r"\s+", "", link["gap"]), joined(card(result.page)))
+        self.assertNotIn("Nogap", joined(card(result.page)))
+
+        world = World()
+        world.planned(text=plan_text("draft"), pulls=[])
+        result = self.check(world, problem())
+        self.assertEqual(result.results("R4"), [NA])
+        text = joined(card(result.page))
+        waiting, later, note = (re.sub(r"\s+", "", result.one(rule)["gap"]) for rule in ("R3", "R8", "R4"))
+        self.assertLess(text.index(waiting), text.index(later))           # real gaps first, then notes
+        self.assertLess(text.index(later), text.index(note))
+        self.assertNotIn("Nogap", text)
 
     def assert_plan_number_shown(self):
         for path, title, shown in (("doc/plan-12-retry.md", "# Retry", "Plan 12 \u2014 Retry"),
@@ -1982,7 +2008,7 @@ class TestPage(Case):
                 self.assertRegex(text, "Carries%s:(yes|no|unknown)" % re.escape(name))
                 has("Plan Status at head:")
                 has("Link plan\u2192PR: " + link["result"])
-            for link in (x for x in links if x["rule"] != "R8" and x["result"] in (FAILED, NOT_RUN, WAITING)):
+            for link in (x for x in links if x["gap"]):
                 for gap in link["gap"].split("; "):
                     has(" ".join(gap.split()[:3]))
             has("Next: " + " ".join(entry["next_step"].split()[:3]))
@@ -2070,7 +2096,7 @@ class TestPage(Case):
 
         self.assertEqual([t for t in words(svg_of(self.page)) if t.endswith("\u2026")], [])    # nothing is cut
         marks, text = gaps(self.page, "W-9")
-        self.assertEqual(marks, ["\u25cb"], text)
+        self.assertEqual(marks, ["\u25cb", "\u25cb"], text)                  # its own, and the one of R8
         world = World()
         pull = world.good(files=[PLAN, "docs/a; b.md"], checks=("success",))
         world.put(world.checks_path(APP, pull["head"]["sha"]), {"total_count": 1, "check_runs": [
@@ -2078,7 +2104,7 @@ class TestPage(Case):
         world.planned(pulls=[pull])
         result = self.check(world, problem())
         marks, text = gaps(result.page, "W-1")
-        self.assertEqual(marks, ["\u2717", "\u25cb"], text)
+        self.assertEqual(marks, ["\u2717", "\u25cb", "\u25cb"], text)
         self.assertIn("lint;test", text)
         self.assertIn("docs/a;b.md", text)
 
