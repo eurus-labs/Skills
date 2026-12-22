@@ -8,7 +8,8 @@
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
 exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a usage or environment error.
 
-    clerk.py [--root <dir>] [--config <file>] card check|freeze <card.md>
+    clerk.py [--root <dir>] [--config <file>] card check <card.md>
+    clerk.py card lint|freeze <card.md> [--base <rev>]
     clerk.py size <paths...> [--card-size small|big|owner_only] [--changed-since REV]
     clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks]
     clerk.py expect absent <path>... | unchanged --since <rev> <path>... | no-match --text <text> <path>...
@@ -18,7 +19,14 @@ exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a us
     clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce] [--reviews <file.json>] [--owners <logins>]
     clerk.py calibrate <results-dir>
 
-Side effects: `card freeze` writes `<card>.lock` beside the card; `gate` writes `.livingprocess/records/<id>.json`
+`card lint` looks for small mistakes in the card's check commands: it reads each command, runs those without an
+error on a clean copy of `--base` (default HEAD), and for a card with `## Exact edits` runs all of them again on a
+copy of the base with the edits applied. The clean copies hold the card as it is on disk. `card freeze` on a card
+with a `plan:` header runs the same lint first and writes no lock while there is an error.
+
+Side effects: `card freeze` writes `<card>.lock` beside the card; `card lint` (also from `freeze`) runs the card's
+check commands in temporary worktrees as below, and leaves unreferenced git objects when it needs the card or the
+edits in a commit of such a copy, without moving a branch, HEAD or the index; `gate` writes `.livingprocess/records/<id>.json`
 and reads `--reviews` locally when given; `packet --run-checks` runs the backticked commands a card names as its
 checks (no shell, 120 s each), each in its own temporary detached `git worktree` of the `--head` commit outside the
 repository folder, which it adds and removes again. Apart from that it calls git for read-only commands.
@@ -28,10 +36,11 @@ is run by the Clerk that builds the packet, not by the copy in the commit. The C
 place only: `expect ci` reads GitHub through `gh api`. A check command a card names may do what it likes.
 
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
-above, and only when `--run-checks` is given.
+above, and only when `--run-checks` is given or `card lint` or `card freeze` lints them.
 """
 
 import argparse
+import ast
 import contextlib
 import glob
 import hashlib
@@ -44,6 +53,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import warnings as python_warnings
 
 VERSION = "0.4.1"
 FORMAT = "livingprocess.verdict/0"
@@ -369,6 +379,10 @@ def check_card(text, max_criteria=None, granularity="test"):
 def cmd_card(args):
     text = read_text(args.file)
     cfg = load_config(args.root, args.config)
+    if args.action == "lint":
+        errors, warnings, header = lint_card(args.root, args.file, text, args.base)
+        out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
+        return 0 if not errors else 1
     errors, warnings, header = check_card(text, cfg["one_run_max_criteria"], cfg["check_granularity"])
     if args.action == "check" or errors:
         out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
@@ -382,6 +396,12 @@ def cmd_card(args):
                 "the card is already frozen with a different fingerprint; write a new card (new id) instead"]})
             return 1
     else:
+        if header.get("plan"):
+            errors, found, _ = lint_card(args.root, args.file, text, args.base)
+            warnings = warnings + found
+            if errors:
+                out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
+                return 1
         with open(lock, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(fp + "\n")
     out({"ok": True, "card": header["card"], "fingerprint": fp, "lock": lock, "warnings": warnings})
@@ -535,12 +555,19 @@ def card_checks(text):
     except ValueError:
         return found
     for line in sections(body).get("Acceptance criteria", []):
-        m = re.match(r"\s*-\s+(\S+)\s.*?check:\s*(.*)$", line)
-        if not m:
-            continue
-        cmd = re.match(r"`([^`]+)`", m.group(2).strip())
-        found.append((m.group(1), cmd.group(1) if cmd else None, m.group(2).strip()))
+        parsed = check_of(line)
+        if parsed:
+            found.append(parsed)
     return found
+
+
+def check_of(line):
+    """(first word, command or None, text after `check:`) of a criterion line with `check:`, else None."""
+    m = re.match(r"\s*-\s+(\S+)\s.*?check:\s*(.*)$", line)
+    if not m:
+        return None
+    cmd = re.match(r"`([^`]+)`", m.group(2).strip())
+    return m.group(1), cmd.group(1) if cmd else None, m.group(2).strip()
 
 
 def clean_env():
@@ -619,6 +646,13 @@ def expect_call(argv):
 
 def run_in_copy(argv, root, tree, empty):
     """The result text of one check command, run in the clean copy `tree`."""
+    code, text = exec_in_copy(argv, root, tree, empty)
+    return "not run: " + text if code is None else "exit %d\n%s" % (code, text)
+
+
+def exec_in_copy(argv, root, tree, empty):
+    """(exit code, last lines of output) of one check command run in the clean copy `tree`, or (None, why it could
+    not run)."""
     cwd = os.path.join(tree, git(root, "rev-parse", "--show-prefix").stdout.rstrip("\n"))
     call = expect_call(argv)
     if call:
@@ -629,18 +663,20 @@ def run_in_copy(argv, root, tree, empty):
     elif os.name == "nt" and not os.path.isabs(argv[0]) and ("/" in argv[0] or "\\" in argv[0]):
         argv = [os.path.join(cwd, argv[0])] + argv[1:]  # Windows would look beside the Clerk's own folder
     if not os.path.isdir(cwd):
-        return "not run: the commit has no folder for --root"
+        return None, "the commit has no folder for --root"
     try:
         proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=CHECK_TIMEOUT, env=clean_env())
     except FileNotFoundError:
-        return "not run: %s is not installed" % argv[0]
+        return None, "%s is not installed" % argv[0]
     except subprocess.TimeoutExpired:
-        return "not run: timed out after %g s" % CHECK_TIMEOUT
+        return None, "timed out after %g s" % CHECK_TIMEOUT
     except OSError as exc:
-        return "not run: cannot start %s (%s)" % (argv[0], exc.strerror)
+        return None, "cannot start %s (%s)" % (argv[0], exc.strerror)
+    except ValueError as exc:
+        return None, "cannot start %r (%s)" % (argv[0], exc)
     tail = (proc.stdout + proc.stderr).strip().split("\n")[-40:]
-    return "exit %d\n%s" % (proc.returncode, "\n".join(tail))
+    return proc.returncode, "\n".join(tail)
 
 
 def run_check(root, command, commit):
@@ -1338,6 +1374,25 @@ def exact_edits(text):
     return edits
 
 
+def apply_edits(root, base, edits, where):
+    """({path: bytes} of the files of `edits` after them, None), or (None, why one does not fit). `base` holds the
+    entries of the commit the edits start from and `where` names it."""
+    files = {}
+    for number, (path, old, new) in enumerate(edits, 1):
+        name = os.fsdecode(path)
+        if path not in files:
+            entry = base.get(path)
+            if entry is None or entry[0] != "blob":
+                return None, "edit %d: %s is not a file at %s" % (number, name, where)
+            files[path] = read_blobs(root, [entry[1]])[entry[1]]
+        data = files[path]
+        first = data.find(old)
+        if first < 0 or data.find(old, first + 1) >= 0:
+            return None, "edit %d: `old` does not occur exactly once in %s" % (number, name)
+        files[path] = data[:first] + new + data[first + len(old):]
+    return files, None
+
+
 def expect_edits(args, commit):
     since = resolve(args.root, args.since)
     if not CARD_ID.match(args.card):
@@ -1351,20 +1406,10 @@ def expect_edits(args, commit):
     except UnicodeDecodeError:
         raise ClerkError("card %s is not UTF-8" % args.card)
     edits = exact_edits(text)
-    base = commit_entries(args.root, since)
-    files, problems = {}, []
-    for number, (path, old, new) in enumerate(edits, 1):
-        name = os.fsdecode(path)
-        if path not in files:
-            entry = base.get(path)
-            if entry is None or entry[0] != "blob":
-                return ["edit %d: %s is not a file at --since" % (number, name)]
-            files[path] = read_blobs(args.root, [entry[1]])[entry[1]]
-        data = files[path]
-        first = data.find(old)
-        if first < 0 or data.find(old, first + 1) >= 0:
-            return ["edit %d: `old` does not occur exactly once in %s" % (number, name)]
-        files[path] = data[:first] + new + data[first + len(old):]
+    files, problem = apply_edits(args.root, commit_entries(args.root, since), edits, "--since")
+    if problem:
+        return [problem]
+    problems = []
     for path, data in files.items():
         entry = entries.get(path)
         if entry is None or entry[0] != "blob":
@@ -1473,6 +1518,364 @@ def cmd_expect(args):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Lint: small mistakes in the check commands of a card
+
+PLACEHOLDER = re.compile(r"(?<!\(\?P)(?<!\(\?)(?<!\\g)<[A-Za-z][A-Za-z0-9_.:/|-]*>")
+INTERPRETER = re.compile(r"(?:python(?:3(?:\.\d+)?)?|py|node|bash|sh|pwsh|powershell|ruby|perl)(?:\.exe)?")
+PYTHON_NAME = re.compile(r"(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?")
+SCRIPT_SUFFIXES = (".py", ".sh", ".ps1", ".js", ".mjs", ".rb", ".pl", ".bat", ".cmd")
+
+
+def program_name(argv):
+    return argv[0].replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def shell_operators(command):
+    """The shell operators of a command that stand outside quotes, read by the quoting rules of `shlex.split`."""
+    found, quote, i = [], None, 0
+    while i < len(command):
+        char = command[i]
+        if char == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char in "&|<>;":
+            run = re.match(r"[&|<>;]+", command[i:]).group(0)
+            found.append(run)
+            i += len(run)
+            continue
+        i += 1
+    return list(dict.fromkeys(found))
+
+
+def is_script(argv):
+    name, base = argv[0].replace("\\", "/"), program_name(argv)
+    if base.lower().endswith(SCRIPT_SUFFIXES):
+        return True
+    if "/" not in name or os.path.isabs(argv[0]) or argv[0] == sys.executable:
+        return False
+    return not (INTERPRETER.fullmatch(base) or base.lower().endswith(".exe"))
+
+
+def inline_program(argv):
+    """The program text of a `python -c` command, else None."""
+    if not (argv[0] == sys.executable or PYTHON_NAME.fullmatch(program_name(argv))):
+        return None
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        joined = re.fullmatch(r"-[bBdEiIOPqsSuvx]*c(.*)", argv[i], re.S)
+        if joined:
+            return joined.group(1) or (argv[i + 1] if i + 1 < len(argv) else None)
+        if argv[i] == "-m":
+            break
+        i += 2 if argv[i] in ("-X", "-W") else 1
+    return None
+
+
+def read_command(line):
+    """(command, argv, errors) of one criterion; argv is None when the command cannot be run."""
+    parsed = check_of(line)
+    if not parsed:
+        return None, None, ["no command to run: end the criterion with check: and one command in backticks"]
+    _, command, raw = parsed
+    errors = []
+    if line[:line.index("check:")].count("`") % 2 and line.count("check:") > 1:
+        return None, None, ["two places are marked `check:`; the Clerk runs only what follows the first one"]
+    span = re.match(r"`[^`]+`", raw)
+    rest = raw[span.end():] if span else raw
+    if "check:" in rest:
+        errors.append("two places are marked `check:`; the Clerk runs only what follows the first one")
+    ticks = re.sub(r"(?:\s*\[(?:covers|confirmed|observed|keeps)[^\]]*\])+\s*$", "", raw).count("`")
+    if raw.startswith("``") or span and (ticks % 2 or rest and not re.match(r"[\s.,;)\[]", rest)):
+        errors.append("a backtick inside the code span of the command cuts it short")
+    if command is None:
+        return None, None, errors or ["no command to run: put one command in backticks after check:"]
+    placeholders = PLACEHOLDER.findall(command)
+    if placeholders:
+        errors.append("unfilled placeholder %s: fill it in (text that only looks like one, such as an HTML tag, "
+                      "belongs in a test the command runs)" % ", ".join(dict.fromkeys(placeholders)))
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        return command, None, errors + ["the command does not parse: %s" % exc]
+    if not argv:
+        return command, None, errors + ["no command to run: the backticks are empty"]
+    operators = shell_operators(PLACEHOLDER.sub("x", command))
+    if operators:
+        errors.append("needs a shell (%s): a check runs without one" % " ".join(operators))
+    if is_script(argv):
+        errors.append("%s is started without its interpreter" % argv[0])
+    program = inline_program(argv)
+    if program is not None:
+        try:
+            with python_warnings.catch_warnings():
+                python_warnings.simplefilter("ignore")
+                compile(program, "<check>", "exec")
+        except (SyntaxError, ValueError) as exc:
+            errors.append("the python -c program does not compile: %s" % exc)
+    return command, None if errors else argv, errors
+
+
+def is_revision(root, name):
+    return git(root, "rev-parse", "--verify", "--quiet", name, check=False).returncode == 0
+
+
+def git_warnings(root, argv):
+    """Warnings for a `git grep` or `git diff` that reads the files on disk or the index."""
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 2 if argv[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+    if i >= len(argv) or argv[i] not in ("grep", "diff"):
+        return []
+    sub, rest = argv[i], argv[i + 1:]
+    if "--" in rest:
+        rest = rest[:rest.index("--")]
+    positional, flags, pattern_given, j = [], set(), False, 0
+    valued = ("-f", "-A", "-B", "-C", "-m", "--max-count", "--max-depth", "--threads") if sub == "grep" \
+        else ("-S", "-G", "-O")
+    while j < len(rest):
+        arg = rest[j]
+        if sub == "grep" and re.match(r"-[A-Za-z]*[ef]", arg):
+            pattern_given = True
+            j += 2 if re.fullmatch(r"-[A-Za-z]*[ef]", arg) else 1
+        elif arg.startswith("-"):
+            flags.add(arg)
+            j += 2 if arg in valued else 1
+        else:
+            positional.append(arg)
+            j += 1
+    if sub == "grep":
+        named = [a for a in positional[0 if pattern_given else 1:] if is_revision(root, a)]
+        if not named or flags & {"--cached", "--no-index", "--untracked"}:
+            return ["git grep names no commit: it reads the files on disk or the index"]
+        return []
+    commits = 0
+    for arg in positional:
+        ends = re.split(r"\.\.\.?", arg)
+        if len(ends) == 2 and all(is_revision(root, end or "HEAD") for end in ends):
+            commits += 2
+        elif arg.endswith("^!") and is_revision(root, arg[:-2]):
+            commits += 2
+        elif is_revision(root, arg):
+            commits += 1
+    if commits < 2 or flags & {"--cached", "--staged", "--no-index"}:
+        return ["git diff names fewer than two commits: it reads the files on disk or the index"]
+    return []
+
+
+def command_warnings(root, command, argv):
+    """Warnings for a command that may give another result than the commit under judgment deserves."""
+    found = []
+    program = inline_program(argv)
+    if program is not None:
+        if re.search(r"\bopen\(|\bread_text\b|\bread_bytes\b|\.exists\(\)", program):
+            found.append("the inline program reads files on disk")
+        try:
+            nodes = list(ast.walk(ast.parse(program)))
+        except (SyntaxError, ValueError):
+            nodes = []
+        if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("any", "all")
+               for n in nodes):
+            found.append("the inline program uses any() or all(): one match can hide a missing one")
+        for n in nodes:
+            if not isinstance(n, ast.Compare):
+                continue
+            left = [n.left] + n.comparators[:-1]
+            if any(isinstance(op, (ast.In, ast.NotIn)) and isinstance(a, (ast.Constant, ast.JoinedStr))
+                   and (isinstance(a, ast.JoinedStr) or isinstance(a.value, (str, bytes)))
+                   and not isinstance(b, (ast.List, ast.Tuple, ast.Set, ast.Dict))
+                   for op, a, b in zip(n.ops, left, n.comparators)):
+                found.append("the inline program tests for a substring of a text, which does not show what the "
+                             "text means")
+                break
+    if program_name(argv) in ("git", "git.exe"):
+        found += git_warnings(root, argv)
+    if program_name(argv) in ("gh", "gh.exe") or program is not None and re.search(r"[\"']gh[\"' ]", program) \
+            or "origin/" in command:
+        found.append("the result can change without a commit (gh or an origin/ ref)")
+    return found
+
+
+def names_card(text, cid):
+    """True when `text` holds the whole card id `cid`, not only as the start of a longer id."""
+    return re.search(r"(?<![A-Za-z0-9_-])(?<![A-Za-z0-9]\.)%s(?![A-Za-z0-9_-]|\.(?!md\b|lock\b)[A-Za-z0-9])"
+                     % re.escape(cid), text) is not None
+
+
+def shared_file_warnings(root, path, text, header, base_entries, base):
+    """Warnings for live cards added since the base that list a file of this card, when neither names the other."""
+    cdir = os.path.join(root, LP_DIR, "cards")
+    mine = [norm_path(f) for f in split_list(header.get("files"))]
+    if not mine or not os.path.isdir(cdir):
+        return []
+    cid = header.get("card", "")
+    ids = sorted(f[:-3] for f in os.listdir(cdir) if f.endswith(".md"))
+    tree = tree_files(root, base)
+    found = []
+    for other in drop_superseded(root, ids):
+        other_path = os.path.join(cdir, other + ".md")
+        if other in (cid, header.get("supersedes")) or os.path.realpath(other_path) == os.path.realpath(path) \
+                or os.fsencode("%s/cards/%s.md" % (LP_DIR, other)) in base_entries:
+            continue
+        try:
+            other_text = read_text(other_path)
+            theirs = [norm_path(f) for f in split_list(split_card(other_text)[0].get("files"))]
+        except (ClerkError, ValueError):
+            continue
+        if names_card(text, other) or cid and names_card(other_text, cid):
+            continue
+        shared = []
+        for a in mine:
+            for b in theirs:
+                ra, rb = glob_re(a), glob_re(b)
+                if a == b or ra.match(b) or rb.match(a) or any(ra.match(t) and rb.match(t) for t in tree):
+                    shared.append(a)
+                    break
+        if shared:
+            found.append("card: card %s also lists %s and neither card names the other"
+                         % (other, ", ".join(shared[:5])))
+    return found
+
+
+def overlay_commit(root, parent, files):
+    """A commit on top of `parent` that holds `files` ({path relative to root, as bytes: content}). It is made with
+    a temporary index, so no ref, HEAD, index or file of the repository changes."""
+    prefix = git_bytes(root, "rev-parse", "--show-prefix").rstrip(b"\n")
+    entries = commit_entries(root, parent)
+    with tempfile.TemporaryDirectory(prefix="lp-index-") as tmp:
+        env = clean_env()
+        env.update(GIT_INDEX_FILE=os.path.join(tmp, "index"), GIT_AUTHOR_NAME="clerk",
+                   GIT_AUTHOR_EMAIL="clerk@localhost.invalid", GIT_COMMITTER_NAME="clerk",
+                   GIT_COMMITTER_EMAIL="clerk@localhost.invalid")
+        git(root, "read-tree", parent, env=env)
+        for path, data in files.items():
+            blob = os.path.join(tmp, "blob")
+            with open(blob, "wb") as fh:
+                fh.write(data)
+            oid = git(root, "hash-object", "-w", "--no-filters", blob, env=env).stdout.strip()
+            mode = entries[path][2] if path in entries else "100644"
+            git(root, "update-index", "--add", "--replace", "--cacheinfo",
+                "%s,%s,%s" % (mode, oid, os.fsdecode(prefix + path)), env=env)
+        tree = git(root, "write-tree", env=env).stdout.strip()
+        return git(root, "commit-tree", tree, "-p", parent, "-m", "lint", env=env).stdout.strip()
+
+
+def write_in_copy(root, tree, files):
+    """Write `files` into the clean copy, never through a link that leads out of it."""
+    top = os.path.join(tree, git(root, "rev-parse", "--show-prefix").stdout.rstrip("\n"))
+    for path, data in files.items():
+        full = os.path.join(top, os.fsdecode(path))
+        if os.path.islink(full) or not os.path.realpath(full).startswith(os.path.realpath(tree) + os.sep):
+            raise ClerkError("cannot put the card into the clean copy: %s is a link" % os.fsdecode(path))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as fh:
+            fh.write(data)
+
+
+def lint_run(root, argv, commit, card_files):
+    """(exit code or None, output or reason) of a command on a clean copy of `commit` with the card's files."""
+    try:
+        with clean_copy(root, commit) as (tree, empty):
+            write_in_copy(root, tree, card_files)
+            return exec_in_copy(argv, root, tree, empty)
+    except OSError as exc:
+        raise ClerkError("cannot make a clean copy of the commit: %s" % exc)
+
+
+def lint_card(root, path, text, base_rev):
+    """(errors, warnings, header) of `card lint`; every entry starts with its criterion, or with `card`."""
+    try:
+        header, _, body = split_card(text)
+    except ValueError as exc:
+        return ["card: %s" % exc], [], {}
+    top = git(root, "rev-parse", "--show-toplevel", check=False)
+    if top.returncode != 0:
+        raise ClerkError("card lint runs the card's checks on a commit: %s is not in a git repository" % root)
+    base = resolve(root, base_rev)
+    base_entries = commit_entries(root, base)
+
+    # The card as it is on disk, at the place where `expect edits --card` reads it, and at its own path.
+    with open(path, "rb") as fh:
+        data = fh.read()
+    card_files = {}
+    if CARD_ID.match(header.get("card", "")):
+        card_files[os.fsencode("%s/cards/%s.md" % (LP_DIR, header["card"]))] = data
+    try:
+        relative = norm_path(os.path.relpath(os.path.realpath(path), os.path.realpath(root)))
+    except ValueError:  # another drive on Windows
+        relative = ".."
+    if relative != ".." and not relative.startswith("../"):
+        card_files[os.fsencode(relative)] = data
+
+    errors, warnings, checks, seen = [], [], [], set()
+    for i, line in enumerate(criteria_lines(body), 1):
+        label = criterion_label(line, i, seen)
+        command, argv, found = read_command(line)
+        errors += ["%s: %s" % (label, e) for e in found]
+        if command is not None:
+            try:
+                words = argv or shlex.split(command)
+            except ValueError:
+                words = []
+            if words:
+                warnings += ["%s: %s" % (label, w) for w in command_warnings(root, command, words)]
+        if argv:
+            keeps = "[keeps]" in re.sub(r"`[^`]*`", "", line)
+            checks.append((label, argv, keeps))
+    if not seen:
+        errors.append("card: there is no acceptance criterion")
+
+    results, with_card = {}, None
+    for label, argv, keeps in checks:
+        key = tuple(argv)
+        if key not in results:
+            if expect_call(argv):  # a helper reads a commit, so the card has to be in it
+                with_card = with_card or overlay_commit(root, base, card_files)
+                results[key] = lint_run(root, argv, with_card, {})
+            else:
+                results[key] = lint_run(root, argv, base, card_files)
+        code, output = results[key]
+        if code is None:
+            errors.append("%s: the command cannot run on the base: %s" % (label, output))
+        elif code == 2 and expect_call(argv):
+            errors.append("%s: usage error of the expect call: %s" % (label, output.split("\n")[-1]))
+        elif code == 0 and not keeps:
+            errors.append("%s: the check already passes on the base; tag the criterion [keeps] if it must" % label)
+        elif code != 0 and keeps:
+            errors.append("%s: the check is tagged [keeps] but fails on the base (exit %d)" % (label, code))
+
+    if "Exact edits" in sections(body):
+        try:
+            edits = exact_edits(text)
+            files, problem = apply_edits(root, base_entries, edits, "the base")
+        except ClerkError as exc:
+            problem = str(exc)
+        if problem:
+            errors.append("card: %s" % problem)
+        else:
+            built = overlay_commit(root, base, {**card_files, **files})
+            results = {}
+            for label, argv, _ in checks:
+                key = tuple(argv)
+                if key not in results:
+                    results[key] = lint_run(root, argv, built, {})
+                code, output = results[key]
+                if code == 0:
+                    continue
+                how = output if code is None else "exit %d" % code
+                if expect_call(argv):
+                    errors.append("%s: the expect check still fails after the exact edits (%s)" % (label, how))
+                else:
+                    warnings.append("%s: the check fails after the exact edits (%s)" % (label, how))
+
+    warnings += shared_file_warnings(root, path, text, header, base_entries, base)
+    return errors, warnings, header
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Calibration
 
 
@@ -1549,9 +1952,10 @@ def build_parser():
     p.add_argument("--config", help="read the config from this file instead of <root>/.livingprocess/config.json")
     p.add_argument("--version", action="version", version="clerk.py " + VERSION)
     sub = p.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("card", help="check or freeze a task card")
-    c.add_argument("action", choices=("check", "freeze"))
+    c = sub.add_parser("card", help="check, lint or freeze a task card")
+    c.add_argument("action", choices=("check", "lint", "freeze"))
     c.add_argument("file")
+    c.add_argument("--base", default="HEAD", help="lint and freeze: the commit the checks start from (default: HEAD)")
     c.set_defaults(func=cmd_card)
     s = sub.add_parser("size", help="small, big or owner_only for a set of paths")
     s.add_argument("paths", nargs="*")

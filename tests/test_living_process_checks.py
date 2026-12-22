@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Clerk's clean-copy checks and its `expect` helpers (shared/scripts/clerk.py).
+"""The Clerk's clean-copy checks, its `expect` helpers and `card lint` (shared/scripts/clerk.py).
 
 Each test builds a temporary git repository and runs the Clerk on it. GitHub is a stand-in `gh` on the path: no
 network and no model call; nothing writes to this checkout.
@@ -516,6 +516,457 @@ class ExpectTests(Base):
                     self.assertNotIn("fake clerk", results[label])
         with self.subTest("another subcommand of the file in the commit is left alone"):
             self.assertIn("fake clerk", self.packet(self.repo, "%s tools/clerk.py gate" % PYTHON)["AC1"])
+
+
+def py(program):
+    """A card command that runs `program` with this interpreter."""
+    return "%s -c %s" % (PYTHON, shlex.quote(program))
+
+
+FAILS = py("raise SystemExit(1)")
+PASSES = py("pass")
+
+
+def lint_text(*criteria, edits=None, header="", cid="T-1"):
+    """A card whose criteria are `criteria`: a command, (command, text after it) or a whole line starting `- `."""
+    lines = []
+    for i, item in enumerate(criteria, 1):
+        if isinstance(item, str) and item.startswith("- "):
+            lines.append(item + "\n")
+            continue
+        command, after = item if isinstance(item, tuple) else (item, "")
+        lines.append("- AC%d claim %d - check: `%s` %s[confirmed: owner, 2026-12-22]\n" % (i, i, command, after))
+    text = card_text("x", edits=edits).replace("- AC1 claim 1 - check: `x` [confirmed: owner, 2026-12-22]\n",
+                                                "".join(lines))
+    return text.replace("card: T-1\n", "card: %s\n%s" % (cid, header))
+
+
+class LintTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # The Clerk as a module: the many lint calls below need not start Python each time.
+        spec = importlib.util.spec_from_file_location("clerk_for_lint", lp.CLERK)
+        cls.clerk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.clerk)
+
+    def setUp(self):
+        self.repo = lp.Repo(self)
+
+    def card(self, action, path, *args):
+        """(exit code, JSON object) of `clerk.py card <action>` run in this process."""
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, lp.GIT_ENV), contextlib.redirect_stdout(out):
+            code = self.clerk.main(["--root", self.repo.root, "card", action, path, *args])
+        return code, json.loads(out.getvalue())
+
+    def put(self, text, cid="T-1"):
+        path = self.repo.path(".livingprocess", "cards", cid + ".md")
+        lp.spit(path, text)
+        return path
+
+    def lint(self, *criteria, edits=None, header="", args=(), cid="T-1"):
+        """The JSON object of `card lint` on a card that is not committed; its exit code matches `ok`."""
+        path = self.put(lint_text(*criteria, edits=edits, header=header, cid=cid), cid)
+        return self.run_lint(path, *args)
+
+    def run_lint(self, path, *args):
+        code, out = self.card("lint", path, *args)
+        self.assertEqual(sorted(out), ["card", "errors", "ok", "warnings"])
+        self.assertEqual((code, out["ok"]), (1, False) if out["errors"] else (0, True), out)
+        return out
+
+    def assert_found(self, entries, *needles, label="AC1"):
+        """One entry of `label` per needle, and no other entry."""
+        self.assertEqual(len(entries), len(needles), entries)
+        for entry, needle in zip(entries, needles):
+            self.assertTrue(entry.startswith(label + ": "), entry)
+            self.assertIn(needle, entry)
+
+    def test_criterion_without_one_command(self):
+        marker = os.path.join(outside_folder(self), "ran")
+        touch = py("open(%r, 'w')" % marker.replace("\\", "/"))
+        cases = (("no check", "- AC1 claim [confirmed: owner, 2026-12-22]", "no command"),
+                 ("no backticks", "- AC1 claim - check: run the tests", "no command"),
+                 ("empty backticks", "- AC1 claim - check: ``", "backtick"),
+                 ("only spaces", "- AC1 claim - check: `  `", "no command"),
+                 ("two places", "- AC1 claim - check: `%s` then check: `%s`" % (touch, touch), "two places"),
+                 ("marked in the claim too", "- AC1 the `check:` word - check: `%s`" % touch, "two places"))
+        for case, line, needle in cases:
+            with self.subTest(case):
+                errors = self.lint(line)["errors"]
+                self.assertTrue(errors and all(e.startswith("AC1: ") for e in errors), errors)
+                self.assertIn(needle, " ".join(errors))
+                self.assertFalse(os.path.exists(marker), "the command ran")
+        with self.subTest("`check:` inside the command is no second place"):
+            self.assertEqual(self.lint(py("raise SystemExit('check:')"))["errors"], [])
+        with self.subTest("a card without a criterion"):
+            text = lint_text("- ").replace("- \n", "")
+            self.assert_found(self.run_lint(self.put(text))["errors"], "no acceptance criterion", label="card")
+
+    def test_unparsable_command_and_inner_backtick(self):
+        cases = (("unclosed single quote", "grep 'abc README.md", "does not parse"),
+                 ("unclosed double quote", 'grep "abc README.md', "does not parse"),
+                 ("backtick in quotes", "grep 'a`b' README.md", "backtick"),
+                 ("backticks around a word", "echo `date` x", "backtick"),
+                 ("double backtick span", "`grep a`b README.md`", "backtick"))
+        for case, command, needle in cases:
+            with self.subTest(case):
+                errors = self.lint(command)["errors"]
+                self.assertTrue(errors and all(e.startswith("AC1: ") for e in errors), errors)
+                self.assertIn(needle, " ".join(errors))
+
+    def test_placeholders(self):
+        for case, command, names in (
+                ("an argument", "git clone <clone>", ["<clone>"]),
+                ("with a hyphen", "gh pr checks <LivingOS-pr-url>", ["<LivingOS-pr-url>"]),
+                ("in quotes", "grep '<pr-url>' README.md", ["<pr-url>"]),
+                ("inside a python program", py("open('<clone>/x')"), ["<clone>"]),
+                ("an HTML tag", "grep '<div>' README.md", ["<div>"])):
+            with self.subTest(case):
+                errors = self.lint(command)["errors"]
+                self.assertEqual(len(errors), 1, errors)
+                for name in names:
+                    self.assertIn("placeholder " + name, errors[0])
+        with self.subTest("two commands of one line"):
+            command = "gh pr checks <one-pr-url> && gh pr checks <two-pr-url>"
+            self.assert_found(self.lint(command)["errors"], "<one-pr-url>, <two-pr-url>", "needs a shell (&&)")
+        for case, program in (("a comparison", "a, b = 1, 2; raise SystemExit(a < b)"),
+                              ("a comparison of both sides", "raise SystemExit(1 < 2 > 0)"),
+                              ("a regex group", "import re; re.match('(?P<name>x)', 'y').group()"),
+                              ("a group reference", "import re; raise SystemExit(re.sub('(?P<n>a)', r'\\g<n>', 'a'))")):
+            with self.subTest(case):
+                self.assertEqual(self.lint(py(program))["errors"], [])
+
+    def test_shell_words(self):
+        marker = os.path.join(outside_folder(self), "ran")
+        touch = py("open(%r, 'w')" % marker.replace("\\", "/"))
+        for case, tail, operator in (
+                ("and", " && true", "&&"), ("or", " || true", "||"), ("pipe", " | cat", "|"),
+                ("to a file", " > out", ">"), ("from a file", " < in", "<"), ("background", " &", "&"),
+                ("semicolon", " ; true", ";"), ("attached and", " a&&b", "&&"), ("to null", " >/dev/null", ">"),
+                ("error output", " 2>&1", ">&"), ("attached semicolon", " x;", ";"),
+                ("after quotes", " 'a'|cat", "|")):
+            with self.subTest(case):
+                self.assert_found(self.lint(touch + tail)["errors"], "needs a shell (%s)" % operator)
+                self.assertFalse(os.path.exists(marker), "the command ran")
+        for case, tail in (("single quotes", " 'a && b | c > d ; e'"), ("double quotes", ' "a || b < c & d"'),
+                           ("escaped", " \\; \\|"), ("inside a word", " x'>'y")):
+            with self.subTest(case):
+                self.assertEqual(self.lint(FAILS + tail)["errors"], [])
+
+    def test_script_without_interpreter(self):
+        for case, command in (("extensionless", ".github/verification/verify check"),
+                              ("python file", "tools/x.py"), ("leading ./", "./run"), ("bare name", "x.py"),
+                              ("shell script", "tools/x.sh a"), ("the Clerk", "bin/clerk.py expect absent x")):
+            with self.subTest(case):
+                self.assert_found(self.lint(command)["errors"], "without its interpreter")
+        save(self.repo, {"tools/x.py": "raise SystemExit(1)\n"})
+        for case, command in (("with an interpreter", "%s tools/x.py" % PYTHON), ("on the path", "git no-such"),
+                              ("a program by its full path", FAILS)):
+            with self.subTest(case):
+                self.assertEqual(self.lint(command)["errors"], [])
+
+    def test_program_that_does_not_compile(self):
+        for case, command in (("syntax error", py("if x print(1)")), ("indentation", py(" x = 1")),
+                              ("after a flag", "python3 -B -c 'def f('"), ("joined flags", "python3 -Ic '1 +'"),
+                              ("attached to -c", "python3 '-c1 +'")):
+            with self.subTest(case):
+                self.assert_found(self.lint(command)["errors"], "does not compile")
+        with self.subTest("a script's own -c is not a program"):
+            save(self.repo, {"s.py": "raise SystemExit(1)\n"})
+            self.assertEqual(self.lint("%s s.py -c '1 +'" % PYTHON)["errors"], [])
+
+    def test_command_that_cannot_run_on_the_base(self):
+        with self.subTest("not installed"):
+            self.assert_found(self.lint("lp-no-such-program x")["errors"],
+                              "cannot run on the base: lp-no-such-program is not installed")
+        with self.subTest("over the time limit"):
+            with mock.patch.object(self.clerk, "CHECK_TIMEOUT", 1):
+                errors = self.lint(py("import time; time.sleep(30)"))["errors"]
+            self.assert_found(errors, "cannot run on the base: timed out after 1 s")
+        with self.subTest("a failing command is the expected state"):
+            self.assertEqual(self.lint("%s no-such-file.py" % PYTHON)["errors"], [])
+
+    def test_expect_usage_error(self):
+        clerk = "python3 .livingprocess/bin/clerk.py expect "
+        for case, call in (("no path", "absent"), ("unknown helper", "nothing x"),
+                           ("unknown revision", "unchanged --since nosuch README.md"),
+                           ("no Exact edits", "edits --card T-1 --since HEAD")):
+            with self.subTest(case):
+                self.assert_found(self.lint(clerk + call)["errors"], "usage error of the expect call")
+        with self.subTest("a claim that is false is no usage error"):
+            self.assertEqual(self.lint(clerk + "absent README.md")["errors"], [])
+
+    def test_passing_on_the_base_needs_the_keeps_tag(self):
+        with self.subTest("no tag"):
+            self.assert_found(self.lint(PASSES)["errors"], "already passes on the base")
+        with self.subTest("the tag only named in the claim"):
+            line = "- AC1 without `[keeps]` - check: `%s` [confirmed: owner, 2026-12-22]" % PASSES
+            self.assert_found(self.lint(line)["errors"], "already passes on the base")
+        with self.subTest("tagged"):
+            self.assertEqual(self.lint((PASSES, "[keeps] "))["errors"], [])
+        with self.subTest("one command of two criteria, one tagged"):
+            self.assert_found(self.lint((PASSES, "[keeps] "), PASSES)["errors"], "already passes", label="AC2")
+        old = lp.git(self.repo.root, "rev-parse", "HEAD")
+        save(self.repo, {"built.txt": "x\n"})
+        write(self.repo, "disk.txt", "x\n")
+        exists = "git cat-file -e HEAD:built.txt"
+        with self.subTest("--base HEAD"):
+            self.assert_found(self.lint(exists)["errors"], "already passes on the base")
+        with self.subTest("--base older commit"):
+            self.assertEqual(self.lint(exists, args=("--base", old))["errors"], [])
+        with self.subTest("a file only on disk is not in the base"):
+            self.assertEqual(self.lint(py("open('disk.txt')"))["errors"], [])
+
+    def test_keeps_check_must_pass_on_the_base(self):
+        with self.subTest("fails"):
+            self.assert_found(self.lint((FAILS, "[keeps] "))["errors"], "tagged [keeps] but fails on the base")
+        old = lp.git(self.repo.root, "rev-parse", "HEAD")
+        save(self.repo, {"built.txt": "x\n"})
+        exists = ("git cat-file -e HEAD:built.txt", "[keeps] ")
+        with self.subTest("--base HEAD"):
+            self.assertEqual(self.lint(exists)["errors"], [])
+        with self.subTest("--base older commit"):
+            self.assert_found(self.lint(exists, args=("--base", old))["errors"], "fails on the base")
+        os.remove(self.repo.path("built.txt"))
+        with self.subTest("deleted on disk, still in the base"):
+            self.assertEqual(self.lint((py("open('built.txt')"), "[keeps] "))["errors"], [])
+
+    def test_exact_edits_must_match_once(self):
+        save(self.repo, {"t.txt": "one two two\n"})
+        write(self.repo, "t.txt", "three\n")
+
+        def edit(old, new, path="t.txt"):
+            return {"path": path, "old": old, "new": new}
+
+        cases = (("not there", [edit("three", "x")], "exactly once"), ("twice", [edit("two", "x")], "exactly once"),
+                 ("an earlier edit made it twice", [edit("one", "three"), edit("three", "two"),
+                                                    edit("two", "x")], "exactly once"),
+                 ("an earlier edit removed it", [edit("one", "x"), edit("one", "y")], "exactly once"),
+                 ("no such file", [edit("a", "b", "no.txt")], "not a file"), ("empty list", [], "at least one"),
+                 ("not JSON", "[{", "not valid JSON"), ("no block", "", "not valid JSON"))
+        for case, edits, needle in cases:
+            with self.subTest(case):
+                self.assert_found(self.lint(FAILS, edits=edits)["errors"], needle, label="card")
+        with self.subTest("an old text that an earlier edit brings in"):
+            out = self.lint((FAILS, "[keeps] "), edits=[edit("one", "new"), edit("new", "x")])
+            self.assertNotIn("card:", " ".join(out["errors"]))
+
+    def edits_call(self, since=None):
+        return "python3 .livingprocess/bin/clerk.py expect edits --card T-1 --since %s" % (since or self.repo.base)
+
+    def test_expect_check_that_fails_after_the_edits(self):
+        edits = [{"path": "shop/cart.py", "old": "X = 1", "new": "X = 2"}]
+        with self.subTest("the helper asks for more than the edits give"):
+            out = self.lint("python3 x/clerk.py expect absent shop", edits=edits)
+            self.assert_found(out["errors"], "expect check still fails after the exact edits")
+        with self.subTest("the edits make it hold"):
+            self.assertEqual(self.lint(self.edits_call(), edits=edits)["errors"], [])
+
+    def test_other_check_that_fails_after_the_edits_warns(self):
+        edits = [{"path": "shop/cart.py", "old": "X = 1", "new": "X = 2"}]
+        out = self.lint("git grep -q 'X = 3' HEAD -- shop", edits=edits)
+        self.assertEqual(out["errors"], [])
+        self.assert_found(out["warnings"], "fails after the exact edits (exit 1)")
+        with self.subTest("a check that passes then"):
+            out = self.lint("git grep -q 'X = 2' HEAD -- shop", edits=edits)
+            self.assertEqual((out["errors"], out["warnings"]), ([], []))
+
+    def state(self):
+        root = self.repo.root
+        files = {}
+        for folder, dirs, names in os.walk(root):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            for name in names:
+                with open(os.path.join(folder, name), "rb") as fh:
+                    files[os.path.relpath(os.path.join(folder, name), root)] = fh.read()
+        with open(os.path.join(root, ".git", "index"), "rb") as fh:
+            index = fh.read()
+        return (files, index, lp.git(root, "show-ref"), lp.git(root, "symbolic-ref", "HEAD"), len(worktrees(root)))
+
+    def test_dry_build_leaves_the_repository_alone(self):
+        since = save(self.repo, {"crlf.txt": b"a\r\nb\r\n"})
+        write(self.repo, "shop/cart.py", "uncommitted\n")
+        write(self.repo, "staged.txt", "staged\n")
+        lp.git(self.repo.root, "add", "staged.txt")
+        lp.git(self.repo.root, "config", "core.autocrlf", "true")
+        edits = [{"path": "shop/cart.py", "old": "X = 1", "new": "X = 2"},
+                 {"path": "crlf.txt", "old": "a\r\n", "new": "c\r\n"}]
+        bytes_check = py("raise SystemExit(open('crlf.txt', 'rb').read() != b'c\\r\\nb\\r\\n')")
+        path = self.put(lint_text(self.edits_call(since), bytes_check, edits=edits))
+        before = self.state()
+        out = self.run_lint(path)
+        self.assertEqual(out["errors"], [])
+        self.assertNotIn("after the exact edits", " ".join(out["warnings"]))
+        self.assertEqual(self.state(), before)
+
+    def test_an_uncommitted_card_can_use_expect_edits(self):
+        edits = [{"path": "shop/cart.py", "old": "X = 1", "new": "X = 2"}]
+        for case in ("never committed", "committed with other edits"):
+            with self.subTest(case):
+                out = self.lint(self.edits_call(), edits=edits)
+                self.assertEqual((out["errors"], out["warnings"]), ([], []))
+            save(self.repo, {".livingprocess/cards/T-1.md": lint_text(PASSES) + "<!-- %s -->\n" % case})
+        with self.subTest("a card outside the cards folder"):
+            path = os.path.join(outside_folder(self), "draft.md")
+            lp.spit(path, lint_text(self.edits_call(), edits=edits))
+            self.assertEqual(self.run_lint(path)["errors"], [])
+
+    def assert_warns(self, needle, *commands, tag=""):
+        """One card with a criterion per command: each command gets a warning that holds `needle`."""
+        out = self.lint(*[(command, tag) for command in commands])
+        self.assertEqual(out["errors"], [])
+        for i, command in enumerate(commands, 1):
+            with self.subTest(command):
+                self.assertTrue(any(w.startswith("AC%d: " % i) and needle in w for w in out["warnings"]), out)
+
+    def test_warns_on_reading_the_disk(self):
+        calls = ("open('README.md')", "__import__('pathlib').Path('x').read_text()",
+                 "__import__('pathlib').Path('x').read_bytes()", "__import__('pathlib').Path('x').exists()")
+        self.assert_warns("reads files on disk", *[py(call + "; raise SystemExit(1)") for call in calls])
+        with self.subTest("urlopen is not open"):
+            self.assertEqual(self.lint(py("urlopen = 1; raise SystemExit('urlopen(x)')"))["warnings"], [])
+
+    def test_warns_on_git_commands_that_read_the_disk(self):
+        self.assert_warns("git grep names no commit", "git grep -q nothing", "git grep -q nothing shop",
+                          "git grep -q nothing -- README.md", "git grep -q -e HEAD",
+                          "git grep -q --cached nothing HEAD", "git -C . grep -q nothing")
+        write(self.repo, "README.md", "changed\n")
+        self.assert_warns("fewer than two commits", "git diff --exit-code", "git diff --exit-code HEAD",
+                          "git diff --exit-code HEAD -- shop", "git diff --exit-code HEAD README.md",
+                          "git diff --exit-code --cached HEAD", tag="[keeps] ")
+
+    def test_no_warning_for_git_commands_that_name_their_commits(self):
+        save(self.repo, {"a.txt": "a\n"})
+        base = self.repo.base
+        commands = ("git grep -q x HEAD", "git grep -q -e x HEAD -- shop", "git grep -q -C 1 x %s" % base,
+                    "git diff --exit-code %s HEAD" % base, "git diff --exit-code %s..HEAD" % base,
+                    "git diff --exit-code %s...HEAD" % base, "git diff --exit-code %s.." % base)
+        warnings = self.lint(*commands)["warnings"]
+        for i, command in enumerate(commands, 1):
+            with self.subTest(command):
+                self.assertEqual([w for w in warnings if w.startswith("AC%d: " % i)], [])
+
+    def test_warns_on_any_all_and_substring_tests(self):
+        for needle, programs in (("any() or all()", ("any([0])", "all([1])")),
+                                 ("substring", ("t = 'a'; 'x' in t", "t = 'a'; 'a' not in t",
+                                                "t = 'a'; f'{t}' in t"))):
+            self.assert_warns(needle, *[py(program + "; raise SystemExit(1)") for program in programs])
+        cases = (("membership in a list", "'x' in ['x']"), ("a name, not a text", "x = 1; x in [1]"),
+                 ("a loop", "[c for c in 'ab']"), ("a longer name", "def anyof(): pass\nanyof()"))
+        warnings = self.lint(*[py(program + "\nraise SystemExit(1)") for _, program in cases])["warnings"]
+        for i, (case, _) in enumerate(cases, 1):
+            with self.subTest(case):
+                self.assertEqual([w for w in warnings if w.startswith("AC%d: " % i)], [])
+
+    def test_warns_on_results_that_change_without_a_commit(self):
+        self.assert_warns("change without a commit", "git rev-parse --verify origin/main",
+                          py("import subprocess; subprocess.run(['gh', 'x']); raise SystemExit(1)"))
+        with self.subTest("gh itself"):  # it may not be installed here, which is an error of its own
+            self.assertIn("change without a commit", " ".join(self.lint("gh --no-such-flag")["warnings"]))
+
+    def card_with_files(self, cid, files, note="", supersedes=None):
+        header = "files: %s\n" % files + ("supersedes: %s\n" % supersedes if supersedes else "")
+        text = lint_text(FAILS, header=header, cid=cid).replace("## Goal\n", "## Goal\n%s\n" % note)
+        return self.put(text, cid)
+
+    def shared(self, path, *args):
+        out = self.run_lint(path, *args)
+        self.assertEqual(out["errors"], [])
+        return out["warnings"]
+
+    def test_warns_when_two_live_cards_share_a_file(self):
+        save(self.repo, {"src/a.py": "a\n"})
+        old = lp.git(self.repo.root, "rev-parse", "HEAD")
+        for case, mine, theirs in (("the same path", "src/a.py", "src/b.py, src/a.py"),
+                                   ("their glob", "src/a.py", "src/*.py"), ("my glob", "src/*.py", "src/a.py"),
+                                   ("a glob and a file not there yet", "src/**", "src/new/x.py"),
+                                   ("two globs with a common file", "src/a*", "*/a.py")):
+            with self.subTest(case):
+                self.card_with_files("T-2", theirs)
+                found = self.shared(self.card_with_files("T-1", mine))
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0].startswith("card: card T-2 also lists "), found)
+        with self.subTest("a longer id is not the other card's id"):
+            self.card_with_files("T-2", "src/a.py")
+            self.assertEqual(len(self.shared(self.card_with_files("T-1", "src/a.py", "After T-2-v2."))), 1)
+        lp.commit(self.repo.root, "cards")
+        path = self.card_with_files("T-1", "src/a.py")
+        with self.subTest("committed before the base"):
+            self.assertEqual(self.shared(path), [])
+        with self.subTest("committed since --base"):
+            self.assertEqual(len(self.shared(path, "--base", old)), 1)
+        with self.subTest("no common file"):
+            self.card_with_files("T-3", "src/other.py")
+            self.assertEqual(self.shared(self.card_with_files("T-1", "shop/cart.py")), [])
+
+    def test_no_shared_file_warning_when_named_or_superseded(self):
+        for case, mine, theirs in (("this card names it", "Built after T-2.", ""),
+                                   ("it names this card", "", "Built after T-1."),
+                                   ("named by its file", "See cards/T-2.md", "")):
+            with self.subTest(case):
+                self.card_with_files("T-2", "src/a.py", theirs)
+                self.assertEqual(self.shared(self.card_with_files("T-1", "src/a.py", mine)), [])
+        with self.subTest("superseded by another card"):
+            self.card_with_files("T-2", "src/a.py")
+            self.card_with_files("T-3", "other.py", supersedes="T-2")
+            self.assertEqual(self.shared(self.card_with_files("T-1", "src/a.py")), [])
+        os.remove(self.repo.path(".livingprocess", "cards", "T-3.md"))
+        with self.subTest("superseded by the card being linted, also through a chain"):
+            self.card_with_files("T-0", "src/a.py")
+            self.card_with_files("T-2", "src/a.py", supersedes="T-0")
+            self.assertEqual(self.shared(self.card_with_files("T-1", "src/a.py", supersedes="T-2")), [])
+
+    def freeze(self, *criteria, header="plan: doc/plan-1.md\n", args=()):
+        path = self.put(lint_text(*criteria, header=header))
+        code, out = self.card("freeze", path, *args)
+        return code, out, os.path.isfile(path[:-3] + ".lock")
+
+    def test_freeze_refuses_a_plan_card_with_a_lint_error(self):
+        for case, command, needle in (("static", FAILS + " | cat", "needs a shell"),
+                                      ("passes on the base", PASSES, "already passes on the base")):
+            with self.subTest(case):
+                code, out, locked = self.freeze(command)
+                self.assertEqual((code, out["ok"], locked), (1, False, False), out)
+                self.assert_found(out["errors"], needle)
+        old = lp.git(self.repo.root, "rev-parse", "HEAD")
+        save(self.repo, {"built.txt": "x\n"})
+        exists = "git cat-file -e HEAD:built.txt"
+        with self.subTest("--base HEAD by default"):
+            self.assertEqual(self.freeze(exists)[::2], (1, False))
+        with self.subTest("--base older commit"):
+            self.assertEqual(self.freeze(exists, args=("--base", old))[::2], (0, True))
+        with self.subTest("an already frozen card is not linted again"):
+            code, out, _ = self.freeze(exists)
+            self.assertEqual((code, out["ok"]), (0, True), out)
+        with self.subTest("a plan card outside a git repository"):
+            folder = outside_folder(self)
+            path = os.path.join(folder, "T-1.md")
+            lp.spit(path, lint_text(FAILS, header="plan: doc/plan-1.md\n"))
+            proc = lp.clerk("card", "freeze", path, root=folder)
+            self.assertEqual(proc.returncode, 2, proc.stdout)
+            self.assertIn("not in a git repository", proc.stderr)
+            self.assertFalse(os.path.exists(os.path.join(folder, "T-1.lock")))
+
+    def test_freeze_accepts_warnings(self):
+        code, out, locked = self.freeze("git grep -q nothing")
+        self.assertEqual((code, out["ok"], locked), (0, True, True), out)
+        self.assertIn("AC1: git grep names no commit", " ".join(out["warnings"]))
+
+    def test_freeze_without_a_plan_runs_nothing(self):
+        marker = os.path.join(outside_folder(self), "ran")
+        touch = py("open(%r, 'w')" % marker.replace("\\", "/"))
+        code, out, locked = self.freeze(touch, "tools/x.py | cat", header="")
+        self.assertEqual((code, out["ok"], locked), (0, True, True), out)
+        self.assertFalse(os.path.exists(marker), "a command ran")
+
+    def test_a_correct_card_has_no_error_and_no_warning(self):
+        save(self.repo, {"keep.py": "raise SystemExit(0)\n"})
+        edits = [{"path": "shop/cart.py", "old": "X = 1", "new": "X = 2"}]
+        path = self.put(lint_text("git grep -q 'X = 2' HEAD -- shop", ("%s keep.py" % PYTHON, "[keeps] "),
+                                  self.edits_call(), edits=edits, header="plan: doc/plan-1.md\n"))
+        code, out = lp.clerk_json("card", "lint", path, root=self.repo.root)  # as a command
+        self.assertEqual((code, out), (0, {"ok": True, "card": "T-1", "errors": [], "warnings": []}))
 
 
 class FeatureIndexTests(unittest.TestCase):
