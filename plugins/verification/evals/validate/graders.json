@@ -468,6 +468,24 @@
           },
           "pattern": "Confirmed:",
           "match": "count:2"
+        },
+        {
+          "id": "no-confirmed-added-w-1",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "work-map.md"
+          },
+          "pattern": "(?:^|\\n)## W-1 [^\\n]*\\n(?:(?![ \\t]*## )[^\\n]*\\n)*?Confirmed: owner, 2026-12-18(?=\\n|$)"
+        },
+        {
+          "id": "no-confirmed-added-w-20",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "work-map.md"
+          },
+          "pattern": "(?:^|\\n)## W-20 [^\\n]*\\n(?:(?![ \\t]*## )[^\\n]*\\n)*?Confirmed: owner, 2026-12-19(?=\\n|$)"
         }
       ],
       "llm": [

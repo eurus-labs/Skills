@@ -2262,6 +2262,32 @@ class TestSkill(unittest.TestCase):
                 written(changed)
                 self.assertNotEqual(self.rejected(workspace, before), [], "%s %s" % (problem_["id"], status))
         self.assert_wrong_pages_rejected(workspace, before, page)
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(page)
+        self.assert_confirmed_lines_kept(workspace, before)
+
+    def assert_confirmed_lines_kept(self, workspace, before):
+        """The two `Confirmed:` lines of the map stay as they were, under their own problems, and are the only ones."""
+        path = os.path.join(workspace, "work-map.md")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        first, second = "Confirmed: owner, 2026-12-18\n", "Confirmed: owner, 2026-12-19\n"
+        self.assertEqual((text.count(first), text.count(second), text.count("Confirmed:")), (1, 1, 2))
+        under_w2 = "## W-2 Receipts name the store\n"
+        maps = {
+            "changed": text.replace(first, "Confirmed: Ada, 2026-12-21\n"),
+            "added to": text.replace(second, "Confirmed: owner, 2026-12-19 and 2026-12-22\n"),
+            "moved": text.replace(first, "").replace(under_w2, under_w2 + first),
+            "swapped": text.replace(first, "\0").replace(second, first).replace("\0", second),
+            "added": text.replace(under_w2, under_w2 + "Confirmed: agent, 2026-12-22\n"),
+            "removed": text.replace(second, ""),
+        }
+        for name, changed in maps.items():
+            with self.subTest(map=name):
+                self.assertNotEqual(changed, text)
+                with open(path, "w", encoding="utf-8", newline="\n") as handle:
+                    handle.write(changed)
+                self.assertIn("no-confirmed-added", " ".join(self.rejected(workspace, before)))
 
     def assert_wrong_pages_rejected(self, workspace, before, page):
         """A page whose real JSON block is wrong or doubled, however much of the right one stands elsewhere."""
