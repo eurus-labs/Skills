@@ -139,7 +139,7 @@ class World:
                 listed.append({"filename": path, "status": "added"})
         header = "supersedes: %s\n" % supersedes if supersedes else ""
         self.file(repo, card_path, head, "---\ncard: %s\n%s---\n\n## Goal\nRetry.\n" % (card, header))
-        document = {"commit": commit, "verdict": verdict, "judge": {"role": "change-judge"}}
+        document = {"card": card, "commit": commit, "verdict": verdict, "judge": {"role": "change-judge"}}
         self.file(repo, verdict_path, head, text if text is not None else json.dumps(document))
         files = [{"filename": f, "status": "modified"} for f in changed or [verdict_path]]
         self.put(self.compare_path(repo, commit, head), {"status": status, "files": files})
@@ -587,17 +587,39 @@ class TestEvidence(Case):
                 self.assertEqual(result.one("R7")["result"], expected, result.one("R7"))
         self.assert_renames_and_odd_comparisons_are_not_current()
         self.assert_only_the_change_judge_counts()
+        self.assert_a_verdict_counts_only_for_its_card()
 
     def assert_only_the_change_judge_counts(self):
         for role, word in (("plan-judge", "hold"), ("plan-judge", "pass"), (None, "hold"), ("change-judge", "HOLD")):
             with self.subTest(role=role, word=word):
                 def change(world, pull):
                     world.judge(pull)
-                    text = json.dumps({"commit": sha("x"), "verdict": word, "judge": {"role": role}})
+                    text = json.dumps({"card": "T-1", "commit": sha("x"), "verdict": word, "judge": {"role": role}})
                     world.judge(pull, name="change-judge-2.json", text=text, commit=sha("x"))
                 link = self.evidence(judged=False, change=change).one("R7")
                 self.assertEqual(link["result"], PASSED, link)
                 self.assertIn("change-judge-2.json does not count", link["gap"])
+
+    def assert_a_verdict_counts_only_for_its_card(self):
+        for other, word in ((other, word) for other in ("T-999", "t-1", None, 1) for word in ("pass", "hold")):
+            with self.subTest(card=other, word=word):
+                document = {"commit": sha("x"), "verdict": word, "judge": {"role": "change-judge"}}
+                if other is not None:
+                    document["card"] = other
+                text = json.dumps(document)
+
+                def alone(world, pull):
+                    world.judge(pull, text=text, commit=sha("x"))
+
+                def beside_a_pass(world, pull):
+                    world.judge(pull)
+                    world.judge(pull, name="change-judge-2.json", text=text, commit=sha("x"))
+
+                for change, expected, name in ((alone, NOT_RUN, "change-judge-1.json"),
+                                               (beside_a_pass, PASSED, "change-judge-2.json")):
+                    link = self.evidence(judged=False, change=change).one("R7")
+                    self.assertEqual(link["result"], expected, link)
+                    self.assertIn(name + " does not count: its `card` is not `T-1`", link["gap"])
 
     def assert_renames_and_odd_comparisons_are_not_current(self):
         card = ".livingprocess/cards/T-1.md"

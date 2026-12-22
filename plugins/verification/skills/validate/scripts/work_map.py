@@ -976,8 +976,10 @@ def read_verdict(github, pull, entry, found):
     return verdict
 
 
-def why_not_counted(verdict):
-    """Why a verdict is neither a pass nor a hold, or "" when it is one of them."""
+def why_not_counted(verdict, card):
+    """Why a verdict in `card`'s folder is neither a pass nor a hold for it, or "" when it is one of them."""
+    if verdict.get("card") != card:
+        return "its `card` is not `%s`" % card
     commit = verdict.get("commit")
     if not (isinstance(commit, str) and SHA.match(commit)):
         return "its `commit` is not a commit id"
@@ -1000,7 +1002,7 @@ def judge_evidence(github, pull, files, plan_paths):
         verdict = read_verdict(github, pull, entry, found)
         if verdict is None:
             continue
-        why = why_not_counted(verdict)
+        why = why_not_counted(verdict, card)
         if why:
             found.named.append("the verdict %s does not count: %s" % (entry.name, why))
             continue
