@@ -1,0 +1,109 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.5-v3",
+  "card_fingerprint": "sha256:e2e28b1a590948f921ffbdf80bda81291ead79e9a4b411e81501932c3a793672",
+  "commit": "1317099f304009e2ac104478e12a5f2e6e07fc31",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_changed_since_skips_superseded_cards",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0, both plan-verdict variants passed. Disabling the filter in shared/scripts/clerk.py:1035 in a scratch copy failed both subtests (exit 1, unexpected T-1 record and ready=false). tests/test_living_process.py:1646-1659."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_default_mode_skips_superseded_and_keeps_other_holds",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0. Disabling the filter failed at tests/test_living_process.py:1671 (exit 1, unexpected T-1 alongside T-2 and T-3). The HEAD test asserts unready T-3, exit 1, and no T-1 record file in a fresh fixture."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_hold_blocks_when_superseder_is_outside_the_change",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0. Mutating the filter to consider every repository card instead of the selected change failed at tests/test_living_process.py:1683: (0, true, []) instead of (1, false, [T-1]). Unittest exit 1."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_person_approve_counts_holds_along_a_three_card_chain",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0 for both hold-present and hold-absent cases. Disabling filtering failed both cases. Limiting hold traversal to the immediate predecessor failed at tests/test_living_process.py:1703 (exit 1, no person approval where expected). The frozen-chain integrity gap is reported separately."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_target tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_parent_folder tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_folder_to_create tests.test_living_process.TestSetupSymlink.test_refuses_a_resolved_path_outside_the_root",
+      "result": "not run",
+      "reason": "The exact HEAD run exited 0 with 60 symlink subtests skipped. tests/test_living_process.py:1811-1816 skips link-creation errors, leaving the actual symlink matrix unverified on this Windows host.",
+      "evidence": "All 20 mocked out-of-root cases passed. Substituting the pre-card setup script from fedd915^ into the scratch copy produced 20 failures (exit 1, 60 skips). A real pre-existing out-of-root Windows directory junction was refused with exit 1. Separate scratch probes demonstrated unsafe writes through an external hardlink and a junction substituted after preflight."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_clerk_version_0_4_1",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0, including all five generated copies and materializer check. An independent setup_repo.py --check --root . exited 0 for Clerk and workflow. Mutating VERSION to 0.4.0 failed the version test (exit 1). tests/test_living_process.py:1357-1375."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_living_process_version_0_4_1",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0. Changing the Copilot plugin manifest version to 0.4.0 failed tests/test_living_process.py:1383 (exit 1). The HEAD test also checks both marketplace entries, catalog and README."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Exact HEAD archive: exit 0, OK 10 plugin(s), 30 skill(s). A scratch manifest-version mismatch failed with exit 1 and two validation errors."
+    },
+    {
+      "criterion": "scope",
+      "check": "files vs Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "git diff --name-status fedd915^ fedd915 lists 15 files, all covered by the card's files field. The existing-test modifications are the permitted version replacements, test renames and new assertions. No verdict schema, card format, config, materializer, export or CHANGELOG file was changed by fedd915. Other cards' files were excluded from this scope comparison."
+    },
+    {
+      "criterion": "security",
+      "check": "Read relevant code and workflow for injection, permissions, unsafe writes and disabled checks",
+      "result": "failed",
+      "evidence": "Reviewed shared/scripts/clerk.py:126-171, 784-850, 949-1071, plugins/living-process/skills/run-living-process/scripts/setup_repo.py:45-89, 124-165, 178-199, and .github/workflows/living-process-check.yml:13-49. Workflow permissions are read-only and shell arguments are quoted. Card parsing normalizes CRLF. The setup preflight has a check-to-write gap and accepts external hardlinks. Actual scratch probes both returned exit 0 while modifying or creating files outside root. The Clerk also follows record-directory junctions, and its new filter lets previously frozen modified cards escape the lock veto."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The new pre-evaluation supersedes filter bypasses the preserved frozen-card invariant. With T-1 frozen and then edited, and a fully judged T-2 superseding it, the HEAD gate --changed-since --enforce returned exit 0, ready=true and only T-2. Explicitly naming T-1 returned exit 1 with a lock-mismatch veto. The filter drops T-1 before evaluate_card can check the lock.",
+      "expected_at": ".livingprocess/cards/T-55.5-v3.md:36",
+      "actual_at": "shared/scripts/clerk.py:1034-1037 (lock check at 834-840)"
+    },
+    {
+      "summary": "A modified frozen intermediate card can manufacture an apparent two-hold chain. In a scratch repository T-2 was frozen without a predecessor, then edited to supersede a held T-1. T-3 superseded T-2 and had one hold plus a person approval. HEAD returned exit 0, ready=true and plan_approved_by=person. supersedes_chain reads the edited intermediate header without validating its lock, and filtering suppresses its veto.",
+      "expected_at": ".livingprocess/cards/T-55.5-v3.md:22,36",
+      "actual_at": "shared/scripts/clerk.py:784-815, 1034-1037"
+    },
+    {
+      "summary": "A previously evaluated predecessor keeps its old persisted hold record after a revision. A scratch sequential run returned only T-2 and ready=true after superseding T-1, but .livingprocess/records/T-1.json remained on disk. The named tests assert file absence only in a fresh fixture, leaving stale records on reruns under the card's no-record expectation.",
+      "expected_at": ".livingprocess/cards/T-55.5-v3.md:19-20",
+      "actual_at": "shared/scripts/clerk.py:1034-1055"
+    },
+    {
+      "summary": "The setup containment check is separated from the writes. In a scratch probe a Windows directory junction was substituted for .github/workflows just after unsafe_paths returned. --update exited 0 and created living-process-check.yml in the external directory. The refusal guarantee fails when a checked path is changed before the write.",
+      "expected_at": ".livingprocess/cards/T-55.5-v3.md:23",
+      "actual_at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:192-199, 124-132, 52-57"
+    },
+    {
+      "summary": "A target hardlink to an external file passes islink and realpath checks. In a scratch probe .livingprocess/bin/clerk.py was hardlinked to an outside sentinel file. --update exited 0 and overwrote the sentinel through open(..., 'wb'), contradicting the documented inside-root-only write boundary.",
+      "expected_at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:4",
+      "actual_at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:79-89, 52-57, 124-132"
+    },
+    {
+      "summary": "The trusted Clerk's record-writing path still follows a junction or symlink supplied by the repository being gated. In a scratch gate run with .livingprocess/records a junction to an external folder, T-1.json was written outside root even though enforce exited 1. This sink predates fedd915 but remains in the Clerk released by this card and accessible through the workflow's untrusted PR root.",
+      "expected_at": "plugins/living-process/README.md:111-112",
+      "actual_at": "shared/scripts/clerk.py:1050-1054"
+    }
+  ],
+  "reason": "Hold. The named gate, version and validator tests pass and each was shown to fail under a controlled scratch mutation. The required symlink cases were skipped, the preserved freeze invariant can be bypassed, and path-containment probes demonstrated external writes. The supplied packet lock matches. The exact HEAD and own-commit scope were checked. Clerk verdict validation returned ok=true. No repository files were edited."
+}

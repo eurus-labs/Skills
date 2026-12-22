@@ -1,0 +1,77 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.6-v5",
+  "card_fingerprint": "sha256:7eff80f966dd1f58b0a2e971eece527605bb31d34ebfcd1ccfb6246a4ee1ffaf",
+  "commit": "1317099f304009e2ac104478e12a5f2e6e07fc31",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_two_card_loop_hold_on_first_card tests.test_living_process.TestSupersededGate.test_two_card_loop_hold_on_second_card tests.test_living_process.TestSupersededGate.test_self_loop_keeps_its_record",
+      "result": "passed",
+      "evidence": "All three tests passed on HEAD. Removing the loop exception at shared/scripts/clerk.py:978 in a temporary scratch copy made all three fail with exit 0, ready=true and records=[]. Additional HEAD checks using CRLF cards and change-judge holds on either member verified returned and on-disk record contents in both selection modes."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_three_card_loop_judges_each_card",
+      "result": "passed",
+      "evidence": "HEAD passed all three held-card subcases at tests/test_living_process.py:1753. Removing the loop exception made all three fail with exit 0, ready=true and records=[]."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_loop_where_every_card_passes_is_ready",
+      "result": "passed",
+      "evidence": "HEAD passed both two-card and three-card loops in both modes at tests/test_living_process.py:1759. Removing the loop exception failed all four subcases because records=[] despite ready=true."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_chain_into_a_loop",
+      "result": "passed",
+      "evidence": "HEAD passed all four subcases at tests/test_living_process.py:1766. Removing the loop exception failed all four subcases, leaving only T-4."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_changed_since_skips_superseded_cards tests.test_living_process.TestSupersededGate.test_default_mode_skips_superseded_and_keeps_other_holds tests.test_living_process.TestSupersededGate.test_hold_blocks_when_superseder_is_outside_the_change tests.test_living_process.TestSupersededGate.test_person_approve_counts_holds_along_a_three_card_chain",
+      "result": "passed",
+      "evidence": "All four HEAD tests passed. Disabling the superseded filter in scratch failed five subcases by retaining superseded cards and incorrectly blocking. The outside-change hold test also passed on the mutation. The filtering guard and supersedes_chain implementation are unchanged by d46bdaf."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 tools/materialize.py --check",
+      "result": "passed",
+      "evidence": "HEAD exited 0 with all copies up to date. Appending a comment to the scratch generated Clerk exited 1 and reported STALE living-process/run-living-process/scripts/clerk.py."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "HEAD exited 0. Appending a comment to the scratch installed Clerk exited 1 and reported MISMATCH .livingprocess/bin/clerk.py."
+    },
+    {
+      "criterion": "scope",
+      "check": "Compare d46bdaf against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Exactly eight files changed: the shared Clerk, installed Clerk, five materialized Clerk copies and tests/test_living_process.py. The Clerk changes are confined to drop_superseded. Tests add 67 lines without modifying existing assertions. No prohibited changes occur in d46bdaf."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect loop retention, record writes, Windows paths, workflow permissions and injection",
+      "result": "failed",
+      "evidence": "A scratch reproduction on Windows created a directory junction at .livingprocess/records pointing outside the test repository. With a two-card loop and T-1 held, HEAD exited 1 and returned both records, but overwrote an external T-1.json sentinel and created external T-2.json. See shared/scripts/clerk.py:1050-1054. The workflow uses read-only token permissions and quoted environment arguments. No new shell injection was found in the card-owned diff."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "Retained loop cards reach an unchecked record writer. A redirecting record path can escape the repository root and overwrite files writable by the Clerk. A Windows junction reproduction confirmed external file overwrite and creation. The writer predates d46bdaf, which newly makes both members of a two-card loop reach it.",
+      "expected_at": ".livingprocess/cards/T-55.6-v5.md:15; .github/instructions/domain/scripts.instructions.md:138",
+      "actual_at": "shared/scripts/clerk.py:1050-1054"
+    }
+  ],
+  "reason": "All seven acceptance checks passed on HEAD, with observed failures under deliberate scratch mutations. Scope passed. Unsafe record writes reproduced on HEAD require a hold. Clerk verdict validation returned ok=true. No repository files were edited."
+}
