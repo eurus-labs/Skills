@@ -5,8 +5,8 @@ description: Validate that work is finished, not only written, by following each
 
 # Validate
 
-Check that work is finished, not only written: each problem has a plan, each plan a pull request, and each merged
-pull request proof that it works. A script does the checks; you keep the list of problems with the person, run
+Check that work is finished, not only written: each problem has a plan or a stated reason for none, each plan a
+pull request, and each merged pull request proof that it works. A script does the checks; you keep the list of problems with the person, run
 the script, and explain the result.
 
 ## When to use this skill
@@ -62,10 +62,12 @@ that holds the work map, and put this skill's folder in place of the placeholder
 python3 "<this skill's folder>/scripts/work_map.py" check .github/verification/work-map.md
 ```
 
-- `--out DIR` chooses the folder of the page. Without it the page goes into `.verify/validate-<run-id>/` when the
-  repository has `.github/verification/manifest.json`, else into a new temporary folder.
-- `--save FILE` records every answer of GitHub; `--offline FILE` replays such a file without `gh` and without a
-  network. Use `--offline` only when the person gives you the file, and say that the result is as old as the file.
+- `--out DIR` chooses the folder of the page. Without it the page goes into `.verify/validate-<run-id>/` at the
+  root of the Git repository you are in, when that has `.github/verification/manifest.json`, else into a new
+  temporary folder.
+- `--save FILE` records the time and every answer of GitHub, failures included; `--offline FILE` replays such a file
+  without `gh` and without a network. Use `--offline` only when the person gives you the file, and say that the
+  GitHub answers are as old as the file.
 
 The script prints the result as one line of JSON, then the path of `work-map.html`.
 
@@ -74,7 +76,7 @@ The script prints the result as one line of JSON, then the path of `work-map.htm
 | 0 | `validated`: every problem is solved. |
 | 1 | `failed`: at least one problem is broken. The page is written. |
 | 2 | `validation incomplete`: nothing is broken, but not every problem is solved. The page is written. |
-| 3 | No result, and mostly nothing was checked: a wrong argument, a work map that does not parse (the message names the line), a file that cannot be read, or a place that is refused (a symlink, an input file, a folder that cannot be made). It is also the code when the page or the `--save` file cannot be written after the checks. Fix the cause with the person and run again. |
+| 3 | No result, and mostly nothing was checked: a wrong argument, a work map that does not parse (the message names the line), a file that cannot be read or is not a `--save` file, or a place that is refused (a symlink, an input file, a folder that cannot be made). It is also the code when the page or the `--save` file cannot be written after the checks. Fix the cause with the person and run again. |
 
 Each link of a problem has one result:
 
@@ -82,7 +84,7 @@ Each link of a problem has one result:
 | --- | --- |
 | `passed` | The link holds, and what it needed was read. |
 | `failed` | The link is broken, for example a missing plan, a closed pull request or a red check. |
-| `not run` | It could not be decided: something is missing or could not be read. |
+| `not run` | Not decided: something is missing, still being built or could not be read, or, for the `solved` link itself, an earlier link is not passed. |
 | `waiting (person)` | A person has to approve, review, merge or confirm, or CI is still running and nobody has to act yet. |
 | `not applicable` | Nothing to follow: an earlier link found or could read no plan or pull request, the problem has `No plan:` (its plan links), a draft plan has no pull request yet, or the pull request was closed without merge (its evidence). |
 
@@ -91,7 +93,7 @@ Each problem gets the first status that fits:
 | Status | Meaning |
 | --- | --- |
 | `broken` | A link is `failed`. |
-| `not proven` | GitHub could not be read, or a merged pull request has no decided scope or proof. |
+| `not proven` | GitHub could not be read, a card or verdict file needs repair, or a merged pull request's plan check or evidence is `not run`. |
 | `waiting (person)` | A link is `waiting (person)`. |
 | `in progress` | Another link is still `not run`, for example an approved plan with no pull request yet. |
 | `solved` | Every other link passed or does not apply, and a person wrote `Confirmed:`. |

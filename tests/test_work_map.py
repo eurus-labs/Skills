@@ -2082,6 +2082,13 @@ class TestSkill(unittest.TestCase):
                       "symlink", "after the checks"):
             self.assertIn(words, no_result)
         self.assertNotIn("| Nothing was checked", no_result)
+        self.assertIn("still being built", self.table_row("`not run`"))
+        self.assertIn("an earlier link is not passed", self.table_row("`not run`"))
+        self.assertIn("a card or verdict file needs repair", self.table_row("`not proven`"))
+        text = " ".join(self.skill().split())
+        for words in ("each problem has a plan or a stated reason for none", "records the time and every answer",
+                      "say that the GitHub answers are as old as the file", "of the Git repository you are in"):
+            self.assertIn(words, text)
         needs = " ".join(self.skill().split("\n## Requirements\n")[1].split("\n## ")[0].split())
         for words in ("A live run also needs the GitHub CLI `gh`, signed in", "`--offline` needs neither `gh` nor",
                       "Without `gh` a live run still writes the page"):
@@ -2131,6 +2138,7 @@ class TestSkill(unittest.TestCase):
         self.assertRegex(text, r"reads GitHub over the network with `gh api`")
         marks = "`passed`, `failed`, `not run`, `waiting (person)` or `not applicable`"
         self.assertIn("marks every link " + marks, text)
+        self.assertIn("by default `.github/verification/work-map.md`", text)
         entry = next(line for line in self.read("CHANGELOG.md").split("\n") if "`verification` 0.6.0" in line)
         self.assertIn("marks every link " + marks, entry)
         self.assertIn("a live run needs a signed-in `gh`; `--offline` needs neither `gh` nor network", text)

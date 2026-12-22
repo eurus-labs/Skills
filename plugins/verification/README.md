@@ -55,11 +55,11 @@ To see which problems are really solved, across many changes:
   no repository code. Fires on "verify this change", "does this PR do what the issue asks", "verify the codebase",
   "verify feature X", "run all checks".
 - **`validate`** — checks that work is finished, not only written. Its first feature, the **work map**, reads a
-  short list of problems from `.github/verification/work-map.md`, follows each one to its plan, its pull request
-  and the evidence that it works (CI, and a change-judge verdict or a `verify` report), and writes one HTML page
-  that marks every link `passed`, `failed`, `not run`, `waiting (person)` or `not applicable`. Only a person
-  marks a problem confirmed. It runs no project check and changes nothing on GitHub. Fires on "validate the
-  work", "show me the work map", "which plans have no PR yet", "is problem W-3 really solved".
+  short list of problems (by default `.github/verification/work-map.md`), follows each one to its plan, its pull
+  request and the evidence that it works (CI, and a change-judge verdict or a `verify` report), and writes one HTML
+  page that marks every link `passed`, `failed`, `not run`, `waiting (person)` or `not applicable`. Only a person
+  marks a problem confirmed. It runs no project check and changes nothing on GitHub. Fires on "validate the work",
+  "show me the work map", "which plans have no PR yet", "is problem W-3 really solved".
 
 | You ask for | Skill |
 | ----------- | ----- |
