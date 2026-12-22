@@ -207,7 +207,8 @@ The change judge held five cards at 1317099. The owner chose one fix round with 
 
 14. **The Clerk writes only to real files inside the root, and unusable input never stops it.** Records and locks are
     refused when the target or a folder between the root and it is a symlink, or when the resolved path is outside the
-    root; otherwise the Clerk writes a temporary file and swaps it in. A card or verdict it cannot use (a bad name, not
+    root; otherwise the Clerk writes a temporary file and swaps it in. For a card outside `--root`, `card freeze`
+    refuses only a `.lock` that is itself a symlink, because the caller chose that folder. A card or verdict it cannot use (a bad name, not
     UTF-8, a field of the wrong type, JSON nested too deep) becomes a blocking reason in the result, so shadow mode
     still exits 0 and the owner's approval still counts. — rejected: exit 2 on the first bad file, because a pull
     request could then turn the shadow check red and hide the owner's approval.
