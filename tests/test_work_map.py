@@ -1,0 +1,1356 @@
+#!/usr/bin/env python3
+"""The work-map script of the `validate` skill (plan 56, part A).
+
+No test uses the network or a real `gh`: the answers GitHub would give are built here as a `--save` file and
+replayed with `--offline`, or served by a fake `gh` process.
+
+    python3 tests/test_work_map.py
+"""
+
+import ast
+import base64
+import contextlib
+import glob
+import hashlib
+import html
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from unittest import mock
+from urllib.parse import quote
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL = os.path.join(REPO, "plugins", "verification", "skills", "validate")
+SCRIPT = os.path.join(SKILL, "scripts", "work_map.py")
+FIXTURE = os.path.join(REPO, "fixtures", "24-work-map")
+sys.path.insert(0, os.path.dirname(SCRIPT))
+import work_map  # noqa: E402
+
+PASSED, FAILED, NOT_RUN = "passed", "failed", "not run"
+WAITING, NA = "waiting (person)", "not applicable"
+NOW = "2026-12-22T10:00:00Z"
+APP = "northwind-tools/checkout"
+PLAN = "doc/plan-1-retry.md"
+BRANCH = "feat/retry"
+SEARCH = re.compile(r"/pulls\?state=all&head=")
+
+
+def sha(text):
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
+def plan_text(status="implemented", branch=BRANCH, target="`src/`", scope="- `tests/`\n", title="Retry"):
+    lines = ["# Plan 1 \u2014 %s" % title, ""]
+    if status:
+        lines.append("Status: %s" % status)
+    if branch:
+        lines.append("Branch: `%s`" % branch)
+    if target:
+        lines.append("Target: %s" % target)
+    lines += ["", "## Decisions", "", "1. Retry twice.", "2. Then stop.", "", "## Scope", "", "In:", "", scope,
+              "Out:", "", "- `docs/`", "", "## Acceptance criteria", "", "- [ ] AC1 retries", "- [ ] AC2 stops", ""]
+    return "\n".join(lines)
+
+
+class World:
+    """The answers GitHub would give, keyed by request path, in the format `--save` writes."""
+
+    def __init__(self, *repos):
+        self.responses = {}
+        for name in repos or (APP,):
+            self.repo(name)
+
+    def put(self, path, body=None, status=200, error=None):
+        record = {"error": error} if error else {"status": status}
+        if status == 200 and not error:
+            record["body"] = body
+        self.responses[path] = record
+
+    def repo(self, name):
+        self.put("repos/%s" % name, {"full_name": name, "default_branch": "main"})
+
+    @staticmethod
+    def file_path(repo, path, ref):
+        return "repos/%s/contents/%s?ref=%s" % (repo, quote(path, safe="/"), quote(ref, safe="/"))
+
+    def file(self, repo, path, ref, text):
+        content = base64.b64encode(text.encode("utf-8")).decode("ascii")
+        self.put(self.file_path(repo, path, ref), {"type": "file", "encoding": "base64", "content": content})
+
+    def no_file(self, repo, path, ref):
+        self.put(self.file_path(repo, path, ref), status=404)
+
+    @staticmethod
+    def search_path(repo, branch, page=1):
+        head = quote("%s:%s" % (repo.split("/")[0], branch), safe=":/")
+        return "repos/%s/pulls?state=all&head=%s&per_page=100&page=%d" % (repo, head, page)
+
+    def search(self, repo, branch, *pulls):
+        self.put(self.search_path(repo, branch), [p for p in pulls])
+
+    @staticmethod
+    def files_path(repo, number, page=1):
+        return "repos/%s/pulls/%d/files?per_page=100&page=%d" % (repo, number, page)
+
+    @staticmethod
+    def checks_path(repo, head, page=1):
+        return "repos/%s/commits/%s/check-runs?per_page=100&page=%d" % (repo, head, page)
+
+    def checks(self, repo, head, *runs):
+        """Each run is a conclusion, or `running`."""
+        items = [{"name": "test-%d" % n, "status": "in_progress" if r == "running" else "completed",
+                  "conclusion": None if r == "running" else r} for n, r in enumerate(runs)]
+        self.put(self.checks_path(repo, head), {"total_count": len(items), "check_runs": items})
+
+    def pull(self, number, files, repo=APP, state="merged", body="", title="Retry payments", checks=("success",),
+             listed=False):
+        """A pull request with its file list and check runs; returns the object a search would hold."""
+        head = sha("%s#%d" % (repo, number))
+        data = {"number": number, "state": "open" if state == "open" else "closed", "title": title, "body": body,
+                "merged_at": "2026-12-18T09:30:00Z" if state == "merged" else None, "head": {"sha": head}}
+        if listed:
+            self.put("repos/%s/pulls/%d" % (repo, number), data)
+        self.put(self.files_path(repo, number), [{"filename": f, "status": "modified"} for f in files])
+        self.checks(repo, head, *checks)
+        return data
+
+    def judge(self, pull, card="T-1", verdict="pass", repo=APP, changed=(), supersedes="", status="ahead",
+              name="change-judge-1.json", commit=None, text=None):
+        """The card and verdict a PR holds; `changed` are the files `compare` names after the verdict."""
+        head, number = pull["head"]["sha"], pull["number"]
+        commit = commit or sha("judged %s %s" % (card, head))
+        card_path = ".livingprocess/cards/%s.md" % card
+        verdict_path = ".livingprocess/verdicts/%s/%s" % (card, name)
+        listed = self.responses[self.files_path(repo, number)]["body"]
+        for path in (card_path, verdict_path):
+            if path not in [f["filename"] for f in listed]:
+                listed.append({"filename": path, "status": "added"})
+        header = "supersedes: %s\n" % supersedes if supersedes else ""
+        self.file(repo, card_path, head, "---\ncard: %s\n%s---\n\n## Goal\nRetry.\n" % (card, header))
+        document = {"commit": commit, "verdict": verdict, "judge": {"role": "change-judge"}}
+        self.file(repo, verdict_path, head, text if text is not None else json.dumps(document))
+        files = [{"filename": f} for f in changed] or [{"filename": verdict_path}]
+        self.put(self.compare_path(repo, commit, head), {"status": status, "files": files})
+        return commit
+
+    @staticmethod
+    def compare_path(repo, commit, head):
+        return "repos/%s/compare/%s...%s" % (repo, commit, head)
+
+    def planned(self, path=PLAN, text=None, repo=APP, ref="main", branch=BRANCH, pulls=()):
+        """A plan on `ref`, the same file at every PR head, and the branch search."""
+        text = text if text is not None else plan_text(branch=branch)
+        self.file(repo, path, ref, text)
+        for pull in pulls:
+            self.file(repo, path, pull["head"]["sha"], text)
+        if branch:
+            self.search(repo, branch, *pulls)
+
+    def good(self, number=7, path=PLAN, branch=BRANCH, **kwargs):
+        """A merged PR that carries its implemented plan, with CI and a current change-judge pass."""
+        files = kwargs.pop("files", [path, "src/retry.py", "tests/test_retry.py"])
+        judged = kwargs.pop("judged", True)
+        pull = self.pull(number, files, **kwargs)
+        if judged:
+            self.judge(pull, repo=kwargs.get("repo", APP))
+        return pull
+
+
+def problem(pid="W-1", plans=PLAN, prs="", no_plan="", confirmed="", title="Payments fail", repo=APP):
+    lines = ["## %s %s" % (pid, title), 'Problem: "A payment fails once and stays failed." (owner, 2026-12-10)']
+    if plans:
+        refs = [p if ":" in p else "%s:%s" % (repo, p) for p in plans.split(",")]
+        lines.append("Plans: " + ", ".join(refs))
+    if no_plan:
+        lines.append("No plan: " + no_plan)
+    if prs:
+        lines.append("PRs: " + ", ".join(p if "/" in p else repo + p for p in prs.split(",")))
+    if confirmed:
+        lines.append("Confirmed: " + confirmed)
+    return "\n".join(lines) + "\n"
+
+
+class Result:
+    def __init__(self, code, stdout, stderr):
+        self.code, self.stdout, self.stderr = code, stdout, stderr
+        self.document = self.page = self.path = None
+        if stdout:
+            first, self.path = stdout.splitlines()[0], stdout.splitlines()[-1]
+            self.document = json.loads(first)
+            with open(self.path, encoding="utf-8") as handle:
+                self.page = handle.read()
+
+    def links(self, rule, number=0):
+        return [x for x in self.document["problems"][number]["links"] if x["rule"] == rule]
+
+    def results(self, rule, number=0):
+        return [x["result"] for x in self.links(rule, number)]
+
+    def one(self, rule, number=0):
+        found = self.links(rule, number)
+        assert len(found) == 1, (rule, found)
+        return found[0]
+
+    def status(self, number=0):
+        return self.document["problems"][number]["status"]
+
+
+def invoke(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = work_map.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="test-work-map-")
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+
+    def write(self, name, text):
+        path = os.path.join(self.dir, name)
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        return path
+
+    def saved(self, world, name="saved.json"):
+        return self.write(name, json.dumps({"format": "work-map.responses/1", "generated_at": NOW,
+                                            "responses": world.responses}))
+
+    def check(self, world, text, *extra):
+        argv = ["check", self.write("work-map.md", text), "--offline", self.saved(world),
+                "--out", os.path.join(self.dir, "out")]
+        return Result(*invoke(argv + list(extra)))
+
+    def one_good(self, **kwargs):
+        world = World()
+        pull = world.good(**kwargs)
+        world.planned(pulls=[pull])
+        return world, pull
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC1
+
+
+R = {"P": PASSED, "F": FAILED, "N": NOT_RUN, "W": WAITING, "-": NA}
+TABLE = """
+W-1  P P P P P P P P solved
+W-2  P P P P P P P W waiting
+W-3  P P W - - - - N waiting
+W-4  P P P N - - - N progress
+W-5  P P P F - - - N broken
+W-6  P - - P - P N N unproven
+W-7  F - - - - - - N broken
+W-8  P F - - - - - N broken
+W-9  P N - - - - - N unproven
+W-10 P P F N - - - N broken
+W-11 P P P P F P P N broken
+W-12 P P P P F P P N broken
+W-13 P P P P P P P W waiting
+W-14 P P P P P F - N broken
+W-15 P P P P P W W N waiting
+W-16 P P P P P P F N broken
+W-17 P P P P P P F N broken
+W-18 P P P P P P F N broken
+W-19 P P P P P P N N unproven
+W-20 P P P P P P P P solved
+W-21 P P P P N P P N unproven
+W-22 P P P N - - - N progress
+W-23 P - - F - - - N broken
+W-24 P P P P N P N N unproven
+"""
+STATUS = {"solved": "solved", "waiting": "waiting (person)", "progress": "in progress", "broken": "broken",
+          "unproven": "not proven"}
+
+
+def expected_table():
+    rows = {}
+    for line in TABLE.split("\n"):
+        if line.strip():
+            parts = line.split()
+            rows[parts[0]] = ([R[c] for c in parts[1:9]], STATUS[parts[9]])
+    return rows
+
+
+def run_fixture(out):
+    argv = ["check", os.path.join(FIXTURE, "work-map.md"), "--offline", os.path.join(FIXTURE, "responses.json"),
+            "--out", out]
+    return Result(*invoke(argv))
+
+
+class TestRules(Case):
+    def test_truth_table(self):
+        result = run_fixture(self.dir)
+        self.assertEqual(result.code, 1)
+        self.assertEqual(result.document["verdict"], "failed")
+        expected = expected_table()
+        self.assertEqual(len(expected), 24)
+        got = {}
+        for number, entry in enumerate(result.document["problems"]):
+            cells = []
+            for rule in range(1, 9):
+                values = set(result.results("R%d" % rule, number))
+                self.assertEqual(len(values), 1, (entry["id"], rule, values))
+                cells.append(values.pop())
+            got[entry["id"]] = (cells, entry["status"])
+        self.assertEqual([p["id"] for p in result.document["problems"]], list(expected))
+        for pid, row in expected.items():
+            self.assertEqual(got[pid], row, pid)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC2
+
+
+class TestPlanAndPr(Case):
+    def test_shared_branch_three_plans(self):
+        world = World()
+        paths = ["doc/plan-%d.md" % n for n in (1, 2, 3)]
+        closed = world.good(11, paths[0], state="closed", judged=False)
+        second = world.good(12, paths[1])
+        third = world.good(13, paths[2])
+        for path, own in zip(paths, (closed, second, third)):
+            world.file(APP, path, "main", plan_text())
+            world.file(APP, path, own["head"]["sha"], plan_text())
+        world.search(APP, BRANCH, closed, second, third)
+        result = self.check(world, problem(plans=",".join(paths)))
+        pairs = [(x["from"].split("#")[1], x["to"].split(":")[1]) for x in result.links("R5")]
+        self.assertEqual(pairs, [("11", paths[0]), ("12", paths[1]), ("13", paths[2])])
+        self.assertEqual(result.results("R4"), [PASSED] * 3)
+        self.assertEqual([x["to"] for x in result.links("R4")], [APP + "#11", APP + "#12", APP + "#13"])
+        self.assertEqual(result.results("R6"), [FAILED, PASSED, PASSED])
+
+    def test_listed_pr_taken_by_plan(self):
+        world = World()
+        pull = world.good(listed=True)
+        world.planned(text=plan_text(branch=""), branch="", pulls=[pull])
+        result = self.check(world, problem(prs="#7"))
+        self.assertEqual(result.one("R4")["to"], APP + "#7")
+        self.assertEqual(result.results("R4"), [PASSED])
+        self.assertEqual(result.one("R5")["result"], PASSED)
+        self.assertEqual(len(result.links("R6")), 1)
+
+    def test_listed_pr_checked_alone(self):
+        world, pull = self.one_good()
+        other = world.pull(8, ["src/other.py"], listed=True, checks=("failure",))
+        result = self.check(world, problem(prs="#8"))
+        self.assertEqual([x["to"] for x in result.links("R4")], [APP + "#7", APP + "#8"])
+        self.assertEqual([x["from"] for x in result.links("R5")], [APP + "#7"])
+        self.assertEqual([x["from"] for x in result.links("R6")], [APP + "#7", APP + "#8"])
+        self.assertEqual(result.results("R7"), [PASSED, FAILED])
+        self.assertEqual(result.status(), "broken")
+        self.assertEqual(other["number"], 8)
+
+    def test_closed_beside_merged(self):
+        world = World()
+        merged = world.good()
+        closed = world.pull(8, ["src/retry.py"], state="closed", listed=True)
+        world.planned(pulls=[merged])
+        world.search(APP, BRANCH, merged, closed)
+        result = self.check(world, problem(prs="#8"))
+        self.assertEqual(result.one("R4")["to"], APP + "#7")
+        self.assertEqual([x["from"] for x in result.links("R6")], [APP + "#7"])
+        self.assertEqual(result.results("R6"), [PASSED])
+        self.assertNotIn("#8", json.dumps(result.document))
+
+    def test_branch_line_with_prose(self):
+        for line, branch in (("Branch: `feat/a` \u2014 the only branch `this` host may push", "feat/a"),
+                             ("Branch: feat/b and some more words", "feat/b"),
+                             ("Branch: the planner picks `feat/c`", "feat/c")):
+            with self.subTest(line=line):
+                world = World()
+                text = plan_text(branch="").replace("Target:", line + "\nTarget:")
+                pull = world.good()
+                world.planned(text=text, branch=branch, pulls=[pull])
+                result = self.check(world, problem())
+                self.assertEqual(result.one("R4")["result"], PASSED)
+                self.assertEqual(result.one("R4")["to"], APP + "#7")
+
+    def test_implemented_without_branch(self):
+        world = World()
+        world.planned(text=plan_text(branch=""), branch="")
+        result = self.check(world, problem())
+        self.assertEqual(result.one("R4")["result"], NOT_RUN)
+        self.assertIn("without a `Branch:`", result.one("R4")["gap"])
+        self.assertEqual(result.status(), "in progress")
+
+    def test_open_pr_still_approved(self):
+        for carried, expected in ((True, NOT_RUN), (False, FAILED)):
+            with self.subTest(carried=carried):
+                world = World()
+                files = ([PLAN] if carried else []) + ["src/retry.py"]
+                pull = world.good(files=files, state="open")
+                world.planned(text=plan_text("approved"), pulls=[pull])
+                result = self.check(world, problem())
+                self.assertEqual(result.one("R5")["result"], expected)
+                self.assertEqual("does not carry" in result.one("R5")["gap"], not carried)
+                self.assertNotIn("not `implemented`", result.one("R5")["gap"])
+
+    def test_scope_warning(self):
+        target = "`src/*.py`, `lib/**/gen.py`, `config`, `assets/`, `site/img`"
+        scope = "- `tests/fixtures`\nOut of scope:\n\n- `secret/keys.py`\n"
+        inside = [PLAN, "src/a.py", "lib/x/y/gen.py", "lib/gen.py", "assets/a/b.png", "site/img/x.png",
+                  "tests/fixtures/one/two.json", ".livingprocess/records/r.json"]
+        outside = ["src/deep/b.py", "lib/x/other.py", "site/index.html", "secret/keys.py", "tests/test_a.py"]
+        world = World()
+        pull = world.good(files=inside + outside)
+        world.planned(text=plan_text(target=target, scope=scope), pulls=[pull])
+        link = self.check(world, problem()).one("R5")
+        self.assertEqual(link["result"], PASSED)
+        warned = sorted(re.findall(r"warning: (\S+) is outside the plan", link["gap"]))
+        self.assertEqual(warned, sorted(outside))
+
+    def test_failed_wins_in_r5(self):
+        world = World()
+        pull = world.good(files=["src/retry.py"])
+        world.planned(text=plan_text(target="", scope="- words only\n"), pulls=[pull])
+        link = self.check(world, problem()).one("R5")
+        self.assertEqual(link["result"], FAILED)
+        self.assertIn("does not carry the plan file", link["gap"])
+        self.assertIn("names no scope path", link["gap"])
+
+    def test_no_plan_without_prs(self):
+        result = self.check(World(), problem(plans="", no_plan="too small for a plan"))
+        self.assertEqual(result.one("R1")["result"], FAILED)
+        self.assertIn("`No plan:` without `PRs:`", result.one("R1")["gap"])
+        self.assertEqual((result.status(), result.code), ("broken", 1))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC3
+
+
+class TestEvidence(Case):
+    def evidence(self, checks=("success",), judged=True, body="", state="merged", change=None):
+        world = World()
+        pull = world.good(checks=checks, judged=judged, body=body, state=state)
+        if change:
+            change(world, pull)
+        world.planned(pulls=[pull])
+        return self.check(world, problem())
+
+    def test_ci_states(self):
+        cases = [(("success", "neutral", "skipped"), "merged", PASSED), (("success", "failure"), "merged", FAILED),
+                 (("cancelled",), "merged", FAILED), (("timed_out",), "merged", FAILED),
+                 ((None,), "merged", FAILED), (("success", "running"), "open", WAITING),
+                 (("running", "failure"), "open", FAILED), ((), "merged", NOT_RUN)]
+        for checks, state, expected in cases:
+            with self.subTest(checks=checks):
+                link = self.evidence(checks=checks, state=state).one("R7")
+                self.assertEqual(link["result"], expected, link)
+
+    def test_verdict_currency(self):
+        cases = [(dict(changed=[".livingprocess/records/a.json", PLAN]), PASSED),
+                 (dict(status="identical"), PASSED), (dict(changed=["src/retry.py"]), NOT_RUN),
+                 (dict(status="diverged"), NOT_RUN), (dict(status="behind"), NOT_RUN),
+                 (dict(changed=[".livingprocess/x%d" % n for n in range(299)]), PASSED),
+                 (dict(changed=[".livingprocess/x%d" % n for n in range(300)]), NOT_RUN),
+                 (dict(verdict="hold"), FAILED), (dict(verdict="hold", changed=["src/retry.py"]), NOT_RUN)]
+        for kwargs, expected in cases:
+            with self.subTest(kwargs={k: (v if k != "changed" else len(v)) for k, v in kwargs.items()}):
+                result = self.evidence(judged=False, change=lambda w, p: w.judge(p, **kwargs))
+                self.assertEqual(result.one("R7")["result"], expected, result.one("R7"))
+
+    def test_three_cards_need_three_passes(self):
+        def cards(third):
+            def change(world, pull):
+                world.judge(pull, "T-1")
+                world.judge(pull, "T-2")
+                if third:
+                    world.judge(pull, "T-3")
+                else:
+                    world.judge(pull, "T-3", name="plan-judge-1.json")
+            return change
+        self.assertEqual(self.evidence(judged=False, change=cards(True)).one("R7")["result"], PASSED)
+        link = self.evidence(judged=False, change=cards(False)).one("R7")
+        self.assertEqual(link["result"], NOT_RUN)
+        self.assertIn("no current pass for T-3", link["gap"])
+
+    def test_superseded_card_skipped(self):
+        def change(world, pull):
+            world.judge(pull, "T-1", verdict="hold")
+            world.judge(pull, "T-2", supersedes="T-0, T-1")
+        link = self.evidence(judged=False, change=change).one("R7")
+        self.assertEqual(link["result"], PASSED, link)
+        self.assertIn("pass on T-2", link["evidence"])
+        self.assertNotIn("T-1", link["evidence"] + link["gap"])
+
+    def test_verify_block(self):
+        head = sha("%s#7" % APP)
+
+        def block(word, named):
+            return "```json\n%s\n```\n" % json.dumps({"verdict": word, "change": {"head": named}})
+
+        cases = [(block("verified", head[:7]), PASSED), (block("verified", head), PASSED),
+                 (block("failed", head[:7]), FAILED), (block("verification incomplete", head), NOT_RUN),
+                 (block("verified", head[:6]), NOT_RUN), (block("verified", "f" * 9), NOT_RUN),
+                 (block("failed", head) + block("verified", head), PASSED),
+                 (block("verified", head) + block("verification incomplete", head), NOT_RUN),
+                 (block("verified", head) + block("failed", "f" * 9), PASSED),
+                 (block("verified", head) + block("approved", head), PASSED),
+                 ("verdict: verified", NOT_RUN), ('```json\n{"verdict": "verified", "change": NaN}\n```', NOT_RUN)]
+        for body, expected in cases:
+            with self.subTest(body=body):
+                link = self.evidence(judged=False, body=body).one("R7")
+                self.assertEqual(link["result"], expected, link)
+
+    def test_failed_source_wins(self):
+        head = sha("%s#7" % APP)
+        bad = '```json\n{"verdict": "failed", "change": {"head": "%s"}}\n```' % head
+        good = bad.replace('"failed"', '"verified"')
+        for kwargs, source in ((dict(body=bad), "verify"), (dict(body=good, checks=("failure",)), "CI"),
+                               (dict(body=good, judged=False,
+                                     change=lambda w, p: w.judge(p, verdict="hold")), "change-judge")):
+            with self.subTest(source=source):
+                link = self.evidence(**kwargs).one("R7")
+                self.assertEqual(link["result"], FAILED)
+                self.assertIn("%s failed" % source, link["gap"])
+
+    def test_reasons_named(self):
+        result = run_fixture(self.dir)
+        ids = [p["id"] for p in result.document["problems"]]
+        wanted = {("W-3", "R3"): "owner approval", ("W-6", "R7"): "merged without evidence",
+                  ("W-8", "R2"): "broken link", ("W-11", "R5"): "does not carry the plan file",
+                  ("W-12", "R5"): "is `approved`, not `implemented`"}
+        for (pid, rule), reason in wanted.items():
+            with self.subTest(problem=pid):
+                self.assertIn(reason, result.one(rule, ids.index(pid))["gap"])
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC4
+
+
+class TestVerdict(Case):
+    def test_status_order(self):
+        order = [("broken", [FAILED, "unread", WAITING, NOT_RUN]), ("not proven", ["unread", WAITING, NOT_RUN]),
+                 ("waiting (person)", [WAITING, NOT_RUN]), ("in progress", [NOT_RUN]), ("solved", [])]
+        for status, extra in order:
+            with self.subTest(status=status):
+                links = [work_map.Link("R%d" % n, [], [], NOT_RUN if x == "unread" else x, unread=x == "unread")
+                         for n, x in enumerate(extra, 2)]
+                links.append(work_map.Link("R8", [], [], PASSED))
+                report = work_map.Report(None, links)
+                self.assertEqual(work_map.problem_status(report), status)
+        merged = work_map.Pull(work_map.PrRef(APP, 1), "", "", "merged", "x", "a" * 40)
+        for rule, expected in (("R5", "not proven"), ("R7", "not proven"), ("R4", "waiting (person)")):
+            links = [work_map.Link(rule, [], [], NOT_RUN, pull=merged), work_map.Link("R6", [], [], WAITING)]
+            self.assertEqual(work_map.problem_status(work_map.Report(None, links)), expected)
+
+    def test_exit_codes(self):
+        world, _ = self.one_good()
+        for text, verdict, code in (
+                (problem(confirmed="owner, 2026-12-20"), "validated", 0),
+                (problem(), "validation incomplete", 2),
+                (problem(confirmed="owner, today") + problem("W-2", plans="", no_plan="none"), "failed", 1)):
+            with self.subTest(verdict=verdict):
+                result = self.check(world, text)
+                self.assertEqual((result.document["verdict"], result.code), (verdict, code))
+
+    def test_malformed_maps_exit_3_with_line(self):
+        head = "# Work map\n\n## W-1 Title\n"
+        good = 'Problem: "x" (owner)\n'
+        ref = "Plans: %s:%s\n" % (APP, PLAN)
+        cases = [("", 1), ("# Work map\n\nnothing here\n", 3), ("# Work map\n\n", 1),
+                 (head + good + "Plans: %s:../secret\n" % APP, 5), (head + good + "PRs: %s#0\n" % APP, 5),
+                 (head + good + "PRs: %s#1,\n" % APP, 5), (head + good + "## W-1 Again\n", 5),
+                 (head + good + good, 5), (head + good + "Owner: me\n", 5), (head + good + "free text\n", 5),
+                 (head + ref, 3), (head + ref + "\n## W-2 Next\n" + good, 3),
+                 (head + good + ref + "No plan: y\n", 6), (head + good + "No plan: y\n" + ref, 6),
+                 (head + good + "Done when:\n", 5), (head + "Problem:   \n", 4), ("## W-1\n" + good, 1),
+                 (good + head, 1)]
+        for text, line in cases:
+            with self.subTest(text=text):
+                result = self.check(World(), text)
+                self.assertEqual(result.code, 3)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("work map line %d:" % line, result.stderr)
+        path = os.path.join(self.dir, "latin.md")
+        with open(path, "wb") as handle:
+            handle.write(b'## W-1 T\nProblem: "caf\xe9"\n')
+        code, out, err = invoke(["check", path, "--out", self.dir])
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("line 2:", err)
+
+    def test_other_errors_exit_3(self):
+        world, _ = self.one_good()
+        work, saved = self.write("work-map.md", problem()), self.saved(world)
+        out = os.path.join(self.dir, "out")
+        blocker = self.write("a-file", "x")
+        cases = [[], ["check"], ["other", work], ["check", work, "--nope"],
+                 ["check", os.path.join(self.dir, "absent.md")],
+                 ["check", work, "--offline", os.path.join(self.dir, "absent.json")],
+                 ["check", work, "--offline", self.write("bad.json", "{")],
+                 ["check", work, "--offline", self.write("nan.json", '{"x": NaN}')],
+                 ["check", work, "--offline", self.write("list.json", "[]")],
+                 ["check", work, "--offline", saved, "--out", blocker],
+                 ["check", work, "--offline", saved, "--out", out, "--save", self.dir],
+                 ["check", work, "--offline", saved, "--out", out, "--save",
+                  os.path.join(self.dir, "no", "such.json")],
+                 ["check", work, "--offline", saved, "--out", out, "--save", work]]
+        for argv in cases:
+            with self.subTest(argv=argv):
+                code, stdout, stderr = invoke(argv)
+                self.assertEqual((code, stdout), (3, ""))
+                self.assertIn("work_map: ", stderr)
+
+    def test_map_file_unchanged(self):
+        world, _ = self.one_good()
+        path = os.path.join(self.dir, "work-map.html")          # the worst case: the map has the page's name
+        data = b"\xef\xbb\xbf" + problem().replace("\n", "\r\n").encode("utf-8")
+        with open(path, "wb") as handle:
+            handle.write(data)
+        code, _, err = invoke(["check", path, "--offline", self.saved(world), "--out", self.dir])
+        self.assertEqual(code, 3, err)
+        code, _, err = invoke(["check", path, "--offline", self.saved(world), "--out",
+                               os.path.join(self.dir, "out")])
+        self.assertEqual(code, 2, err)
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), data)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC5
+
+
+def reference():
+    with open(os.path.join(SKILL, "references", "work-map-format.md"), encoding="utf-8") as handle:
+        return handle.read()
+
+
+class TestFormat(Case):
+    def test_reference_example_parses(self):
+        example = re.search(r"```markdown\n(.*?)```", reference(), re.S).group(1)
+        first, second = work_map.parse_map(example)
+        self.assertEqual((first.id, first.title), ("W-1", "Judges grade badly"))
+        self.assertEqual(first.quote, '"The plan-judge misses errors and gives a different answer each round." '
+                                      "(owner, 2026-12-19)")
+        self.assertEqual(first.done_when, "the judge lists all findings in one pass; after 2 holds the owner decides")
+        self.assertEqual([str(p) for p in first.plans], [
+            "northwind-tools/checkout:doc/plan-52-one-run-check.md",
+            "northwind-tools/checkout:doc/plan-53-consistent-judge.md@feat/consistent-judge"])
+        self.assertEqual((first.confirmed, first.prs, first.no_plan), ("owner, 2026-12-20", [], ""))
+        self.assertEqual((second.id, second.no_plan, second.plans), ("W-2", "small change, AGENTS.md only", []))
+        self.assertEqual([str(p) for p in second.prs], ["northwind-tools/billing#1"])
+
+    def test_reference_lists_every_key(self):
+        listed = re.findall(r"^\| `([^`:]+):` \|", reference(), re.M)
+        self.assertEqual(sorted(listed), sorted(work_map.KEYS))
+        for key in listed:
+            work_map.parse_map("## W-1 T\n%s%s\n" % (
+                "" if key == "Problem" else "Problem: x\n",
+                "%s: %s" % (key, {"Plans": APP + ":a.md", "PRs": APP + "#1"}.get(key, "value"))))
+
+    def test_plan_ref_branch(self):
+        world = World()
+        world.file(APP, PLAN, "main", plan_text("draft", branch=""))
+        world.file(APP, PLAN, "feat/next", plan_text("approved", branch=""))
+        for ref, status, used in ((PLAN, "draft", "main"), (PLAN + "@feat/next", "approved", "feat/next")):
+            with self.subTest(ref=ref):
+                result = self.check(world, problem(plans=ref))
+                self.assertEqual(result.one("R3")["to"], "Status: " + status)
+                self.assertEqual(result.one("R2")["evidence"], "found at " + used)
+
+    def test_unsafe_refs(self):
+        plans = [APP + ":" + p for p in (
+            "doc/../x.md", "-x.md", "doc/a b.md", "doc/a&b.md", "doc/a?b.md", "doc/a#b.md", "doc/a%2e.md",
+            "/etc/x.md", "doc//x.md", "doc/./x.md", "x.md@", "x.md@..", "x.md@-b", "x.md@a b", "x.md@a&b",
+            "x.md@a?b", "x.md@a#b", "x.md@https://evil.example/x")]
+        plans += ["https://github.com/%s:x.md" % APP, "-o/r:x.md", "o/..:x.md", "o/-r:x.md", "o r/x:x.md", "o:x.md",
+                  "o/r/s:x.md"]
+        prs = ["https://github.com/%s#1" % APP, "-o/r#1", "o/r#-1", "o/r#1?x", "o/r#", "o/r"]
+        for key, refs in (("Plans", plans), ("PRs", prs)):
+            for ref in refs:
+                with self.subTest(ref=ref):
+                    with self.assertRaisesRegex(work_map.UsageError, "line 3"):
+                        work_map.parse_map("## W-1 T\nProblem: x\n%s: %s\n" % (key, ref))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC6
+
+
+class FakeGh:
+    """Stands in for the `gh` process: serves a World's answers and records how it was started."""
+
+    def __init__(self, world, hang=None):
+        self.world, self.calls, self.killed, self.hang = world, [], 0, hang
+        self.timeouts = []
+
+    def __call__(self, argv, **kwargs):
+        self.calls.append((argv, kwargs))
+        fake = self
+        path = argv[-1]
+
+        class Process:
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                fake.timeouts.append(timeout)
+                if fake.hang and fake.hang in path:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                record = fake.world.responses.get(path, {"status": 404})
+                if "error" in record:
+                    self.returncode = 4 if "signed in" in record["error"] else 1
+                    return b"", b"To get started with GitHub CLI, please run:  gh auth login"
+                if record["status"] != 200:
+                    self.returncode = 1
+                    return b'{"message":"no"}', b"gh: no (HTTP %d)" % record["status"]
+                return json.dumps(record["body"]).encode("utf-8"), b""
+
+            def kill(self):
+                fake.killed += 1
+
+            def wait(self):
+                return -9
+
+        return Process()
+
+
+@contextlib.contextmanager
+def fake_gh(fake, path=None):
+    path = path or os.path.join(os.path.abspath(os.sep), "usr", "bin", "gh")
+    with mock.patch.object(work_map.shutil, "which", lambda name: path), \
+            mock.patch.object(work_map.subprocess, "Popen", fake):
+        yield
+
+
+SHAPES = [r"repos/([^/]+/[^/?]+)", r"repos/([^/]+/[^/]+)/contents/[^?&#]+\?ref=[^&#?]+",
+          r"repos/([^/]+/[^/]+)/pulls\?state=all&head=[^&#?]+:[^&#?]+&per_page=100&page=\d+",
+          r"repos/([^/]+/[^/]+)/pulls/\d+", r"repos/([^/]+/[^/]+)/pulls/\d+/files\?per_page=100&page=\d+",
+          r"repos/([^/]+/[^/]+)/commits/[0-9a-f]{40}/check-runs\?per_page=100&page=\d+",
+          r"repos/([^/]+/[^/]+)/compare/[0-9a-f]{7,40}\.\.\.[0-9a-f]{40}"]
+
+
+class TestGitHub(Case):
+    def live(self, world, text, *extra, **kwargs):
+        fake = FakeGh(world, **kwargs)
+        work = self.write("work-map.md", text)
+        with fake_gh(fake):
+            result = Result(*invoke(["check", work, "--out", os.path.join(self.dir, "out")] + list(extra)))
+        return result, fake
+
+    @staticmethod
+    def good_listed(world):
+        """A second good PR of the same plan, named in `PRs:` and not on the branch."""
+        other = world.good(8, listed=True)
+        world.file(APP, PLAN, other["head"]["sha"], plan_text())
+
+    def full(self):
+        world, pull = self.one_good()
+        self.good_listed(world)
+        return world, pull, problem(prs="#8", confirmed="owner, today")
+
+    def test_only_the_seven_get_shapes(self):
+        world, _, text = self.full()
+        result, fake = self.live(world, text)
+        self.assertEqual(result.code, 0, result.document)
+        used = set()
+        for argv, kwargs in fake.calls:
+            self.assertEqual(argv[1:4], ["api", "--method", "GET"])
+            self.assertEqual(len(argv), 5)
+            self.assertFalse(kwargs.get("shell"))
+            self.assertEqual(kwargs["env"]["GH_HOST"], "github.com")
+            matches = [(n, m) for n, m in ((n, re.fullmatch(s, argv[4])) for n, s in enumerate(SHAPES)) if m]
+            self.assertEqual(len(matches), 1, argv[4])
+            used.add(matches[0][0])
+            self.assertEqual(matches[0][1].group(1), APP)
+        self.assertEqual(used, set(range(7)))
+        self.assertEqual(set(fake.timeouts), {60})
+
+    def test_branch_search_all_states(self):
+        world, _, text = self.full()
+        _, fake = self.live(world, text)
+        searches = [argv[4] for argv, _ in fake.calls if "/pulls?" in argv[4]]
+        self.assertEqual(searches, ["repos/%s/pulls?state=all&head=northwind-tools:feat/retry&per_page=100&page=1"
+                                    % APP])
+
+    def test_untrusted_values_not_requested(self):
+        for status, expected in (("implemented", NOT_RUN), ("approved", NOT_RUN)):
+            with self.subTest(status=status):
+                world = World()
+                world.file(APP, PLAN, "main", plan_text(status, branch="feat/x&state=open"))
+                result, fake = self.live(world, problem())
+                self.assertEqual(result.one("R4")["result"], expected)
+                self.assertIn("feat/x&state=open", result.one("R4")["gap"])
+                self.assertFalse([a for a, _ in fake.calls if "/pulls" in a[4]])
+        head = sha("%s#7" % APP)
+        verified = '```json\n{"verdict": "verified", "change": {"head": "%s"}}\n```' % head
+        for body, expected in (("", NOT_RUN), (verified, PASSED)):
+            with self.subTest(commit="bad", body=bool(body)):
+                world = World()
+                pull = world.good(judged=False, body=body)
+                world.judge(pull, commit="main&x=1")
+                world.planned(pulls=[pull])
+                result, fake = self.live(world, problem())
+                self.assertEqual(result.one("R7")["result"], expected)
+                self.assertFalse([a for a, _ in fake.calls if "/compare/" in a[4]])
+                if not body:
+                    self.assertIn("is not a commit id", result.one("R7")["gap"])
+        bad_paths = [(dict(card="T 2"), "fails the pattern"), (dict(name="change-judge-a&b.json"), "fails the"),
+                     (dict(text="[1, 2]"), "not a JSON object"), (dict(text="{"), "not a JSON object")]
+        for kwargs, reason in bad_paths:
+            with self.subTest(**kwargs):
+                world = World()
+                pull = world.good(body=verified)
+                world.judge(pull, **kwargs)
+                world.planned(pulls=[pull])
+                result, fake = self.live(world, problem())
+                self.assertEqual(result.one("R7")["result"], NOT_RUN, result.one("R7"))
+                self.assertIn(reason, result.one("R7")["gap"])
+                self.assertEqual(result.status(), "not proven")
+                self.assertFalse([a for a, _ in fake.calls if "T%202" in a[4] or "&b" in a[4] or "T 2" in a[4]])
+
+    def test_all_pages_read(self):
+        world, pull = self.one_good()
+        head = pull["head"]["sha"]
+        many = [{"filename": "src/f%d.py" % n} for n in range(100)]
+        rest = world.responses[world.files_path(APP, 7)]["body"]
+        world.put(world.files_path(APP, 7), many)
+        world.put(world.files_path(APP, 7, 2), rest)
+        ok = {"name": "a", "status": "completed", "conclusion": "success"}
+        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": [ok] * 100})
+        world.put(world.checks_path(APP, head, 2),
+                  {"total_count": 101, "check_runs": [dict(ok, conclusion="failure")]})
+        world.put(world.search_path(APP, BRANCH), [pull] * 100)
+        world.put(world.search_path(APP, BRANCH, 2), [])
+        result, fake = self.live(world, problem())
+        self.assertEqual(result.one("R5")["result"], PASSED)
+        self.assertEqual(result.one("R7")["result"], FAILED)
+        asked = [a[4] for a, _ in fake.calls]
+        for path in (world.files_path(APP, 7, 2), world.checks_path(APP, head, 2), world.search_path(APP, BRANCH, 2)):
+            self.assertIn(path, asked)
+        world.put(world.checks_path(APP, head), {"total_count": 5, "check_runs": [ok]})
+        result, _ = self.live(world, problem())
+        self.assertEqual(result.one("R7")["result"], NOT_RUN)
+        self.assertIn("shorter than GitHub says", result.one("R7")["gap"])
+
+    def test_404_needs_readable_repository(self):
+        world = World()
+        world.no_file(APP, PLAN, "main")
+        result, _ = self.live(world, problem())
+        self.assertEqual((result.one("R2")["result"], result.status()), (FAILED, "broken"))
+        world.put("repos/%s" % APP, status=404)
+        for text in (problem(), problem(plans=PLAN + "@main")):
+            result, _ = self.live(world, text)
+            self.assertEqual((result.one("R2")["result"], result.status()), (NOT_RUN, "not proven"))
+            self.assertIn("not readable", result.one("R2")["gap"])
+        result, _ = self.live(world, problem(plans="", no_plan="x", prs="#3"))
+        self.assertEqual(result.one("R4")["result"], NOT_RUN)
+        world.repo(APP)
+        result, _ = self.live(world, problem(plans="", no_plan="x", prs="#3"))
+        self.assertEqual(result.one("R4")["result"], FAILED)
+        # A verdict whose comparison is gone is not current; a card or verdict the PR removed is not counted.
+        world, pull = self.one_good()
+        commit = sha("judged T-1 %s" % pull["head"]["sha"])
+        world.put(world.compare_path(APP, commit, pull["head"]["sha"]), status=404)
+        result, _ = self.live(world, problem())
+        self.assertEqual(result.one("R7")["result"], NOT_RUN)
+        self.assertNotIn("not readable", result.one("R7")["gap"])
+        world, pull = self.one_good()
+        world.judge(pull, "T-2", verdict="hold")
+        head = pull["head"]["sha"]
+        world.no_file(APP, ".livingprocess/cards/T-2.md", head)
+        world.no_file(APP, ".livingprocess/verdicts/T-2/change-judge-1.json", head)
+        result, _ = self.live(world, problem())
+        self.assertEqual(result.one("R7")["result"], PASSED, result.one("R7"))
+
+    def unread(self, broken, state="merged", **kwargs):
+        """A good PR beside a passed `verify`, with the requests holding `broken` answered 403."""
+        head = sha("%s#7" % APP)
+        world = World()
+        pull = world.good(body='```json\n{"verdict": "verified", "change": {"head": "%s"}}\n```' % head, state=state)
+        world.planned(pulls=[pull])
+        self.good_listed(world)
+        hits = [p for p in world.responses if broken in p]
+        self.assertTrue(hits, broken)
+        for path in hits:
+            world.put(path, status=403)
+        return self.live(world, problem(prs="#8", confirmed="owner, today"), **kwargs)[0]
+
+    def test_unreadable_is_not_run(self):
+        head = sha("%s#7" % APP)
+        for broken, rule in (("/pulls?", "R4"), ("/pulls/8", "R4"), ("/pulls/7/files", "R5"),
+                             ("/pulls/7/files", "R7"), ("contents/doc/plan-1-retry.md?ref=" + head, "R5"),
+                             ("/commits/" + head, "R7"), ("/compare/", "R7"), ("/cards/", "R7"),
+                             ("/verdicts/", "R7")):
+            with self.subTest(broken=broken, rule=rule):
+                result = self.unread(broken)
+                link = result.links(rule)[-1 if broken == "/pulls/8" else 0]
+                self.assertEqual(link["result"], NOT_RUN, link)
+                self.assertIn("HTTP 403", link["gap"])
+                self.assertEqual((result.status(), result.one("R8")["result"]), ("not proven", NOT_RUN))
+        world, _ = self.one_good()
+        work = self.write("work-map.md", problem(confirmed="owner, today"))
+        out = os.path.join(self.dir, "out")
+        with mock.patch.object(work_map.shutil, "which", lambda name: None):
+            result = Result(*invoke(["check", work, "--out", out]))
+        self.assertEqual(result.one("R2")["result"], NOT_RUN)
+        self.assertIn("gh is not installed", result.one("R2")["gap"])
+        self.assertEqual((result.status(), result.code), ("not proven", 2))
+        for name in ("gh.cmd", "gh.BAT"):
+            fake = FakeGh(world)
+            with fake_gh(fake, os.path.abspath(name)):
+                result = Result(*invoke(["check", work, "--out", out]))
+            self.assertIn("which is not run", result.one("R2")["gap"])
+            self.assertEqual((fake.calls, result.status()), ([], "not proven"))
+        fake = FakeGh(world)
+        with fake_gh(fake, "gh"):                 # found in the current folder, not on PATH
+            result = Result(*invoke(["check", work, "--out", out]))
+        self.assertEqual((fake.calls, result.status()), ([], "not proven"))
+        signed_out = World()
+        signed_out.put("repos/%s" % APP, error="gh is not signed in")
+        result, _ = self.live(signed_out, problem())
+        self.assertIn("gh is not signed in", result.one("R2")["gap"])
+        self.assertNotIn("auth login", result.page)
+        result, fake = self.live(world, problem(), hang="/commits/")
+        self.assertEqual(result.one("R7")["result"], NOT_RUN)
+        self.assertIn("longer than 60 s", result.one("R7")["gap"])
+        self.assertEqual(fake.killed, 1)
+        del world.responses[world.search_path(APP, BRANCH)]
+        result = self.check(world, problem())
+        self.assertEqual(result.one("R4")["result"], NOT_RUN)
+        self.assertIn("not in the saved file", result.one("R4")["gap"])
+        for body in ([], None, {"default_branch": None}, {"default_branch": "a b"}):
+            odd = World()
+            odd.put("repos/%s" % APP, body)
+            self.assertEqual(self.check(odd, problem()).one("R2")["result"], NOT_RUN)
+
+    def test_malformed_answers_are_not_run(self):
+        world, pull = self.one_good()
+        head = pull["head"]["sha"]
+        cases = [(world.search_path(APP, BRANCH), {"items": []}, "R4"),
+                 (world.search_path(APP, BRANCH), [None], "R4"),
+                 (world.search_path(APP, BRANCH), [dict(pull, head=None)], "R4"),
+                 (world.search_path(APP, BRANCH), [dict(pull, head={"sha": "x&y"})], "R4"),
+                 (world.files_path(APP, 7), {"filename": PLAN}, "R5"),
+                 (world.files_path(APP, 7), [{"filename": None}], "R5"),
+                 (world.checks_path(APP, head), [], "R7"),
+                 (world.checks_path(APP, head), {"total_count": 1, "check_runs": [None]}, "R7"),
+                 (world.file_path(APP, PLAN, "main"), [], "R2"),
+                 (world.file_path(APP, PLAN, "main"), {"type": "file", "encoding": "none", "content": ""}, "R2")]
+        for path, body, rule in cases:
+            with self.subTest(path=path, body=body):
+                kept = world.responses[path]
+                world.put(path, body)
+                result = self.check(world, problem(confirmed="owner, today"))
+                world.responses[path] = kept
+                self.assertEqual(result.links(rule)[0]["result"], NOT_RUN, result.links(rule))
+                self.assertEqual(result.status(), "not proven")
+
+    def test_save_then_offline(self):
+        world, _, text = self.full()
+        del world.responses[world.search_path(APP, BRANCH)]          # a 404 answer is saved as well
+        saved = os.path.join(self.dir, "saved-by-run.json")
+        live, _ = self.live(world, text, "--save", saved)
+        work = os.path.join(self.dir, "work-map.md")
+        refuse = mock.Mock(side_effect=AssertionError("--offline must not start a process"))
+        with mock.patch.object(work_map.subprocess, "Popen", refuse), \
+                mock.patch.object(work_map.shutil, "which", refuse):
+            replay = Result(*invoke(["check", work, "--offline", saved, "--out", os.path.join(self.dir, "two")]))
+        self.assertEqual(replay.stdout.splitlines()[0], live.stdout.splitlines()[0])
+        self.assertEqual(replay.code, live.code)
+        with open(saved, encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual(data["generated_at"], live.document["generated_at"])
+        self.assertIn({"status": 404}, data["responses"].values())
+
+    def test_standard_library_only(self):
+        with open(SCRIPT, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+        names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names.update(a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                names.add(node.module.split(".")[0])
+        self.assertEqual(names - set(sys.stdlib_module_names), set())
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC7
+
+
+def page_json(page):
+    return json.loads(html.unescape(re.search(r'<pre id="verdict-json">(.*?)</pre>', page, re.S).group(1)))
+
+
+def files_under(folder):
+    return sorted(os.path.relpath(os.path.join(d, f), folder).replace(os.sep, "/")
+                  for d, _, names in os.walk(folder) for f in names)
+
+
+class TestOutput(Case):
+    def setUp(self):
+        super().setUp()
+        world, _ = self.one_good()
+        self.work, self.offline = self.write("work-map.md", problem()), self.saved(world)
+
+    def run_in(self, folder, *extra):
+        before = os.getcwd()
+        os.chdir(folder)
+        try:
+            return Result(*invoke(["check", self.work, "--offline", self.offline] + list(extra)))
+        finally:
+            os.chdir(before)
+
+    def test_one_file_written(self):
+        folder = os.path.join(self.dir, "empty")
+        os.makedirs(folder)
+        out = os.path.join(folder, "out")
+        result = self.run_in(folder, "--out", out)
+        self.assertEqual(files_under(folder), ["out/work-map.html"])
+        self.assertEqual(os.path.realpath(result.path), os.path.realpath(os.path.join(out, "work-map.html")))
+        self.run_in(folder, "--out", out)
+        self.assertEqual(files_under(folder), ["out/work-map.html"])
+
+    def test_output_folders(self):
+        root = os.path.join(self.dir, "repo")
+        below = os.path.join(root, "src")
+        os.makedirs(os.path.join(root, ".git"))
+        os.makedirs(below)
+        temporary = os.path.realpath(tempfile.gettempdir())
+        result = self.run_in(below)                        # a Git root without the harness manifest
+        folder = os.path.dirname(result.path)
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        self.assertEqual(os.path.realpath(os.path.dirname(folder)), temporary)
+        self.assertFalse(os.path.exists(os.path.join(root, ".verify")))
+        os.makedirs(os.path.join(root, ".github", "verification"))
+        with open(os.path.join(root, ".github", "verification", "manifest.json"), "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        result = self.run_in(below)
+        relative = os.path.relpath(os.path.realpath(result.path), os.path.realpath(root)).replace(os.sep, "/")
+        self.assertRegex(relative, r"^\.verify/validate-[0-9TZ]+-[0-9a-f]+/work-map\.html$")
+        result = self.run_in(below, "--out", os.path.join(self.dir, "chosen"))
+        self.assertEqual(os.path.realpath(os.path.dirname(result.path)),
+                         os.path.realpath(os.path.join(self.dir, "chosen")))
+
+    @unittest.skipUnless(hasattr(os, "symlink") and os.name != "nt", "symlinks need privileges on Windows")
+    def test_symlink_refused(self):
+        real = os.path.join(self.dir, "real")
+        os.makedirs(real)
+        victim = self.write("victim.txt", "keep")
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        os.symlink(victim, os.path.join(out, "work-map.html"))
+        linked = os.path.join(self.dir, "linked")
+        os.symlink(real, linked)
+        save = os.path.join(self.dir, "save.json")
+        os.symlink(victim, save)
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(os.path.join(repo, ".git"))
+        os.makedirs(os.path.join(repo, ".github", "verification"))
+        with open(os.path.join(repo, ".github", "verification", "manifest.json"), "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        os.symlink(real, os.path.join(repo, ".verify"))
+        fine = os.path.join(self.dir, "fine")
+        cases = [(self.dir, ["--out", out]), (self.dir, ["--out", linked]), (repo, []),
+                 (self.dir, ["--out", fine, "--save", save]),
+                 (self.dir, ["--out", fine, "--save", os.path.join(linked, "s.json")])]
+        for folder, extra in cases:
+            with self.subTest(extra=extra):
+                result = self.run_in(folder, *extra)
+                self.assertEqual((result.code, result.stdout), (3, ""))
+                self.assertIn("symlink", result.stderr)
+        self.assertEqual(os.listdir(real), [])
+        with open(victim, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "keep")
+
+    def test_stdout_two_lines(self):
+        done = subprocess.run([sys.executable, SCRIPT, "check", self.work, "--offline", self.offline,
+                               "--out", self.dir], capture_output=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        lines = done.stdout.split("\n")
+        self.assertEqual(len(lines), 3, lines)
+        self.assertEqual(json.loads(lines[0])["verdict"], "validation incomplete")
+        self.assertEqual(os.path.realpath(lines[1]), os.path.realpath(os.path.join(self.dir, "work-map.html")))
+        self.assertEqual(lines[2], "")
+
+    def test_page_json_equals_stdout(self):
+        result = run_fixture(self.dir)
+        self.assertEqual(page_json(result.page), result.document)
+        self.assertEqual(set(result.document), {"verdict", "generated_at", "source", "problems"})
+        self.assertEqual(result.document["generated_at"], NOW)
+        for entry in result.document["problems"]:
+            self.assertEqual(set(entry), {"id", "title", "status", "links", "next_step"})
+            for link in entry["links"]:
+                self.assertEqual(set(link), {"rule", "from", "to", "result", "evidence", "gap"})
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AC8
+
+
+SVG = "{http://www.w3.org/2000/svg}"
+CHAR_WIDTH = 6.0          # px per character at 12.5 px: a sans-serif average, this test's own measure
+COLOURS = {PASSED: "#1e8e3e", FAILED: "#d93025", NOT_RUN: "#5f6368", WAITING: "#e37400"}
+STATUS_COLOUR = {"solved": "#1e8e3e", "broken": "#d93025", "waiting (person)": "#e37400",
+                 "in progress": "#5f6368", "not proven": "#5f6368"}
+
+
+def svg_of(page):
+    return ET.fromstring(re.search(r"<svg .*?</svg>", page, re.S).group(0))
+
+
+def lanes(page):
+    return {g.get("data-problem"): g for g in svg_of(page).iter(SVG + "g") if g.get("class") == "lane"}
+
+
+def words(element):
+    return [t.text or "" for t in element.iter(SVG + "text")]
+
+
+def joined(element):
+    """The element's text with wrapping undone, so a value may be looked for whole."""
+    return re.sub(r"\s+", "", "".join(words(element)))
+
+
+def box(rect):
+    x, y = float(rect.get("x")), float(rect.get("y"))
+    return x, y, x + float(rect.get("width")), y + float(rect.get("height"))
+
+
+class TestPage(Case):
+    def setUp(self):
+        super().setUp()
+        self.result = run_fixture(self.dir)
+        self.page = self.result.page
+        self.problems = {p["id"]: p for p in self.result.document["problems"]}
+
+    def lane(self, pid):
+        return joined(lanes(self.page)[pid])
+
+    def assertHolds(self, pid, *values):
+        text = self.lane(pid)
+        for value in values:
+            self.assertIn(re.sub(r"\s+", "", value), text, "%s lacks %r" % (pid, value))
+
+    def test_order_and_tables(self):
+        marks = [self.page.index(m) for m in ("<svg ", "<h2>Summary</h2>", '<section id="problem-W-1">',
+                                             '<pre id="verdict-json">')]
+        self.assertEqual(marks, sorted(marks))
+        summary = self.page[marks[1]:marks[2]]
+        rows = re.findall(r"<tr><td>(.*?)</td><td>(.*?)</td><td[^>]*>(.*?)</td><td>(.*?)</td></tr>", summary)
+        self.assertEqual([tuple(html.unescape(c) for c in r) for r in rows],
+                         [(p["id"], p["title"], p["status"], p["next_step"]) for p in self.problems.values()])
+        sections = re.findall(r'<section id="problem-([^"]+)">(.*?)</section>', self.page, re.S)
+        self.assertEqual([s[0] for s in sections], list(self.problems))
+        for pid, body in sections:
+            rows = re.findall(r"<tr><td>(.*?)</tr>", body)
+            self.assertEqual(len(rows), len(self.problems[pid]["links"]), pid)
+            for row, link in zip(rows, self.problems[pid]["links"]):
+                cells = [html.unescape(re.sub(r"<[^>]+>", "", c)) for c in re.split(r"</td><td[^>]*>", row)]
+                cells[-1] = cells[-1].replace("</td>", "")
+                self.assertEqual(cells, [link[k] for k in ("rule", "from", "to", "result", "evidence", "gap")])
+
+    def test_picture_fields(self):
+        with open(os.path.join(FIXTURE, "work-map.md"), encoding="utf-8") as handle:
+            mapped = work_map.parse_map(handle.read())
+        for item in mapped:
+            entry = self.problems[item.id]
+            repos = [x.repo for x in item.plans + item.prs]
+            quote_start = " ".join(item.quote.split()[:5])
+            self.assertHolds(item.id, item.id, item.title, quote_start, entry["status"].upper(), "Next:",
+                             *repos)
+            if item.done_when:
+                self.assertHolds(item.id, "Done when: " + " ".join(item.done_when.split()[:4]))
+        head = sha("northwind-tools/checkout#101")[:7]
+        self.assertHolds("W-1", "Plan 1 \u2014 Retry a failed payment once", "Status: implemented",
+                         "Branch: feat/payment-retry", "Criteria: 2 \u00b7 Decisions: 2", "Link problem\u2192plan: passed",
+                         "PR #101 \u2014 merged 2026-12-18 09:30", "Carries plan-1-payment-retry.md: yes",
+                         "Plan Status at head: implemented", "all inside the plan", "Link plan\u2192PR: passed",
+                         "CI #101: 3/3 checks passed @" + head, "change-judge #101: pass on T-1",
+                         "verify #101: not run", "No gap", "Next: Nobody, solved and confirmed.")
+        self.assertHolds("W-2", "verify #102: verified", "change-judge #102: not run", "no `Confirmed:` line")
+        self.assertHolds("W-4", "No PR found", "Searched head branch: feat/address-autocomplete",
+                         "Link plan\u2192PR: not run")
+        self.assertHolds("W-5", "No PR found", "no PR: the plan is implemented")
+        self.assertHolds("W-6", "No plan (allowed)", "Reason: wording change only", "PR #6 \u2014 merged",
+                         "Link problem\u2192PR: passed", "merged without evidence")
+        self.assertHolds("W-11", "Carries plan-11-currency-format.md: no")
+        self.assertHolds("W-12", "Plan Status at head: approved")
+        self.assertHolds("W-13", "1 outside the plan:",
+                         "src/payments/shared/formatting/currency_rounding_helpers_for_receipts.py", "warning:")
+        self.assertHolds("W-14", "closed without merge", "no evidence needed")
+        self.assertHolds("W-15", "PR #115 \u2014 open", "running (1 of 3 done)")
+        self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
+
+    def test_header_and_colours(self):
+        svg = svg_of(self.page)
+        texts = words(svg)
+        counts = [p["status"] for p in self.problems.values()]
+        self.assertIn("Verdict: failed \u2014 %s" % ", ".join(
+            "%d %s" % (counts.count(s), s)
+            for s in ("broken", "not proven", "in progress", "waiting (person)", "solved")), texts)
+        header = next(t for t in texts if "source:" in t)
+        self.assertIn(NOW, header)
+        self.assertIn("work-map.md", self.result.document["source"])
+        self.assertIn("24 problems", header)
+        rects = [(r.get("fill"), r.get("stroke")) for r in svg.findall(SVG + "rect")]
+        for result, mark in ((PASSED, "\u2713"), (FAILED, "\u2717"), (NOT_RUN, "\u25cb"), (WAITING, "\u23f3")):
+            legend = next(t for t in svg.iter(SVG + "text") if t.text == "%s %s" % (mark, result))
+            self.assertEqual(legend.get("fill"), COLOURS[result])
+            self.assertIn(COLOURS[result], [stroke for _, stroke in rects])
+        for pid, lane in lanes(self.page).items():
+            colour = STATUS_COLOUR[self.problems[pid]["status"]]
+            bar = next(r for r in lane.findall(SVG + "rect") if r.get("class") == "bar")
+            self.assertEqual(bar.get("fill"), colour, pid)
+            badge = next(g for g in lane.findall(SVG + "g") if g.get("class") == "card badge")
+            self.assertEqual(badge.find(SVG + "rect").get("stroke"), colour, pid)
+        for lane in lanes(self.page).values():
+            for element in lane.iter(SVG + "text"):
+                for result, mark in ((PASSED, "\u2713"), (FAILED, "\u2717"), (NOT_RUN, "\u25cb"),
+                                     (WAITING, "\u23f3")):
+                    if element.text == mark:
+                        self.assertEqual(element.get("fill"), COLOURS[result])
+        card = next(g for g in lanes(self.page)["W-8"].findall(SVG + "g") if "missing-plan" in joined(g)
+                    and "Linkproblem" in joined(g))
+        self.assertEqual(card.find(SVG + "rect").get("stroke"), COLOURS[FAILED])
+
+    def test_links(self):
+        found = [html.unescape(u) for u in re.findall(r'href="([^"]*)"', self.page)]
+        inside = {u for u in found if u.startswith("#")}
+        self.assertEqual(inside, {"#problem-%s" % p for p in self.problems})
+        outside = {u for u in found if not u.startswith("#")}
+        allowed = re.compile(r"https://github\.com/northwind-tools/[a-z-]+/(blob/[^?#]+\.md|pull/\d+(/checks)?)")
+        for url in outside:
+            self.assertRegex(url, "^%s$" % allowed.pattern)
+        base = "https://github.com/northwind-tools/checkout/"
+        for pid, lane in lanes(self.page).items():
+            titles = [a for a in lane.iter(SVG + "a") if a.get("href") == "#problem-" + pid]
+            self.assertTrue(titles, pid)
+            self.assertIn(pid, titles[0].find(SVG + "text").text)
+        drawn = {a.get("href") for a in svg_of(self.page).iter(SVG + "a")}
+        tables = set(re.findall(r'href="([^"]*)"', self.page[self.page.index("<h2>Summary"):]))
+        for url in (base + "blob/main/doc/plan-1-payment-retry.md", base + "pull/101", base + "pull/101/checks"):
+            self.assertIn(url, drawn)
+            self.assertIn(url, tables)
+        self.assertNotIn("evil.example", "".join(found))
+
+    def test_outside_text_escaped(self):
+        hostile = '<script>alert(1)</script> & "q" \x1b[2J\u2028\u202e \udc80 </pre></svg>'
+        world = World()
+        body = "[click](https://evil.example/x) https://github.com/evil/repo/pull/1"
+        pull = world.good(title=hostile, body=body, files=[PLAN, "src/<img src=x onerror=alert(1)>.py",
+                                                           "docs/\x1b[2J<b>.md"])
+        text = plan_text(title=hostile.replace("\u2028", " ").replace("\udc80", ""))
+        world.planned(text=text, pulls=[pull])
+        source = problem(title="<i>T</i>", confirmed="<b>me</b>").replace(
+            "A payment fails", "<script>x</script> \x07 fails")
+        result = self.check(world, source)
+        for bad in ("<script", "<img", "<i>T", "<b>me", "\x1b", "\x07", "\u2028", "\u202e", "evil.example"):
+            self.assertNotIn(bad, result.page)
+        self.assertNotIn("evil/repo", result.page)
+        self.assertIn("&lt;script&gt;", result.page)
+        svg_of(result.page)
+        self.assertEqual(page_json(result.page), result.document)
+        w7 = [t for t in words(lanes(self.page)["W-7"]) if "<script>" in t]
+        self.assertTrue(w7)
+        self.assertNotIn("<script", self.page)
+
+    def test_no_script_or_external_resource(self):
+        lowered = self.page.lower()
+        for bad in ("<script", "<link", "<img", "<iframe", "<object", "<embed", "<image", "@import", "url(http",
+                    " src=", "xlink:", "<foreignobject"):
+            self.assertNotIn(bad, lowered.split('<pre id="verdict-json">')[0].replace("url(#arrow)", ""), bad)
+        self.assertNotRegex(self.page, r"<[^>]*\son[a-z]+\s*=")
+        self.assertIn("default-src 'none'", self.page)
+
+    def test_svg_valid_and_1800_wide(self):
+        svg = svg_of(self.page)
+        self.assertEqual(svg.tag, SVG + "svg")
+        self.assertEqual(svg.get("width"), "1800")
+        height = float(svg.get("height"))
+        self.assertEqual(svg.get("viewBox"), "0 0 1800 %g" % height)
+        bottoms = [box(g.find(SVG + "rect"))[3] for g in lanes(self.page).values()]
+        self.assertEqual(len(bottoms), 24)
+        self.assertGreaterEqual(height, max(bottoms))
+
+    def assert_fits(self, page):
+        for pid, lane in lanes(page).items():
+            outer = box(lane.find(SVG + "rect"))
+            cards = [g for g in lane.findall(SVG + "g") if g.get("class", "").startswith("card")]
+            boxes = [box(c.find(SVG + "rect")) for c in cards]
+            for card, (left, top, right, bottom) in zip(cards, boxes):
+                self.assertTrue(left >= outer[0] and top >= outer[1] and right <= outer[2] and bottom <= outer[3],
+                                "%s: a card leaves its lane" % pid)
+                baseline = []
+                for text in card.iter(SVG + "text"):
+                    size = float(text.get("font-size"))
+                    x, y = float(text.get("x")), float(text.get("y"))
+                    end = x + len(text.text or "") * CHAR_WIDTH * size / 12.5
+                    self.assertGreaterEqual(x, left, (pid, text.text))
+                    self.assertLessEqual(end, right, (pid, text.text))
+                    self.assertTrue(top + size <= y <= bottom - 3, (pid, text.text))
+                    baseline.append((y, x, end))
+                for first, second in zip(sorted(baseline), sorted(baseline)[1:]):
+                    if first[0] == second[0]:
+                        self.assertLessEqual(first[2], second[1], "%s: texts overlap on a line" % pid)
+                    else:
+                        self.assertGreaterEqual(second[0] - first[0], 14, "%s: lines overlap" % pid)
+            for number, one in enumerate(boxes):
+                for other in boxes[number + 1:]:
+                    apart = one[2] <= other[0] or other[2] <= one[0] or one[3] <= other[1] or other[3] <= one[1]
+                    self.assertTrue(apart, "%s: two cards overlap" % pid)
+        tops = sorted(box(g.find(SVG + "rect")) for g in lanes(page).values())
+        ordered = sorted((b[1], b[3]) for b in tops)
+        for (_, bottom), (top, _) in zip(ordered, ordered[1:]):
+            self.assertLess(bottom, top, "two lanes overlap")
+
+    def test_nothing_overlaps(self):
+        self.assert_fits(self.page)
+        long = "W" * 90 + " " + "very-long-word/" * 20 + " \u6f22" * 60
+        world = World()
+        files = [PLAN] + ["src/%s/%s.py" % ("x" * 80, n) for n in range(40)] + ["other/%d" % n for n in range(9)]
+        pull = world.good(title=long, files=files, checks=("failure",) * 30, state="open")
+        world.planned(text=plan_text(title=long, status="approved", target="`src/nothing`"), pulls=[pull])
+        source = problem(title=long, confirmed=long).replace("A payment fails once and stays failed.", long)
+        source += "Done when: %s\n" % long
+        source += problem("W-" + "9" * 30, plans=",".join("doc/%s-%d.md" % ("p" * 90, n) for n in range(5)),
+                          prs="#21,#22,#23")
+        result = self.check(world, source)
+        self.assert_fits(result.page)
+        self.assertIn("\u2026", "".join(words(svg_of(result.page))))
+
+
+class TestRepository(unittest.TestCase):
+    def read(self, *parts):
+        with open(os.path.join(REPO, *parts), encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_manifest_and_features(self):
+        manifest = json.loads(self.read(".github", "verification", "manifest.json"))
+        area = next(a for a in manifest["areas"] if a["name"] == "plugin-verification")
+        for glob_ in ("plugins/verification/**", "fixtures/24-*/**", "tests/test_work_map.py"):
+            self.assertIn(glob_, area["owns"])
+        self.assertIn("doc/img/plan-*", manifest["intentionally_unmapped"])
+        index = self.read(".github", "verification", "features", "README.md")
+        line = next(ln for ln in index.splitlines() if ln.startswith("- [plugin-verification]"))
+        for glob_ in ("`fixtures/24-*/**`", "`tests/test_work_map.py`"):
+            self.assertIn(glob_, line)
+        self.assertIn("`doc/img/plan-*`", index.split("## Intentionally unmapped")[1])
+        feature = self.read(".github", "verification", "features", "plugin-verification.md")
+        self.assertNotIn("the plugin has no script", feature)
+        for word in ("validate", "work_map.py", "tests/test_work_map.py"):
+            self.assertIn(word, feature)
+
+    def test_fixture_documents(self):
+        for name in ("work-map.md", "responses.json", "README.md"):
+            self.assertTrue(os.path.isfile(os.path.join(FIXTURE, name)), name)
+        self.assertRegex(self.read("fixtures", "README.md"), r"(?m)^\| \[`24-work-map/`\]\(24-work-map/\) \|")
+        section = self.read("fixtures", "EXPECTED.md").split("\n## 24 ")[1].split("\n## ")[0]
+        rows = dict(re.findall(r"(?m)^\| (W-\d+) \| ([a-z ()]+?) \|", section))
+        self.assertEqual(rows, {pid: status for pid, (_, status) in expected_table().items()})
+        self.assertEqual(glob.glob(os.path.join(FIXTURE, "*.html")), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
