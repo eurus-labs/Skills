@@ -1,0 +1,108 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.6",
+  "card_fingerprint": "sha256:092c566bb44df7e76e59d95975b0b5dd7fa83eb0326449e0e0f92e26fb1a2b78",
+  "commit": "beb6fe0ad5a7024109871cdd4a90902a9eb4c64d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "tests.test_living_process.TestSupersededGate.test_two_card_loop_skips_nothing",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion specifies an observable failure case with record membership, readiness and exit-code assertions. The named test is pending implementation. The existing Clerk would drop both loop members."
+    },
+    {
+      "criterion": "AC2",
+      "check": "tests.test_living_process.TestSupersededGate.test_three_card_loop_skips_nothing_and_other_cards_follow_decision_11",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion specifies observable record inclusion for three loop members and exclusion of a superseded card outside the loop. The named test is pending implementation."
+    },
+    {
+      "criterion": "AC3",
+      "check": "The four named TestSupersededGate regression tests",
+      "result": "passed",
+      "evidence": "All four tests ran successfully in 17.056 seconds. Their assertions cover the superseded-card behavior specified by T-55.5-v3 AC1–AC4."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 tools/materialize.py --check",
+      "result": "failed",
+      "evidence": "The command exited 0 and reported all copies up to date. The materialization map covers plugin-generated Clerk copies but excludes .livingprocess/bin/clerk.py.",
+      "reason": "AC4 also claims that 'this repository's copy is current'. Its named check can pass when the installed Clerk is stale. Remove that claim from AC4 because AC5 already checks it."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "The command exited 0 and reported OK .livingprocess/bin/clerk.py. The check_repo function compares installed and source contents byte for byte and returns 1 on mismatch."
+    },
+    {
+      "criterion": "D:13",
+      "check": "doc/plan-55-living-process-auto-gates.md, decision 13, lines 199–202",
+      "result": "failed",
+      "reason": "Two requirements are incompletely checked. First, 'so each one is judged and can block': AC1 checks aggregate readiness when both cards are held, allowing one card's hold to be ignored while the other still blocks. AC2 checks record membership without judgment outcomes. Second, 'Cards outside a loop keep decision 11': AC2 requires the superseded outside card to disappear but does not require its superseder to remain and be evaluated. AC3 exercises acyclic sets. Require each loop member to block independently when held and require the unsuperseded outside card to retain its evaluated record in the mixed-set scenario."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1, AC2 and AC3",
+      "result": "passed",
+      "evidence": "The test harness executes shared/scripts/clerk.py through its gate command. The named existing regression tests passed, and AC1 and AC2 specify the intended new behavior."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "tools/materialize.py --check checks all five generated plugin Clerk copies against the shared source and exited 0."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "setup_repo.py --check --root . verifies installed Clerk byte equality and exited 0."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1, AC2 and AC3",
+      "result": "passed",
+      "evidence": "AC1 and AC2 name the new regression tests to add. AC3 names four existing tests in this file, all of which passed."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC1",
+      "result": "passed",
+      "evidence": "The example forbids ready: true with records: [] for a held-card change. AC1 requires both records, readiness false and enforce exit 1."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The permitted files support the gate fix, new regression tests and synchronization of Clerk copies. The exclusions explicitly preserve existing tests, version, named-card mode, setup script, manifests, documentation and supersedes_chain behavior."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.6",
+      "result": "passed",
+      "evidence": "Clerk returned size: owner_only. Its reason was 'owner_only path: .livingprocess/bin/clerk.py'. The card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.6",
+      "result": "passed",
+      "evidence": "Clerk returned one_run: true, files: 8, criteria: 5."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:13 and all four F: items",
+      "result": "failed",
+      "reason": "Decision 13 states 'so each one is judged and can block' and 'Cards outside a loop keep decision 11.' An implementation could satisfy every criterion while ignoring one loop member's hold or dropping the unsuperseded outside card whenever a loop is present. AC1 and AC2 need explicit per-card judgment and mixed-set retention checks. All four file items have named checks."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "The packet lock matches. Hold until AC4 matches its actual check and the cycle criteria demonstrate independent blocking by each loop member and preservation of unsuperseded cards in a mixed set. All existing named regression and synchronization checks passed. The two new regression tests are pending implementation."
+}

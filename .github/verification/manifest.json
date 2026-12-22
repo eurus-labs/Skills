@@ -321,27 +321,6 @@
       ]
     },
     {
-      "name": "internal-export",
-      "file": "internal-export.md",
-      "summary": "the internal copy of this repository.",
-      "owns": [
-        "tools/export_internal.py",
-        "tools/configure.py",
-        "tools/internal_export.json",
-        "tools/internal/**",
-        "doc/internal-export.md",
-        "tests/test_export_internal.py",
-        "tests/test_configure.py"
-      ],
-      "uses": [
-        "tools/validate.py",
-        "tools/materialize.py",
-        "tools/build_catalog.py",
-        "tools/archive_eval_results.py",
-        "tools/check_eval_definitions.py"
-      ]
-    },
-    {
       "name": "ci-and-rules",
       "file": "ci-and-rules.md",
       "summary": "CI, the written rules and the ignore list.",
@@ -477,7 +456,9 @@
       "owns": [
         "plugins/living-process/**",
         "fixtures/living-process/**",
-        "tests/test_living_process.py"
+        "tests/test_living_process.py",
+        ".livingprocess/**",
+        "doc/living-process-gate-setup.md"
       ],
       "uses": [
         "shared/scripts/clerk.py",

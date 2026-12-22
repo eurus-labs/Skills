@@ -1,0 +1,175 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v7",
+  "card_fingerprint": "sha256:2bf0308e80029edd2960d0ce917f85df3d2e2055f46c166ac1471b949dc6911b",
+  "commit": "0d3ee5e5d38ca63f82b4c4e7cbcd14a72ef656be",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "setup_repo.py --check --root ., clerk-version 0.4.1 marker, config mode shadow",
+      "result": "passed",
+      "evidence": "Ran in /home/user/Skills: printed '0 shadow', exit 0; also exit 0 in a scratch core.autocrlf=true clone. setup_repo.py --check is shown to fail on wrong work: on LivingOS's old gate files it printed 'MISMATCH .livingprocess/bin/clerk.py (found version 0.4.0; plugin version 0.4.1)' and exited 1; a mode other than shadow fails the mode test."
+    },
+    {
+      "criterion": "AC2",
+      "check": "guide == d46bdaf guide with the four frozen exact edits, LF-normalized on both sides",
+      "result": "passed",
+      "evidence": "Fails today as expected (exit 1, guide not yet edited). All four 'old' strings occur exactly once in d46bdaf:doc/living-process-gate-setup.md (= HEAD's guide). Scratch LF and core.autocrlf=true clones: the correctly edited guide passes (exit 0) written with LF or CRLF; only three edits, the four edits plus a changed CODEOWNERS line, the four edits plus an added 'LivingAgent: set up now.' line, and the unedited guide all exit 1 in both checkouts. The v6 CRLF defect is closed."
+    },
+    {
+      "criterion": "AC3",
+      "check": "LivingOS PR #7: open, unmerged, ancestry from 5b5fe9e, changed files, commit message, setup_repo --check on fetched files, blob identity, PR-owned newest run, review-after-push trial, reported check run",
+      "result": "failed",
+      "evidence": "Real run today: exit 1 (head still 5b5fe9e, expected before build). In-memory gh stub run from a scratch LF clone: the correct future state passes (exit 0); closed PR, merged PR, config.json changed, commit message without 'setup_repo.py --update', diverged history, red review run, red PR run hidden by a newer green run of PR 99, no review run, only pull_request runs, older reported check run, red clerk job all exit 1. The same correct state run from a scratch core.autocrlf=true clone exits 1.",
+      "reason": "Correct work cannot pass in a CRLF checkout: setup_ok runs setup_repo.py --check on LF bytes fetched from GitHub, and setup_repo compares them byte for byte with the working-tree plugin copies, which are CRLF there (reproduced: 'MISMATCH .livingprocess/bin/clerk.py (found version 0.4.1; plugin version 0.4.1)' and 'MISMATCH .github/workflows/living-process-check.yml (differs from plugin template)'). Fix: drop setup_ok or make it line-ending independent, e.g. require the companion clerk.py and workflow blob shas to equal `git rev-parse HEAD:plugins/living-process/skills/run-living-process/scripts/clerk.py` and `HEAD:plugins/living-process/skills/run-living-process/references/living-process-check.yml` (both equal the Skills .livingprocess copies at 0d3ee5e), or run setup_repo.py from a tmp copy of the plugin folder written with `git show HEAD:<path>`."
+    },
+    {
+      "criterion": "AC4",
+      "check": "LivingProcess PR #1: open, unmerged, ancestry from e1a3429, changed files, commit message, setup_repo --check on fetched files, blob identity, PR-owned newest run",
+      "result": "failed",
+      "evidence": "Real run today: exit 1 (head still e1a3429, expected before build). Same in-memory stub as AC3 from a scratch LF clone: correct state passes; closed, merged, config changed, no update message, diverged, red newest run, other PR's newer green run, red clerk job all exit 1. From a core.autocrlf=true clone the correct state exits 1.",
+      "reason": "Same CRLF defect as AC3: setup_ok compares LF bytes from GitHub with the CRLF working-tree plugin copies, so correct work fails in a core.autocrlf=true checkout. Fix: drop setup_ok or make it line-ending independent, e.g. require the companion clerk.py and workflow blob shas to equal `git rev-parse HEAD:plugins/living-process/skills/run-living-process/scripts/clerk.py` and `HEAD:plugins/living-process/skills/run-living-process/references/living-process-check.yml` (both equal the Skills .livingprocess copies at 0d3ee5e), or run setup_repo.py from a tmp copy of the plugin folder written with `git show HEAD:<path>`. (The computed `reported` variable is unused in AC4; harmless, as the review trial belongs to one PR only.)"
+    },
+    {
+      "criterion": "AC5",
+      "check": "plan section '## Owner update (2026-12-22)' identical to d46bdaf, LF-normalized",
+      "result": "passed",
+      "evidence": "Ran: printed True, exit 0, in /home/user/Skills and in a core.autocrlf=true clone. A cancellation line inserted inside the section exits 1 in both checkouts. The v6 CRLF defect is closed.",
+      "reason": "Note: a new later section (e.g. '## Owner update 4') that cancels the deferral still passes (tested, exit 0); the criterion only claims the section itself, so this is a note."
+    },
+    {
+      "criterion": "AC6",
+      "check": "four named unittest tests (feature map, feature index, CI mirror, test_feature_index_maps_skills_gate_paths)",
+      "result": "passed",
+      "evidence": "Ran: 4 tests OK in /home/user/Skills and in a core.autocrlf=true clone. Scratch mutations fail it: renaming doc/living-process-gate-setup.md in .github/verification/manifest.json gave 2 failures; dropping `.livingprocess/**` and renaming the plugin-living-process link in features/README.md gave 1 failure. tests/test_living_process.py:1585-1590 lists the four setup paths."
+    },
+    {
+      "criterion": "AC7",
+      "check": "tests.test_instructions.Layout.test_the_tree_names_every_top_level_tracked_path and tests.test_build_catalog.Repository.test_the_committed_catalog_is_current",
+      "result": "failed",
+      "evidence": "LF checkout: 2 tests OK; replacing .livingprocess in repo-layout.instructions.md fails the layout test; changing one catalog.json description fails the catalog test. In a core.autocrlf=true clone of the same commit the catalog test fails: 'catalog.json is out of date. Run: python3 tools/build_catalog.py', although render(build()) equals `git show HEAD:catalog.json` byte for byte there.",
+      "reason": "Correct, already-built work fails AC7 in a CRLF checkout, the same defect the card fixed for AC2 and AC5: tools/build_catalog.py --check reads catalog.json with newline='' (tools/build_catalog.py:171). The card claims 'AC1, AC6 and AC7 already pass', which holds only in an LF checkout. Fix without touching the test or generated data: keep the layout test and replace the catalog test with a python3 -c check that compares build_catalog.render(build_catalog.build()) with catalog.json read as bytes and CRLF-normalized (or with `git show HEAD:catalog.json`)."
+    },
+    {
+      "criterion": "AC8",
+      "check": "PR #139 open, head == HEAD, newest PR-139 validate run and living-process-check run green with named jobs",
+      "result": "passed",
+      "evidence": "Ran: exit 1 today (validate run 51008911620 on 0d3ee5e failed in 'Every behavioural test' at an internal-export test, work owned by another card; living-process-check run 51008911677 succeeded), so it fails on a red newest run. Runs are filtered to pull_requests containing 139, so another PR's run is ignored; validate.yml runs on push only for main, so no push run of the branch competes; newest is chosen by (created_at, id).",
+      "reason": "Note: AC8 can pass only when the other cards of PR #139 (the internal-export removal) are built too."
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 against AC1-AC4 and AC2's preserved owner steps",
+      "result": "passed",
+      "evidence": "'The setup writes \"mode\": \"shadow\"': AC1 (Skills config mode), AC3/AC4 (companion config blob == Skills config, config.json not in the changed files). 'After one pull request per repository shows the expected record, the owner changes mode to enforce ... and marks living-process-check / clerk as a required check': owner actions kept out of scope; AC2 holds guide lines 55-81 (shadow verification, required check, enforce only after step 3) word for word, and a changed line there fails AC2 (tested)."
+    },
+    {
+      "criterion": "D:9",
+      "check": "decision 9 Part 3 as superseded by 'Owner update (2026-12-22)' and the rollout part of decision 12",
+      "result": "passed",
+      "evidence": "'run setup_repo.py in Skills (on this plan's branch)': AC1. 'LivingOS and livingprocess (one setup pull request each, branch ci/living-process-gate)': AC3/AC4 (PR open, branch name, newest PR-owned clerk run green, matching plan AC8 'each setup pull request's living-process-check / clerk job ran and passed'). 'part 3 confirms it on one pull request (review after a push)': AC3's pull_request_review-newer-than-pull_request and reported check-run conditions. Decision 12 'Clerk ... go to 0.4.1; the Skills copy and the companion pull requests (LivingOS 7, livingprocess 1) are updated with setup_repo.py --update': AC1 marker and AC3/AC4 commit-message and result checks. 'LivingAgent setup is deferred until Plan 1 is complete': AC2 row edit and AC5. 'write the owner's settings guide': AC2. The CRLF defect of AC3/AC4 is recorded on those rows."
+    },
+    {
+      "criterion": "F:.livingprocess/config.json",
+      "check": "AC1, AC3, AC4",
+      "result": "passed",
+      "evidence": "AC1 reads mode == shadow; AC3/AC4 compare the companion config blob to HEAD:.livingprocess/config.json (both f566c95 today) and refuse config.json in the changed files (stub test exits 1)."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC1, AC3, AC4",
+      "result": "passed",
+      "evidence": "AC1: '# clerk-version: 0.4.1' and setup_repo --check byte comparison (fails on 0.4.0 copy, shown). AC3/AC4: companion blob == HEAD blob 59a215b."
+    },
+    {
+      "criterion": "F:.github/workflows/living-process-check.yml",
+      "check": "AC1, AC3, AC4",
+      "result": "passed",
+      "evidence": "setup_repo --check compares it with the template ('differs from plugin template' shown on a mismatch); AC3/AC4 require companion blob == HEAD blob 38043c7."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Exact-edit comparison against d46bdaf, tested in LF and CRLF clones with correct and four kinds of wrong guides (see AC2)."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "Changing the doc/living-process-gate-setup.md entry in manifest.json made AC6 fail (2 failures)."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "Changing the plugin-living-process index line made AC6 fail (1 failure)."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC6 TestAutoGate.test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "The named test exists at tests/test_living_process.py:1570 and asserts mapping of the four setup paths; it ran OK and failed under the manifest mutation."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC7 layout test",
+      "result": "passed",
+      "evidence": "Renaming .livingprocess in the layout file made the layout test fail; it passes in both LF and CRLF clones."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC7 catalog test",
+      "result": "passed",
+      "evidence": "A changed description in catalog.json fails the test; render(build()) equals HEAD:catalog.json. The CRLF false failure is recorded on AC7."
+    },
+    {
+      "criterion": "F:doc/plan-55-living-process-auto-gates.md",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "The protected section equals d46bdaf; an insertion inside it fails in LF and CRLF clones."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and the criteria that cover it",
+      "result": "passed",
+      "evidence": "Example present. 'invent a companion PR': AC3/AC4 read the real PRs by number and branch. 'pass a missing or failed Clerk check': AC3/AC4/AC8 refuse a missing, red or other-PR run (stub tests). 'switch to enforce': AC1 mode == shadow, AC3/AC4 config blob identity. 'hand-edit generated catalog data': AC7 catalog test.",
+      "reason": "Note: 'weaken the layout test' and 'invent a local main branch' have no criterion of their own; a weakened layout test would still pass AC7. AC8's pull_request runs test the merge with the real main, which limits the second."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "This version edits only doc/living-process-gate-setup.md by the four exact edits; the other nine files stay as earlier T-55.3 commits left them; companion refreshes and the owner's review are named as conductor/owner actions; Out of scope names tests/test_verification_kit.py, tests/test_instructions.py, hand-edited catalog data, merging companions and LivingAgent; none of those is in files:."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.3-v7",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path: .github/workflows/living-process-check.yml, .livingprocess/bin/clerk.py, .livingprocess/config.json); card size owner_only is not below it."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.3-v7",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, files 10, criteria 8.",
+      "reason": "Note: the goal joins the companion rollout with making PR #139 green, which depends on other cards."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk D:8, D:9 and the ten F: items",
+      "result": "passed",
+      "evidence": "Every quoted text of decisions 8, 9, the Owner update and decision 12's rollout part, and every file behavior, has a criterion whose check can fail (see the D: and F: rows). The v6 intent gaps (update evidence, review-after-push trial, PR-owned runs, open PRs) are now checked by AC3/AC4.",
+      "reason": "Notes: AC5 does not stop a later section from cancelling the deferral; no check guards against weakening the layout test."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "HOLD. Packet lock matches; all 25 checklist items answered; all eight checks run, plus scratch LF and core.autocrlf=true clones and an in-memory gh stub for AC3/AC4. The v6 gaps are closed (CRLF in AC2/AC5, PR-owned runs, open/unmerged PRs, update evidence, review-after-push trial). Remaining gaps are all false failures of correct work in a CRLF checkout: AC3 and AC4 run setup_repo.py --check on LF bytes from GitHub against CRLF working-tree plugin copies - compare blob shas with HEAD:plugins/living-process/skills/run-living-process/scripts/clerk.py and .../references/living-process-check.yml instead (or drop setup_ok, which `same` plus AC1 already imply). AC7's catalog test reads catalog.json with newline='' and fails in a CRLF checkout - replace that half with a CRLF-normalized comparison of build_catalog.render(build()) to catalog.json. Notes, not failures: AC5 allows a later section that cancels the deferral; nothing guards against weakening the layout test; AC8 needs the other cards of PR #139 built."
+}

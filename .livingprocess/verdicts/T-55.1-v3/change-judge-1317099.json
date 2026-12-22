@@ -1,0 +1,113 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.1-v3",
+  "card_fingerprint": "sha256:27e002dd379de50158c73cb9570c0ed03a91a90bf7003db5834317eef6e45843",
+  "commit": "1317099f304009e2ac104478e12a5f2e6e07fc31",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_owner_review_on_head_clears_gate",
+      "result": "passed",
+      "evidence": "HEAD archive: exit 0. BASE with the HEAD test: exit 1. Setting approval=False in a HEAD scratch copy also failed the expected (0, True) assertion. tests/test_living_process.py:1129-1144 checks multiple owners, whitespace, the approval note, preserved reasons and offline imports."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_review_not_counted_cases",
+      "result": "passed",
+      "evidence": "HEAD archive: exit 0. BASE with HEAD test: exit 1. Setting approval=True in a HEAD scratch copy also failed the older-commit assertion. tests/test_living_process.py:1146-1174 covers older commits, non-owners, COMMENTED, DISMISSED, empty owners, malformed and missing review files."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_judged_card_ready_without_review",
+      "result": "passed",
+      "evidence": "HEAD archive: exit 0. BASE with HEAD test: exit 1 at the empty-review invocation. tests/test_living_process.py:1176-1189 asserts gate and record readiness without a review file and with an empty review list."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_workflow_template",
+      "result": "failed",
+      "evidence": "HEAD archive: exit 0. BASE with HEAD test: exit 1. The HEAD template contains the specified triggers, permissions and environment variables. However, replacing --owners \"$LP_OWNER_LOGINS\" with --owners \"\" in a scratch template still passes the named test. The workflow also unconditionally supplies review arguments to existing base Clerks, and BASE 0.3.0 rejects those arguments with exit 2, potentially blocking an installation upgrade."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_setup_repo",
+      "result": "failed",
+      "evidence": "HEAD archive: exit 0. BASE with HEAD test: exit 1. Setup and --check succeeded with a Windows scratch repository path containing spaces. However, when .livingprocess/bin/clerk.py was a hard link to config.json, --update exited 0 and replaced the protected configuration with Python source. A CRLF-only change also produced a mismatch despite identical LF-normalized contents and both reported versions being 0.4.1."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_owner_review_clears_big_and_owner_only_card",
+      "result": "passed",
+      "evidence": "HEAD archive: exit 0. BASE with HEAD test: exit 1. tests/test_living_process.py:1311-1347 checks big and owner_only records, matching approvals, previous reasons and the .livingprocess/config.json block. shared/scripts/clerk.py:1046-1049 marks the person-stage record ready and preserves its reasons."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_run_living_process_setup_and_docs tests.test_living_process.TestAutoGate.test_clerk_version_0_4_1 tests.test_living_process.PluginTests.test_materialized_scripts_match_the_source",
+      "result": "passed",
+      "evidence": "HEAD archive: 3 tests passed. BASE with HEAD tests: 2 failures, covering the missing setup invocation and Clerk version 0.3.0. tests/test_living_process.py:1349-1375 and 1923-1928 verify documentation, version markers, CLI version and materialized copies."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_living_process_version_0_4_1 tests.test_living_process.PluginTests.test_manifests_are_identical_and_shadow_is_the_default tests.test_living_process.PluginTests.test_skills_are_tool_neutral tests.test_validate_cli.Arguments.test_no_argument_still_runs_the_whole_validation tests.test_build_catalog.Repository.test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "HEAD archive: 5 tests passed, including marketplace validation and catalog freshness. BASE with HEAD tests: exit 1 because the manifest version is 0.3.0."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card-owned changes versus Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "git diff fb00302^ fb00302 --name-only yields exactly the 16 files listed in .livingprocess/cards/T-55.1-v3.md:9. The version-alignment portions of fedd915 stay within that list. Changes belonging to the other five cards were excluded from this scope judgment."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect code for injection, secrets, unsafe filesystem writes and disabled checks",
+      "result": "failed",
+      "evidence": "Inspected shared/scripts/clerk.py:72-95 and 981-1071, setup_repo.py:45-89 and 124-165, and living-process-check.yml:8-49. The workflow grants read permissions and quotes environment inputs. No direct expression interpolation into shell commands or embedded credential was found. Scratch probes reproduced two unsafe file-link writes, including corruption of protected configuration and a write outside the repository root."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The installer overwrites protected data through hard links. In a scratch repository, .livingprocess/bin/clerk.py was hard-linked to config.json. Running --update returned exit 0 and replaced config.json with Python source. The symlink and resolved-path checks do not detect this alias.",
+      "expected_at": ".livingprocess/cards/T-55.1-v3.md:21",
+      "actual_at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:54"
+    },
+    {
+      "summary": "The trusted Clerk writes records through repository-controlled links. A scratch record file hard-linked to an outside-root sentinel caused gate to overwrite the sentinel. A symbolic link in the Linux workflow checkout can similarly redirect the write. This existing record-write vulnerability remains reachable through the card's workflow.",
+      "expected_at": ".github/instructions/domain/scripts.instructions.md:138",
+      "actual_at": "shared/scripts/clerk.py:1052"
+    },
+    {
+      "summary": "Updating an existing Clerk 0.3.0 installation can fail CI before the upgrade merges. The workflow checks whether the base Clerk exists and then unconditionally supplies --reviews and --owners. BASE rejects those arguments with exit 2, even when shadow mode is configured.",
+      "expected_at": "plugins/living-process/skills/run-living-process/SKILL.md:61",
+      "actual_at": "plugins/living-process/skills/run-living-process/references/living-process-check.yml:49"
+    },
+    {
+      "summary": "A malformed card filename can prevent the owner override. A scratch commit containing .livingprocess/cards/!bad.md and a matching owner's APPROVED review exited 2 with a bad-card-ID error before returning readiness. Card evaluation aborts before the aggregate approval override.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:50",
+      "actual_at": "shared/scripts/clerk.py:1037"
+    },
+    {
+      "summary": "The workflow test fails to verify that LP_OWNER_LOGINS reaches the Clerk. Replacing the actual owner argument with an empty string in a scratch copy still passed test_workflow_template.",
+      "expected_at": ".livingprocess/cards/T-55.1-v3.md:20",
+      "actual_at": "tests/test_living_process.py:1194"
+    },
+    {
+      "summary": "The review-fetch pipeline lacks explicit pipefail handling. If gh produces parseable JSON and subsequently exits nonzero, the succeeding Python process can mask the fetch failure in a shell using the last pipeline exit status. The workflow test does not exercise review-fetch failures.",
+      "expected_at": ".livingprocess/cards/T-55.1-v3.md:20",
+      "actual_at": "plugins/living-process/skills/run-living-process/references/living-process-check.yml:39"
+    },
+    {
+      "summary": "The AC3 and AC6 tests allocate temporary repositories through a separate GateTests instance whose registered cleanup callbacks are never executed.",
+      "expected_at": "tests/test_living_process.py:124",
+      "actual_at": "tests/test_living_process.py:1177"
+    }
+  ],
+  "reason": "Hold. The card lock matches. All 14 named tests passed against the exact HEAD archive on Windows with Python 3.15.2. Every acceptance-check group failed against the BASE implementation using the HEAD tests. Independent scratch probes exposed protected-file corruption, unsafe record writes, an owner-approval failure and insufficient workflow assertions. Existing-installation upgrade compatibility also fails. No live GitHub workflow run was performed. No repository file was edited. The verdict passed Clerk format validation."
+}

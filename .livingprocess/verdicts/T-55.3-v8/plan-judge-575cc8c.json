@@ -1,0 +1,167 @@
+{
+ "format": "livingprocess.verdict/0",
+ "card": "T-55.3-v8",
+ "card_fingerprint": "sha256:54a74e24cc22d598b70a7e6839dc891c18491afcf173aafad79490f6fb7486ac",
+ "commit": "575cc8c363bd562f2fcdaeed8ec4331a5dd275f7",
+ "judge": {
+  "role": "plan-judge",
+  "kind": "ai",
+  "model": "claude-opus-5-5",
+  "tool": "claude-code"
+ },
+ "verdict": "pass",
+ "rows": [
+  {
+   "criterion": "AC1",
+   "check": "AC1 python3 -c check (setup_repo.py --check, clerk-version 0.4.1 marker, mode shadow)",
+   "result": "passed",
+   "evidence": "Ran on 575cc8c: printed '0 shadow', exit 0; also exit 0 in a core.autocrlf=true scratch clone after the card's edits were committed. Fails on wrong work in a scratch clone: mode set to enforce -> exit 1; clerk-version changed to 0.4.0 -> exit 1 (setup_repo --check mismatch); one line appended to .github/workflows/living-process-check.yml -> exit 1. Card says AC1 already passes; confirmed."
+  },
+  {
+   "criterion": "AC2",
+   "check": "AC2 python3 -c check (HEAD blob of the guide == d46bdaf blob with the card's four Exact edits applied)",
+   "result": "passed",
+   "evidence": "Fails today as expected (exit 1, '4 [doc/living-process-gate-setup.md]'): the guide is not edited yet. All four 'old' strings occur exactly once in d46bdaf:doc/living-process-gate-setup.md (equal to HEAD's guide). Correct work passes: edits applied and committed in a plain clone -> exit 0; written with CRLF in a core.autocrlf=true clone and committed (git stored LF) -> exit 0. Wrong work fails (plain clone, each committed): guide committed with CRLF bytes -> exit 1 (as the card claims); only three edits -> 1; four edits plus LP_OWNER_LOGINS renamed -> 1; four edits plus an added 'LivingAgent: set up now.' line -> 1; final newline removed -> 1; guide deleted -> 1; correct edits left uncommitted -> 1. The v7 CRLF gap stays closed; the check reads the card's edit list from the committed card."
+  },
+  {
+   "criterion": "AC3",
+   "check": "AC3 python3 -c check (gh api: PR #7 state/branch, blob ids vs Skills HEAD and plugin sources, compare from 5b5fe9e, commit message, newest PR-owned run, review-after-push trial, reported check run)",
+   "result": "passed",
+   "evidence": "Real read-only run today: exit 1 as expected (head still 5b5fe9e, companion clerk.py blob 5bd6672 != 59a215b, compare identical, no review run). With a fake gh on PATH: a correct refresh (open PR, only clerk.py changed, message names setup_repo.py --update, blobs f566c95/59a215b/38043c7, pull_request run then newer pull_request_review run, newest clerk check run in that suite) -> exit 0 in both the plain and the core.autocrlf=true clone, so the v7 CRLF false failure is gone (setup_ok now compares blob ids with HEAD:plugins/.../scripts/clerk.py and references/living-process-check.yml, both equal to the .livingprocess copies at 575cc8c). Each wrong state -> exit 1: merged, other branch, config.json changed, config.json in changed files, extra file changed, message without setup_repo.py --update, old clerk blob, diverged, identical (no refresh), newest own run failed, newest run in progress, no review run, review run only, newer green run belonging to PR 99 while own run failed, newest clerk check run from another suite, no clerk job. setup_repo.py --update writes only clerk.py and the workflow (setup_repo.py:124-135), so correct work changes no other file. Note: no pull_request_review run exists yet in these repositories, so the pull_requests field of such a run could not be seen; push runs on PR 7's head do list [7], which matches the check's assumption."
+  },
+  {
+   "criterion": "AC4",
+   "check": "AC4 python3 -c check (same as AC3 for LivingProcess PR #1, without the review trial)",
+   "result": "passed",
+   "evidence": "Real read-only run today: exit 1 as expected (head e1a3429 not refreshed). Fake gh: correct refresh -> exit 0 in plain and core.autocrlf=true clones; merged, other branch, config changed, extra file, no message, old clerk blob, diverged, identical, newest own run failed, in progress, other PR's green run, no clerk job -> exit 1. Without the review trial it correctly still passes with only a pull_request run (the trial belongs to AC3). Note: `reported` is computed and unused; harmless."
+  },
+  {
+   "criterion": "AC5",
+   "check": "AC5 python3 -c check (HEAD section '## Owner update (2026-12-22)' == d46bdaf section)",
+   "result": "passed",
+   "evidence": "Ran: True, exit 0 (also in the core.autocrlf=true clone). A line 'LivingAgent may be set up now.' inserted in the section and committed -> exit 1; plan committed with CRLF bytes -> exit 1. Note: a new later section that cancels the deferral still passes (tested, exit 0); the criterion claims only the section itself."
+  },
+  {
+   "criterion": "AC6",
+   "check": "python3 -m unittest of the four named tests",
+   "result": "passed",
+   "evidence": "Ran: 4 tests OK on 575cc8c and in the core.autocrlf=true clone. Renaming doc/living-process-gate-setup.md in .github/verification/manifest.json -> failures, exit 1; removing `.livingprocess/**` from the plugin-living-process line of .github/verification/features/README.md -> 1 failure, exit 1. tests/test_living_process.py:1570-1590 asserts the four setup paths are mapped."
+  },
+  {
+   "criterion": "AC7",
+   "check": "AC7 python3 -c check (layout unittest + build_catalog.render(build()) == HEAD:catalog.json)",
+   "result": "passed",
+   "evidence": "Ran: 'True True', exit 0 on 575cc8c and in the core.autocrlf=true clone (the v7 CRLF false failure is gone). A catalog.json description edited and committed -> exit 1; catalog.json committed with CRLF bytes -> exit 1; .livingprocess renamed in repo-layout.instructions.md -> exit 1. Note: a weakened layout test would still pass; changing tests/test_instructions.py is out of scope and visible to the change judge."
+  },
+  {
+   "criterion": "AC8",
+   "check": "AC8 python3 -c check (PR #139 open, head == HEAD, newest PR-owned validate and living-process-check runs green with named jobs)",
+   "result": "passed",
+   "evidence": "Real read-only run: exit 1 today ('validate.yml': False) - validate run 51020284047 on 575cc8c was still in progress, living-process-check run 51020284036 success. The check filters runs by head_sha and pull_requests containing 139, takes the newest by (created_at, id), and requires whole-run success plus jobs 'validate (3.12)', 'validate (3.13)', 'verify' (names match .github/workflows/validate.yml jobs validate matrix 3.12/3.13 and verify at line 179). Note: it can pass only when the other cards of PR #139 are built."
+  },
+  {
+   "criterion": "D:8",
+   "check": "decision 8 in the plan",
+   "result": "passed",
+   "evidence": "'The setup writes \"mode\": \"shadow\"': AC1 (Skills mode == shadow, enforce fails it) and AC3/AC4 (companion config blob == Skills config f566c95, config.json may not change). 'After one pull request per repository shows the expected record, the owner changes mode to enforce ... and marks living-process-check / clerk as a required check': owner actions kept out of scope (Must not change: enforce mode, repository settings); AC2 holds the guide's shadow-then-required-then-enforce steps byte for byte, and a changed owner-settings line fails AC2 (tested)."
+  },
+  {
+   "criterion": "D:9",
+   "check": "decision 9 (Part 3), Owner update (2026-12-22), Owner update 2 decision 12",
+   "result": "passed",
+   "evidence": "'run setup_repo.py in Skills (on this plan's branch)': AC1. 'LivingOS and livingprocess (one setup pull request each, branch ci/living-process-gate)': AC3/AC4 (PR number, open, branch, newest PR-owned clerk run green). Plan risk 'part 3 confirms it on one pull request (review after a push)': AC3's pull_request_review-newer-than-pull_request and reported-check-run conditions (fake gh noreview/reported_other fail). 'write the owner's settings guide doc/living-process-gate-setup.md': AC2. Owner update 'LivingAgent setup is deferred until Plan 1 is complete ... the three other repositories stay in the current shadow-mode rollout': AC2 (LivingAgent row edit, no origin/main), AC5, AC1/AC3/AC4 shadow config. Decision 12 'Clerk ... versions go to 0.4.1; the Skills copy and the companion pull requests (LivingOS 7, livingprocess 1) are updated with setup_repo.py --update': AC1 0.4.1 marker and setup_repo --check, AC3/AC4 message and blob checks. Parts 1 and 2 belong to T-55.1-v2 (decisions 4-7) and T-55.2 (decisions 1-3)."
+  },
+  {
+   "criterion": "F:.livingprocess/config.json",
+   "check": "AC1, AC3, AC4",
+   "result": "passed",
+   "evidence": "AC1 reads mode == shadow (enforce fails it, tested); AC3/AC4 compare the companion config blob with HEAD:.livingprocess/config.json and refuse config.json in the changed files (fake gh cfgchanged/cfgfileonly exit 1)."
+  },
+  {
+   "criterion": "F:.livingprocess/bin/clerk.py",
+   "check": "AC1, AC3, AC4",
+   "result": "passed",
+   "evidence": "AC1: '# clerk-version: 0.4.1' marker and setup_repo --check byte comparison with the plugin copy (0.4.0 marker fails, tested). AC3/AC4: companion blob must equal HEAD blob 59a215b (old 5bd6672 fails, tested)."
+  },
+  {
+   "criterion": "F:.github/workflows/living-process-check.yml",
+   "check": "AC1, AC3, AC4",
+   "result": "passed",
+   "evidence": "setup_repo --check compares it with the plugin template (an appended line fails AC1, tested); AC3/AC4 require the companion blob to equal HEAD blob 38043c7 and the template blob."
+  },
+  {
+   "criterion": "F:doc/living-process-gate-setup.md",
+   "check": "AC2",
+   "result": "passed",
+   "evidence": "Exact-edit comparison of the HEAD blob with d46bdaf plus the four edits; correct work passes in LF and autocrlf clones, seven kinds of wrong work fail (see AC2)."
+  },
+  {
+   "criterion": "F:.github/verification/manifest.json",
+   "check": "AC6",
+   "result": "passed",
+   "evidence": "Renaming the guide entry in manifest.json made AC6 fail (exit 1)."
+  },
+  {
+   "criterion": "F:.github/verification/features/README.md",
+   "check": "AC6",
+   "result": "passed",
+   "evidence": "Removing `.livingprocess/**` from the plugin-living-process index line made AC6 fail (1 failure)."
+  },
+  {
+   "criterion": "F:tests/test_living_process.py",
+   "check": "AC6",
+   "result": "passed",
+   "evidence": "The named test exists at tests/test_living_process.py:1570 and asserts the four setup paths are mapped; it ran OK and failed under the README mutation."
+  },
+  {
+   "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+   "check": "AC7",
+   "result": "passed",
+   "evidence": "Renaming .livingprocess at repo-layout.instructions.md:45 made AC7 fail; passes in LF and autocrlf clones."
+  },
+  {
+   "criterion": "F:catalog.json",
+   "check": "AC7",
+   "result": "passed",
+   "evidence": "render(build()) equals HEAD:catalog.json; an edited description or CRLF bytes committed make AC7 fail."
+  },
+  {
+   "criterion": "F:doc/plan-55-living-process-auto-gates.md",
+   "check": "AC5",
+   "result": "passed",
+   "evidence": "The protected section equals d46bdaf's; an insertion inside it or CRLF bytes committed fail AC5."
+  },
+  {
+   "criterion": "failure-case",
+   "check": "Must not happen example",
+   "result": "passed",
+   "evidence": "'Must not happen: invent a companion PR, pass a missing or failed Clerk check, invent a local main branch, switch to enforce, weaken the layout test, or hand-edit generated catalog data.' Covered: invented PR (AC3/AC4 PR number and branch), missing/failed Clerk check (AC3/AC4/AC8 newest-run and job conclusions; fake gh newestfail/otherpr_green fail), switch to enforce (AC1, AC3/AC4 config blob), hand-edited catalog (AC7). Note: 'invent a local main branch' and 'weaken the layout test' have no check of their own; AC8 uses GitHub's PR runs, and changing tests/test_instructions.py is out of scope."
+  },
+  {
+   "criterion": "scope",
+   "check": "Must not change, Out of scope, files:",
+   "result": "passed",
+   "evidence": "Must not change says this version edits only doc/living-process-gate-setup.md by the exact edits, the other nine listed files stay as earlier T-55.3 commits left them, companion refreshes and the owner's review are conductor/owner actions; Out of scope names tests/test_verification_kit.py, tests/test_instructions.py, hand-edited catalog data, merging companions and LivingAgent, none of which is in files:. Shared files with T-55.4-v9 (manifest.json, features/README.md, repo-layout) are handled by the one-commit-per-card rule."
+  },
+  {
+   "criterion": "size",
+   "check": "python3 .livingprocess/bin/clerk.py size --card T-55.3-v8",
+   "result": "passed",
+   "evidence": "Clerk: size owner_only (owner_only path: .github/workflows/living-process-check.yml, .livingprocess/bin/clerk.py, .livingprocess/config.json); card size owner_only is not below it."
+  },
+  {
+   "criterion": "one-run",
+   "check": "python3 .livingprocess/bin/clerk.py size --card T-55.3-v8",
+   "result": "passed",
+   "evidence": "Clerk: one_run true, files 10, criteria 8."
+  },
+  {
+   "criterion": "intent",
+   "check": "walk of the D: and F: items",
+   "result": "passed",
+   "evidence": "Every D: and F: item above names a criterion whose check was shown to fail on wrong work and pass on correct work, in LF and core.autocrlf=true clones; no decision text or file behavior is left unchecked. Notes only (no quoted gap): AC5 allows a later section that cancels the deferral; nothing guards the layout test itself; 'stay as they are now' for the nine other files is left to the change judge's diff."
+  }
+ ],
+ "suspected_bugs": [],
+ "reason": "PASS. Packet lock matches (rebuilt packet identical); all 25 checklist items answered. All eight checks run: AC1, AC5, AC6, AC7 pass today; AC2 fails only because the guide is not edited yet; AC3/AC4 fail today because the companion PRs are not refreshed; AC8 fails today because validate on 575cc8c had not finished green. The card's exact edits were applied and committed in a plain clone and a core.autocrlf=true clone: AC2 passes in both and fails on CRLF bytes committed and six other kinds of wrong work. A fake gh showed AC3/AC4 pass a correct refresh in both clones and fail sixteen wrong GitHub states (AC4: the twelve that apply to it). The three v7 gaps are closed (AC3/AC4 setup_ok now compares blob ids; AC7 compares render(build()) with the HEAD blob). Notes, not failures: AC5 does not stop a later plan section from cancelling the deferral; no check guards the layout test itself; AC8 can pass only when the other cards of PR #139 are built; the pull_requests field of a pull_request_review run could not be seen because no such run exists yet; the goal joins the companion rollout with making PR #139 green."
+}

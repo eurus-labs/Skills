@@ -1,0 +1,167 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.2",
+  "card_fingerprint": "sha256:6467eafa2f4164433bd027a003d8558fcc61ea843dc95afc98d217afaf53e0fb",
+  "commit": "6d587cade71cfd078c5cc1a13484b35f8cd617fa",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "Gemini",
+    "tool": "antigravity"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_write_plan_opt_in_steps",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 1 test in 0.012s, OK). plugins/reasoning/skills/write-plan/SKILL.md:36-38 updates hard rule 1 to permit committing cards/verdicts when .livingprocess/config.json exists, lines 73-74/109-111 report verdicts beside the plan, and lines 96-107 add steps 8 and 9 (write-task-card with plan:/decisions:/files: headers, freeze with .livingprocess/bin/clerk.py, judge-plan in fresh context / plan-judge agent, commit cards/.lock and verdicts). tests/test_living_process.py:1389-1410 is newly added and fails on base afc9c9c204fcb169c44f85970ca7d2649570b588."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_write_plan_unchanged_without_config tests.test_living_process.TestAutoGate.test_write_plan_stops_without_living_process_plugin",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 2 tests in 0.007s, OK). plugins/reasoning/skills/write-plan/SKILL.md:36-38 keeps plan-only behavior when .livingprocess/config.json is absent, lines 96-97 skip steps 8-9 without config, and lines 97-99 and 105-106 require stopping and naming living-process to install (never skip silently) if the plugin is missing. tests/test_living_process.py:1412-1427 are newly added and fail on base."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_coder_handoff_pre_dispatch_gate",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 1 test in 0.017s, OK). plugins/reasoning/skills/coder-handoff/SKILL.md:194,199-205 adds step 2a between Approve and Dispatch (skipped without .livingprocess/config.json) running python3 .livingprocess/bin/clerk.py gate --card <id> --base <Baseline> for cards whose plan: header names the plan and stopping dispatch with reasons when stage is card or plan; lines 149-153 and 208-210 add the card id and no-edit rule to the coder prompt. tests/test_living_process.py:1429-1449 is newly added and fails on base."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_coder_handoff_pre_pr_gate",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 1 test in 0.004s, OK). plugins/reasoning/skills/coder-handoff/SKILL.md:55-58 (rule 6 exception) and 263-273 (step 7) run judge-change in a fresh context on the head commit for each card, commit verdicts under .livingprocess/verdicts/, run python3 .livingprocess/bin/clerk.py gate --changed-since <Baseline>, block opening PR in enforce mode when not ready, include the gate record under ## Verification in shadow mode, and skip without .livingprocess/config.json. tests/test_living_process.py:1451-1465 is newly added and fails on base."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_reasoning_skills_name_the_gate tests.test_validate_cli.Arguments.test_no_argument_still_runs_the_whole_validation",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 2 tests in 11.261s, OK). plugins/reasoning/skills/write-plan/SKILL.md (lines 1-124) and plugins/reasoning/skills/coder-handoff/SKILL.md (lines 1-301) invoke only .livingprocess/bin/clerk.py from the target repo, name write-task-card, judge-plan, plan-judge, and judge-change in plain text, and contain zero markdown links or paths outside plugins/reasoning/. tests/test_living_process.py:1467-1478 is newly added and fails on base; tests/test_validate_cli.py:36-39 runs tools/validate.py and exits 0."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_handoff_spec.StatusTests.test_the_spec_and_the_hand_off_text_use_the_same_status_values",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 1 test in 0.039s, OK). plugins/reasoning/skills/coder-handoff/SKILL.md:191-196 still routes on draft, approved, and implemented matching .github/verification/specs/HandoffProtocol.tla:27. tests/test_handoff_spec.py:59-62,123-130 proves the check fails on status mutation."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_handoff_spec.ReviewFixStepTests.test_step_6_sets_status_back_to_approved_before_fixing_and_to_implemented_last",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 1 test in 0.004s, OK). plugins/reasoning/skills/coder-handoff/SKILL.md:255-257 was unchanged by the diff and still sets Status back to approved first and changes only Status to implemented last. tests/test_handoff_spec.py:149-178 proves the check fails when altered."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_reasoning_version_and_readme tests.test_build_catalog.Repository.test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "Packet check at 6d587cade71cfd078c5cc1a13484b35f8cd617fa: exit 0 (Ran 2 tests in 5.369s, OK). Version 0.8.0 matches across plugins/reasoning/.github/plugin/plugin.json:4, plugins/reasoning/.claude-plugin/plugin.json:4, .github/plugin/marketplace.json:45, .claude-plugin/marketplace.json:45, and catalog.json:1497; plugins/reasoning/README.md:35-40,51-56,109-111 documents the opt-in living-process steps. tests/test_living_process.py:1480-1510 fails on base (0.7.1); tests/test_build_catalog.py:303-307 confirms catalog.json is current."
+    },
+    {
+      "criterion": "D:1",
+      "check": "decision 1 in doc/plan-55-living-process-auto-gates.md",
+      "result": "passed",
+      "evidence": "Decision 1 (doc/plan-55-living-process-auto-gates.md:22-30) is covered by AC1, AC2, AC3, AC5, and AC8: opt-in write-plan steps 8-9 when .livingprocess/config.json exists, write-task-card with plan:/decisions:/files: headers, freeze and judge-plan in fresh context (plan-judge agent), commit cards/verdicts and report beside plan, unchanged without config, and stop naming living-process when missing."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in doc/plan-55-living-process-auto-gates.md",
+      "result": "passed",
+      "evidence": "Decision 2 (doc/plan-55-living-process-auto-gates.md:31-38) is covered by AC3, AC4, AC5, AC6, AC7, and AC8: step 2a runs clerk.py gate --card <id> --base <Baseline> between Approve and Dispatch and stops on stage card or plan, coder prompt names card id and no-edit rule, step 7 runs judge-change in fresh context, commits verdicts, runs clerk.py gate --changed-since <Baseline>, blocks in enforce mode and records in shadow mode."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in doc/plan-55-living-process-auto-gates.md",
+      "result": "passed",
+      "evidence": "Decision 3 (doc/plan-55-living-process-auto-gates.md:39-43) is covered by AC5 and AC8: both skills invoke only .livingprocess/bin/clerk.py from the target repo, name living-process skills in plain text, and contain no link or path outside plugins/reasoning/."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC1, AC2, and AC5 (tests/test_living_process.py:1389-1427,1467-1478)."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC3, AC4, AC5, AC6, and AC7 (tests/test_living_process.py:1429-1478; tests/test_handoff_spec.py:123-130,160-178)."
+    },
+    {
+      "criterion": "F:plugins/reasoning/README.md",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC8 (tests/test_living_process.py:1480-1510)."
+    },
+    {
+      "criterion": "F:plugins/reasoning/.github/plugin/plugin.json",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC8 (tests/test_living_process.py:1480-1495)."
+    },
+    {
+      "criterion": "F:plugins/reasoning/.claude-plugin/plugin.json",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC8 (tests/test_living_process.py:1480-1495)."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC8 (tests/test_living_process.py:1480-1495)."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC8 (tests/test_living_process.py:1480-1495)."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC8 (tests/test_living_process.py:1480-1495 and tests/test_build_catalog.py:303-307)."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "file covered by card criteria",
+      "result": "passed",
+      "evidence": "Checked by AC1, AC2, AC3, AC4, AC5, and AC8 (executes TestAutoGate methods in tests/test_living_process.py:1389-1510)."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example covered by a criterion",
+      "result": "passed",
+      "evidence": "Must not happen examples (.livingprocess/cards/T-55.2.md:28) are covered by AC2 (stop naming living-process instead of skipping silently), AC3 (stop dispatch on stage card or plan), AC4 (open nothing in enforce mode while not ready), AC5 (no links into plugins/living-process/), and AC6/AC7 (TLA+ Status values and step 6 unchanged)."
+    },
+    {
+      "criterion": "scope",
+      "check": "files changed vs Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "9 files changed at 6d587cade71cfd078c5cc1a13484b35f8cd617fa matching .livingprocess/cards/T-55.2.md:9 exactly. None of Must not change (.livingprocess/cards/T-55.2.md:30-34) or Out of scope (.livingprocess/cards/T-55.2.md:36-40) were modified."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-55.2",
+      "result": "passed",
+      "evidence": "Card size is small (.livingprocess/cards/T-55.2.md:3) with 9 files in files: and no owner_only or big paths."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-55.2 (one_run)",
+      "result": "passed",
+      "evidence": "9 files and 8 criteria, within defaults one_run_max_files=20 and one_run_max_criteria=8."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk D:1-D:3 and all 9 F: items against plan and card",
+      "result": "passed",
+      "evidence": "All 3 owned decisions (D:1-D:3) and all 9 files in files: are covered by AC1-AC8 with no uncovered plan line or file behavior; no suspected bugs or cross-plugin links were introduced."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Card lock matches, all 25 checklist items pass at 6d587cade71cfd078c5cc1a13484b35f8cd617fa with verified diffs and non-vacuous tests, scope matches card files with nothing in Must not change or Out of scope touched, and no suspected bugs were found."
+}

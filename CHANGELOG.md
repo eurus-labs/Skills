@@ -159,6 +159,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `test_eval_scaffolds.py`, `test_eval_frontmatter.py`). `tools/run_eval.py` holds the parts it used, and a fixture
   change needs no regeneration step. Skill Manager no longer runs `claude plugin eval`.
 - The code of the removed editor extension in `site/src/catalog.js` (the catalog download, the source setting, the install status, sidebar and plugin-page models) and its tests (plan 44). The page's own names, `validateCatalog` and the schema-rejection tests stay.
+- **Internal export**: `tools/export_internal.py`, `tools/configure.py`, `tools/internal_export.json`, `tools/internal/`,
+  `doc/internal-export.md`, their tests and the `internal-export` verification area are removed from main. They stay
+  unchanged on the branch `feat/internal-export-demo`.
 
 ### Fixed
 

@@ -1498,7 +1498,7 @@
           "name": "coder-handoff"
         }
       ],
-      "version": "0.7.1"
+      "version": "0.8.0"
     },
     {
       "cases": [
@@ -3052,7 +3052,7 @@
           "name": "write-task-card"
         }
       ],
-      "version": "0.3.0"
+      "version": "0.4.1"
     }
   ],
   "schemaVersion": 1

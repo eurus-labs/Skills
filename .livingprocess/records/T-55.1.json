@@ -1,0 +1,16 @@
+{
+  "card": "T-55.1",
+  "status": "waiting",
+  "stage": "plan",
+  "outcome": "hold",
+  "ready": false,
+  "reasons": [
+    "the plan judge held the card (.livingprocess/verdicts/T-55.1/plan-judge-71c0a12.json)"
+  ],
+  "head": "36f1cd998a858f32861d254d8e78b9c799619c5e",
+  "mode": "shadow",
+  "fingerprint": "sha256:4f5c897331681bdacf7a3077bb09d25cf89e638b59513970ccf71683d1b6337c",
+  "cap_usd": 10.0,
+  "size": "owner_only",
+  "estimated_usd": 0.0
+}

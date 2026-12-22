@@ -1,0 +1,131 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.7-v2",
+  "card_fingerprint": "sha256:4d50ecc730cfb49b6f0fd78cb96e4641c2b1f93e64792c45b2884e6930f36996",
+  "commit": "ee2868b416c87dc48d38bb6a4a77747013dda00a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the four TestClerkSafeWrites gate tests named by AC1",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on ee2868b, exit 1). The claim is false today: my probe of the record link (inside, outside, dangling), the linked records folder and the linked .livingprocess, each with a named card, --changed-since and all cards as AC1 says, plus the patched realpath and islink cases, failed on ee2868b (files written, enforce exit 0) and passed on a scratch Clerk built to the card. One test per kind of refusal."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the four TestClerkSafeWrites freeze tests named by AC2",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on ee2868b, exit 1). The claim is false today: freeze exited 0 and wrote through a dangling .lock link, through a linked cards folder under --root, and through a dangling .lock link outside --root. A scratch Clerk that refuses these still passes the 133 existing tests, so AC2 and AC7 can both be met."
+    },
+    {
+      "criterion": "AC3",
+      "check": "the three TestClerkSafeWrites tests named by AC3",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on ee2868b, exit 1). The claim is false today: with the record hard-linked to README.md, gate changed README.md too. Where the temporary file is made is not in the claim; see D:14."
+    },
+    {
+      "criterion": "AC4",
+      "check": "the six TestClerkBadInput tests named by AC4",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on ee2868b, exit 1). The claim is false today: !bad.md gives exit 2 and no JSON. All eight listed inputs, with --changed-since and all cards, in shadow and enforce and with an owner's approval, passed on a scratch Clerk, so the criterion can be met. One test per claim."
+    },
+    {
+      "criterion": "AC5",
+      "check": "the four TestClerkBadInput verdict tests named by AC5",
+      "result": "failed",
+      "reason": "Card line 'A verdict file the Clerk cannot use blocks its card and never crashes a run' is not checked for a verdict that is a link to a device, which a pull request can commit just like the dangling link AC5 lists. With .livingprocess/verdicts/T-1/x.json -> /dev/zero the Clerk reads without end: on ee2868b under a 6 GB limit it used 5.2 GB in 3 s and ended in a MemoryError traceback, exit 1, in shadow mode. A scratch Clerk that passed my probes of every case AC5 lists also read until the limit; it printed its JSON only because the limit raised MemoryError. On a CI runner with no such limit the process would be killed (expected, not run). Fix: add to AC5 'a link to something that is not a regular file (such as /dev/zero)' and run it in test_an_unusable_verdict_blocks_a_ready_card and test_owner_approval_clears_an_unusable_verdict, in a child process with a time and memory limit, skipped only where /dev/zero or symlinks do not exist. One os.path.isfile test in load_verdict is enough: with it the run took under 1 s and 39 MB, and the 133 existing tests pass."
+    },
+    {
+      "criterion": "AC6",
+      "check": "the four TestClerkChangedPaths tests named by AC6",
+      "result": "failed",
+      "reason": "Card line '`size` and `gate` with `--changed-since` see every path as it is' is tested with an e-acute, a double quote, a tab and a newline, but not with a backslash, which Git also quotes. The straight fix (-z, --no-renames, re.DOTALL) passed my probes of every case of AC6 and opens a hole that is closed today, because norm_path turns a backslash into a slash: after both judges passed, a commit that adds a folder at the repository root whose name is `.livingprocess\\records\\x` with run.py in it is taken for a record. gate --enforce --changed-since then gave ready true and exit 0 on this unjudged code (exit 1 on ee2868b), and size counted 0 files (1 on ee2868b). Fix: add to AC6 'a path outside .livingprocess/ whose name holds backslashes, such as `.livingprocess\\records\\x/run.py`, is counted by size and makes an older change verdict void', in a test built with Git plumbing. Replacing only os.sep in norm_path repaired it in a scratch copy with all 133 existing tests passing."
+    },
+    {
+      "criterion": "AC7",
+      "check": "the numstat and fresh-clone command of AC7",
+      "result": "passed",
+      "evidence": "Run: exit 1 on ee2868b (the module gained no line yet, prints []); exit 0 with 133 tests OK in 56 s in a scratch clone with a Clerk built to the card and lines added to the module. The command requires '0' removed lines, so a changed old line fails it."
+    },
+    {
+      "criterion": "AC8",
+      "check": "materialize.py --check, then setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Run: exit 0 on ee2868b and in the scratch clone; exit 1 after a change to .livingprocess/bin/clerk.py alone (MISMATCH) and after a change to the judge-plan copy alone (STALE)."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Two parts have no check that can fail. (1) Plan lines 'unusable input never stops it' and 'a pull request could then turn the shadow check red and hide the owner's approval': a verdict that links to /dev/zero does this and is in no criterion; evidence and fix in AC5. (2) Plan line 'The Clerk writes only to real files inside the root': no criterion says where the temporary file is made. A scratch Clerk that calls tempfile.mkstemp() with no folder writes it to the system temporary folder, passes my probes of AC1 to AC6, and with the repository on another file system than that folder (root on /dev/shm) could not swap any record in, so a good card was not ready in enforce mode. Fix: in AC3 write 'a new temporary file in the same folder as the record or lock', and let test_the_temporary_name_is_new_each_time check that folder."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Plan line 'The Clerk reads changed paths from Git as they are' is not checked for a backslash in a name, and the straight build of this card reads such a path as another path and passes unjudged code; evidence and fix in AC6. The rest is covered: the rejected core.quotePath=false now fails AC6 for the double quote, tab and newline, a Clerk without re.DOTALL fails it for the newline, and both sides of a rename are checked."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "The tests run this file (CLERK in tests/test_living_process.py); my probes of AC1 to AC5 fail on it today and pass on the scratch Clerk."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "A change to the judge-plan copy alone made AC8 exit 1."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "A change to this file alone made AC8 exit 1."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "AC1 to AC6 name 25 tests that must be added here and exit 1 while they are absent; AC7 fails when an old line of it is changed or removed."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example; AC1, AC4, AC5",
+      "result": "passed",
+      "evidence": "The example names a traceback, an exit 2 because of a file the pull request added, and a changed file outside .livingprocess/records/. AC1 checks the last, AC4 and AC5 the first two. The missed input is in AC5."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "Both lists are specific and name no file of files:. A scratch build of the card needed only the listed files. The line on freeze outside --root in a linked folder now agrees with decision 14."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.7-v2",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.7-v2",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 8 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Yes. Goal line 'finishes with a record instead of a crash, and sees every changed path as it is' and plan line 'The Clerk reads changed paths from Git as they are' can be missed while every listed case passes: (a) a verdict linked to /dev/zero, (b) a path with backslashes that is taken for a record or verdict, so unjudged code passes in enforce mode, (c) the temporary file outside the root. Fixes in AC5, AC6 and D:14. The card has 8 criteria, so extend these three, do not add a ninth."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold. The lock matches, every fix asked for on T-55.7 is in the card, and a scratch Clerk built to it passed the 133 existing tests. Three gaps remain; all three were reproduced and one small change each repairs them. (1) AC6, D:15: test a name with backslashes; the straight fix takes `.livingprocess\\records\\x/run.py` at the repository root for a record, so enforce passes unjudged code that it blocks today. (2) AC5, D:14: test a verdict that links to /dev/zero; the Clerk reads it without end. (3) D:14: AC3 should say that the temporary file is made in the folder of the record or lock. Notes, not failed rows: tempfile.mkstemp makes files with mode 0600, so a record or lock is no longer readable by other users unless the coder sets the mode. A temporary name that contains the card id can be too long for an id whose record name still fits; use a short fixed prefix. AC1 does not say that the owner's approval also clears a refused record link; AC4 says it for the other record errors. In AC4 'the good card keeps its own record' can only mean its entry in the result when `records` is a plain file. AC7 counts removed lines only, so an added `return` in an old test passes it; the change judge should read the test diff. packet still prints quoted paths, which no plan line covers."
+}
