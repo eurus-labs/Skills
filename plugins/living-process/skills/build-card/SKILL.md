@@ -13,7 +13,7 @@ It never judges its own work.
 - **The card is the whole job.** Read `.livingprocess/cards/<id>.md` and its `.lock`. Do not start unless the card
   is frozen (the `.lock` exists) and a `plan-judge` verdict with `pass` for it exists under
   `.livingprocess/verdicts/<id>/`. Otherwise stop and say which is missing.
-- **Never edit** the card, its `.lock`, `.livingprocess/config.json`, or any file under `.livingprocess/verdicts/`
+- **Never edit** the card, its `.lock`, its `.sheet.json`, `.livingprocess/config.json`, or any file under `.livingprocess/verdicts/`
   or `.livingprocess/records/`. A wrong or ambiguous card is reported back, not repaired; it needs a new card.
 - **Stay in scope.** Touch nothing listed under `Must not change` or `Out of scope`. A needed change outside the
   scope is reported, not made.
@@ -55,4 +55,6 @@ Outside the card (not touched): the same rule exists in cart.py
 
 ## Conventions
 
-- When a judge holds the change, fix the reasons it names in new commits; never edit the judge's verdict.
+- When a judge holds the change, fix in new commits what holds it: the `failed` and `not run` rows, and on a card
+  without a grading sheet the suspected bugs; never edit the judge's verdict. A note is for the person: fix it only when
+  they ask.
