@@ -457,6 +457,7 @@
         "plugins/living-process/**",
         "fixtures/living-process/**",
         "tests/test_living_process.py",
+        "tests/test_living_process_checks.py",
         ".livingprocess/**",
         "doc/living-process-gate-setup.md"
       ],

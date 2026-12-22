@@ -8,27 +8,39 @@ exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a us
     clerk.py [--root <dir>] [--config <file>] card check|freeze <card.md>
     clerk.py size <paths...> [--card-size small|big|owner_only] [--changed-since REV]
     clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks]
+    clerk.py expect absent <path>... | unchanged --since <rev> <path>... | no-match --text <text> <path>...
+    clerk.py expect blob <path>=<id>... | edits --card <id> --since <rev>          (each also takes [--at <rev>])
+    clerk.py expect ci --pr <number> --workflow <file> [--at <rev>]
     clerk.py verdict check <file.json>
     clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce] [--reviews <file.json>] [--owners <logins>]
     clerk.py calibrate <results-dir>
 
 Side effects: `card freeze` writes `<card>.lock` beside the card; `gate` writes `.livingprocess/records/<id>.json`
 and reads `--reviews` locally when given; `packet --run-checks` runs the backticked commands a card names as its
-checks (no shell, 120 s each) in the repository. It calls git for read-only commands. It never uses the network.
+checks (no shell, 120 s each), each in its own temporary detached `git worktree` of the `--head` commit outside the
+repository folder, which it adds and removes again. Apart from that it calls git for read-only commands.
+
+`expect` reads a commit (`--at`, default HEAD), never the files on disk. A card's check that runs `clerk.py expect`
+is run by the Clerk that builds the packet, not by the copy in the commit. The Clerk itself uses the network in one
+place only: `expect ci` reads GitHub through `gh api`. A check command a card names may do what it likes.
 
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
 above, and only when `--run-checks` is given.
 """
 
 import argparse
+import contextlib
 import glob
 import hashlib
 import json
 import os
 import re
 import shlex
+import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 VERSION = "0.4.1"
 FORMAT = "livingprocess.verdict/0"
@@ -55,6 +67,11 @@ DEFAULT_CONFIG = {
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
 VERDICTS_DIR = LP_DIR + "/verdicts/"
+CHECK_TIMEOUT = 120  # seconds, for each check a card names
+GH_TIMEOUT = 60
+# Variables that would point git, in a check or in the clean copy, at another repository or index.
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",
+                     "GIT_NAMESPACE", "GIT_PREFIX", "GIT_ATTR_SOURCE")
 
 
 class ClerkError(Exception):
@@ -77,10 +94,10 @@ def read_text(path):
         raise ClerkError("cannot read %s: %s" % (path, exc))
 
 
-def git(root, *args, check=True):
+def git(root, *args, check=True, env=None):
     try:
         proc = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace")
+                              encoding="utf-8", errors="replace", env=env)
     except OSError as exc:
         raise ClerkError("git is not available: %s" % exc)
     if check and proc.returncode != 0:
@@ -523,7 +540,107 @@ def card_checks(text):
     return found
 
 
-def run_check(root, command):
+def clean_env():
+    """The environment without the variables that redirect git, and without system attributes or replace refs."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+    env.update(GIT_ATTR_NOSYSTEM="1", GIT_NO_REPLACE_OBJECTS="1")
+    return env
+
+
+def _make_writable(func, path, _exc):
+    try:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+        func(path)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def clean_copy(root, commit):
+    """(tree, empty folder): a detached worktree of `commit` outside the repository, removed afterwards.
+
+    The user's and the system's git settings that change checked-out bytes are overridden, and no hook runs. A
+    `.gitattributes` in the commit still applies, because it is part of the commit."""
+    top = os.path.realpath(git(root, "rev-parse", "--show-toplevel").stdout.rstrip("\n"))
+    parent = os.path.realpath(tempfile.gettempdir())
+    if os.path.normcase(parent + os.sep).startswith(os.path.normcase(top + os.sep)):
+        parent = os.path.dirname(top)
+    tmp = tempfile.mkdtemp(prefix="lp-check-", dir=parent)
+    tree = os.path.join(tmp, os.path.basename(tmp) + "-tree")
+    env = clean_env()
+    try:
+        empty = os.path.join(tmp, "empty")
+        os.mkdir(empty)
+        settings = ("core.autocrlf=false", "core.eol=lf", "core.attributesFile=" + os.path.join(tmp, "none"),
+                    "core.hooksPath=" + empty, "core.sparseCheckout=false", "core.longpaths=true")
+        options = [a for setting in settings for a in ("-c", setting)]
+        git(root, *options, "worktree", "add", "--detach", "--quiet", tree, commit, env=env)
+        yield tree, empty
+    finally:
+        remove = ("worktree", "remove", "--force", "--force", tree)
+        removed = git(root, *remove, check=False, env=env).returncode == 0
+        shutil.rmtree(tmp, onexc=_make_writable)
+        if not removed:
+            git(root, *remove, check=False, env=env)
+
+
+def expect_call(argv):
+    """(global options, arguments from `expect` on) when argv runs a `clerk.py expect`, else None.
+
+    A `--root` of the command is left out: the caller points the helper at the clean copy."""
+    at = next((i for i, a in enumerate(argv) if a.replace("\\", "/").rsplit("/", 1)[-1] == "clerk.py"), None)
+    if at is None:
+        return None
+    if at:
+        base = argv[0].replace("\\", "/").rsplit("/", 1)[-1]
+        if argv[0] != sys.executable and not re.fullmatch(r"(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?", base):
+            return None
+        i = 1
+        while i < at:
+            if not argv[i].startswith("-") or argv[i].startswith(("-c", "-m")):
+                return None
+            i += 2 if argv[i] in ("-X", "-W") else 1
+    i, options = at + 1, []
+    while i < len(argv) and argv[i].startswith("--"):
+        name, joined, _ = argv[i].partition("=")
+        taken = argv[i:i + (1 if joined else 2)]
+        if "--config".startswith(name):
+            options += taken
+        elif not "--root".startswith(name):
+            return None
+        i += len(taken)
+    if i < len(argv) and argv[i] == "expect":
+        return options, argv[i:]
+    return None
+
+
+def run_in_copy(argv, root, tree, empty):
+    """The result text of one check command, run in the clean copy `tree`."""
+    cwd = os.path.join(tree, git(root, "rev-parse", "--show-prefix").stdout.rstrip("\n"))
+    call = expect_call(argv)
+    if call:
+        # This Clerk, started in an empty folder so that no file of the commit can stand in for a program it runs.
+        options, rest = call
+        argv = [sys.executable, "-B", os.path.abspath(__file__), "--root", cwd] + options + rest
+        cwd = empty
+    elif os.name == "nt" and not os.path.isabs(argv[0]) and ("/" in argv[0] or "\\" in argv[0]):
+        argv = [os.path.join(cwd, argv[0])] + argv[1:]  # Windows would look beside the Clerk's own folder
+    if not os.path.isdir(cwd):
+        return "not run: the commit has no folder for --root"
+    try:
+        proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=CHECK_TIMEOUT, env=clean_env())
+    except FileNotFoundError:
+        return "not run: %s is not installed" % argv[0]
+    except subprocess.TimeoutExpired:
+        return "not run: timed out after %g s" % CHECK_TIMEOUT
+    except OSError as exc:
+        return "not run: cannot start %s (%s)" % (argv[0], exc.strerror)
+    tail = (proc.stdout + proc.stderr).strip().split("\n")[-40:]
+    return "exit %d\n%s" % (proc.returncode, "\n".join(tail))
+
+
+def run_check(root, command, commit):
     try:
         argv = shlex.split(command)
     except ValueError as exc:
@@ -531,14 +648,10 @@ def run_check(root, command):
     if not argv:
         return "not run: empty command"
     try:
-        proc = subprocess.run(argv, cwd=root, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=120)
-    except FileNotFoundError:
-        return "not run: %s is not installed" % argv[0]
-    except subprocess.TimeoutExpired:
-        return "not run: timed out after 120 s"
-    tail = (proc.stdout + proc.stderr).strip().split("\n")[-40:]
-    return "exit %d\n%s" % (proc.returncode, "\n".join(tail))
+        with clean_copy(root, commit) as (tree, empty):
+            return run_in_copy(argv, root, tree, empty)
+    except (ClerkError, OSError) as exc:
+        return "not run: cannot make a clean copy of the commit (%s)" % exc
 
 
 CARD_LEVEL_ITEMS = (
@@ -612,7 +725,7 @@ def cmd_packet(args):
         if command is None:
             lines.append("  result: not run: no backticked command to run")
         elif args.run_checks:
-            result = run_check(root, command)
+            result = run_check(root, command, head)
             lines += ["  result:", "", "  " + fence_for(result) + "text"]
             lines += ["  " + ln for ln in result.split("\n")] + ["  " + fence_for(result)]
         else:
@@ -1072,6 +1185,291 @@ def cmd_gate(args):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Expect: claims about a commit
+
+
+def git_bytes(root, *args, data=None):
+    try:
+        proc = subprocess.run(["git", "-C", root, "--no-replace-objects"] + list(args), input=data,
+                              capture_output=True)
+    except OSError as exc:
+        raise ClerkError("git is not available: %s" % exc)
+    if proc.returncode != 0:
+        raise ClerkError("git %s failed: %s" % (" ".join(args), proc.stderr.decode("utf-8", "replace").strip()))
+    return proc.stdout
+
+
+def commit_entries(root, commit):
+    """{path bytes relative to root: (type, object id)} of every file in the commit."""
+    prefix = git_bytes(root, "rev-parse", "--show-prefix").rstrip(b"\n")
+    found = {}
+    for record in git_bytes(root, "ls-tree", "-r", "-z", "--full-tree", commit).split(b"\0"):
+        if not record:
+            continue
+        meta, _, path = record.partition(b"\t")
+        mode, kind, oid = meta.decode("ascii").split()
+        if path.startswith(prefix):
+            found[path[len(prefix):]] = (kind, oid, mode)
+    return found
+
+
+def read_blobs(root, ids):
+    """{object id: bytes} for blob ids."""
+    ids = list(dict.fromkeys(ids))
+    data = git_bytes(root, "cat-file", "--batch", data="".join(i + "\n" for i in ids).encode("ascii"))
+    found, pos = {}, 0
+    for oid in ids:
+        end = data.index(b"\n", pos)
+        fields = data[pos:end].split()
+        if len(fields) != 3 or fields[1] != b"blob":
+            raise ClerkError("cannot read object %s" % oid)
+        size = int(fields[2])
+        found[oid] = data[end + 1:end + 1 + size]
+        pos = end + size + 2
+    return found
+
+
+def expect_path(spec):
+    """A path relative to the root in one spelling, as bytes. A path that could hold by accident is refused."""
+    text = spec.replace("\\", "/")
+    parts = [p for p in text.split("/") if p not in ("", ".")]
+    if not parts or ".." in parts or text.startswith("/") or re.match(r"[A-Za-z]:", text):
+        raise ClerkError("%r is not a file or folder inside the repository" % spec)
+    return os.fsencode("/".join(parts))
+
+
+def under(entries, path):
+    """The files that `path` names: itself, or everything in that folder."""
+    return {p: v for p, v in entries.items() if p == path or p.startswith(path + b"/")}
+
+
+def expect_absent(args, commit):
+    entries = commit_entries(args.root, commit)
+    return ["%s is in the commit" % spec for spec in args.paths if under(entries, expect_path(spec))]
+
+
+def expect_unchanged(args, commit):
+    since = resolve(args.root, args.since)
+    paths = [(spec, expect_path(spec)) for spec in args.paths]
+    old, new = commit_entries(args.root, since), commit_entries(args.root, commit)
+    problems = []
+    for spec, path in paths:
+        a, b = under(old, path), under(new, path)
+        if not a and not b:
+            problems.append("%s names nothing in either commit" % spec)
+        elif a != b:
+            changed = sorted(p for p in set(a) | set(b) if a.get(p) != b.get(p))
+            problems.append("%s changed: %s" % (spec, ", ".join(os.fsdecode(p) for p in changed[:5])))
+    return problems
+
+
+def expect_no_match(args, commit):
+    if not args.text:
+        raise ClerkError("--text must not be empty")
+    needle = args.text.casefold()
+    paths = [(spec, expect_path(spec)) for spec in args.paths]
+    entries = commit_entries(args.root, commit)
+    named = [(spec, {p: v[1] for p, v in under(entries, path).items() if v[0] == "blob"}) for spec, path in paths]
+    blobs = read_blobs(args.root, [oid for _, files in named for oid in files.values()])
+    problems = []
+    for spec, files in named:
+        if not files:
+            problems.append("%s names no file in the commit" % spec)
+        hits = [p for p, oid in files.items() if needle in blobs[oid].decode("utf-8", "surrogateescape").casefold()]
+        problems += ["%s holds the text" % os.fsdecode(p) for p in hits]
+    return problems
+
+
+def expect_blob(args, commit):
+    wanted = []
+    for arg in args.paths:
+        spec, sep, oid = arg.rpartition("=")
+        if not sep or not oid:
+            raise ClerkError("%r is not <path>=<blob id>" % arg)
+        wanted.append((spec, expect_path(spec), oid.lower()))
+    entries = commit_entries(args.root, commit)
+    problems = []
+    for spec, path, oid in wanted:
+        entry = entries.get(path)
+        if entry is None or entry[0] != "blob":
+            problems.append("%s is not a file in the commit" % spec)
+        elif entry[1] != oid:
+            problems.append("%s has blob %s" % (spec, entry[1]))
+    return problems
+
+
+def exact_edits(text):
+    """[(path, old bytes, new bytes)] from a card's `## Exact edits` section, or ClerkError."""
+    try:
+        _, _, body = split_card(text)
+    except ValueError as exc:
+        raise ClerkError("bad card: %s" % exc)
+    if len(re.findall(r"(?m)^##\s+Exact edits\s*$", body)) != 1:
+        raise ClerkError("the card needs exactly one `## Exact edits` section")
+    blocks, fence = [], None
+    for line in sections(body)["Exact edits"]:
+        marker = re.match(r"\s*(`{3,}|~{3,})", line)
+        if fence is None and marker:
+            fence = marker.group(1)
+            blocks.append([])
+        elif fence is not None and marker and marker.group(1).startswith(fence) and line.strip() == marker.group(1):
+            fence = None
+        elif fence is not None:
+            blocks[-1].append(line)
+    if len(blocks) != 1 or fence is not None:
+        raise ClerkError("`## Exact edits` needs one closed fenced block")
+    try:
+        data = json.loads("\n".join(blocks[0]))
+    except ValueError as exc:
+        raise ClerkError("`## Exact edits` is not valid JSON: %s" % exc)
+    if not isinstance(data, list) or not data:
+        raise ClerkError("`## Exact edits` must be a JSON list with at least one entry")
+    edits = []
+    for i, entry in enumerate(data):
+        if not isinstance(entry, dict) or not all(isinstance(entry.get(k), str) for k in ("path", "old", "new")):
+            raise ClerkError("edit %d needs the strings `path`, `old` and `new`" % (i + 1))
+        try:
+            edits.append((expect_path(entry["path"]), entry["old"].encode("utf-8"), entry["new"].encode("utf-8")))
+        except UnicodeError:
+            raise ClerkError("edit %d holds text that is not valid Unicode" % (i + 1))
+    return edits
+
+
+def expect_edits(args, commit):
+    since = resolve(args.root, args.since)
+    if not CARD_ID.match(args.card):
+        raise ClerkError("bad card id %r" % args.card)
+    entries = commit_entries(args.root, commit)
+    card = entries.get(os.fsencode("%s/cards/%s.md" % (LP_DIR, args.card)))
+    if card is None or card[0] != "blob":
+        raise ClerkError("card %s is not in commit %s" % (args.card, commit[:12]))
+    try:
+        text = read_blobs(args.root, [card[1]])[card[1]].decode("utf-8")
+    except UnicodeDecodeError:
+        raise ClerkError("card %s is not UTF-8" % args.card)
+    edits = exact_edits(text)
+    base = commit_entries(args.root, since)
+    files, problems = {}, []
+    for number, (path, old, new) in enumerate(edits, 1):
+        name = os.fsdecode(path)
+        if path not in files:
+            entry = base.get(path)
+            if entry is None or entry[0] != "blob":
+                return ["edit %d: %s is not a file at --since" % (number, name)]
+            files[path] = read_blobs(args.root, [entry[1]])[entry[1]]
+        data = files[path]
+        first = data.find(old)
+        if first < 0 or data.find(old, first + 1) >= 0:
+            return ["edit %d: `old` does not occur exactly once in %s" % (number, name)]
+        files[path] = data[:first] + new + data[first + len(old):]
+    for path, data in files.items():
+        entry = entries.get(path)
+        if entry is None or entry[0] != "blob":
+            problems.append("%s is not a file in the commit" % os.fsdecode(path))
+        elif read_blobs(args.root, [entry[1]])[entry[1]] != data:
+            problems.append("%s differs from --since with the edits applied" % os.fsdecode(path))
+    return problems
+
+
+def find_program(name):
+    """The full path of a program from the absolute folders of PATH, never from the current folder; on Windows only
+    an .exe, because a .cmd or .bat would run its arguments through a shell."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if os.path.isabs(folder):
+            path = os.path.join(folder, name + (".exe" if os.name == "nt" else ""))
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    raise ClerkError("%s is not installed" % name)
+
+
+def gh_api(root, endpoint):
+    try:
+        proc = subprocess.run([find_program("gh"), "api", endpoint], cwd=root, capture_output=True,
+                              timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ClerkError("gh failed: %s" % exc)
+    if proc.returncode != 0:
+        raise ClerkError("gh api %s failed: %s" % (endpoint, proc.stderr.decode("utf-8", "replace").strip()))
+    try:
+        data = json.loads(proc.stdout.decode("utf-8"))
+    except ValueError as exc:
+        raise ClerkError("gh api %s did not return JSON: %s" % (endpoint, exc))
+    if not isinstance(data, dict):
+        raise ClerkError("gh api %s did not return an object" % endpoint)
+    return data
+
+
+def github_repo(root):
+    """"owner/name", from a github.com `origin` remote, else as `gh` sees the folder."""
+    proc = git(root, "remote", "get-url", "origin", check=False)
+    found = re.match(r"(?:https?://(?:[^/@]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)"
+                     r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$", proc.stdout.strip())
+    if proc.returncode == 0 and found:
+        return found.group(1)
+    name = gh_api(root, "repos/{owner}/{repo}").get("full_name")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+        raise ClerkError("cannot tell which GitHub repository this is")
+    return name
+
+
+def expect_ci(args, commit):
+    workflow = args.workflow.replace("\\", "/")
+    if workflow.startswith(".github/workflows/"):
+        workflow = workflow[len(".github/workflows/"):]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", workflow):
+        raise ClerkError("--workflow must be a workflow file name such as check.yml")
+    if args.pr < 1:
+        raise ClerkError("--pr must be a pull request number")
+    repo = github_repo(args.root)
+    pr = gh_api(args.root, "repos/%s/pulls/%d" % (repo, args.pr))
+    head = pr["head"]
+    if pr["state"] != "open":
+        return ["pull request %d is %s" % (args.pr, pr["state"])]
+    if head["sha"] != commit:
+        return ["the head of pull request %d is %s, not %s" % (args.pr, head["sha"], commit)]
+    head_repo = (head.get("repo") or {}).get("full_name")
+    runs, page, seen = [], 1, 0
+    while True:
+        data = gh_api(args.root, "repos/%s/actions/workflows/%s/runs?event=pull_request&head_sha=%s&per_page=100"
+                                 "&page=%d" % (repo, workflow, commit, page))
+        batch = data["workflow_runs"]
+        seen += len(batch)
+        for run in batch:
+            numbers = [p["number"] for p in run.get("pull_requests") or []]
+            if numbers:
+                ours = args.pr in numbers
+            else:  # GitHub leaves the list empty for forks: tie the run by the head branch and repository
+                ours = (head_repo is not None and run.get("head_branch") == head["ref"]
+                        and (run.get("head_repository") or {}).get("full_name") == head_repo)
+            path = str(run.get("path", "")).split("@", 1)[0]
+            if (ours and run["head_sha"] == commit and run["event"] == "pull_request"
+                    and path.rsplit("/", 1)[-1] == workflow):
+                runs.append(run)
+        if not batch or seen >= data["total_count"]:
+            break
+        page += 1
+    if not runs:
+        return ["no run of %s for pull request %d and commit %s" % (workflow, args.pr, commit)]
+    newest = max(runs, key=lambda r: (r["run_number"], r["run_attempt"], r["created_at"]))
+    if newest["status"] != "completed" or newest["conclusion"] != "success":
+        return ["the newest run of %s (number %s, attempt %s) is %s / %s"
+                % (workflow, newest["run_number"], newest["run_attempt"], newest["status"], newest["conclusion"])]
+    return []
+
+
+def cmd_expect(args):
+    try:
+        commit = resolve(args.root, args.at)
+        problems = args.helper_func(args, commit)
+    except ClerkError:
+        raise
+    except Exception as exc:  # exit 1 means "the claim is false"; a helper that broke must not say that
+        raise ClerkError("cannot judge the claim: %s: %s" % (type(exc).__name__, exc))
+    out({"ok": not problems, "helper": args.helper, "commit": commit, "problems": problems})
+    return 1 if problems else 0
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Calibration
 
 
@@ -1166,6 +1564,31 @@ def build_parser():
     k.add_argument("--run-checks", action="store_true")
     k.add_argument("--max-bytes", type=int, default=400000)
     k.set_defaults(func=cmd_packet)
+    e = sub.add_parser("expect", help="exit 0 when a claim about a commit holds, 1 when it does not")
+    helpers = e.add_subparsers(dest="helper", required=True)
+    at = argparse.ArgumentParser(add_help=False)
+    at.add_argument("--at", default="HEAD", help="the commit to read (default: HEAD)")
+
+    def helper(name, func, text):
+        h = helpers.add_parser(name, parents=[at], help=text)
+        h.set_defaults(func=cmd_expect, helper_func=func)
+        return h
+
+    helper("absent", expect_absent, "no such file or folder is in the commit").add_argument("paths", nargs="+")
+    h = helper("unchanged", expect_unchanged, "the paths are the same in both commits")
+    h.add_argument("--since", required=True)
+    h.add_argument("paths", nargs="+")
+    h = helper("no-match", expect_no_match, "no file under the paths holds the text, ignoring case")
+    h.add_argument("--text", required=True)
+    h.add_argument("paths", nargs="+")
+    helper("blob", expect_blob, "each path has exactly this blob id").add_argument(
+        "paths", nargs="+", metavar="path=id")
+    h = helper("edits", expect_edits, "the files of the card's exact edits equal --since with the edits applied")
+    h.add_argument("--card", required=True)
+    h.add_argument("--since", required=True)
+    h = helper("ci", expect_ci, "the pull request is open on the commit and its newest workflow run passed")
+    h.add_argument("--pr", required=True, type=int)
+    h.add_argument("--workflow", required=True)
     v = sub.add_parser("verdict", help="check a verdict file")
     v.add_argument("action", choices=("check",))
     v.add_argument("file")
