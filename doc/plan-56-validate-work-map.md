@@ -5,7 +5,7 @@ Date: 2026-12-20
 Branch: `feat/verification-validate-work-map`
 Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c`
 Target: `plugins/verification/` (new skill `validate`, script `work_map.py`), `fixtures/24-work-map/`, `tests/test_work_map.py`
-Coder: Antigravity `gemini-helium-high` — the owner's standing choice while Claude quota is low; fallback sonnet (repository default) after 2 failed runs
+Coder: sonnet — the repository default; new parsing, rules and page code with some design left
 
 ## Goal
 
@@ -14,8 +14,15 @@ merged pull request to proof that it works. Today nobody checks that chain: a pr
 sit unbuilt, a pull request can change files the plan never named, and a pull request can merge with no evidence.
 The `validate` skill checks the chain. Its first feature, the **work map**, reads a short list of problems and
 follows every link (problem → plan → pull request → evidence), marks each link `passed`, `failed`, `not run` or
-`waiting (person)`, and writes a text report, a JSON verdict and a detailed picture that shows, for every problem,
-what it is, which plan answers it, which pull request carries it, what proves it, and what is still missing.
+`waiting (person)`, and writes one HTML page with a detailed picture that shows, for every problem, what it is,
+which plan answers it, which pull request carries it, what proves it, and what is still missing.
+
+## Update 2026-12-22
+
+The owner restarted the plan. Roles are now: Claude Opus plans, writes the cards and, in a fresh session, judges them;
+Claude Sonnet codes; Codex judges the final code. The planner also made decisions 4 and 6 to 10 exact where two
+readings were possible, tried the rules on the real PRs 136 to 138, and added the truth table. What the owner chose is
+unchanged, except the scope rule in decision 7 (see there).
 
 ## Decisions
 
@@ -30,7 +37,9 @@ what it is, which plan answers it, which pull request carries it, what proves it
    evals. — rejected: the name `work-map` (owner chose `validate`).
 3. **The skill is built for more features.** `SKILL.md` has a `## Features` table with one row (`work map`) and a
    `### Feature: work map` section; the script is named for the feature (`scripts/work_map.py`), so a later feature
-   adds its own section and script. — rejected: one script `validate.py`, because it collides in reading with
+   adds its own section and script. `SKILL.md` states the default work-map path (decision 4), the network use
+   (decision 6), that `Confirmed:` is written only by a person (decision 8), and that a missing answer is never
+   reported as passed. — rejected: one script `validate.py`, because it collides in reading with
    `tools/validate.py` and mixes features.
 4. **Input: a work-map file written by hand**, Markdown with fixed key lines, parsed by the script. Format (the
    full grammar goes in `references/work-map-format.md`):
@@ -51,67 +60,97 @@ what it is, which plan answers it, which pull request carries it, what proves it
    ```
 
    Keys: `Problem:` (required, a quote plus its source), `Done when:` (optional), `Plans:` (refs
-   `<owner>/<repo>:<path>[@<ref>]`; `@<ref>` defaults to the repository's default branch, then the plan's own
-   `Branch:`), `No plan:` (a reason; allowed instead of `Plans:` only together with `PRs:`), `PRs:` (refs
+   `<owner>/<repo>:<path>[@<ref>]`; `@<ref>` defaults to the repository's default branch, so a plan that is not
+   merged yet needs `@<its branch>`), `No plan:` (a reason; allowed instead of `Plans:` only together with `PRs:`), `PRs:` (refs
    `<owner>/<repo>#<n>`, for work that has no plan or a PR on another branch), `Confirmed:` (who and when; only a
    person writes it). **Location** (owner, 2026-12-20 14:21Z): one file, `.github/verification/work-map.md`, in the
    repository where `validate` runs (for eurus-labs: Skills); it points at plans and PRs in any repository. The
-   script takes the path as its argument; the skill uses that default. — rejected: GitHub issues as the problem
+   script takes the path as its argument. — rejected: GitHub issues as the problem
    list, because the owner does not use issues today and the file works offline; rejected: one file per repository,
    because one problem can span several repositories (owner chose).
 5. **Code first, judgement second.** `work_map.py` (standard-library Python 3.12+) does every check in the rules
-   table below and writes the report, JSON and picture; the agent only writes the work-map file with the person,
+   table below and writes the page; the agent only writes the work-map file with the person,
    runs the script, and explains the result. — rejected: the agent reading GitHub and filling the map by hand,
    because that is mechanical work that drifts between runs (lesson of plan 53).
-6. **GitHub data through `gh api`, read-only.** The script calls only `gh api` GET requests (contents, pulls,
-   pulls/files, commits/check-runs) for repositories named in the work map. `--offline <dir>` replays saved JSON
-   responses (`<dir>/<method path with / as __>.json`) for tests and fixtures; `--save <dir>` records them. With `gh`
-   missing, not signed in, or a request refused, every link that needed it is `not run` with the reason, never
-   `passed`. `SKILL.md` states the network use (AGENTS.md rule for bundled scripts). — rejected: the script calling
-   the REST API with its own token handling, because `gh` already holds the owner's sign-in and the cloud proxy
-   allows it.
+6. **GitHub data through `gh api`, read-only.** The script calls only `gh api --method GET`, only for repositories
+   named in the work map: the repository, `contents`, `pulls?head=`, `pulls/<n>`, `pulls/<n>/files`,
+   `commits/<sha>/check-runs` and `compare`; lists are read page by page to the end. Owner, repository, path and ref
+   are checked against a fixed pattern (no `..`, no leading `-`) before use, and no shell is used. `--save FILE`
+   records every response in one JSON file and `--offline FILE` replays it without `gh`. With `gh` missing, not
+   signed in, slow (60 s limit per call) or a request refused or not in the saved file, the link that needed it is
+   `not run` with the reason, never `passed`.
+   — rejected: the script calling the REST API with its own token handling, because `gh` already holds the owner's
+   sign-in and the cloud proxy allows it; rejected: one saved file per request, because request paths hold characters
+   Windows does not allow in file names.
 7. **Rules for each link** (all in code; result words of `verify` plus `waiting (person)`):
 
    | Id | Link | `passed` | `failed` | `not run` | `waiting (person)` |
    | --- | --- | --- | --- | --- | --- |
    | R1 | problem → plan | at least one plan ref, or `No plan:` with `PRs:` | neither | — | — |
-   | R2 | plan ref resolves | file exists at the ref | file missing (`broken link`) | GitHub not reachable | — |
-   | R3 | plan status | `approved` or `implemented` | no `Status:` line | — | `draft` (owner approval) |
-   | R4 | plan → PR | a PR whose head branch is the plan's `Branch:`, or listed in `PRs:` | plan `implemented` but no PR | plan `approved`, no PR yet | — |
-   | R5 | PR follows plan | PR files include the plan file, plan `Status` at the PR head is `implemented`, every changed file is under the plan's `Target:` paths | any of the three is false (each named) | PR files not readable | — |
+   | R2 | plan ref resolves | file exists at the ref | file missing (`broken link`) | GitHub not readable | — |
+   | R3 | plan status | `approved` or `implemented` | no `Status:` line with a known word | — | `draft` (owner approval) |
+   | R4 | plan → PR | a PR whose head branch is the plan's `Branch:`, or one listed in `PRs:` | plan `implemented` but no PR; a listed PR does not exist | any other plan with no PR; plan has no `Branch:` line and no `PRs:`; GitHub not readable | — |
+   | R5 | PR follows plan | PR files include the plan file, and plan `Status` at the PR head is `implemented` | either is false (each named) | PR files not readable; plan has no scope paths | — |
    | R6 | PR state | merged | closed without merge | — | open (review or merge) |
-   | R7 | evidence | merged PR has CI passed on its head **and** (a living-process change-judge `pass` for that head, or a `verify` JSON block with `"verdict": "verified"` in the PR body) | CI failed, change-judge `hold`, or `verify` `failed` | no check runs, no judge verdict and no `verify` block (`merged without evidence`) | CI still running |
-   | R8 | problem solved | every link of the problem `passed` and a `Confirmed:` line | — | — | all links passed, no `Confirmed:` yet |
+   | R7 | evidence | CI passed **and** (change-judge passed **or** `verify` passed) | CI, change-judge or `verify` failed | otherwise, naming what is missing (`merged without evidence` when all three are missing) | CI still running, nothing failed |
+   | R8 | problem solved | every other link `passed` or `not applicable`, and a `Confirmed:` line | — | an earlier link is not passed | all other links passed, no `Confirmed:` yet |
 
-   CI passed = every check run on the head sha is `success`, `neutral` or `skipped` and there is at least one.
-   R5 for a problem with `No plan:` checks only R6 and R7. — rejected: checking that a PR meets each acceptance
-   criterion, because that needs judgement and running checks, which is `verify`'s job; `validate` reads its result.
-8. **Problem status and map verdict.** Problem status: `solved` (R8 passed), `waiting (person)` (some link waits on
-   a person, none failed), `in progress` (some link `not run` because work is not done yet, none failed), `not
-   proven` (a merged PR has R7 `not run`), `broken` (any link `failed`). Map verdict, as in `verify`: `validated`
-   (every problem `solved`), `failed` (any problem `broken`), else `validation incomplete`. Exit code 0 / 1 / 2 for
-   these three, 3 for a work-map file that does not parse. `solved` needs the person's `Confirmed:` line (owner,
-   2026-12-20 14:21Z): green links prove the planned work was done, not that the pain is gone; the skill and the
-   script never write `Confirmed:`. — rejected: all links passed counts as solved.
+   - **`not applicable`** (with its reason): a link that has nothing to follow because an earlier link found no plan or
+     no PR; R2, R3 and R5 for a problem with `No plan:`; R4 for a `draft` plan with no PR; R7 for a PR closed without
+     merge.
+   - **Which PR belongs to a plan (R4):** candidates are the PRs in the plan's repository on its `Branch:` plus the
+     listed ones in that repository. When some candidates carry the plan file, only those count (one branch may have
+     served several plans, as with PR 136 and PR 137). A listed PR that no plan takes is checked on its own with R6
+     and R7.
+   - **Files outside the plan (part of R5)**: scope paths are the backticked paths on the plan's `Target:` line and in
+     the `In:` list of its `## Scope`; the plan file and `.livingprocess/` always belong. Each changed file outside
+     them is named as a `warning` gap on R5 and in the picture; it does not change the result. Measured on
+     2026-12-22: PR 136, 137 and 138 all touch files outside both lists (`marketplace.json` each time), so failing
+     them would paint every real problem red. The owner was asked on 2026-12-22; if they want `failed`, only this item
+     and row W-13 change. — rejected: `failed` for a file outside `Target:` (the first version of this rule).
+   - **CI (R7):** passed when the PR head has at least one check run and all are `success`, `neutral` or `skipped`;
+     running when one is not completed; failed on any other conclusion; missing with no check run.
+   - **Change-judge (R7):** read from the `.livingprocess/verdicts/<card>/change-judge-*.json` files the PR carries, at
+     the PR head. A verdict is current when, between its `commit` and the PR head, only `.livingprocess/` files and
+     the plan file changed. A card that another card in the PR names in its `supersedes:` header is skipped.
+     Failed when a current verdict is `hold`; passed when every card left has a current one and all are `pass`; else
+     missing.
+   - **`verify` (R7):** the last JSON block in the PR body with a `verdict` word of `verify`, whose `change.head` is a
+     prefix (7 or more characters) of the PR head: `verified` passed, `failed` failed, anything else missing.
+   - Rejected: checking that a PR meets each acceptance criterion, because that needs judgement and running checks,
+     which is `verify`'s job; `validate` reads its result.
+8. **Problem status and map verdict.** Problem status is the first that fits: `broken` (any link `failed`), `not
+   proven` (a link is `not run` because GitHub was not readable, or a merged PR has R5 or R7 `not run`), `waiting
+   (person)` (a link waits), `in progress` (any other link before R8 is `not run`), `solved` (R8 passed). Map verdict,
+   as in `verify`: `failed` (any problem `broken`), `validated` (every problem `solved`), else `validation
+   incomplete`. Exit code 1 / 0 / 2 for these three, and 3 when nothing could be checked: a wrong argument, an output
+   folder that cannot be written, or a work-map file that does not parse (the message names the line). A map with no
+   problem, a repeated id or key, an unknown key, a missing `Problem:`, or `Plans:` together with `No plan:` does not
+   parse. `solved` needs the person's `Confirmed:` line (owner, 2026-12-20 14:21Z): green links prove the planned
+   work was done, not that the pain is gone; the script never writes the map file. — rejected: all links passed counts
+   as solved.
 9. **Output: exactly one file, `work-map.html`** (owner, 2026-12-20 14:25Z: "the skill's output is one HTML
    file"). Without a verification harness the script writes it into a new temporary directory; with one, into
    `.verify/validate-<run-id>/`. No other file is written: no `.md`, no `.json`, no `.svg`. The machine-readable
    result lives inside the page as a visible `<pre id="verdict-json">` block at the end (not a `<script>` element):
    `{"verdict", "generated_at", "source", "problems": [{"id", "title", "status", "links": [{"rule", "from", "to",
    "result", "evidence", "gap"}], "next_step"}]}`. The script also prints that JSON to stdout and the page's path
-   last, so CI and the agent read the result without parsing HTML. It changes no repository file and posts nothing.
+   last (stdout is two lines: the JSON on one line, then the path), so CI and the agent read the result without
+   parsing HTML. With `--save` the response file is written too, where the person says. It changes no repository
+   file and posts nothing.
    — rejected: separate `work-map.md` and `work-map.json` files (owner wants one file).
 10. **The HTML page** (owner, 2026-12-20 14:23Z and 14:25Z): `work-map.html`, self-contained (inline CSS, no
     JavaScript, no external font, image or stylesheet), opens in any browser on Windows. It holds, top to bottom:
     (a) the picture as inline SVG, (b) the summary table (one row per problem: id, title, status, next step), (c) one
-    section per problem with a table per link (result, evidence, gap), (d) the verdict JSON block of decision 9. Every plan, PR and check run is a clickable link to its `https://github.com/...` page;
-    only `https://github.com/` URLs built by the script from repository names, paths and numbers, never a URL taken
-    from PR text. The picture's lane titles link to the problem's section. The picture (visual target
-    `doc/img/plan-56-validate-work-map-mockup.svg`): one
-    lane per problem, five columns: **Problem** (id, title, the quote wrapped, repo(s), `Done when:`, and a status
+    section per problem with a table per link (result, evidence, gap), (d) the verdict JSON block of decision 9.
+    Every plan, PR and CI result is a clickable link to its `https://github.com/...` page (CI links to the PR's
+    `/checks` page); only `https://github.com/` URLs built by the script from repository names, paths and numbers,
+    never a URL taken from PR text. The picture's lane titles link to the problem's section. The picture (visual target
+    `doc/img/plan-56-validate-work-map-mockup.svg`; where it differs from decisions 7 and 8, they win): one lane per
+    problem, five columns: **Problem** (id, title, the quote wrapped, repo(s), `Done when:`, and a status
     badge), **Plan** (one card per plan: number and title, `Status`, branch, number of acceptance criteria and
     decisions, link result), **Pull request** (one card per PR: number, state and merge date, carries plan file,
-    plan `Status` at head, files changed and files outside `Target:` by name, link result), **Evidence** (one line
+    plan `Status` at head, files changed and files outside the plan by name, link result), **Evidence** (one line
     per item with its mark: CI with passed/total and short sha, change-judge, `verify`), **Gaps and next step** (each
     gap with its mark, then one `Next:` line naming who acts). A header shows the verdict with counts per status,
     the source file, the time, and a legend of the four marks and colours (passed green `#1e8e3e`, failed red
@@ -121,46 +160,89 @@ what it is, which plan answers it, which pull request carries it, what proves it
     content. — rejected: a Mermaid diagram, because Mermaid boxes cannot hold this much text per item (owner
     feedback 10:31Z: the first picture had too little content); rejected: a separate `work-map.svg` file (the owner
     first chose SVG at 14:21Z, then asked for one HTML file at 14:23Z; the SVG now lives inside the HTML).
-11. **Two parts, two cards** (living-process one-run rule):
-    - **Part A — the engine** (script, format reference, fixture, tests): `work_map.py check <work-map.md>
-      [--offline DIR] [--save DIR] [--out DIR]` with rules R1–R8, statuses, verdict, exit codes, the one output
-      file `work-map.html` and the JSON on stdout; `references/work-map-format.md`; `fixtures/24-work-map/` with a work map and saved responses that
-      exercise every row of the rules table; `tests/test_work_map.py`.
-    - **Part B — the skill** (`SKILL.md`, registration, docs, evals): `plugins/verification/skills/validate/SKILL.md`
-      (when to use / not use, hard rules, the work-map steps: write or update the work-map file with the person,
-      run the script, show the report and the picture path, explain each gap and who acts; it never writes
-      `Confirmed:` itself), both `plugin.json` copies (skill listed, version 0.6.0), both `marketplace.json` entries
-      (version, description), plugin `README.md`, root `README.md` catalog row, `catalog.json` via
-      `tools/build_catalog.py`, `CHANGELOG.md`, evals (decision 12).
+11. **Two parts, two cards** (living-process one-run rule), built in order on this branch. Both cards get their
+    change judge on the final head, because part B's commits would void an earlier verdict on part A.
+    - **Part A — the engine:** `work_map.py check <work-map.md> [--offline FILE] [--save FILE] [--out DIR]`, the format
+      reference, `fixtures/24-work-map/` with a work map and saved responses that give the truth table below, tests,
+      the fixture's rows in `fixtures/README.md` and `fixtures/EXPECTED.md`, and the new files' owner in the
+      verification manifest. `tools/validate.py` fails until part B adds `SKILL.md`.
+    - **Part B — the skill:** `plugins/verification/skills/validate/SKILL.md` (when to use / not use, hard rules, the
+      work-map steps: write or update the work-map file with the person, run the script, give the page's path,
+      explain each gap and who acts), one clause in the `verify` description that sends work-map requests to
+      `validate`, both `plugin.json` copies (skill listed, version 0.6.0), both `marketplace.json` entries (version,
+      description), plugin `README.md`, root `README.md` catalog row, `catalog.json` via `tools/build_catalog.py`,
+      `CHANGELOG.md`, evals (decision 12).
 12. **Evals defined, not run.** Trigger cases in `plugins/verification/evals/validate/`: fires on "validate the
     work", "is problem W-3 really solved", "which plans have no PR yet", "show me the work map", "check every problem
     has a plan, a PR and proof"; `verify` and `setup-verification` stay quiet. Near-misses that must not fire
     `validate`: "verify this branch", "validate my presentation for the audience", "run tools/validate.py",
-    "review this PR". One behavior case on `fixtures/24-work-map/` with code graders first (the JSON verdict and the
+    "review this PR" (rows in `evals/_plugin/`, except "verify this branch", which must fire `verify`). One behavior
+    case on `fixtures/24-work-map/` with code graders first (the JSON verdict and the
     status of each problem must match `fixtures/EXPECTED.md`). A real run costs money: the owner gets the estimate
     and decides (project rule). — rejected: running evals in this plan.
 
+## Truth table
+
+The fixture's work map holds these 24 problems, and the script must give exactly this result for each. P `passed`,
+F `failed`, N `not run`, W `waiting (person)`, – `not applicable`. "Good PR" means merged, carrying the plan with
+`Status: implemented`, CI passed, a current change-judge `pass`. A cell with two plans holds for both.
+
+| Problem | Setup | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| W-1 | good PR; `Confirmed:` | P | P | P | P | P | P | P | P | solved |
+| W-2 | good PR, but proof is a `verify` block, no judge | P | P | P | P | P | P | P | W | waiting (person) |
+| W-3 | plan `draft`, no PR | P | P | W | – | – | – | – | N | waiting (person) |
+| W-4 | plan `approved`, no PR | P | P | P | N | – | – | – | N | in progress |
+| W-5 | plan `implemented`, no PR | P | P | P | F | – | – | – | N | broken |
+| W-6 | `No plan:`; listed PR merged, no evidence | P | – | – | P | – | P | N | N | not proven |
+| W-7 | no `Plans:` and no `No plan:`; quote holds `<script>` | F | – | – | – | – | – | – | N | broken |
+| W-8 | plan file missing | P | F | – | – | – | – | – | N | broken |
+| W-9 | plan's repository not readable | P | N | – | – | – | – | – | N | not proven |
+| W-10 | plan without `Status:`, no PR | P | P | F | N | – | – | – | N | broken |
+| W-11 | good PR, but it does not carry the plan | P | P | P | P | F | P | P | N | broken |
+| W-12 | good PR, but `Status: approved` at its head | P | P | P | P | F | P | P | N | broken |
+| W-13 | good PR with one file outside the plan (`warning`) | P | P | P | P | P | P | P | W | waiting (person) |
+| W-14 | PR closed without merge | P | P | P | P | P | F | – | N | broken |
+| W-15 | PR open, CI running | P | P | P | P | P | W | W | N | waiting (person) |
+| W-16 | good PR, but one check run failed | P | P | P | P | P | P | F | N | broken |
+| W-17 | good PR, but the current change-judge is `hold` | P | P | P | P | P | P | F | N | broken |
+| W-18 | good PR, but no judge and `verify` says `failed` | P | P | P | P | P | P | F | N | broken |
+| W-19 | good PR, but code changed after the change-judge `pass` | P | P | P | P | P | P | N | N | not proven |
+| W-20 | two plans on one branch, one good PR each; `Confirmed:` | P | P | P | P | P | P | P | P | solved |
+| W-21 | good PR, but the plan names no scope path | P | P | P | P | N | P | P | N | not proven |
+| W-22 | plan `approved` without `Branch:`, no `PRs:` | P | P | P | N | – | – | – | N | in progress |
+| W-23 | `No plan:`; listed PR does not exist | P | – | – | F | – | – | – | N | broken |
+| W-24 | good PR, but its file list is not readable | P | P | P | P | N | P | N | N | not proven |
+
+Map verdict: `failed`, exit code 1.
+
 ## Scope
 
-In:
+In, part A:
 
-- `plugins/verification/skills/validate/SKILL.md`
 - `plugins/verification/skills/validate/scripts/work_map.py`
 - `plugins/verification/skills/validate/references/work-map-format.md`
+- `fixtures/24-work-map/` (new), `fixtures/EXPECTED.md` (new section), `fixtures/README.md` (one row)
+- `tests/test_work_map.py` (new)
+- `.github/verification/manifest.json`, `.github/verification/features/README.md`,
+  `.github/verification/features/plugin-verification.md` (the new files belong to `plugin-verification`)
+
+In, part B:
+
+- `plugins/verification/skills/validate/SKILL.md`
+- `plugins/verification/skills/verify/SKILL.md` (the frontmatter `description` only)
 - `plugins/verification/.github/plugin/plugin.json`, `plugins/verification/.claude-plugin/plugin.json`
 - `.github/plugin/marketplace.json`, `.claude-plugin/marketplace.json` (verification entry only)
 - `plugins/verification/README.md`, `README.md` (verification row), `catalog.json` (regenerated), `CHANGELOG.md`
-- `plugins/verification/evals/validate/cases.json`, `graders.json`, `expected.json`; `plugins/verification/evals/_plugin/cases.json` (near-miss rows only)
-- `fixtures/24-work-map/` (new), `fixtures/EXPECTED.md` (new section 24), `fixtures/README.md` (one row)
-- `tests/test_work_map.py` (new)
-- `doc/img/plan-56-validate-work-map-mockup.svg` (already in the plan commit; the coder does not change it)
+- `plugins/verification/evals/validate/`, `plugins/verification/evals/_plugin/` (`cases.json`, `graders.json`,
+  `expected.json` in each; near-miss rows only in `_plugin`)
 
 Out:
 
-- `verify` and `setup-verification` behaviour and files (except the plugin README table row for `validate`).
+- `verify` and `setup-verification` behaviour; the mockup `doc/img/plan-56-validate-work-map-mockup.svg`.
 - Writing the owner's real work map; the first real map is made with the owner after the merge.
 - Any write to GitHub (comments, labels, issues). Running real evals.
-- `living-process` files; the Clerk; CI workflows.
+- The `living-process` plugin, the Clerk and CI workflows (PR 139 and plan 57 change them at the same time).
 
 ## Baseline
 
@@ -170,7 +252,7 @@ Out:
 | `plugins/verification/skills/setup-verification/SKILL.md` | Keep. Its feature map (`owns` / `uses` in `manifest.json`) is the model for "map then check each link". |
 | `plugins/verification/.github/plugin/plugin.json` (0.5.0, 2 skills) | Change: add `./skills/validate/`, version 0.6.0; same in `.claude-plugin/plugin.json`. |
 | `plugins/verification/evals/` (`verify`, `setup-verification`, `_plugin`) | Change: add `validate/`, add near-miss rows to `_plugin`. |
-| `plugins/living-process/skills/judge-plan/references/livingprocess/verdict.md` | Read only: the verdict JSON shape (`judge.role`, `outcome`, `commit`) that R7 reads from `.livingprocess/verdicts/`. |
+| `plugins/living-process/skills/judge-plan/references/livingprocess/verdict.md` | Read only: the verdict JSON shape (`judge.role`, `verdict`, `commit`) that R7 reads from `.livingprocess/verdicts/`. |
 | `tools/validate.py`, `tools/build_catalog.py`, `tools/run_eval.py` | Keep; run as checks. |
 | `fixtures/23-flawed-deck` is the highest fixture | New fixture is `24-work-map`. |
 
@@ -182,30 +264,27 @@ Default (AGENTS.md, CONTRIBUTING.md): standard-library Python 3.12+, tests with 
 
 ## Acceptance criteria
 
-Part A (card T-56.1):
+The cards name one test per claim. Part A (card T-56.1), all in `tests/test_work_map.py`:
 
-- [ ] AC1 Every row of the rules table gives its result on the fixture: one test per rule R1–R8 — checked by
-  `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestRules`
-- [ ] AC2 Problem statuses and the map verdict follow decision 8, exit codes 0/1/2/3 — checked by
-  `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestVerdict`
-- [ ] AC3 Failure cases: `gh` missing or a refused request gives `not run` with the reason, never `passed`; a
-  malformed work-map file exits 3 naming the line — checked by
-  `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestFailures`
-- [ ] AC4 Only `work-map.html` is written to the output directory (no other file there) and no repository file
-  changes; the JSON in its `verdict-json` block and on stdout are equal and match decision 9 — checked by
-  `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestOutputs`
-- [ ] AC5 `work-map.html` holds the inline SVG picture with every field of decision 10 for each problem, the summary
-  and per-problem tables, GitHub links only of the form decision 10 allows, no `<script>` element and no external
-  resource; a `<script>` in a problem quote comes out escaped; the inline SVG is valid XML — checked by `PYTHONPATH=tests python3 -m unittest tests.test_work_map.TestPicture`
-- [ ] AC6 Offline replay: `python3 plugins/verification/skills/validate/scripts/work_map.py check fixtures/24-work-map/work-map.md --offline fixtures/24-work-map/responses --out <tmp>` exits 1 (fixture has a broken problem), prints the verdict JSON and then the path of `work-map.html`
+- [ ] AC1 The fixture gives the truth table, cell by cell, and the PR, change-judge and scope rules of decision 7 hold
+- [ ] AC2 Problem status, map verdict and exit codes follow decision 8
+- [ ] AC3 Failure cases: `gh` missing, slow or refused gives `not run`, never `passed`; a bad work-map file exits 3
+  naming the line
+- [ ] AC4 Only GET requests, only to repositories in the map, all pages read; `--save` then `--offline` gives the same
+  result
+- [ ] AC5 One file written, two lines on stdout, the JSON in the page equal to stdout
+- [ ] AC6 The page holds every field of decision 10, escapes all outside text, has no script or external resource, links
+  only to `https://github.com/`, and its SVG is valid XML
 
 Part B (card T-56.2):
 
-- [ ] AC7 The skill is registered and documented: `python3 tools/validate.py` passes, `python3 tools/build_catalog.py --check` passes, and `PYTHONPATH=tests python3 -m unittest tests.test_claude_manifest tests.test_claude_marketplace` passes
-- [ ] AC8 Eval definitions are valid and include the trigger, near-miss and behavior cases of decision 12 — checked by
-  `PYTHONPATH=tests python3 -m unittest tests.test_check_eval_definitions`
-- [ ] AC9 The repository's required checks pass — checked by `.github/verification/verify check` (full, not
-  `--quick`), with any pre-existing failure shown on `main`
+- [ ] AC7 Registered and documented: `python3 tools/validate.py` and `python3 tools/build_catalog.py --check` pass, the
+  descriptions of `validate` and `verify` name each other, and `SKILL.md` states the network use
+- [ ] AC8 Eval definitions are valid and hold the trigger, near-miss and behavior cases of decision 12
+
+Whole branch, run by the planning session before the pull request and again by CI:
+
+- [ ] AC9 `.github/verification/verify check` (full, not `--quick`) passes, with any pre-existing failure shown on `main`
 
 ## Risks
 
@@ -213,13 +292,13 @@ Part B (card T-56.2):
 | --- | --- |
 | `validate` fires when the user means `verify` (or the reverse) | Both descriptions name each other; near-miss trigger cases (decision 12). |
 | GitHub rate limit or a large PR list | Script requests only the refs in the map and one `pulls?head=` query per plan; `--save` / `--offline` for repeat runs. |
-| A plan's `Target:` is too loose or written in prose | R5 reads only backticked paths on the `Target:` line; with none it reports `not run: plan has no Target paths`, not `passed`. |
-| Problem text or PR titles carry markup or links | Every value is escaped in the HTML and inline SVG; links are built only from repository names and numbers; test AC5. |
-| The picture becomes unreadable with many problems | Height grows per lane; text wraps; a 20-problem fixture lane count is part of AC5's test. |
+| A plan's scope is written in prose | R5 reads only backticked paths; with none it is `not run`, not `passed`. |
+| Problem text or PR titles carry markup or links | Every value is escaped in the HTML and inline SVG; links are built only from repository names and numbers; test AC6. |
+| The picture becomes unreadable with many problems | Height grows per lane; text wraps; the 24-problem fixture is part of AC6's test. |
 | Old plans have no `Branch:` line or PRs on other branches | `PRs:` in the work map links them explicitly; without either R4 is `not run` with the reason. |
-| Antigravity misreads a rule | Rules are a table with one test each; the change judge checks one row per criterion. |
+| The coder misreads a rule | The truth table fixes the result of every rule; the change judge checks one row per criterion. |
 
 ## Open questions
 
-None. Q1 (file location), Q2 (picture format; changed to one HTML file at 14:23Z) and Q3 (`Confirmed:` for solved) were answered by the owner on
-2026-12-20 14:21Z with the recommended options; they are now in decisions 4, 10 and 8.
+None. Q1 (file location), Q2 (picture format; changed to one HTML file at 14:23Z) and Q3 (`Confirmed:` for solved)
+were answered by the owner on 2026-12-20; the answers are in decisions 4, 10 and 8.
