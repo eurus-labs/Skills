@@ -23,6 +23,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from types import SimpleNamespace
 from unittest import mock
 from urllib.parse import quote
 
@@ -1309,6 +1310,7 @@ class TestPage(Case):
         self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
         self.assert_every_problem_drawn()
         self.assert_one_reason_is_one_gap()
+        self.assert_warnings_listed_last()
 
     def assert_every_problem_drawn(self):
         """Every plan, PR, evidence line and gap of every fixture problem, read from the saved answers."""
@@ -1386,6 +1388,7 @@ class TestPage(Case):
         card = next(g for g in lanes(self.page)["W-8"].findall(SVG + "g") if "missing-plan" in joined(g)
                     and "Linkproblem" in joined(g))
         self.assertEqual(card.find(SVG + "rect").get("stroke"), COLOURS[FAILED])
+        self.assert_verdict_never_cut()
 
     def test_links(self):
         found = [html.unescape(u) for u in re.findall(r'href="([^"]*)"', self.page)]
@@ -1467,7 +1470,66 @@ class TestPage(Case):
         self.assertEqual(len(bottoms), 24)
         self.assertGreaterEqual(height, max(bottoms))
 
+    def assert_warnings_listed_last(self):
+        """More warnings than the gaps column draws still leave every real gap in the picture."""
+        world = World()
+        pull = world.good(files=[PLAN] + ["other/%d.py" % n for n in range(12)], judged=False)
+        for card in ("T-1", "T-2", "T-3", "T-4"):           # one long gap that names four stale verdicts
+            world.judge(pull, card, changed=["src/retry.py"])
+        world.planned(pulls=[pull])
+        result = self.check(world, problem())
+        card = next(g for g in lanes(result.page)["W-1"].findall(SVG + "g") if "Gapsandnextstep" in joined(g))
+        text = joined(card)
+        real = [re.sub(r"\s+", "", part) for link in result.document["problems"][0]["links"]
+                if link["rule"] != "R8" for part in link["gap"].split("; ")
+                if part and not part.startswith("warning: ") and part != "an earlier link is not passed"]
+        self.assertEqual(len(real), 4, real)     # the one gap, split at its own `; `
+        for gap in real:
+            self.assertIn(gap, text)
+            self.assertLess(text.index(gap), text.index("warning:"), gap)
+        self.assertIn("more,inthetablebelow", text)
+        self.assertEqual([t for t in words(card) if t.endswith("\u2026")], [])     # no gap is cut
+
+    def assert_verdict_never_cut(self):
+        statuses = ("broken", "not proven", "in progress", "waiting (person)", "solved")
+        reports = [SimpleNamespace(status=s, plans=[], pulls=[]) for s in statuses for _ in range(999)]
+        for verdict in ("failed", "validated", "validation incomplete"):
+            with self.subTest(verdict=verdict), mock.patch.object(work_map, "draw_lane", return_value=("", 0)):
+                page = work_map.picture({"verdict": verdict, "generated_at": NOW, "source": "work-map.md"}, reports)
+                self.assertIn("Verdict: %s \u2014 %s" % (verdict, ", ".join("999 " + s for s in statuses)),
+                              words(svg_of(page)))
+                self.assert_header_fits(page)
+
+    def assert_header_fits(self, page):
+        """The texts and boxes above the lanes: inside the picture, inside their box, and apart."""
+        svg = svg_of(page)
+        boxes = [box(r) for r in svg.findall(SVG + "rect")[1:]]          # the first is the background
+        for number, one in enumerate(boxes):
+            for other in boxes[number + 1:]:
+                apart = one[2] <= other[0] or other[2] <= one[0] or one[3] <= other[1] or other[3] <= one[1]
+                self.assertTrue(apart, "two header boxes overlap: %s %s" % (one, other))
+        placed = []
+        for text in svg.findall(SVG + "text"):
+            size = float(text.get("font-size"))
+            x, y = float(text.get("x")), float(text.get("y"))
+            end = x + len(text.text) * CHAR_WIDTH * size / 12.5
+            self.assertLessEqual(end, float(svg.get("width")) - 20, text.text)
+            for left, top, right, bottom in boxes:
+                if left <= x < right and top < y <= bottom:
+                    self.assertLessEqual(end, right, text.text)
+            for left, top, right, bottom in boxes:
+                if not (left <= x < right and top < y <= bottom):
+                    apart = end <= left or right <= x or y <= top or bottom <= y - size
+                    self.assertTrue(apart, "%r runs into a header box" % text.text)
+            placed.append((y, x, end))
+        for first, second in zip(sorted(placed), sorted(placed)[1:]):
+            if first[0] == second[0]:
+                self.assertLessEqual(first[2], second[1], "header texts overlap on a line")
+            else:
+                self.assertGreaterEqual(second[0] - first[0], 14, "header lines overlap")
+
     def assert_fits(self, page):
+        self.assert_header_fits(page)
         for pid, lane in lanes(page).items():
             outer = box(lane.find(SVG + "rect"))
             cards = [g for g in lane.findall(SVG + "g") if g.get("class", "").startswith("card")]

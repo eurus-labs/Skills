@@ -1381,11 +1381,12 @@ def gaps_box(report):
                 continue
             warning = part.startswith("warning: ")
             if warning or link.result in (FAILED, NOT_RUN, WAITING):
-                items.append((NOT_RUN if warning else link.result, part))
-    items = sorted(dict.fromkeys(items), key=lambda x: (FAILED, WAITING, NOT_RUN).index(x[0]))
+                items.append((warning, NOT_RUN if warning else link.result, part))
+    # Real gaps first, so that warnings can only push other warnings out of the picture.
+    items = sorted(dict.fromkeys(items), key=lambda x: (x[0], (FAILED, WAITING, NOT_RUN).index(x[1])))
     out += heading(width, "Gaps and next step")
-    for mark, text in items[:8]:
-        out += rows(width, text, 5, mark=mark)
+    for _, mark, text in items[:8]:
+        out += rows(width, text, 30, mark=mark)     # a gap that names several cards is long
     if len(items) > 8:
         out += rows(width, "\u2026 and %d more, in the table below" % (len(items) - 8), mark=NOT_RUN)
     if not items:
@@ -1459,12 +1460,13 @@ def picture(document, reports):
              svg_text(20, 60, shorten("%s \u00b7 source: %s \u00b7 %d problems, %d plans, %d PRs" % (
                  document["generated_at"], document["source"], len(reports), plans, pulls), 250),
                       13, "#5f6368"),
-             svg_rect(20, 74, 800, 30, COLOURS[tone][1], COLOURS[tone][0], 6),
-             svg_text(32, 94, shorten("Verdict: %s \u2014 %s" % (verdict, counts), 100), 14,
+             svg_rect(20, 74, 1060, 30, COLOURS[tone][1], COLOURS[tone][0], 6),
+             # Never shortened: the box holds the longest verdict with three-digit counts.
+             svg_text(32, 94, "Verdict: %s \u2014 %s" % (verdict, counts), 14,
                       COLOURS[tone][0], "700")]
     for number, result in enumerate((PASSED, FAILED, NOT_RUN, WAITING)):
         colour, fill, sign = COLOURS[result]
-        x = 840 + 165 * number
+        x = 1100 + 165 * number
         parts.append(svg_rect(x, 76, 150, 26, fill, colour, 6))
         parts.append(svg_text(x + 10, 94, "%s %s" % (sign, result), 13, colour, "700"))
     for x, _, title in COLUMNS:
