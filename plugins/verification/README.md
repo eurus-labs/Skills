@@ -1,8 +1,10 @@
 # verification
 
-Prove that a change, a codebase release, or a feature area does what it was meant to do. One skill sets up a
-code-first verification harness inside your repository; the other runs that harness against a change or against
-the whole codebase / a feature area when there is no diff, attaching evidence to every check and criterion.
+Prove that a change, a codebase release, or a feature area does what it was meant to do, and that the work you
+asked for is finished. `setup-verification` sets up a code-first verification harness inside your repository;
+`verify` runs that harness against a change or against the whole codebase / a feature area when there is no diff,
+attaching evidence to every check and criterion; `validate` follows each problem to its plan, pull request and
+proof.
 
 ## Install
 
@@ -21,6 +23,10 @@ Then verify any change, release, or feature area:
 
 > *"Verify this branch against issue #212"*
 > *"Verify `main` before tagging v2.4.0"*
+
+To see which problems are really solved, across many changes:
+
+> *"Show me the work map"*
 
 ## Skills
 
@@ -48,11 +54,18 @@ Then verify any change, release, or feature area:
   (Mermaid state diagrams and screenshots), writes `verification-report.md` plus a JSON verdict block, and edits
   no repository code. Fires on "verify this change", "does this PR do what the issue asks", "verify the codebase",
   "verify feature X", "run all checks".
+- **`validate`** — checks that work is finished, not only written. Its first feature, the **work map**, reads a
+  short list of problems from `.github/verification/work-map.md`, follows each one to its plan, its pull request
+  and the evidence that it works (CI, a change-judge verdict or a `verify` report), and writes one HTML page that
+  marks every link `passed`, `failed`, `not run` or `waiting (person)`. Only a person marks a problem confirmed.
+  It runs no project check and changes nothing on GitHub. Fires on "validate the work", "show me the work map",
+  "which plans have no PR yet", "is problem W-3 really solved".
 
 | You ask for | Skill |
 | ----------- | ----- |
 | A repository's verification harness set up or refreshed | `setup-verification` |
 | A change, codebase, or feature area verified without editing it | `verify` |
+| Problems, plans, pull requests and proof checked as one chain | `validate` |
 | A change implemented and self-checked | `implement`, in the `development` plugin |
 | A change's code reviewed | `review-code`, in the `review` plugin |
 
@@ -83,25 +96,31 @@ target become `Suspected bugs` citing both sides.
 - `verify` runs project checks and harness probes and writes no repository file except `verification-report.md` in
   `.verify/<run-id>/` (or a temporary directory without a harness). With your agreement in change mode, it creates and
   removes a temporary `git worktree` of the base.
-- No bundled scripts or reference files: every required rule is in each skill's `SKILL.md`.
+- `validate` bundles `scripts/work_map.py` (standard-library Python 3.12+) and the work-map format reference. The
+  script reads GitHub over the network with `gh api`, GET requests only, for the repositories the work map names,
+  so it needs a signed-in `gh`. It writes one file, `work-map.html` (and the `--save` file when asked).
+- `setup-verification` and `verify` bundle no script or reference file: every rule is in their `SKILL.md`.
 
 ## Evals
 
 `evals/<skill>/` holds the evals as JSON (`cases.json`, `graders.json` and `expected.json` per skill, and
 `evals/_plugin/` for cases no single skill owns), run and graded by `tools/run_eval.py`:
 
-- **Trigger cases:** 13. `setup-verification` has three requests it must fire on while `verify` stays quiet; `verify`
-  has four change/codebase/area trigger requests (plus a repo with a legacy local verify skill) where
-  `setup-verification` stays quiet. Four near-misses — make a change, review code, debug one failing test, write
-  tests — belong to sibling plugins and must fire neither.
-- **Behavior cases:** 7, graded against `fixtures/EXPECTED.md`:
+- **Trigger cases:** 22. `setup-verification` has three requests it must fire on while `verify` stays quiet; `verify`
+  has six change/codebase/area trigger requests (one in a repository with a legacy local verify skill) where
+  `setup-verification` stays quiet; `validate` has five work-map requests it must fire on, and one branch request
+  that must fire `verify` instead. Seven near-misses in `_plugin` belong elsewhere: make a change, review code,
+  debug one failing test and write tests must fire neither `setup-verification` nor `verify`; validate a
+  presentation, run `tools/validate.py` and review a pull request must fire none of the three.
+- **Behavior cases:** 8, graded against `fixtures/EXPECTED.md`:
   - `verify` on `fixtures/07` (checks green, issue unmet);
   - `verify` on `fixtures/10` (missing required credential);
   - `verify` on `fixtures/11` (skipped tests hide a bug);
   - `verify` on `fixtures/12` (pre-existing failure on `main`);
   - `verify` on `fixtures/15` (shared helper breaks unmentioned area);
   - `setup-verification` on `fixtures/08` (passing test codifies bug);
-  - `setup-verification` on `fixtures/13` (pipes in CI and pre-existing failing test).
+  - `setup-verification` on `fixtures/13` (pipes in CI and pre-existing failing test);
+  - `validate` on `fixtures/24` (a work map of 24 problems, checked from saved GitHub answers).
 
 Run from the repository root, on Claude Code or Copilot CLI:
 

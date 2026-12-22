@@ -1575,6 +1575,25 @@ class TestSkill(unittest.TestCase):
         commands = [line for block in re.findall(r"(?ms)^```bash\n(.*?)^```", section) for line in block.split("\n")]
         self.assertTrue([c for c in commands if re.match(r"python3 scripts/work_map\.py check\b", c)], commands)
 
+    def test_readmes(self):
+        row = next(line for line in self.read("README.md").split("\n")
+                   if line.startswith("| [`verification`]"))
+        self.assertIn("`validate`", row.split("|")[2])
+        readme = self.read("plugins", "verification", "README.md")
+        skills = readme.split("\n## Skills\n")[1].split("\n## ")[0]
+        self.assertRegex(skills, r"(?m)^- \*\*`validate`\*\*")
+        self.assertRegex(skills, r"(?m)^\|[^|\n]+\| `validate` \|$")
+        text = " ".join(readme.split())
+        self.assertRegex(text, r"reads GitHub over the network with `gh api`")
+        for stale in ("One skill sets up", "the other runs", "two skills", "No bundled scripts"):
+            self.assertNotIn(stale.lower(), text.lower())
+        kinds = []
+        for path in glob.glob(os.path.join(self.PLUGIN, "evals", "*", "cases.json")):
+            with open(path, encoding="utf-8") as handle:
+                kinds += [case["kind"] for case in json.load(handle)["cases"].values()]
+        for label, kind in (("Trigger", "trigger"), ("Behavior", "behavior")):
+            self.assertEqual(re.findall(r"\*\*%s cases:\*\* (\d+)" % label, readme), [str(kinds.count(kind))])
+
     CASES = (  # name, folder, prompt, the skill that must fire, the skills that must stay quiet
         ("validate-the-work", "validate",
          "Validate the work we did this month: I want to know which problems are really solved, not just which PRs "
