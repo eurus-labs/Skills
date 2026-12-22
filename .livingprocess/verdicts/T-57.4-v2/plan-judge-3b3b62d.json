@@ -1,0 +1,167 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.4-v2",
+  "card_fingerprint": "sha256:468f7e6a7c18d67478c9a2588828e0bc52909b6e7b42dc6133f88d658e35c3d4",
+  "commit": "3b3b62d1c64f8f80ec08dcbe58e18c07ab77437a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "4 named SheetTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). Four tests, one per claim: plan ids and order, change ids with one N per gate, command and expect (null without a command), same bytes. The order asked for equals CARD_LEVEL_ITEMS in shared/scripts/clerk.py plus `lock`, and the order of the card's own template list."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the card's python3 -c comparison with SHEET_TEMPLATES",
+      "result": "passed",
+      "evidence": "Exit 1 on the base (module 'clerk' has no attribute 'SHEET_TEMPLATES'). Tried in a temporary copy: with the card's list pasted in as the constant it exits 0; with one condition reworded ('holds a secret' to 'holds secrets') it exits 1. The list parses as JSON, 17 items."
+    },
+    {
+      "criterion": "AC3",
+      "check": "3 named SheetTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). One test each for kept weights and conditions, a changed card, and a frozen sheet left alone."
+    },
+    {
+      "criterion": "AC4",
+      "check": "5 named FreezeTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). Tests for writing and sealing, the five bad weights, each altered template part or item, other settings, and the accepted edits; the refusal cases fail if freeze only computes a fingerprint."
+    },
+    {
+      "criterion": "AC5",
+      "check": "5 named FreezeTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). Tests for edited, deleted and added sheets in both packet and gate, `gate --changed-since` with the sheet alone (cards_in_change matches only .md and .lock today, so this fails without a change), old cards, a second freeze, and CRLF."
+    },
+    {
+      "criterion": "AC6",
+      "check": "2 named FreezeTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). Both tests seal the bad sheet with a matching lock, so a gate that looks only at the lock fails them."
+    },
+    {
+      "criterion": "AC7",
+      "check": "3 named SettingsTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). Defaults, each bad value with exit 2, and the two config files, which hold no pass_mark at this head."
+    },
+    {
+      "criterion": "AC8",
+      "check": "the card's python3 -c run of the three test files and 4 named tests",
+      "result": "passed",
+      "evidence": "Exit 1 on the base: return codes [0, 0, 2, 1]; the existing files pass (133 tests in 59 s, 20 tests in 28 s) and the missing sheet file and tests fail. The program also fails when the new file runs no test."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in doc/plan-57-living-process-grading-sheet.md",
+      "result": "passed",
+      "evidence": "Made by `sheet` from fixed templates: AC1, AC2. Edited only in weight and added conditions: AC3, AC4. Frozen by `card freeze`, lock covers card and sheet: AC4, AC5."
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 in doc/plan-57-living-process-grading-sheet.md",
+      "result": "passed",
+      "evidence": "The three settings in config.json: AC7. Copied into the sheet: AC1, AC4. Cannot be tuned for one card: AC4 (freeze) and AC6 (gate, with the config it is given). Default 0.9: AC7. config.json is already in owner_only, and tests/test_living_process.py, run by AC8, compares it with the plugin's file."
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 in doc/plan-57-living-process-grading-sheet.md",
+      "result": "passed",
+      "evidence": "AC7 SettingsTests.test_defaults and test_this_repository_has_pass_mark_0_9_and_no_gate: default 0.9 and `\"pass_mark\": 0.9` in .livingprocess/config.json."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC8",
+      "result": "passed",
+      "evidence": "Every criterion runs this file; AC1 to AC8 all exit 1 on the unchanged file."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "PluginTests.test_materialized_scripts_match_the_source, run by AC8, compares the 5 copies with the source and fails when one is left behind."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_skills_shadow_mode, run by AC8, compares the installed copy with the materialized one."
+    },
+    {
+      "criterion": "F:.livingprocess/config.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_this_repository_has_pass_mark_0_9_and_no_gate fails on today's file, which has no pass_mark."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/assets/config.json",
+      "check": "AC7, AC8",
+      "result": "passed",
+      "evidence": "Read by AC7; test_skills_shadow_mode also requires it to equal .livingprocess/config.json byte for byte."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1, AC3 to AC8",
+      "result": "passed",
+      "evidence": "The named tests live here; without the file these checks exit 1, as they do now, and AC8 also requires at least one test when run as a script."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "AC8 runs the whole file and fails when any existing test breaks. The card allows only the shared fixture helper to change and leaves test methods alone, which the change judge sees in the diff."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "Tried in a temporary copy: a tracked tests/test_living_process_sheet.py with the manifest unchanged makes FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped fail."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "PacketTests.test_the_index_lists_this_test_file, named in AC8, reads the index itself; the index does not list the file today."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "Example: a pass mark lowered or a condition softened for one card and the gate still accepts it. AC4 refuses it at freeze, and AC6 vetoes it at the gate although the lock matches."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files:",
+      "result": "passed",
+      "evidence": "Both sections are specific. tests/test_living_process.py is in `files:` and in `Must not change`, but the card says which part may change (the fixture helper) and which may not (test methods and assertions). The shared files with later cards are named."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-57.4-v2",
+      "result": "passed",
+      "evidence": "The Clerk says owner_only (.livingprocess/bin/clerk.py, .livingprocess/config.json); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-57.4-v2",
+      "result": "passed",
+      "evidence": "one_run true: 13 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "passed",
+      "evidence": "Every sentence of decisions 2, 6 and 12 and every file has a criterion, as listed in those rows."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "No failed row. Notes, not deciding: (1) AC3 does not say what a second `sheet` run does when the settings changed after the first one; `pass_mark`, `normal_use` and the gate items should be refreshed, or freeze refuses a sheet the author may not repair. (2) AC4 lists the parts that may not be altered but not the sheet's own `format` and `card`. (3) A criterion without an `AC` label is `AC<index>` in the checklist but its first word in card_checks, so the sheet's `command` must be matched by criterion, not by that label. (4) AC8 took 61 s here with 4 processors; each check has a 120 s limit and the test files still grow. (5) After a later change of a template or of the pass mark, `gate` vetoes every card sealed before it; decision 18 asks for this comparison, but the owner may want to know."
+}
