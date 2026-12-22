@@ -1,6 +1,6 @@
 # Plan 56 — `validate` skill with a work-map feature
 
-Status: approved
+Status: implemented
 Date: 2026-12-20
 Branch: `feat/verification-validate-work-map`
 Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c`
@@ -23,6 +23,11 @@ The owner restarted the plan. Roles are now: Claude Opus plans, writes the cards
 Claude Sonnet codes; Codex judges the final code. The planner also made decisions 4 and 6 to 10 exact where two
 readings were possible, tried the rules on the real PRs 136 to 138, and added the truth table. What the owner chose is
 unchanged, except the scope rule in decision 7 (see there).
+
+Codex judged the final code twice and held both cards both times. The faults of the first round are fixed. The second
+round found rarer ones; those that could give a wrong `passed` are fixed, each with a test. The owner then chose to open
+the pull request without a third round, so no judge has seen the code after `1e05105`. What is left is under
+[Known limits](#known-limits).
 
 ## Decisions
 
@@ -328,6 +333,20 @@ Whole branch, run by the planning session before the pull request and again by C
 | The picture becomes unreadable with many problems | Height grows per lane; text wraps; the 24-problem fixture is part of AC6's test. |
 | Old plans have no `Branch:` line or PRs on other branches | `PRs:` in the work map links them explicitly; without either R4 is `not run` with the reason. |
 | The coder misreads a rule | The truth table fixes the result of every rule; the change judge checks one row per criterion. |
+
+## Known limits
+
+Found by the second change judging and left as they are, with the owner's agreement:
+
+- The eval graders match text with regular expressions, because `tools/run_eval.py` has no JSON grader. A page forged on
+  purpose (escaped or nested JSON keys, broken JSON, a changed result of one link, or a no-break space in a heading that
+  hides a moved `Confirmed:` line) can pass them. This concerns only the evals, never the page the script writes.
+- The script refuses to write through a symbolic link or junction inside the repository, and one that is the output
+  folder itself. It follows one that is higher up in a path outside the repository, because system folders such as
+  `/tmp` on macOS are links.
+- The picture draws a gap once when two pull requests of a problem have the same gap text. The table under the picture
+  shows both.
+- The behavior evals have not been run with a model: that costs money and needs the owner's yes.
 
 ## Open questions
 
