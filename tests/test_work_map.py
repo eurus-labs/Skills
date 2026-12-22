@@ -2077,6 +2077,11 @@ class TestSkill(unittest.TestCase):
         for words in ("found or could read no plan or pull request", "`No plan:`", "draft plan",
                       "closed without merge"):
             self.assertIn(words, self.table_row("`not applicable`"))
+        no_result = self.table_row("3")
+        for words in ("No result", "a wrong argument", "does not parse", "cannot be read", "the `--save` file",
+                      "symlink", "after the checks"):
+            self.assertIn(words, no_result)
+        self.assertNotIn("| Nothing was checked", no_result)
         needs = " ".join(self.skill().split("\n## Requirements\n")[1].split("\n## ")[0].split())
         for words in ("A live run also needs the GitHub CLI `gh`, signed in", "`--offline` needs neither `gh` nor",
                       "Without `gh` a live run still writes the page"):

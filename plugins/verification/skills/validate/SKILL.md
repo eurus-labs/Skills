@@ -74,7 +74,7 @@ The script prints the result as one line of JSON, then the path of `work-map.htm
 | 0 | `validated`: every problem is solved. |
 | 1 | `failed`: at least one problem is broken. The page is written. |
 | 2 | `validation incomplete`: nothing is broken, but not every problem is solved. The page is written. |
-| 3 | Nothing was checked: a wrong argument, a work map that does not parse (the message names the line), or a file that cannot be read or written. Fix the cause with the person and run again. |
+| 3 | No result, and mostly nothing was checked: a wrong argument, a work map that does not parse (the message names the line), a file that cannot be read, or a place that is refused (a symlink, an input file, a folder that cannot be made). It is also the code when the page or the `--save` file cannot be written after the checks. Fix the cause with the person and run again. |
 
 Each link of a problem has one result:
 
