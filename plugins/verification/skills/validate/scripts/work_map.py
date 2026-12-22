@@ -1020,11 +1020,15 @@ def judge_evidence(github, pull, files, plan_paths):
     passes, holds, stale = set(), [], {}   # stale: one reason per card
     for entry in files.entries:
         match = VERDICT_FILE.match(entry.name)
-        if not match or match.group(1) in superseded or match.group(1) not in cards:
+        if not match or match.group(1) in superseded:
             continue
         card = match.group(1)
-        verdict = read_verdict(github, pull, entry, found)
+        verdict = read_verdict(github, pull, entry, found)       # read it even when the card is not here
         if verdict is None:
+            continue
+        if card not in cards:
+            found.named.append("the verdict %s does not count: `%s` is not a card of this pull request"
+                               % (entry.name, card))
             continue
         why = why_not_counted(verdict, card)
         if why:

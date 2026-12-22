@@ -1164,6 +1164,40 @@ class TestGitHub(Case):
         self.assert_next_step_names_who_can_act()
         self.assert_unsafe_paths_come_first()
         self.assert_unusable_commit_is_named_beside_verify()
+        self.assert_a_verdict_of_no_card_of_the_pr_is_read_too()
+
+    def assert_a_verdict_of_no_card_of_the_pr_is_read_too(self):
+        head = sha("%s#7" % APP)
+        verified = '```json\n{"verdict": "verified", "change": {"head": "%s"}}\n```' % head
+        path = ".livingprocess/verdicts/orphan/change-judge-1.json"
+        other = json.dumps({"card": "orphan", "commit": head, "verdict": "hold", "judge": {"role": "change-judge"}})
+        for text, expected, reason in (("[]", NOT_RUN, "%s is not a JSON object" % path),
+                                       ("{", NOT_RUN, "%s is not a JSON object" % path),
+                                       (None, NOT_RUN, "%s is not readable" % path),
+                                       (other, PASSED, "warning: the verdict %s does not count" % path),
+                                       ("{}", PASSED, "warning: the verdict %s does not count" % path)):
+            for judged in (False, True):
+                with self.subTest(text=text, judged=judged):
+                    world = World()
+                    pull = world.good(judged=judged, body=verified)
+                    world.responses[world.files_path(APP, 7)]["body"].append({"filename": path, "status": "added"})
+                    if text is None:
+                        world.put(world.file_path(APP, path, head), status=403)
+                    else:
+                        world.file(APP, path, head, text)
+                    world.planned(pulls=[pull])
+                    link = self.check(world, problem()).one("R7")
+                    self.assertEqual(link["result"], expected, link)
+                    self.assertIn(reason, link["gap"])
+                    self.assertNotIn("hold on", link["gap"])
+        world = World()                                   # one removed by the PR, or of a superseded card
+        pull = world.good(body=verified)
+        world.judge(pull, "T-2", supersedes="orphan")
+        world.responses[world.files_path(APP, 7)]["body"].append({"filename": path, "status": "added"})
+        world.file(APP, path, head, "[]")
+        world.planned(pulls=[pull])
+        link = self.check(world, problem()).one("R7")
+        self.assertEqual((link["result"], link["gap"]), (PASSED, ""), link)
 
     def assert_unsafe_paths_come_first(self):
         head = sha("%s#7" % APP)
