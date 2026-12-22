@@ -355,6 +355,23 @@ class TestPlanAndPr(Case):
         self.assertEqual(result.results("R7"), [PASSED, FAILED])
         self.assertEqual(result.status(), "broken")
         self.assertEqual(other["number"], 8)
+        self.assert_listed_pr_that_cannot_be_read_has_its_own_link_and_box()
+
+    def assert_listed_pr_that_cannot_be_read_has_its_own_link_and_box(self):
+        url = "https://github.com/%s/pull/8" % APP
+        for status, expected, mark in ((404, FAILED, "\u2717"), (403, NOT_RUN, "\u25cb")):
+            with self.subTest(status=status):
+                world, _ = self.one_good()
+                world.put("repos/%s/pulls/8" % APP, status=status)
+                result = self.check(world, problem(prs="#8"))
+                link = result.one("R4")
+                self.assertEqual((link["result"], link["to"]), (expected, "%s#7, %s#8" % (APP, APP)))
+                lane = lanes(result.page)["W-1"]
+                self.assertIn(url, {a.get("href") for a in lane.iter(SVG + "a")})
+                self.assertIn('href="%s"' % url, result.page[result.page.index("<h2>Summary"):])
+                box_ = next(g for g in lane.findall(SVG + "g") if "#8notfoundornotreadable" in joined(g))
+                self.assertIn(mark, words(box_))
+                self.assertNotIn("NoPRfound", joined(lane))
 
     def test_closed_beside_merged(self):
         world = World()
@@ -1533,6 +1550,12 @@ class TestPage(Case):
         sections = re.findall(r'<section id="problem-([^"]+)">(.*?)</section>', self.page, re.S)
         self.assertEqual([s[0] for s in sections], list(self.problems))
         for pid, body in sections:
+            tables = re.findall(r"<table[^>]*>.*?</table>", body, re.S)
+            self.assertEqual(len(tables), len(self.problems[pid]["links"]), pid)
+            self.assertEqual(len({re.search("<colgroup>.*?</colgroup>", t).group(0) for t in tables}), 1)
+            for table in tables:
+                self.assertEqual((table.count("<th>"), table.count("<tr><td")), (6, 1), pid)
+            self.assertEqual(sum('class="next"' in t for t in tables), len(tables) - 1)
             rows = re.findall(r"<tr><td>(.*?)</tr>", body)
             self.assertEqual(len(rows), len(self.problems[pid]["links"]), pid)
             for row, link in zip(rows, self.problems[pid]["links"]):
@@ -1572,8 +1595,23 @@ class TestPage(Case):
         self.assertHolds("W-15", "PR #115 \u2014 open", "running (1 of 3 done)")
         self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
         self.assert_every_problem_drawn()
+        self.assert_plan_number_shown()
         self.assert_one_reason_is_one_gap()
         self.assert_warnings_listed_last()
+
+    def assert_plan_number_shown(self):
+        for path, title, shown in (("doc/plan-12-retry.md", "# Retry", "Plan 12 \u2014 Retry"),
+                                   ("doc/plan-012-retry.md", "# Retry", "Plan 12 \u2014 Retry"),
+                                   ("doc/plan-12-retry.md", "# Plan 12: Retry", "Plan 12: Retry"),
+                                   ("doc/retry.md", "# Retry", "Retry")):
+            with self.subTest(path=path, title=title):
+                world = World()
+                pull = world.good(path=path)
+                text = plan_text().replace("# Plan 1 \u2014 Retry", title)
+                world.planned(path=path, text=text, pulls=[pull])
+                result = self.check(world, problem(plans=path))
+                card = next(g for g in lanes(result.page)["W-1"].findall(SVG + "g") if "Criteria:" in joined(g))
+                self.assertEqual(words(card)[1], shown)
 
     def assert_every_problem_drawn(self):
         """Every plan, PR, evidence line and gap of every fixture problem, read from the saved answers."""
@@ -1734,7 +1772,7 @@ class TestPage(Case):
         self.assertGreaterEqual(height, max(bottoms))
 
     def assert_warnings_listed_last(self):
-        """More warnings than the gaps column draws still leave every real gap in the picture."""
+        """Many warnings: every one is drawn, after every real gap."""
         world = World()
         pull = world.good(files=[PLAN] + ["other/%d.py" % n for n in range(12)], judged=False)
         for card in ("T-1", "T-2", "T-3", "T-4"):           # one long gap that names four stale verdicts
@@ -1750,7 +1788,12 @@ class TestPage(Case):
         for gap in real:
             self.assertIn(gap, text)
             self.assertLess(text.index(gap), text.index("warning:"), gap)
-        self.assertIn("more,inthetablebelow", text)
+        for number in range(12):                    # every gap and every outside file, none left to the table
+            self.assertIn("warning:other/%d.pyisoutsidetheplan" % number, text)
+        changed = joined(next(g for g in lanes(result.page)["W-1"].findall(SVG + "g") if "PR#7" in joined(g)))
+        for number in range(12):
+            self.assertIn("other/%d.py" % number, changed)
+        self.assertNotIn("more", text + changed.replace("more,inthe", "more"))
         self.assertEqual([t for t in words(card) if t.endswith("\u2026")], [])     # no gap is cut
 
     def assert_verdict_never_cut(self):
@@ -1837,6 +1880,17 @@ class TestPage(Case):
         result = self.check(world, source)
         self.assert_fits(result.page)
         self.assertIn("\u2026", "".join(words(svg_of(result.page))))
+        self.assert_very_long_text_is_not_slow()
+
+    def assert_very_long_text_is_not_slow(self):
+        """In a child process, so that a slow wrap fails at the time limit and does not hang."""
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import work_map; n = 100000; "
+                "a = work_map.wrap('x' * n, 40); b = work_map.shorten('y' * n, 40); "
+                "c = work_map.wrap('ab/' * n, 40, None); d = work_map.wrap('word ' * (n // 5), 40, None); "
+                "print(len(a), len(b) < 42, len(''.join(c)) == 3 * n, len(d) > 2000)")
+        run = subprocess.run([sys.executable, "-c", code, os.path.dirname(work_map.__file__)],
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.stdout.split(), ["3", "True", "True", "True"], run.stderr)
 
 
 class TestRepository(unittest.TestCase):

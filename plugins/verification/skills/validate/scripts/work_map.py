@@ -693,6 +693,8 @@ class Link:
     pull: object = None
     head_status: str = "unknown"      # R5: the plan's status at the PR head, for the picture
     repair: list = field(default_factory=list)     # R7: files in the PR that an agent has to repair
+    taken: bool = False                            # R4: a PR was found for it
+    absent: list = field(default_factory=list)     # R4: (PrRef, result) of listed PRs not there or not read
 
     def record(self):
         return {"rule": self.rule, "from": clean(", ".join(t for t, _ in self.source)),
@@ -752,11 +754,14 @@ def rule_r3(plan):
     return Link("R3", source, target, PASSED, "Status: " + plan.status, plan=plan)
 
 
-def rule_r4(plan, taken, gone, unread):
-    """`gone` are listed PRs that do not exist, `unread` the reasons something was not read."""
+def rule_r4(plan, taken, gone, lost, unread):
+    """`gone` are listed PRs that do not exist, `lost` those not read, `unread` the reasons something was not."""
+    found = {p.ref for p in taken}
+    absent = [(ref, FAILED) for ref in gone] + [(ref, NOT_RUN) for ref in lost if ref not in found]
     failed = ["listed PR %s does not exist" % ref for ref in gone]
     notes = [plan.branch_note] if plan.branch_note else []
-    target = [(str(p.ref), p.ref.url) for p in taken] or [("no PR", "")]
+    target = [(str(ref), ref.url) for ref in [p.ref for p in taken] + [ref for ref, _ in absent]] \
+        or [("no PR", "")]
     evidence = ", ".join("%s (%s)" % (p.ref, p.state) for p in taken)
     if taken:
         result = decide(failed, not_run=unread)
@@ -774,7 +779,7 @@ def rule_r4(plan, taken, gone, unread):
         notes.append("no PR on `%s` yet" % plan.branch if plan.branch
                      else "no PR, and without a `Branch:` nobody can search")
     return Link("R4", [(str(plan.ref), plan.url)], target, result, evidence,
-                failed + list(unread) + notes, bool(unread), plan=plan)
+                failed + list(unread) + notes, bool(unread), plan=plan, taken=bool(taken), absent=absent)
 
 
 def status_at_head(github, plan, pull):
@@ -1117,9 +1122,10 @@ def follow(github, problem):
         source = [(problem.id, "")]
         if pull is MISSING:
             report.links.append(Link("R4", source, [(str(ref), ref.url)], FAILED,
-                                     gaps=["listed PR %s does not exist" % ref]))
+                                     gaps=["listed PR %s does not exist" % ref], absent=[(ref, FAILED)]))
         elif pull is None:
-            report.links.append(Link("R4", source, [(str(ref), ref.url)], NOT_RUN, gaps=[reason], unread=True))
+            report.links.append(Link("R4", source, [(str(ref), ref.url)], NOT_RUN, gaps=[reason], unread=True,
+                                     absent=[(ref, NOT_RUN)]))
         else:
             report.standalone.add(ref)
             taken[ref] = pull
@@ -1148,13 +1154,14 @@ def follow_plans(github, report, listed):
             candidates.update((p.ref, p) for p in pulls)
             if problem:
                 unread.append(problem)
-        gone = []
+        gone, lost = [], []
         for ref, (pull, reason) in listed.items():
             if ref.repo != plan.ref.repo:
                 continue
             if pull is MISSING:
                 gone.append(ref)
             elif pull is None:
+                lost.append(ref)
                 unread.append(reason)
             else:
                 candidates.setdefault(ref, pull)
@@ -1165,7 +1172,7 @@ def follow_plans(github, report, listed):
         mine, drops = select_candidates(list(candidates.values()), carries)
         dropped.update(drops)
         # A listed PR that carries another plan stays outside this one and is checked on its own.
-        report.links.append(rule_r4(plan, mine, gone, unread))
+        report.links.append(rule_r4(plan, mine, gone, lost, unread))
         for pull in mine:
             taken[pull.ref] = pull
             report.links.append(rule_r5(github, plan, pull, report.files[pull.ref]))
@@ -1285,36 +1292,47 @@ def measure(text):
     return sum(units(c) for c in text)
 
 
+def fitting(word, limit, start=0):
+    """Where the longest part of `word` from `start` that fits `limit` units ends."""
+    width, end = 0.0, start
+    while end < len(word):
+        width += units(word[end])
+        if width > limit:
+            break
+        end += 1
+    return end
+
+
 def shorten(text, limit):
     text = clean(text)
-    if measure(text) <= limit:
+    if fitting(text, limit) == len(text):
         return text
-    while text and measure(text) + units("\u2026") > limit:
-        text = text[:-1]
-    return text.rstrip() + "\u2026"
+    return text[:fitting(text, limit - units("\u2026"))].rstrip() + "\u2026"
+
+
+def split_word(word, limit):
+    """Parts of a word that each fit, cut after a `/` where one is near; each character is read once or twice."""
+    parts, start, end = [], 0, fitting(word, limit)
+    while end < len(word):
+        cut = max(end - start, 1)
+        slash = word.rfind("/", start, start + cut) - start
+        cut = slash + 1 if slash > cut // 3 else cut
+        parts.append(word[start:start + cut])
+        start += cut
+        end = fitting(word, limit, start)
+    return parts + [word[start:]]
 
 
 def wrap(text, limit, lines=3):
-    """At most `lines` lines of `limit` units; long words break after `/`, and a cut ends in an ellipsis."""
-    words = []
-    for word in clean(text).split():
-        while measure(word) > limit:
-            cut = len(word)
-            while measure(word[:cut]) > limit:
-                cut -= 1
-            slash = word.rfind("/", 0, cut)
-            cut = slash + 1 if slash > cut // 3 else cut
-            words.append(word[:cut])
-            word = word[cut:]
-        words.append(word)
+    """Lines of `limit` units, at most `lines` of them unless that is None; a cut ends in an ellipsis."""
     out = []
-    for word in words:
+    for word in [part for word in clean(text).split() for part in split_word(word, limit)]:
         joined = out[-1] + ("" if out[-1].endswith("/") and measure(word) > limit / 2 else " ") + word if out else ""
         if out and measure(joined) <= limit:
             out[-1] = joined
         else:
             out.append(word)
-    if len(out) > lines:
+    if lines and len(out) > lines:
         out = out[:lines]
         out[-1] = shorten(out[-1] + " \u2026", limit)
     return out
@@ -1397,6 +1415,14 @@ def link_box(width, head, body, result):
     return Box(head + body, stroke, fill)
 
 
+def numbered(plan, name):
+    """The plan's card title, with the number from its file name when the title does not hold one."""
+    number = re.match(r"plan-0*([0-9]+)(?![0-9])", plan.ref.path.rsplit("/", 1)[-1])
+    if not number or re.search(r"\bplan[\s#-]*[0-9]", name, re.I) and plan.found:
+        return name
+    return "Plan %s \u2014 %s" % (number.group(1), name)
+
+
 def plan_boxes(report):
     problem, width = report.problem, COLUMNS[1][1]
     if not report.plans:
@@ -1410,7 +1436,7 @@ def plan_boxes(report):
         links = report.of("R2", plan) + report.of("R3", plan)
         result = worst(links)
         name = plan.title if plan.found else plan.ref.path
-        head = heading(width, name, plan.url, mark=result)
+        head = heading(width, numbered(plan, name), plan.url, mark=result)
         if plan.found:
             body = rows(width, "Status: " + (plan.status or "none"))
             body += rows(width, "Branch: " + (plan.branch or "none named"), 2)
@@ -1449,10 +1475,8 @@ def pull_box(report, pull):
                 body += rows(width, "Files: %s%s" % (count, ", all inside the plan" if known else ""))
             else:
                 body += rows(width, "Files: %s, %d outside the plan:" % (count, changed))
-                for name in outside[:4]:
-                    body += rows(width, name, 2, indent=10)
-                if len(outside) > 4:
-                    body += rows(width, "\u2026 and %d more" % (len(outside) - 4), indent=10)
+                for name in outside:
+                    body += rows(width, name, None, indent=10)
     for link in r5:
         body += rows(width, "Link plan\u2192PR: %s" % link.result)
     if not r5:
@@ -1460,24 +1484,33 @@ def pull_box(report, pull):
     return link_box(width, [], body, result)
 
 
+def absent_box(width, ref, mark, link):
+    """A PR named in `PRs:` that does not exist or could not be read."""
+    head = heading(width, "PR %s not found or not readable" % ref, ref.url, mark=mark)
+    body = rows(width, "Link %s\u2192PR: %s" % ("plan" if link.plan is not None else "problem", link.result))
+    return link_box(width, head, body, mark)
+
+
+def no_pull_box(width, link):
+    """A plan for which no PR was found."""
+    head = heading(width, "Not expected yet" if link.result == NA else "No PR found", mark=link.result)
+    if link.plan.branch:
+        body = rows(width, "Searched head branch: " + link.plan.branch, 3)
+    else:
+        body = rows(width, "%s: no branch to search" % link.plan.ref.path, 2)
+    return link_box(width, head, body + rows(width, "Link plan\u2192PR: " + link.result), link.result)
+
+
 def pull_boxes(report):
-    width = COLUMNS[2][1]
+    width, links = COLUMNS[2][1], report.of("R4")
     boxes = [pull_box(report, pull) for pull in report.pulls]
-    for link in report.of("R4"):
-        if link.pull is not None or link.result == NA and link.plan is None \
-                or link.plan is not None and link.target[0][1]:
-            continue
-        result, label = link.result, link.target[0][0]
-        title = "Not expected yet" if result == NA else "No PR found"
-        if label != "no PR":
-            title = "PR %s not found or not readable" % label
-        body = []
-        if link.plan is not None and link.plan.branch:
-            body = rows(width, "Searched head branch: " + link.plan.branch, 3)
-        elif link.plan is not None:
-            body = rows(width, "%s: no branch to search" % link.plan.ref.path, 2)
-        body += rows(width, "Link %s\u2192PR: %s" % ("plan" if link.plan is not None else "problem", result))
-        boxes.append(link_box(width, heading(width, title, link.target[0][1], mark=result), body, result))
+    drawn, absent = {pull.ref for pull in report.pulls}, {}
+    for link in links:
+        for ref, mark in link.absent:
+            if ref not in drawn:
+                absent.setdefault(ref, (mark, link))
+    boxes += [absent_box(width, ref, mark, link) for ref, (mark, link) in absent.items()]
+    boxes += [no_pull_box(width, link) for link in links if link.plan is not None and not link.taken]
     if not boxes:
         body = rows(width, "Nothing to follow")
         boxes.append(link_box(width, heading(width, "No PR", mark=NA), body, NA))
@@ -1515,13 +1548,11 @@ def gaps_box(report):
             warning = part.startswith("warning: ")
             if warning or link.result in (FAILED, NOT_RUN, WAITING):
                 items.append((warning, NOT_RUN if warning else link.result, part))
-    # Real gaps first, so that warnings can only push other warnings out of the picture.
+    # Real gaps first, then the warnings.
     items = sorted(dict.fromkeys(items), key=lambda x: (x[0], (FAILED, WAITING, NOT_RUN).index(x[1])))
     out += heading(width, "Gaps and next step")
-    for _, mark, text in items[:8]:
-        out += rows(width, text, 30, mark=mark)     # a gap that names several cards is long
-    if len(items) > 8:
-        out += rows(width, "\u2026 and %d more, in the table below" % (len(items) - 8), mark=NOT_RUN)
+    for _, mark, text in items:
+        out += rows(width, text, None, mark=mark)     # every gap, in full
     if not items:
         out += rows(width, "No gap", mark=PASSED)
     out += rows(width, "Next: " + report.next_step, 4, italic=True, colour="#202124")
@@ -1628,6 +1659,8 @@ h2{font-size:18px;margin:28px 0 8px}
 table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px}
 th,td{border:1px solid #dadce0;padding:5px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 th{background:#f1f3f4}
+.next{margin-top:-1px}
+.next th{height:0;padding-top:0;padding-bottom:0;border-top:0;border-bottom:0;font-size:0;line-height:0}
 pre{background:#f8f9fa;border:1px solid #dadce0;padding:10px;font-size:12px;white-space:pre-wrap;
 overflow-wrap:anywhere}
 .passed{color:#1e8e3e}.failed{color:#d93025}.not-run{color:#5f6368}.waiting{color:#e37400}
@@ -1644,11 +1677,24 @@ def anchor(parts):
     return ", ".join('<a href="%s">%s</a>' % (esc(url), esc(text)) if url else esc(text) for text, url in parts)
 
 
-def table(head, widths, body):
+def table(head, widths, body, follows=False):
+    """A table; one that `follows` another sits under it, its header cells there for screen readers only."""
     cols = "".join('<col style="width:%s">' % w for w in widths)
     titles = "".join("<th>%s</th>" % esc(h) for h in head)
     lines = "".join("<tr>%s</tr>" % "".join(cells) for cells in body)
-    return "<table><colgroup>%s</colgroup><tr>%s</tr>%s</table>" % (cols, titles, lines)
+    return '<table%s><colgroup>%s</colgroup><thead><tr>%s</tr></thead>%s</table>' % (
+        ' class="next"' if follows else "", cols, titles, lines)
+
+
+def link_tables(links):
+    """One table for each link, with the same widths, so that a problem's tables read as one grid."""
+    out = []
+    for number, x in enumerate(links):
+        cells = [cell(esc(x.rule)), cell(anchor(x.source)), cell(anchor(x.target)), cell(esc(x.result), x.result),
+                 cell(esc(x.evidence)), cell(esc(x.gap))]
+        out.append(table(("Rule", "From", "To", "Result", "Evidence", "Gap"),
+                         ("4%", "17%", "17%", "9%", "23%", "30%"), [cells], number > 0))
+    return "".join(out)
 
 
 def cell(content, value=""):
@@ -1660,12 +1706,8 @@ def page(document, reports):
                 cell(esc(r.next_step))] for r in reports]
     sections = []
     for report in reports:
-        body = [[cell(esc(x.rule)), cell(anchor(x.source)), cell(anchor(x.target)), cell(esc(x.result), x.result),
-                 cell(esc(x.evidence)), cell(esc(x.gap))] for x in report.links]
         sections.append('<section id="problem-%s"><h2>%s %s</h2>%s</section>' % (
-            esc(report.problem.id), esc(report.problem.id), esc(report.problem.title),
-            table(("Rule", "From", "To", "Result", "Evidence", "Gap"),
-                  ("4%", "17%", "17%", "9%", "23%", "30%"), body)))
+            esc(report.problem.id), esc(report.problem.id), esc(report.problem.title), link_tables(report.links)))
     text = json.dumps(document, indent=1, ensure_ascii=False)
     return ('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
