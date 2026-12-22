@@ -23,6 +23,7 @@
    "body": {
     "body": "",
     "head": {
+     "ref": "fix/pr-6",
      "sha": "d49319621f6531f1423064f28988f19b938b792c"
     },
     "merged_at": "2026-12-18T09:30:00Z",
@@ -53,16 +54,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "03f5fb039826a100717c1c76f5be7478b71a157f",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "03f5fb039826a100717c1c76f5be7478b71a157f",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "03f5fb039826a100717c1c76f5be7478b71a157f",
       "name": "test-2",
       "status": "completed"
      }
@@ -76,16 +80,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5",
       "name": "test-2",
       "status": "completed"
      }
@@ -99,16 +106,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec",
       "name": "test-2",
       "status": "completed"
      }
@@ -122,16 +132,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "271a45dae2282cd618c846b932a899efae9a6379",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "271a45dae2282cd618c846b932a899efae9a6379",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "271a45dae2282cd618c846b932a899efae9a6379",
       "name": "test-2",
       "status": "completed"
      }
@@ -145,16 +158,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8",
       "name": "test-2",
       "status": "completed"
      }
@@ -168,16 +184,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5",
       "name": "test-2",
       "status": "completed"
      }
@@ -191,16 +210,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5",
       "name": "test-2",
       "status": "completed"
      }
@@ -214,16 +236,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "89f8be963ba346c909a9fa01c46b143757aa0d99",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "89f8be963ba346c909a9fa01c46b143757aa0d99",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "89f8be963ba346c909a9fa01c46b143757aa0d99",
       "name": "test-2",
       "status": "completed"
      }
@@ -237,16 +262,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": null,
+      "head_sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399",
       "name": "test-1",
       "status": "in_progress"
      },
      {
       "conclusion": null,
+      "head_sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399",
       "name": "test-2",
       "status": "in_progress"
      }
@@ -260,16 +288,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4",
       "name": "test-2",
       "status": "completed"
      }
@@ -283,16 +314,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "b393451917a11ca22f0b1b39ad9e6600b2159047",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "b393451917a11ca22f0b1b39ad9e6600b2159047",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "b393451917a11ca22f0b1b39ad9e6600b2159047",
       "name": "test-2",
       "status": "completed"
      }
@@ -306,16 +340,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "bbb88022216ef3370a5eb350d872aa94c4974ada",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "bbb88022216ef3370a5eb350d872aa94c4974ada",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "bbb88022216ef3370a5eb350d872aa94c4974ada",
       "name": "test-2",
       "status": "completed"
      }
@@ -329,16 +366,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "c7352414e0da618e26f81bac406b64c9ad2b2990",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "c7352414e0da618e26f81bac406b64c9ad2b2990",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "failure",
+      "head_sha": "c7352414e0da618e26f81bac406b64c9ad2b2990",
       "name": "test-2",
       "status": "completed"
      }
@@ -352,16 +392,19 @@
     "check_runs": [
      {
       "conclusion": "success",
+      "head_sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c",
       "name": "test-0",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c",
       "name": "test-1",
       "status": "completed"
      },
      {
       "conclusion": "success",
+      "head_sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c",
       "name": "test-2",
       "status": "completed"
      }
@@ -374,7 +417,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-11/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-11/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -385,7 +429,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-16/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-16/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -396,7 +441,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-21/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-21/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -407,7 +453,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-12/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-12/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -418,7 +465,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-25/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-25/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -429,7 +477,8 @@
    "body": {
     "files": [
      {
-      "filename": "src/payments/double_submit.py"
+      "filename": "src/payments/double_submit.py",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -440,7 +489,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-17/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-17/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -451,7 +501,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-1/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-1/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -462,7 +513,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-20/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-20/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -473,7 +525,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-13/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-13/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -484,7 +537,8 @@
    "body": {
     "files": [
      {
-      "filename": ".livingprocess/verdicts/T-15/change-judge-1.json"
+      "filename": ".livingprocess/verdicts/T-15/change-judge-1.json",
+      "status": "modified"
      }
     ],
     "status": "ahead"
@@ -1284,6 +1338,7 @@
     {
      "body": "Verified on this head.\n\n```json\n{\"verdict\": \"failed\", \"mode\": \"change\", \"change\": {\"base\": \"main\", \"head\": \"bbb8802221\", \"tree\": \"clean\"}}\n```\n",
      "head": {
+      "ref": "feat/cart-reload",
       "sha": "bbb88022216ef3370a5eb350d872aa94c4974ada"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1299,6 +1354,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/checkout-dark-mode",
       "sha": "264160a554e7a38413f062990f779a1b0ce7de61"
      },
      "merged_at": null,
@@ -1314,6 +1370,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/coupon-expiry",
       "sha": "271a45dae2282cd618c846b932a899efae9a6379"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1329,6 +1386,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/currency-format",
       "sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1344,6 +1402,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/double-submit",
       "sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1359,6 +1418,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/duplicate-email",
       "sha": "c7352414e0da618e26f81bac406b64c9ad2b2990"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1374,6 +1434,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/export-totals",
       "sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1393,6 +1454,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/invoice-export",
       "sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1403,6 +1465,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/invoice-export",
       "sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1418,6 +1481,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/login-redirect",
       "sha": "89f8be963ba346c909a9fa01c46b143757aa0d99"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1433,6 +1497,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/payment-retry",
       "sha": "03f5fb039826a100717c1c76f5be7478b71a157f"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1448,6 +1513,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/receipt-rounding",
       "sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1463,6 +1529,7 @@
     {
      "body": "Verified on this head.\n\n```json\n{\"verdict\": \"verified\", \"mode\": \"change\", \"change\": {\"base\": \"main\", \"head\": \"1ffab2230e\", \"tree\": \"clean\"}}\n```\n",
      "head": {
+      "ref": "feat/receipt-store-name",
       "sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec"
      },
      "merged_at": "2026-12-18T09:30:00Z",
@@ -1482,6 +1549,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/saved-cards",
       "sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399"
      },
      "merged_at": null,
@@ -1497,6 +1565,7 @@
     {
      "body": "",
      "head": {
+      "ref": "feat/shipping-tax",
       "sha": "b393451917a11ca22f0b1b39ad9e6600b2159047"
      },
      "merged_at": "2026-12-18T09:30:00Z",

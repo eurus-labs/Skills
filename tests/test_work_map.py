@@ -36,6 +36,7 @@ import work_map  # noqa: E402
 
 PASSED, FAILED, NOT_RUN = "passed", "failed", "not run"
 WAITING, NA = "waiting (person)", "not applicable"
+MISSING_KEY = object()
 NOW = "2026-12-22T10:00:00Z"
 APP = "northwind-tools/checkout"
 PLAN = "doc/plan-1-retry.md"
@@ -94,7 +95,9 @@ class World:
         return "repos/%s/pulls?state=all&head=%s&per_page=100&page=%d" % (repo, head, page)
 
     def search(self, repo, branch, *pulls):
-        self.put(self.search_path(repo, branch), [p for p in pulls])
+        for pull in pulls:
+            pull["head"]["ref"] = branch
+        self.put(self.search_path(repo, branch), list(pulls))
 
     @staticmethod
     def files_path(repo, number, page=1):
@@ -107,7 +110,7 @@ class World:
     def checks(self, repo, head, *runs):
         """Each run is a conclusion, or `running`."""
         items = [{"name": "test-%d" % n, "status": "in_progress" if r == "running" else "completed",
-                  "conclusion": None if r == "running" else r} for n, r in enumerate(runs)]
+                  "conclusion": None if r == "running" else r, "head_sha": head} for n, r in enumerate(runs)]
         self.put(self.checks_path(repo, head), {"total_count": len(items), "check_runs": items})
 
     def pull(self, number, files, repo=APP, state="merged", body="", title="Retry payments", checks=("success",),
@@ -115,7 +118,7 @@ class World:
         """A pull request with its file list and check runs; returns the object a search would hold."""
         head = sha("%s#%d" % (repo, number))
         data = {"number": number, "state": "open" if state == "open" else "closed", "title": title, "body": body,
-                "merged_at": "2026-12-18T09:30:00Z" if state == "merged" else None, "head": {"sha": head}}
+                "merged_at": "2026-12-18T09:30:00Z" if state == "merged" else None, "head": {"sha": head, "ref": BRANCH}}
         if listed:
             self.put("repos/%s/pulls/%d" % (repo, number), data)
         self.put(self.files_path(repo, number), [{"filename": f, "status": "modified"} for f in files])
@@ -137,7 +140,7 @@ class World:
         self.file(repo, card_path, head, "---\ncard: %s\n%s---\n\n## Goal\nRetry.\n" % (card, header))
         document = {"commit": commit, "verdict": verdict, "judge": {"role": "change-judge"}}
         self.file(repo, verdict_path, head, text if text is not None else json.dumps(document))
-        files = [{"filename": f} for f in changed] or [{"filename": verdict_path}]
+        files = [{"filename": f, "status": "modified"} for f in changed or [verdict_path]]
         self.put(self.compare_path(repo, commit, head), {"status": status, "files": files})
         return commit
 
@@ -413,6 +416,29 @@ class TestPlanAndPr(Case):
         self.assertEqual(link["result"], PASSED)
         warned = sorted(re.findall(r"warning: (\S+) is outside the plan", link["gap"]))
         self.assertEqual(warned, sorted(outside))
+        self.assert_rename_touches_both_names()
+
+    def assert_rename_touches_both_names(self):
+        world = World()
+        pull = world.good()
+        listed = world.responses[world.files_path(APP, 7)]["body"]
+        listed.append({"filename": "src/moved.py", "status": "renamed", "previous_filename": "forbidden/old.py"})
+        world.planned(pulls=[pull])
+        result = self.check(world, problem())
+        link = result.one("R5")
+        self.assertIn("warning: forbidden/old.py is outside the plan", link["gap"])
+        self.assertIn("%d file(s), 1 outside the plan" % len(listed), link["evidence"])
+        for old in (None, "", 7):
+            with self.subTest(previous=old):
+                listed[-1] = {"filename": "src/moved.py", "status": "renamed", "previous_filename": old}
+                result = self.check(world, problem())
+                self.assertEqual((result.one("R5")["result"], result.one("R7")["result"]), (NOT_RUN, NOT_RUN))
+                self.assertIn("renamed", result.one("R5")["gap"])
+        for entry in ({"filename": "src/moved.py"}, {"filename": "src/moved.py", "status": "odd"},
+                      {"filename": "", "status": "added"}):
+            with self.subTest(entry=entry):
+                listed[-1] = entry
+                self.assertEqual(self.check(world, problem()).one("R5")["result"], NOT_RUN)
 
     def assert_many_stars_finish(self):
         """In a child process, so that a matcher that backtracks fails at the time limit and does not hang."""
@@ -461,6 +487,20 @@ class TestEvidence(Case):
             with self.subTest(checks=checks):
                 link = self.evidence(checks=checks, state=state).one("R7")
                 self.assertEqual(link["result"], expected, link)
+        self.assert_check_runs_name_the_head()
+
+    def assert_check_runs_name_the_head(self):
+        for head_sha, status in (("0" * 40, "completed"), (None, "completed"), (7, "completed"), ("", "completed"),
+                                 (True, "odd")):
+            with self.subTest(head_sha=head_sha, status=status):
+                def change(world, pull):
+                    head = pull["head"]["sha"]
+                    run = {"name": "a", "status": status, "conclusion": "success",
+                           "head_sha": head if head_sha is True else head_sha}
+                    world.put(world.checks_path(APP, head), {"total_count": 1, "check_runs": [run]})
+                link = self.evidence(change=change).one("R7")
+                self.assertEqual(link["result"], NOT_RUN, link)
+                self.assertIn("malformed check run", link["gap"])
 
     def test_verdict_currency(self):
         cases = [(dict(changed=[".livingprocess/records/a.json", PLAN]), PASSED),
@@ -473,6 +513,23 @@ class TestEvidence(Case):
             with self.subTest(kwargs={k: (v if k != "changed" else len(v)) for k, v in kwargs.items()}):
                 result = self.evidence(judged=False, change=lambda w, p: w.judge(p, **kwargs))
                 self.assertEqual(result.one("R7")["result"], expected, result.one("R7"))
+        self.assert_renames_and_odd_comparisons_are_not_current()
+
+    def assert_renames_and_odd_comparisons_are_not_current(self):
+        card = ".livingprocess/cards/T-1.md"
+        renamed = {"filename": card, "status": "renamed"}
+        cases = [({"status": "ahead", "files": [dict(renamed, previous_filename="src/retry.py")]}, "not current"),
+                 ({"status": "ahead", "files": [renamed]}, "not readable"),
+                 ({"status": "ahead", "files": [{"filename": card}]}, "not readable"),
+                 ({"status": "odd", "files": []}, "not readable")]
+        for body, reason in cases:
+            with self.subTest(body=body):
+                def change(world, pull):
+                    commit = world.judge(pull)
+                    world.put(world.compare_path(APP, commit, pull["head"]["sha"]), body)
+                link = self.evidence(judged=False, change=change).one("R7")
+                self.assertEqual(link["result"], NOT_RUN, link)
+                self.assertIn(reason, link["gap"])
 
     def test_three_cards_need_three_passes(self):
         def cards(third):
@@ -809,6 +866,16 @@ class TestGitHub(Case):
         searches = [argv[4] for argv, _ in fake.calls if "/pulls?" in argv[4]]
         self.assertEqual(searches, ["repos/%s/pulls?state=all&head=northwind-tools:feat/retry&per_page=100&page=1"
                                     % APP])
+        self.assert_search_answer_names_the_branch()
+
+    def assert_search_answer_names_the_branch(self):
+        for ref in ("feat/unrelated", "Feat/retry", None, 7):
+            with self.subTest(head_ref=ref):
+                world, pull = self.one_good()
+                world.put(world.search_path(APP, BRANCH), [dict(pull, head={"sha": pull["head"]["sha"], "ref": ref})])
+                result = self.check(world, problem(confirmed="owner, today"))
+                self.assertEqual(result.one("R4")["result"], NOT_RUN, result.one("R4"))
+                self.assertEqual(result.status(), "not proven")
 
     def test_untrusted_values_not_requested(self):
         for status, expected in (("implemented", NOT_RUN), ("approved", NOT_RUN)):
@@ -883,11 +950,11 @@ class TestGitHub(Case):
     def test_all_pages_read(self):
         world, pull = self.one_good()
         head = pull["head"]["sha"]
-        many = [{"filename": "src/f%d.py" % n} for n in range(100)]
+        many = [{"filename": "src/f%d.py" % n, "status": "modified"} for n in range(100)]
         rest = world.responses[world.files_path(APP, 7)]["body"]
         world.put(world.files_path(APP, 7), many)
         world.put(world.files_path(APP, 7, 2), rest)
-        ok = {"name": "a", "status": "completed", "conclusion": "success"}
+        ok = {"name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
         world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": [ok] * 100})
         world.put(world.checks_path(APP, head, 2),
                   {"total_count": 101, "check_runs": [dict(ok, conclusion="failure")]})
@@ -903,6 +970,30 @@ class TestGitHub(Case):
         result, _ = self.live(world, problem())
         self.assertEqual(result.one("R7")["result"], NOT_RUN)
         self.assertIn("shorter than GitHub says", result.one("R7")["gap"])
+        self.assert_counts_and_long_lists()
+
+    def assert_counts_and_long_lists(self):
+        world, pull = self.one_good()
+        head = pull["head"]["sha"]
+        ok = {"name": "a", "status": "completed", "conclusion": "success", "head_sha": head}
+        for total in (-1, 0, 2, 1.0, "1", None, True):
+            with self.subTest(total=total):
+                world.put(world.checks_path(APP, head), {"total_count": total, "check_runs": [ok]})
+                self.assertEqual(self.check(world, problem()).one("R7")["result"], NOT_RUN)
+        world.put(world.checks_path(APP, head), {"total_count": 101, "check_runs": [ok] * 100})
+        world.put(world.checks_path(APP, head, 2), {"total_count": 100, "check_runs": [ok]})
+        self.assertEqual(self.check(world, problem()).one("R7")["result"], NOT_RUN)
+        for number in range(1, 103):                        # more than 100 pages are read to the last one
+            items = [dict(ok, name="%d-%d" % (number, n)) for n in range(100 if number < 102 else 1)]
+            if number == 102:
+                items[0]["conclusion"] = "failure"
+            world.put(world.checks_path(APP, head, number), {"total_count": 10101, "check_runs": items})
+        self.assertEqual(self.check(world, problem()).one("R7")["result"], FAILED)
+        page = world.responses[world.checks_path(APP, head)]["body"]
+        world.put(world.checks_path(APP, head, 2), page)
+        link = self.check(world, problem()).one("R7")
+        self.assertEqual(link["result"], NOT_RUN, link)
+        self.assertIn("repeats", link["gap"])
 
     def test_404_needs_readable_repository(self):
         world = World()
@@ -996,6 +1087,29 @@ class TestGitHub(Case):
             self.assertEqual(self.check(odd, problem()).one("R2")["result"], NOT_RUN)
         self.assert_missing_merged_at_is_not_closed()
         self.assert_numbers_out_of_range_are_refused()
+        self.assert_strict_pull_answers()
+        self.assert_undecodable_gh_output_is_refused()
+
+    def assert_strict_pull_answers(self):
+        world, pull = self.one_good()
+        head = dict(pull["head"])
+        cases = [dict(merged_at="junk"), dict(merged_at=""), dict(merged_at="2026-13-18T09:30:00Z"),
+                 dict(merged_at="2026-12-18T09:30:00+00:00"), dict(merged_at="2026-12-18 09:30:00Z"),
+                 dict(merged_at="2026-12-18T09:30:00Z", state="open"), dict(head=dict(head, sha=head["sha"][:7])),
+                 dict(body=MISSING_KEY), dict(title=MISSING_KEY)]
+        for change in cases:
+            with self.subTest(change=change):
+                odd = {k: v for k, v in dict(pull, **change).items() if v is not MISSING_KEY}
+                world.put(world.search_path(APP, BRANCH), [odd])
+                result = self.check(world, problem(confirmed="owner, today"))
+                self.assertIn("malformed pull request answer", result.one("R4")["gap"])
+                self.assertEqual((result.results("R6"), result.status()), ([NA], "not proven"))
+
+    def assert_undecodable_gh_output_is_refused(self):
+        record = work_map.gh_record(0, b'{"default_branch": "main", "x": "\xff"}', b"")
+        self.assertNotIn("status", record)
+        self.assertIn("UTF-8", record["error"])
+        self.assertEqual(work_map.gh_record(1, b"\xff", b"gh: \xff (HTTP 404)"), {"status": 404})
 
     def test_malformed_answers_are_not_run(self):
         world, pull = self.one_good()
@@ -1444,7 +1558,7 @@ class TestPage(Case):
         world = World()
         pull = world.good(files=[PLAN, "docs/a; b.md"], checks=("success",))
         world.put(world.checks_path(APP, pull["head"]["sha"]), {"total_count": 1, "check_runs": [
-            {"name": "lint; test", "status": "completed", "conclusion": "failure"}]})
+            {"name": "lint; test", "status": "completed", "conclusion": "failure", "head_sha": pull["head"]["sha"]}]})
         world.planned(pulls=[pull])
         result = self.check(world, problem())
         marks, text = gaps(result.page, "W-1")

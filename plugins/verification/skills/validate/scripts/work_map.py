@@ -44,6 +44,9 @@ KEYS = ("Problem", "Done when", "Plans", "No plan", "PRs", "Confirmed")
 PLAN_WORDS = ("draft", "approved", "implemented")
 VERIFY_WORDS = ("verified", "verification incomplete", "failed")
 GOOD_CONCLUSIONS = ("success", "neutral", "skipped")
+CHECK_STATUSES = ("queued", "in_progress", "completed", "waiting", "requested", "pending")
+FILE_STATUSES = ("added", "removed", "modified", "renamed", "copied", "changed", "unchanged")
+COMPARE_STATUSES = ("ahead", "behind", "identical", "diverged")
 LP = ".livingprocess/"
 MISSING = object()
 
@@ -51,6 +54,8 @@ OWNER = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]*)\Z")
 REPO_NAME = re.compile(r"[A-Za-z0-9._-]+\Z")
 SAFE_VALUE = re.compile(r"[A-Za-z0-9._/+-]+\Z")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}\Z")
+HEAD_SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
+TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 CARD_FILE = re.compile(r"\.livingprocess/cards/([^/]+)\.md\Z")
 VERDICT_FILE = re.compile(r"\.livingprocess/verdicts/([^/]+)/change-judge-[^/]*\.json\Z")
@@ -263,15 +268,19 @@ def call_gh(path):
     except BaseException:
         proc.kill()
         raise
-    return gh_record(proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace"))
+    return gh_record(proc.returncode, out, err)
 
 
 def gh_record(code, out, err):
+    """The record of one `gh` run; `out` and `err` are its bytes."""
     if code == 0:
         try:
-            return {"status": 200, "body": strict_json(out)}
+            return {"status": 200, "body": strict_json(out.decode("utf-8"))}
+        except UnicodeDecodeError:
+            return {"error": "the answer is not UTF-8 text"}
         except ValueError:
             return {"error": "the answer is not JSON"}
+    err = err.decode("utf-8", "replace")     # only searched for the HTTP status, never shown
     status = re.search(r"HTTP (\d{3})", err)
     if code == 4 or "gh auth login" in err or (status and status.group(1) == "401"):
         return {"error": "gh is not signed in"}
@@ -337,26 +346,107 @@ class GitHub:
 
     def pages(self, path, repo, key=None):
         """(items, problem): every page of a list. `problem` is non-empty when the list is not complete."""
-        items, total, page = [], None, 1
+        items, totals, seen, page = [], [], [], 1
         joiner = "&" if "?" in path else "?"
         try:
             while True:
                 data = self.body("%s%sper_page=%d&page=%d" % (path, joiner, PAGE_SIZE, page), repo)
-                if key is not None and isinstance(data, dict):
-                    total, data = data.get("total_count"), data.get(key)
-                if not isinstance(data, list):
-                    raise Unreadable("malformed answer")
+                data, total = read_page(data, key)
+                if len(data) >= PAGE_SIZE and data in seen:     # or a broken server would loop for ever
+                    raise Unreadable("a page of the list repeats an earlier one")
                 items += data
+                totals.append(total)
                 if len(data) < PAGE_SIZE:
                     break
+                seen.append(data)
                 page += 1
-                if len(items) >= 100 * PAGE_SIZE:
-                    raise Unreadable("more than %d items" % len(items))
-            if key is not None and (type(total) is not int or total > len(items)):
-                raise Unreadable("the list is shorter than GitHub says")
+            if key is not None and any(total != len(items) for total in totals):
+                raise Unreadable("the list is shorter than GitHub says, or its count is wrong")
         except Unreadable as exc:
             return items, str(exc)
         return items, ""
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Readers: one for each kind of answer. What does not fit its shape is Unreadable, never guessed.
+
+
+def field_of(data, key):
+    return data.get(key) if isinstance(data, dict) else None
+
+
+def read_page(data, key):
+    """(items, total_count or None) of one page of a list."""
+    total = None
+    if key is not None:
+        total, data = field_of(data, "total_count"), field_of(data, key)
+        if type(total) is not int or total < 0:
+            raise Unreadable("malformed answer: no usable `total_count`")
+    if not isinstance(data, list):
+        raise Unreadable("malformed answer")
+    return data, total
+
+
+def is_timestamp(value):
+    if not (isinstance(value, str) and TIMESTAMP.match(value)):
+        return False
+    try:
+        datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
+def read_pull(data, repo, branch=None):
+    """A Pull from one GitHub object; with `branch`, from an answer to the search for that branch."""
+    head, number, state = field_of(data, "head"), field_of(data, "number"), field_of(data, "state")
+    sha = field_of(head, "sha")
+    good = (isinstance(sha, str) and HEAD_SHA.match(sha) and type(number) is int and number > 0
+            and state in ("open", "closed") and all(k in data for k in ("merged_at", "title", "body"))
+            and all(data[k] is None or isinstance(data[k], str) for k in ("title", "body"))
+            and (branch is None or field_of(head, "ref") == branch))
+    merged = data["merged_at"] if good else None
+    if not good or not (merged is None or (state == "closed" and is_timestamp(merged))):
+        raise Unreadable("malformed pull request answer")
+    return Pull(PrRef(repo, number), data["title"] or "", data["body"] or "", "merged" if merged else state,
+                merged or "", sha.lower())
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One changed file of a pull request or a comparison."""
+    name: str
+    status: str
+    paths: tuple         # every path the entry touched: a rename touches the old name too
+
+
+def read_entry(item):
+    name, status, old = field_of(item, "filename"), field_of(item, "status"), field_of(item, "previous_filename")
+    if not (isinstance(name, str) and name and status in FILE_STATUSES):
+        raise Unreadable("malformed file entry")
+    if status != "renamed":
+        return Entry(name, status, (name,))
+    if not (isinstance(old, str) and old):
+        raise Unreadable("a renamed file comes without its old name")
+    return Entry(name, status, (old, name))
+
+
+def read_compare(data):
+    """(status, entries) of a comparison."""
+    status, files = field_of(data, "status"), field_of(data, "files")
+    if status not in COMPARE_STATUSES or not isinstance(files, list):
+        raise Unreadable("malformed compare answer")
+    return status, [read_entry(item) for item in files]
+
+
+def read_check(item, head):
+    """(`running`, `good` or `bad`, name) of a check run on the commit `head`."""
+    status, commit, name = field_of(item, "status"), field_of(item, "head_sha"), field_of(item, "name")
+    if status not in CHECK_STATUSES or not isinstance(commit, str) or commit.lower() != head:
+        raise Unreadable("malformed check run")
+    state = "running" if status != "completed" else \
+        "good" if item.get("conclusion") in GOOD_CONCLUSIONS else "bad"
+    return state, clean(name)[:60] if isinstance(name, str) else "a check"
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -470,9 +560,15 @@ def covers(pattern, path):
     return any(at == len(path) or (path[at] == "/" and "\n" not in path[at:]) for at in reached)
 
 
-def outside_scope(plan, files):
-    return [f for f in files if f != plan.ref.path and not f.startswith(LP)
-            and not any(covers(p, f) for p in plan.scope)]
+def outside_scope(plan, entries):
+    """(how many files touch a path outside the plan, those paths)."""
+    count, paths = 0, []
+    for entry in entries:
+        outside = [f for f in entry.paths if f != plan.ref.path and not f.startswith(LP)
+                   and not any(covers(p, f) for p in plan.scope)]
+        count += 1 if outside else 0
+        paths += outside
+    return count, list(dict.fromkeys(paths))
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -491,26 +587,12 @@ class Pull:
 
 @dataclass
 class PullFiles:
-    names: list
-    paths: list          # names and the previous names of renamed files
+    entries: list        # Entry, one per file
     problem: str = ""
 
-
-def read_pull(data, repo):
-    """A Pull from one GitHub object, or Unreadable."""
-    head = data.get("head") if isinstance(data, dict) else None
-    sha = head.get("sha") if isinstance(head, dict) else None
-    number = data.get("number") if isinstance(data, dict) else None
-    state = data.get("state") if isinstance(data, dict) else None
-    merged = data.get("merged_at") if isinstance(data, dict) else None
-    texts = [data.get(k) for k in ("title", "body")] if isinstance(data, dict) else [1]
-    if not (isinstance(sha, str) and SHA.match(sha) and type(number) is int and number > 0
-            and state in ("open", "closed") and "merged_at" in data and (merged is None or isinstance(merged, str))
-            and all(t is None or isinstance(t, str) for t in texts)):
-        raise Unreadable("malformed pull request answer")
-    if merged:
-        state = "merged"
-    return Pull(PrRef(repo, number), texts[0] or "", texts[1] or "", state, merged or "", sha.lower())
+    @property
+    def names(self):
+        return [entry.name for entry in self.entries]
 
 
 def listed_pull(github, ref):
@@ -534,7 +616,7 @@ def branch_search(github, repo, branch):
     pulls = []
     for item in items:
         try:
-            pulls.append(read_pull(item, repo))
+            pulls.append(read_pull(item, repo, branch))
         except Unreadable as exc:
             problem = problem or str(exc)
     return pulls, ("the branch search for `%s` is not readable: %s" % (branch, problem)) if problem else ""
@@ -543,21 +625,19 @@ def branch_search(github, repo, branch):
 def pull_files(github, pull):
     ref = pull.ref
     items, problem = github.pages("repos/%s/pulls/%d/files" % (ref.repo, ref.number), ref.repo)
-    names, paths = [], []
+    entries = {}
     for item in items:
-        name = item.get("filename") if isinstance(item, dict) else None
-        if not isinstance(name, str):
-            problem = problem or "malformed file entry"
+        try:
+            entry = read_entry(item)
+        except Unreadable as exc:
+            problem = problem or str(exc)
             continue
-        names.append(name)
-        paths.append(name)
-        if isinstance(item.get("previous_filename"), str):
-            paths.append(item["previous_filename"])
+        entries.setdefault(entry.name, entry)        # a file listed twice counts once
     if len(items) >= PR_FILES_LIMIT:
         problem = problem or "GitHub lists no more than %d files" % PR_FILES_LIMIT
     if problem:
         problem = "the file list of %s is not readable: %s" % (ref, problem)
-    return PullFiles(names, paths, problem)
+    return PullFiles(list(entries.values()), problem)
 
 
 def select_candidates(candidates, carries):
@@ -711,8 +791,8 @@ def rule_r5(github, plan, pull, files):
     if not plan.scope:
         not_run.append("the plan names no scope path")
     elif not files.problem:
-        outside = outside_scope(plan, files.names)
-        seen.append("%d file(s), %d outside the plan" % (len(files.names), len(outside)))
+        count, outside = outside_scope(plan, files.entries)
+        seen.append("%d file(s), %d outside the plan" % (len(files.entries), count))
         warnings = ["warning: %s is outside the plan" % name for name in outside]
     return Link("R5", [(str(pull.ref), pull.ref.url)], [(str(plan.ref), plan.url)], decide(failed, not_run=not_run),
                 "; ".join(seen), failed + not_run + warnings, unread, plan=plan, pull=pull,
@@ -749,16 +829,15 @@ def ci_evidence(github, pull):
     items, problem = github.pages("repos/%s/commits/%s/check-runs" % (ref.repo, pull.head), ref.repo, "check_runs")
     bad, running, good = [], 0, 0
     for item in items:
-        status = item.get("status") if isinstance(item, dict) else None
-        if not isinstance(status, str):
-            problem = problem or "malformed check run"
-        elif status != "completed":
-            running += 1
-        elif item.get("conclusion") in GOOD_CONCLUSIONS:
-            good += 1
-        else:
-            name = item.get("name")
-            bad.append(clean(name)[:60] if isinstance(name, str) else "a check")
+        try:
+            state, name = read_check(item, pull.head)
+        except Unreadable as exc:
+            problem = problem or str(exc)
+            continue
+        running += state == "running"
+        good += state == "good"
+        if state == "bad":
+            bad.append(name)
     found = Evidence()
     if problem:
         found.unread.append("the check runs are not readable: %s" % problem)
@@ -818,18 +897,9 @@ def verdict_is_current(github, pull, commit, allowed):
     data = github.body("repos/%s/compare/%s...%s" % (repo, commit.lower(), pull.head), repo)
     if data is MISSING:
         return False
-    files = data.get("files") if isinstance(data, dict) else None
-    if not isinstance(files, list) or not isinstance(data.get("status"), str):
-        raise Unreadable("malformed compare answer")
-    changed = []
-    for item in files:
-        if not isinstance(item, dict) or not isinstance(item.get("filename"), str):
-            raise Unreadable("malformed compare answer")
-        changed.append(item["filename"])
-        if isinstance(item.get("previous_filename"), str):
-            changed.append(item["previous_filename"])
-    return (data["status"] in ("ahead", "identical") and len(files) < COMPARE_FILES_LIMIT
-            and all(name.startswith(LP) or name in allowed for name in changed))
+    status, entries = read_compare(data)
+    return (status in ("ahead", "identical") and len(entries) < COMPARE_FILES_LIMIT
+            and all(name.startswith(LP) or name in allowed for entry in entries for name in entry.paths))
 
 
 def judge_evidence(github, pull, files, plan_paths):
@@ -1308,14 +1378,14 @@ def pull_box(report, pull):
             carries = "yes" if plan.ref.path in files.names else "no" if known else "unknown"
             body += rows(width, "Carries %s: %s" % (plan.ref.path.rsplit("/", 1)[-1], carries), 2)
             body += rows(width, "Plan Status at head: " + link.head_status)
-            outside = outside_scope(plan, files.names) if plan.scope and known else []
-            count = "not readable" if not known else str(len(files.names))
+            changed, outside = outside_scope(plan, files.entries) if plan.scope and known else (0, [])
+            count = "not readable" if not known else str(len(files.entries))
             if not plan.scope:
                 body += rows(width, "Files: %s; the plan names no scope path" % count, 2)
             elif not outside:
                 body += rows(width, "Files: %s%s" % (count, ", all inside the plan" if known else ""))
             else:
-                body += rows(width, "Files: %s, %d outside the plan:" % (count, len(outside)))
+                body += rows(width, "Files: %s, %d outside the plan:" % (count, changed))
                 for name in outside[:4]:
                     body += rows(width, name, 2, indent=10)
                 if len(outside) > 4:
