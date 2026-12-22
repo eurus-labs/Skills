@@ -1,0 +1,83 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v3",
+  "card_fingerprint": "sha256:ae11e7fbc2e75aa1101ec85d6a7af718e28f4d7ab4990ded0b8b4907a1f7db84",
+  "commit": "246049b10166251d9f4e60e40659ae31c901798e",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6.3-astra",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Setup check returned OK for both installed files on 246049b. It reported both missing in the temporary 92773b5 worktree. The installed Clerk blob matches the plugin copy."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_skills_shadow_mode tests.test_living_process.TestAutoGate.test_gate_setup_guide",
+      "result": "passed",
+      "evidence": "Both tests passed on 246049b. Running their head definitions in memory against the base worktree failed on missing Clerk and guide. Guide lines 23-81 cover the owner steps. Its rollout timing is a separate finding."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -c 'import json, subprocess; gh = lambda p: json.loads(subprocess.check_output([\"gh\", \"api\", p], text=True)); root = \"repos/eurus-labs/LivingOS\"; pr = gh(root + \"/pulls/7\"); sha = pr[\"head\"][\"sha\"]; paths = (\".livingprocess/config.json\", \".livingprocess/bin/clerk.py\", \".github/workflows/living-process-check.yml\"); assert pr[\"head\"][\"ref\"] == \"ci/living-process-gate\"; assert all(gh(root + \"/contents/\" + p + \"?ref=\" + sha)[\"sha\"] == subprocess.check_output([\"git\", \"rev-parse\", \"HEAD:\" + p], text=True).strip() for p in paths); assert any(c[\"name\"] == \"clerk\" and c[\"conclusion\"] == \"success\" for c in gh(root + \"/commits/\" + sha + \"/check-runs\")[\"check_runs\"])'",
+      "result": "passed",
+      "evidence": "Direct gh api after packet subprocess network error. LivingOS #7 head ci/living-process-gate at 5b5fe9e2595ebcb2496297b2b44631ee05b01f9b, clerk 156427873456 succeeded. Contents API at this SHA matched Skills 246049b Git blobs for config f566c952906d240f69e1a35932ed70463ad4eefe, Clerk 5bd66724a84510634f514aa0c3ed32a1950c33f1 and workflow 38043c7fb990aef869ab534cc4417a98df0f62b5. In the 92773b5 worktree git rev-parse failed for the two missing assets."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -c 'import json, subprocess; gh = lambda p: json.loads(subprocess.check_output([\"gh\", \"api\", p], text=True)); root = \"repos/eurus-labs/LivingProcess\"; pr = gh(root + \"/pulls/1\"); sha = pr[\"head\"][\"sha\"]; paths = (\".livingprocess/config.json\", \".livingprocess/bin/clerk.py\", \".github/workflows/living-process-check.yml\"); assert pr[\"head\"][\"ref\"] == \"ci/living-process-gate\"; assert all(gh(root + \"/contents/\" + p + \"?ref=\" + sha)[\"sha\"] == subprocess.check_output([\"git\", \"rev-parse\", \"HEAD:\" + p], text=True).strip() for p in paths); assert any(c[\"name\"] == \"clerk\" and c[\"conclusion\"] == \"success\" for c in gh(root + \"/commits/\" + sha + \"/check-runs\")[\"check_runs\"])'",
+      "result": "passed",
+      "evidence": "Direct gh api after packet subprocess network error. LivingProcess #1 head ci/living-process-gate at e1a3429864ad80c064d87f8164cdb81eed4a1c68, clerk 156427895328 succeeded. Contents API at this SHA matched Skills 246049b Git blobs for config f566c952906d240f69e1a35932ed70463ad4eefe, Clerk 5bd66724a84510634f514aa0c3ed32a1950c33f1 and workflow 38043c7fb990aef869ab534cc4417a98df0f62b5. In the 92773b5 worktree git rev-parse failed for the two missing assets."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -c 'from pathlib import Path; assert \"LivingAgent setup is deferred until Plan 1 is complete\" in Path(\"doc/plan-55-living-process-auto-gates.md\").read_text(encoding=\"utf-8\")'",
+      "result": "passed",
+      "evidence": "The assertion passed on 246049b at doc/plan-55-living-process-auto-gates.md:175 and raised AssertionError on 92773b5. This checks the amendment alone."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped tests.test_verification_kit.FeatureMapTests.test_the_index_lists_every_feature_file_and_nothing_else tests.test_verification_kit.RealMirrorTests.test_the_table_matches_ci_and_the_written_rules tests.test_living_process.TestAutoGate.test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "All four passed on 246049b. On 92773b5 the tracked paths test found 20 unmapped paths. Loading the head mapping test in memory against that worktree also failed on the config, Clerk and setup guide."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_instructions.Layout.test_the_tree_names_every_top_level_tracked_path tests.test_build_catalog.Repository.test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "Both passed on 246049b. On 92773b5 the layout test reported .livingprocess missing and the catalog check reported stale output. Catalog blob 21d824f is identical between these trees."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -c 'import json, subprocess; gh = lambda p: json.loads(subprocess.check_output([\"gh\", \"api\", p], text=True)); root = \"repos/eurus-labs/Skills\"; sha = subprocess.check_output([\"git\", \"rev-parse\", \"HEAD\"], text=True).strip(); pr = gh(root + \"/pulls/139\"); assert pr[\"head\"][\"sha\"] == sha; checks = gh(root + \"/commits/\" + sha + \"/check-runs\")[\"check_runs\"]; names = (\"validate (3.12)\", \"validate (3.13)\", \"verify\", \"clerk\"); assert all(any(c[\"name\"] == n and c[\"conclusion\"] == \"success\" for c in checks) for n in names)'",
+      "result": "failed",
+      "evidence": "After a network error in the packet subprocess, direct gh api confirmed Skills PR #139 head 246049b10166251d9f4e60e40659ae31c901798e. validate (3.12) run 157344755333 failed at 2026-12-22T04:01:04Z. Clerk 157344754905 succeeded, validate (3.13) 157344755302 was running and verify had no success at observation. Base 92773b5 failed the PR head equality check."
+    },
+    {
+      "criterion": "scope",
+      "check": "Review changed paths against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Compared 246049b with 92773b5a302e418f5f11db73257ba3c2bb395485, a local comparison merge of d4bf4b1 and main a0ec292. The 17 paths include the rollout files, additive tests and process records, new card, lock and verdicts. No previous frozen card, lock, historical verdict, plugin source, existing test or repository protection changed."
+    },
+    {
+      "criterion": "security",
+      "check": "Review installed workflow, Clerk, tests and metadata for obvious security issues",
+      "result": "passed",
+      "evidence": "At 246049b, .github/workflows/living-process-check.yml:13-49 uses read-only permissions and the trusted base Clerk/config with quoted variables. The setup exception is explicit. .livingprocess/bin/clerk.py matches the plugin and its gate reads JSON without running card commands. tests/test_living_process.py:1512-1597 adds checks only. No embedded secrets or disabled tests found in the diff."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The new setup guide tells an owner to defer LivingAgent only until origin/main exists. That obsolete trigger could prompt an update before Plan 1 is complete, contrary to the owner amendment at doc/plan-55-living-process-auto-gates.md:175.",
+      "expected_at": ".livingprocess/cards/T-55.3-v3.md:15",
+      "actual_at": "doc/living-process-gate-setup.md:14"
+    }
+  ],
+  "reason": "AC8 failed on Python 3.12. The setup guide contradicts the owner’s LivingAgent deferral."
+}
