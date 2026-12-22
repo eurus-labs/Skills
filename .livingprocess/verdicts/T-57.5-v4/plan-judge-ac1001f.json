@@ -1,0 +1,155 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.5-v4",
+  "card_fingerprint": "sha256:a893f0a01b21c54cdc3760841fc68518d72c24d8985666744a85f637f663e49b",
+  "commit": "ac1001fd1fdfbd9fd384814d1694cd038cfb951b",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the 7 named VerdictTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 7 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). Every refusal the text lists has a home in a named test: missing/doubled/foreign row; failed row without evidence, condition, or with fail_any[9], fail_any, a sentence; passed without evidence, not run/not applicable without reason; unknown; program row not applicable; other role, other --card, other fingerprint; card without a sheet. The card's Examples require one subTest per listed case, so a build that omits one refusal fails. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the 2 named VerdictTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 2 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). Missing summary, missing at, suspected_bugs present, and an unchanged result with notes are all listed cases, so a build that leaves one out fails. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC3",
+      "check": "the 5 named ScoreTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 5 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). The numbers separate the honest mistakes: 9/10 >= 0.9 is true and 8/9 = 0.889 is not, so rounding to one digit fails; counting the passed gates of the plan step (8 of 9 plus 3 gates = 11/12 = 0.917) would wrongly pass 8 of 9 and fails; weight 3 and the empty score have their own tests. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC4",
+      "check": "the 3 named ScoreTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 3 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). One test for the printed score, pass mark, failed gates and result, one for each direction of a wrong word. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC5",
+      "check": "the 7 named ProgramRowTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 7 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). One test each for both directions, not run (not installed, time limit, no command), the judged commit in a clean copy, missing --base exits 2, the [keeps] rule on the base, size/one-run/lock, and no run without the option. The parts exist to build on: exec_in_copy returns None with the reason for a missing program and for the time limit (shared/scripts/clerk.py:929), and the sheet holds expect head 0 and base 'not 0' or 'any'. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC6",
+      "check": "the 3 named GateTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 3 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). Wrong word and rows that do not fit are ignored and the card is not ready; a file-writing command leaves no file; failed non-gate items and both judges' notes are looked for in the record and the output, also on a hold. A build that returns early on a plan hold before it copies the notes fails. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC7",
+      "check": "the 4 named GateTests",
+      "result": "passed",
+      "evidence": "Ran the command on the head: exit 1, 4 errors, each AttributeError because the test class is not written yet (expected; nothing of the card is built). /0 of an AI judge is refused by verdict check and ignored by gate; a person's /0 approve counts after two /1 or two /0 holds; owner_only ends at the person; no-sheet cards keep the old rule. No conflict with the existing tests: Repo.add_card (tests/test_living_process.py) freezes without a sheet, so its /0 verdicts stay valid. Tagged [confirmed]."
+    },
+    {
+      "criterion": "AC8",
+      "check": "the python3 -c program that runs the three test files",
+      "result": "passed",
+      "evidence": "Run once on the head: exit 0 in 63 s; 133, 46 and 25 tests, all OK; it is tagged [keeps], so passing now is right. Shown able to fail in a scratch export of the head: with only shared/scripts/clerk.py changed, test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 fail; with the plugin copies done and .livingprocess/bin/clerk.py stale, the second still fails."
+    },
+    {
+      "criterion": "D:3",
+      "check": "plan lines 223-224 against AC1 and AC2",
+      "result": "passed",
+      "evidence": "'cannot add conditions', 'must name a listed condition and show evidence' and 'refuses a failed row with no condition or with one not on the sheet': AC1. 'any other finding is a note': AC2."
+    },
+    {
+      "criterion": "D:4",
+      "check": "plan lines 225-226 and 'How the Clerk decides' against AC3-AC6",
+      "result": "passed",
+      "evidence": "Rule 1 (the Clerk's own run, a differing row is refused): AC5. Rule 2 (not run, failed gate, broken lock): AC3, AC5's lock row, and the gate's veto kept by AC8. Rule 3 (formula and pass mark): AC3. Rule 4 (failed non-gate items and notes in the record, printed by gate): AC6. 'the judge's word must match': AC4 and AC6."
+    },
+    {
+      "criterion": "D:5",
+      "check": "plan lines 227-229 against AC3 and AC8",
+      "result": "passed",
+      "evidence": "'any not run row' and gates never averaged: AC3. The gates of the templates in clerk.py are exactly the decision's list (plan: size, one-run, lock; change: AC<n>, scope, security, N:<n>, lock), the card may not change the templates, and an altered gate flag is refused by existing tests that AC8 runs."
+    },
+    {
+      "criterion": "D:7",
+      "check": "plan lines 233-235 against AC1, AC3 and AC7",
+      "result": "passed",
+      "evidence": "'owner_only still ends at the owner': AC7 test_an_owner_only_card_still_ends_at_the_person. 'a not run row still holds': AC3 test_not_run_holds. No unknown answer: AC1 test_unknown_is_not_an_answer."
+    },
+    {
+      "criterion": "D:8",
+      "check": "plan lines 236-237 against AC7 and AC8",
+      "result": "passed",
+      "evidence": "/0 and cards without a sheet by today's rule: AC7 test_old_verdicts_keep_the_old_rule_without_a_sheet and the unchanged existing tests in AC8. A sheet card gets /1 verdicts: AC7 test_old_format_from_an_ai_judge_is_refused_on_a_sheet_card."
+    },
+    {
+      "criterion": "D:18",
+      "check": "plan lines 278-281 against AC5, AC6 and AC8",
+      "result": "passed",
+      "evidence": "'gate never runs a card's commands' and 'recomputes the score from the rows': AC6. 'compares the sheet with the templates and the trusted config': existing tests test_gate_refuses_a_sealed_sheet_with_other_settings and _with_an_altered_template, run by AC8. 'compared with the Clerk's own run by verdict check --run-checks': AC5. One-file Clerk with the templates as a constant: already so, and the copy tests in AC8 hold it."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1-AC7",
+      "result": "passed",
+      "evidence": "The test file loads shared/scripts/clerk.py (lp.CLERK), so AC1 to AC7 fail while it is unchanged."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "With the shared source changed and these 5 copies unchanged, test_materialized_scripts_match_the_source fails (shown in a scratch export)."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "With the source and the 5 copies updated and this file stale, test_clerk_version_0_4_1 fails (shown in a scratch export)."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1-AC7",
+      "result": "passed",
+      "evidence": "Unchanged, the file lacks every test AC1 to AC7 name: all seven commands exit 1 now."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen examples",
+      "result": "passed",
+      "evidence": "Three examples, each with a criterion: a failing criterion marked not applicable (AC1), a timed-out command given another word than not run (AC5, AC3), a pass although a gate failed (AC3, AC4, AC6)."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files:",
+      "result": "passed",
+      "evidence": "Both sections are filled and specific (existing tests, sheet format and templates, Clerk version, /0 on cards without a sheet; person or program /1 verdicts, T-57.6, texts and version). No file in files: is forbidden as a whole, and the overlap with T-57.6 is named with its order."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.5-v4",
+      "result": "passed",
+      "evidence": "size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.5-v4",
+      "result": "passed",
+      "evidence": "one_run true: 8 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: rows",
+      "result": "passed",
+      "evidence": "Every sentence of decisions 3, 4, 5, 7, 8 and 18 that asks the Clerk for something, and each of the four files entries, has a criterion whose check can fail; no uncovered line was found to quote."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "No failed or not-run row. Notes, none of which holds the card: (1) AC1 with AC5, broken lock: `packet` prints the fingerprint of the files on disk, so a judge who copies it from a card with a broken lock gets a refused verdict (AC1), while a `failed` lock row is only reachable with the lock file's fingerprint; the gate vetoes such a card anyway. The builder should let the message say that the lock does not match. (2) AC5 does not say which tree `size` and `one-run` expand globs against; the judged `commit` is the reading that agrees with the rest of AC5. (3) AC3 lets an AI judge mark an `ai` gate item (`scope`, `security`, `N:<n>`) or every AI item `not applicable` with a reason, and the score is then 1. This follows the plan's rule 3 as written; the owner may want to look at it. (4) AC2 does not say whether an empty `suspected_bugs` list is refused; read literally, the key alone is enough. (5) `verdict check` without --card on a /0 file of a sheet card is not spelled out; use the verdict's own `card` when that card exists. (6) AC8 takes 63 s of the Clerk's 120 s limit per check; new tests that build worktrees should stay in the sheet file, which runs beside the slower two, and time-limit cases should shorten the limit. (7) The plan's rule 4 also says 'run-living-process puts them in the pull-request body under \"Judge notes (not deciding)\"'. That is skill text and out of this card's scope, but the draft T-57.8 does not name that heading; check it there. (8) T-57.6-v2 still says it is built after T-57.5-v2, and the drafts T-57.7, T-57.9, T-57.10 and T-57.11 also list tests/test_living_process_sheet.py while this card names only T-57.6."
+}
