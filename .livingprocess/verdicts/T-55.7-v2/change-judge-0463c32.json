@@ -1,0 +1,153 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.7-v2",
+  "card_fingerprint": "sha256:4d50ecc730cfb49b6f0fd78cb96e4641c2b1f93e64792c45b2884e6930f36996",
+  "commit": "0463c320f75748c90facc56d49d08a5b4cb2d26f",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "tool": "codex",
+    "model": "gpt-6"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkSafeWrites.test_gate_refuses_a_linked_record tests.test_living_process.TestClerkSafeWrites.test_gate_refuses_a_linked_folder tests.test_living_process.TestClerkSafeWrites.test_gate_refuses_a_resolved_path_outside_the_root tests.test_living_process.TestClerkSafeWrites.test_links_are_refused_where_the_machine_cannot_create_them",
+      "result": "passed",
+      "evidence": "Packet AC1 at 0463c320: 4 tests, exit 0 on Linux. Green GitHub validate run 51151930781 supplies evidence for the real link cases. In a Windows scratch copy, test_links_are_refused_where_the_machine_cannot_create_them and test_gate_refuses_a_resolved_path_outside_the_root passed on HEAD and failed on BASE. The enumerated refusal cases are exercised at tests/test_living_process.py:2079-2168. An additional in-root junction issue is recorded under suspected_bugs."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkSafeWrites.test_freeze_refuses_a_linked_lock tests.test_living_process.TestClerkSafeWrites.test_freeze_refuses_a_linked_folder_under_the_root tests.test_living_process.TestClerkSafeWrites.test_freeze_refuses_a_resolved_path_outside_the_root tests.test_living_process.TestClerkSafeWrites.test_freeze_outside_the_root_refuses_only_a_linked_lock",
+      "result": "failed",
+      "evidence": "Packet AC2 at 0463c320: 4 tests, exit 0 on Linux. Real link cases are evidenced by GitHub validate run 51151930781. test_links_are_refused_where_the_machine_cannot_create_them and test_freeze_refuses_a_resolved_path_outside_the_root passed on Windows HEAD and failed on BASE. However, a real Windows scratch junction from repo/cards to a sibling directory was refused with the ordinary card path but accepted when the same path used the \\\\?\\C:\\ prefix. Freeze exited 0 and created T-1.lock outside the root. A separate POSIX path simulation showed that link_problem('/repo', '/repo/link/../T-1.lock') returned None with /repo/link marked as a symlink and the destination resolved inside /repo.",
+      "reason": "Root comparison and normalized ancestor traversal miss linked ancestors in valid path spellings. This violates AC2 and decision 14."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkSafeWrites.test_a_hard_linked_record_does_not_change_the_other_name tests.test_living_process.TestClerkSafeWrites.test_the_temporary_name_is_new_each_time tests.test_living_process.TestClerkSafeWrites.test_no_temporary_file_is_left",
+      "result": "passed",
+      "evidence": "Packet AC3 at 0463c320: 3 tests, exit 0. The same three tests passed on Windows HEAD and failed on BASE. BASE overwrote the second hard-linked name and performed no atomic replacements. shared/scripts/clerk.py:118-136 uses tempfile.mkstemp(dir=folder), os.replace and finally cleanup. tests/test_living_process.py:2256-2316 checks unique names, cleanup and the required same-folder temporary-file behavior."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkBadInput.test_a_bad_card_name_is_reported tests.test_living_process.TestClerkBadInput.test_a_card_or_lock_that_is_not_utf8_is_reported tests.test_living_process.TestClerkBadInput.test_a_record_that_cannot_be_written_is_reported tests.test_living_process.TestClerkBadInput.test_an_unexpected_error_in_one_card_is_reported tests.test_living_process.TestClerkBadInput.test_owner_approval_clears_unusable_input tests.test_living_process.TestClerkBadInput.test_a_named_bad_card_is_a_usage_error",
+      "result": "failed",
+      "evidence": "Packet AC4 at 0463c320: 6 tests, exit 0 on Linux. Windows scratch BASE failed bad-name and bad-byte tests with exit 2 and crashed on evaluation and write errors. HEAD's Windows run of five named tests failed four long-ID subtests because git add -A could not stat the long card path. Independently, injecting MemoryError from read_text for T-2.md alongside a good T-1 caused HEAD's gate --base to raise before printing JSON. shared/scripts/clerk.py:1061-1065 reads cards outside the exception boundary at line 1139.",
+      "reason": "An exception during card discovery can still abort all cards and suppress the owner's approval result. The new long-ID tests also fail during setup on this Windows Git configuration."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkBadInput.test_every_verdict_field_with_a_wrong_type tests.test_living_process.TestClerkBadInput.test_verdict_check_on_a_file_that_cannot_be_read tests.test_living_process.TestClerkBadInput.test_an_unusable_verdict_blocks_a_ready_card tests.test_living_process.TestClerkBadInput.test_owner_approval_clears_an_unusable_verdict",
+      "result": "failed",
+      "evidence": "Packet AC5 at 0463c320: 4 tests, exit 0 on Linux. GitHub validate run 51151930781 supplies evidence for the required nonregular-link case, including /dev/zero. test_links_are_refused_where_the_machine_cannot_create_them never skips. Three selected Windows HEAD verdict tests returned exit 0 with link cases skipped. BASE raised TypeError for list or object judge.kind and accepted a 401-digit estimated_usd. On HEAD, a committed malformed .livingprocess/verdicts/T-1/.hidden.json containing '{' left a previously judged card ready. Gate --changed-since <base> --enforce exited 0 without naming that file.",
+      "reason": "shared/scripts/clerk.py:815 omits dot-prefixed JSON verdict files, allowing an unusable verdict to be silently ignored. This violates AC5 and decision 14."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkChangedPaths.test_a_path_git_quotes_is_owner_only tests.test_living_process.TestClerkChangedPaths.test_a_rename_counts_both_paths tests.test_living_process.TestClerkChangedPaths.test_a_deleted_verdict_with_a_quoted_name_holds tests.test_living_process.TestClerkChangedPaths.test_a_card_glob_counts_a_quoted_path",
+      "result": "failed",
+      "evidence": "Packet AC6 at 0463c320: 4 tests, exit 0 on Linux. The same four tests passed on Windows HEAD and failed on BASE. The additional test_a_backslash_is_part_of_a_name has Linux evidence from green validate run 51151930781. Windows scratch Git plumbing created the literal stored path .livingprocess\\records\\x/run.py without checking it out. HEAD size --changed-since returned files=0 and gate --enforce accepted an older change verdict with exit 0 and outcome ok. Two distinct raw paths data/0xFE and data/0xFF were counted as one by size --card with files: data/**. A separate merge-only deletion of a current hold named café.json changed the gate from exit 1/hold to exit 0/ok. changed_files listed the deletion and deleted_files returned an empty list.",
+      "reason": "Windows normalization violates decision 15 and the first required plan-judge-person gap. Lossy UTF-8 decoding merges distinct Git paths. A quoted-name verdict deleted by a merge can also clear its hold."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -c 'import pathlib, subprocess as s, sys, tempfile; f = \"tests/test_living_process.py\"; b = \"dae448a52f33b65adce15981077d8b382bbbfb7f\"; git = lambda *a: s.run([\"git\", *a], capture_output=True, check=True).stdout; gone = git(\"diff\", \"--numstat\", b, \"HEAD\", \"--\", f).split()[1:2]; t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); git(\"clone\", \"-q\", \"-c\", \"core.autocrlf=false\", \".\", t.name); pathlib.Path(t.name, f).write_bytes(git(\"show\", b + \":\" + f)); print(gone); sys.exit(1 if gone != [b\"0\"] else s.run([sys.executable, \"-m\", \"unittest\", \"tests.test_living_process\"], cwd=t.name).returncode)'",
+      "result": "passed",
+      "evidence": "Packet AC7 at 0463c320: the fresh Linux clone with the unchanged dae448a52 test module ran 133 tests successfully. Independent git diff --numstat from dae448a52 to HEAD reported 817 additions and 0 deletions. Replacing fingerprint's return value with a constant in a temporary clone caused the legacy FingerprintTests.test_any_other_edit_changes_it to fail with exit 1 at tests/test_living_process.py:166."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -c 'import subprocess as s, sys; sys.exit(s.run([sys.executable, \"tools/materialize.py\", \"--check\"]).returncode or s.run([sys.executable, \"plugins/living-process/skills/run-living-process/scripts/setup_repo.py\", \"--check\", \"--root\", \".\"]).returncode)'",
+      "result": "passed",
+      "evidence": "Packet AC8 at 0463c320: exit 0. Independently, both checks returned exit 0 in a clean temporary clone of the exact HEAD. Appending a scratch-only line to the judge-change copy caused materialize --check to return STALE with exit 1. Appending a scratch-only line to the installed Clerk caused setup --check to return MISMATCH with exit 1."
+    },
+    {
+      "criterion": "scope",
+      "check": "Compare files in 0463c32^..0463c32 against the card's files, Must not change and Out of scope sections. Confirm tests gained lines only.",
+      "result": "passed",
+      "evidence": "The card's own commit touches exactly eight permitted files: shared/scripts/clerk.py, five materialized Clerk scripts, .livingprocess/bin/clerk.py and tests/test_living_process.py. The test diff contains 817 additions and 0 deletions. Clerk version remains 0.4.1. git diff --check returned exit 0."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect the implementation and diff for unsafe paths, injection, secrets, unsafe deserialization and disabled checks.",
+      "result": "failed",
+      "evidence": "Inspected shared/scripts/clerk.py:74-154,415-445,710-817,846-1182. AC8 establishes matching generated and installed copies. Real scratch tests confirmed an extended-length Windows card path writes a lock outside the root through a junction and a literal Git backslash path preserves a stale change verdict. An in-root records junction redirected a record into repo/other while gate reported ready. The malformed hidden verdict and merge-deletion probes also produced incorrect ready results.",
+      "reason": "Unsafe path containment and gate bypasses remain."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "Windows extended-length paths bypass lock containment. With an ordinary --root and a card under that root spelled with the \\\\?\\ prefix, base_above returns None. A real scratch junction redirected T-1.lock into a sibling directory and freeze returned exit 0.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:20",
+      "actual_at": "shared/scripts/clerk.py:89-115,423-441"
+    },
+    {
+      "summary": "A symlink component followed by .. is removed by relpath before the ancestor walk. A POSIX path simulation with /repo/link/../T-1.lock, a linked /repo/link and a resolved destination inside /repo returned no link problem.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:20",
+      "actual_at": "shared/scripts/clerk.py:105-115"
+    },
+    {
+      "summary": "Card discovery reads and parses cards before the per-card exception handler. An injected MemoryError reading T-2.md alongside T-1 escaped drop_superseded and interrupted gate without JSON. An oversized untrusted card can therefore cause a discovery-stage memory failure.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:22",
+      "actual_at": "shared/scripts/clerk.py:1061-1065,1135-1150"
+    },
+    {
+      "summary": "The new long-ID tests attempt git add -A before exercising the Clerk. Windows Git reported unable to stat the long card path and raised AssertionError, while the skip handler catches only OSError. Four subtests failed during setup.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:22",
+      "actual_at": "tests/test_living_process.py:2405-2409,2473-2476"
+    },
+    {
+      "summary": "A malformed dot-prefixed verdict JSON is omitted by glob('*.json'). A committed .hidden.json containing '{' beside valid plan and change verdicts left enforce ready with exit 0.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:23",
+      "actual_at": "shared/scripts/clerk.py:813-817,949-954"
+    },
+    {
+      "summary": "Windows norm_path replaces literal backslashes in raw Git paths with slashes, causing .livingprocess\\records\\x/run.py to be mistaken for an ignored record. A real scratch Git tree produced files=0 while an older change verdict remained current. The required regression test skips on Windows although Git can store the path.",
+      "expected_at": ".livingprocess/verdicts/T-55.7-v2/plan-judge-person.json:13",
+      "actual_at": "shared/scripts/clerk.py:473-482,846-859"
+    },
+    {
+      "summary": "git_paths decodes with errors='replace', losing the identity of non-UTF-8 Git names. Two distinct raw file names collapsed to one matched file for the data/** card glob in a real scratch Git tree.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:215",
+      "actual_at": "shared/scripts/clerk.py:151-154,525-540"
+    },
+    {
+      "summary": "A verdict deleted only by a merge commit is omitted by git log's default merge-diff behavior. A real scratch merge deleted a current hold named café.json and gate switched from hold/exit 1 to ready/exit 0. The linear-deletion test misses this history.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:24",
+      "actual_at": "shared/scripts/clerk.py:862-865,941-948"
+    },
+    {
+      "summary": "An in-root Windows junction is an additional link case beyond the enumerated AC1 tests. A junction from .livingprocess/records to repo/other was accepted, created T-1.json in repo/other and returned enforce ready. This conflicts with the example forbidding changed files outside records.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:32",
+      "actual_at": "shared/scripts/clerk.py:100-125,1156-1165"
+    },
+    {
+      "summary": "Other existing issue: individually accepted costs can overflow the aggregate. Two verdicts with estimated_usd=1e308 produced enforce exit 0 and the nonstandard JSON token Infinity in the record and printed output.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:15",
+      "actual_at": "shared/scripts/clerk.py:965-969,70-71"
+    },
+    {
+      "summary": "Out of scope: supersedes can omit a card before its lock is evaluated. A changed or unfrozen superseded card therefore receives no lock veto.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:42",
+      "actual_at": "shared/scripts/clerk.py:1057-1078,930-937"
+    },
+    {
+      "summary": "Out of scope: owner_approval requires an APPROVED review from an owner on HEAD. It provides no alternative approval path for a pull request opened by the owner's own account when an approving self-review cannot be supplied.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:42",
+      "actual_at": "shared/scripts/clerk.py:1081-1102"
+    },
+    {
+      "summary": "Out of scope: when a card is genuinely outside --root, linked parent directories remain deliberately permitted and can redirect the lock to another folder.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:43",
+      "actual_at": "shared/scripts/clerk.py:100-104,423-441"
+    },
+    {
+      "summary": "Out of scope: another process can exchange a checked directory for a link between link_problem and mkstemp or os.replace. The containment check and write are separate filesystem operations.",
+      "expected_at": ".livingprocess/cards/T-55.7-v2.md:44",
+      "actual_at": "shared/scripts/clerk.py:118-136"
+    }
+  ],
+  "reason": "The packet lock matches. AC2, AC4, AC5, AC6 and security fail. The green Linux checks coexist with reproducible path-containment failures, incorrect gate decisions and an exception escaping card discovery. The required same-folder temporary-file and nonregular-verdict-link checks pass. The required backslash behavior remains broken on Windows. Decision 16 concerns the other card. All testing mutations were confined to temporary scratch copies. One scope-stat invocation incidentally displayed the commit subject. The judgment relies on the packet, source, tests and observed results. The repository remained unchanged."
+}
