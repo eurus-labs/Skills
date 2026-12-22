@@ -11,7 +11,7 @@ The repository setup script (`plugins/living-process/skills/run-living-process/s
 | `Skills` | plan branch | `python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root .` | Ships Clerk 0.4.0 and the workflow template. |
 | `LivingOS` | `ci/living-process-gate` | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <LivingOS-clone>` | Open one setup pull request from `ci/living-process-gate`. |
 | `livingprocess` | `ci/living-process-gate` | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <livingprocess-clone>` | Open one setup pull request from `ci/living-process-gate`. |
-| `LivingAgent` | `ci/living-process-gate` | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <LivingAgent-clone> --update` | Deferred until `origin/main` exists; `--update` replaces only `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` and leaves `config.json`, `cards/`, `verdicts/`, and `records/` unchanged. |
+| `LivingAgent` | `ci/living-process-gate` | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <LivingAgent-clone> --update` | Deferred until Plan 1 is complete and `origin/main` exists; `--update` replaces only `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` and leaves `config.json`, `cards/`, `verdicts/`, and `records/` unchanged. |
 
 To verify any repository without writing files:
 
