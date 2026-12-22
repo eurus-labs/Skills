@@ -47,7 +47,7 @@ To add a feature later: one row in this table, its own `### Feature: <name>` sec
    are the person's words: ask, do not invent. When the person only asks for a result and the file exists, run it
    as it is.
 3. **Run the script** of the feature (below). Run it; you do not need to read it.
-4. **Give the person the path of the page**, which is the last line the script prints.
+4. **Hand over the page.** Give the person the path of the page, which is the last line the script prints.
 5. **Explain the gaps.** Explain every gap, `failed` links first, and say who acts next. The `next_step` of each
    problem names it; a `waiting (person)` link needs an approval, a review, a merge or a `Confirmed:` line. A
    file changed outside the plan is a warning: name it, although it does not change the result.
