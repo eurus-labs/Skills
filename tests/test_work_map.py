@@ -304,6 +304,9 @@ class TestRules(Case):
         self.assertEqual([p["id"] for p in result.document["problems"]], list(expected))
         for pid, row in expected.items():
             self.assertEqual(got[pid], row, pid)
+        # No fixture link fits two columns, so the order between them is checked on its own.
+        self.assertEqual(work_map.decide(["f"], ["w"], ["n"]), FAILED)
+        self.assertEqual(work_map.decide(waiting=["w"], not_run=["n"]), WAITING)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -473,6 +476,8 @@ class TestEvidence(Case):
         link = self.evidence(judged=False, change=cards(False)).one("R7")
         self.assertEqual(link["result"], NOT_RUN)
         self.assertIn("no current pass for T-3", link["gap"])
+        self.assert_stale_card_named_once()
+        self.assert_stale_verdict_hides_no_missing_card()
 
     def test_superseded_card_skipped(self):
         def change(world, pull):
@@ -524,7 +529,7 @@ class TestEvidence(Case):
             with self.subTest(problem=pid):
                 self.assertIn(reason, result.one(rule, ids.index(pid))["gap"])
 
-    def test_stale_verdicts_name_a_card_once(self):
+    def assert_stale_card_named_once(self):
         def change(world, pull):
             for number in (1, 2, 3):
                 for card in ("T-1", "T-2"):
@@ -535,7 +540,7 @@ class TestEvidence(Case):
         self.assertEqual(link["result"], NOT_RUN)
         self.assertEqual((link["gap"].count("T-1:"), link["gap"].count("T-2:")), (1, 1), link["gap"])
 
-    def test_stale_verdict_hides_no_missing_card(self):
+    def assert_stale_verdict_hides_no_missing_card(self):
         def change(world, pull):
             world.judge(pull, "T-1", name="change-judge-0.json", changed=["src/retry.py"], commit=sha("old"))
             world.judge(pull, "T-1")
@@ -581,7 +586,7 @@ class TestVerdict(Case):
         ref = "Plans: %s:%s\n" % (APP, PLAN)
         cases = [("", 1), ("# Work map\n\nnothing here\n", 3), ("# Work map\n\n", 1),
                  (head + good + "Plans: %s:../secret\n" % APP, 5), (head + good + "PRs: %s#0\n" % APP, 5),
-                 (head + good + "PRs: %s#1,\n" % APP, 5), (head + good + "## W-1 Again\n", 5),
+                 (head + good + "PRs: %s#1,\n" % APP, 5), (head + good + "## W-1 Again\n", 5), (head + good + "## W-1 Again\n" + good, 5),
                  (head + good + good, 5), (head + good + "Owner: me\n", 5), (head + good + "free text\n", 5),
                  (head + ref, 3), (head + ref + "\n## W-2 Next\n" + good, 3),
                  (head + good + ref + "No plan: y\n", 6), (head + good + "No plan: y\n" + ref, 6),
@@ -828,8 +833,9 @@ class TestGitHub(Case):
                 self.assertIn(reason, result.one("R7")["gap"])
                 self.assertEqual(result.status(), "not proven")
                 self.assertFalse([a for a, _ in fake.calls if "T%202" in a[4] or "&b" in a[4] or "T 2" in a[4]])
+        self.assert_next_step_names_who_can_act()
 
-    def test_next_step_names_who_can_act(self):
+    def assert_next_step_names_who_can_act(self):
         card = ".livingprocess/cards/T-1.md"
         verdict = ".livingprocess/verdicts/T-1/change-judge-1.json"
         for kwargs, path in ((dict(card="T 2"), ".livingprocess/cards/T 2.md"),
@@ -976,6 +982,8 @@ class TestGitHub(Case):
             odd = World()
             odd.put("repos/%s" % APP, body)
             self.assertEqual(self.check(odd, problem()).one("R2")["result"], NOT_RUN)
+        self.assert_missing_merged_at_is_not_closed()
+        self.assert_numbers_out_of_range_are_refused()
 
     def test_malformed_answers_are_not_run(self):
         world, pull = self.one_good()
@@ -999,7 +1007,7 @@ class TestGitHub(Case):
                 self.assertEqual(result.links(rule)[0]["result"], NOT_RUN, result.links(rule))
                 self.assertEqual(result.status(), "not proven")
 
-    def test_missing_merged_at_is_not_closed(self):
+    def assert_missing_merged_at_is_not_closed(self):
         world, pull = self.one_good()
         kept = dict(pull)
         del kept["merged_at"]
@@ -1010,7 +1018,7 @@ class TestGitHub(Case):
         self.assertIn("malformed pull request answer", result.one("R4")["gap"])
         self.assertEqual((result.results("R6"), result.status()), ([NA], "not proven"))
 
-    def test_numbers_out_of_range_are_refused(self):
+    def assert_numbers_out_of_range_are_refused(self):
         for text in ("1e999", "[-1e999]", "NaN"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 work_map.strict_json(text)
@@ -1159,6 +1167,14 @@ class TestOutput(Case):
                 self.assertEqual((result.code, result.stdout), (3, ""))
                 self.assertIn("symlink", result.stderr)
         self.assertEqual(os.listdir(real), [])
+        self.assertFalse(os.path.exists(fine))          # refused before anything was made or asked
+        # A later refusal would hide a missing earlier one, so each is also called on its own.
+        for refused in (lambda: work_map.output_folder(linked),
+                        lambda: work_map.write_file(os.path.join(linked, "s.json"), "x"),
+                        lambda: work_map.check_target(os.path.join(linked, "s.json"), [])):
+            with self.assertRaisesRegex(work_map.UsageError, "symlink"):
+                refused()
+        self.assertEqual(os.listdir(real), [])
         with open(victim, encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "keep")
 
@@ -1281,6 +1297,7 @@ class TestPage(Case):
         self.assertHolds("W-15", "PR #115 \u2014 open", "running (1 of 3 done)")
         self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
         self.assert_every_problem_drawn()
+        self.assert_one_reason_is_one_gap()
 
     def assert_every_problem_drawn(self):
         """Every plan, PR, evidence line and gap of every fixture problem, read from the saved answers."""
@@ -1400,7 +1417,7 @@ class TestPage(Case):
         self.assertTrue(w7)
         self.assertNotIn("<script", self.page)
 
-    def test_one_reason_is_one_gap(self):
+    def assert_one_reason_is_one_gap(self):
         """A reason may hold `; ` itself (a GitHub hint, a file or check name); it is still one gap."""
         def gaps(page, pid):
             card = next(g for g in lanes(page)[pid].findall(SVG + "g") if "Gapsandnextstep" in joined(g))
