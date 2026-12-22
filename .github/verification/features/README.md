@@ -15,7 +15,6 @@ by the area whose code it runs, found from its imports and the paths it executes
 - [catalog-and-site](catalog-and-site.md) — owns: `catalog.json`, `tools/build_catalog.py`, `tools/featured.json`, `tools/build_site.py`, `site/**`, `tests/test_build_catalog.py`, `tests/test_build_site.py` — uses: `.github/plugin/marketplace.json`, `plugins/*/.github/plugin/plugin.json`, `plugins/*/evals/**` — the generated catalog and the public page.
 - [evals](evals.md) — owns: `plugins/*/evals/**`, `tools/check_eval_definitions.py`, `tools/run_eval.py`, `tools/eval_hosts/**`, `tools/archive_eval_results.py`, `tools/build_eval_board.py`, `tools/eval_schemas/**`, `fixtures/README.md`, `fixtures/EXPECTED.md`, `doc/running-evals.md`, `doc/runbooks/agy-eval-probe.md`, `doc/eval-results.md`, `doc/e2e-evaluation.md`, `tests/test_check_eval_definitions.py`, `tests/test_run_eval.py`, `tests/test_archive_eval_results.py`, `tests/test_eval_board.py`, `tests/data/run_eval/**`, `tests/results_guard.py` — uses: `fixtures/**` — eval definitions, the runner, the archive and the board.
 - [skill-manager](skill-manager.md) — owns: `tools/skill_manager.py`, `tests/test_skill_manager.py`, `doc/skill-manager-redesign.md` — uses: `tools/build_catalog.py`, `tools/build_eval_board.py`, `tools/run_eval.py`, `tools/archive_eval_results.py`, `tests/results_guard.py`, `plugins/*/evals/**` — the local web app for plugins, evals and reviews.
-- [internal-export](internal-export.md) — owns: `tools/export_internal.py`, `tools/configure.py`, `tools/internal_export.json`, `tools/internal/**`, `doc/internal-export.md`, `tests/test_export_internal.py`, `tests/test_configure.py` — uses: `tools/validate.py`, `tools/materialize.py`, `tools/build_catalog.py`, `tools/archive_eval_results.py`, `tools/check_eval_definitions.py` — the internal copy of this repository.
 - [ci-and-rules](ci-and-rules.md) — owns: `.github/workflows/**`, `.github/instructions/**`, `.github/copilot-instructions.md`, `AGENTS.md`, `CONTRIBUTING.md`, `.gitignore` — CI, the written rules and the ignore list.
 - [verification-harness](verification-harness.md) — owns: `.github/verification/**`, `tests/test_verification_kit.py`, `tests/test_handoff_spec.py` — uses: `.github/workflows/**`, `AGENTS.md`, `CONTRIBUTING.md`, `tests/test_approvals.py`, `tools/build_site.py`, `tools/skill_manager.py` — this verification harness, its manifest, probes and CLI.
 - [plugin-development](plugin-development.md) — owns: `plugins/development/**`, `fixtures/19-*/**`, `fixtures/20-*/**`, `tests/test_port_scan.py` — uses: `shared/scripts/port_scan.py` — implement and port-repository.
@@ -47,8 +46,7 @@ These paths have no feature file on purpose; `$V affected` does not report them:
 1. `ci-and-rules`, then `verification-harness` (the manifest and CLI that gate everything).
 2. `marketplace-structure`, `shared-materialization`, `catalog-and-site`.
 3. `evals`, then `skill-manager`.
-4. `internal-export`.
-5. The plugin areas, in the order of the root catalog.
+4. The plugin areas, in the order of the root catalog.
 
 ## Entry contract
 

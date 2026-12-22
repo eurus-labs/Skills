@@ -64,8 +64,6 @@ tools/
   archive_eval_results.py     copies an eval run into plugins/*/evals/archive/, local paths scrubbed
   run_eval.py                 runs a plugin's eval cases on a host (starts a model; costs money)
   skill_manager.py            local page to browse, install and evaluate plugins
-  export_internal.py          writes the internal version of this repository
-  configure.py                applies an internal config to an export
 plugins/
   _template/                  scaffolding; not a real plugin
   <plugin>/

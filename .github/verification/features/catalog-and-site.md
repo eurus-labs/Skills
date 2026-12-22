@@ -44,6 +44,6 @@ None.
 - `catalog.json` is generated: rebuild it, never edit it. `tests/test_build_catalog.py` runs `--check`, so a forgotten rebuild fails CI.
 - Node 18 is the oldest release the page's tests support. A machine with one Node reports the other major as `not run`.
 - `build_site.py --out` wants a missing or empty folder; `$V start site` and the `pages-site` row each use a fresh one under `.verify/<run-id>/`.
-- The page's visible name and addresses come from `site/index.html` and `catalog.json`; do not assert them literally, an internal copy replaces them.
+- The page's visible name and addresses come from `site/index.html` and `catalog.json`; do not assert them literally.
 - Decision, 2026-12-10: `site/src/catalog.js` holds only what the page calls (`MAX_BYTES`, `LOW_CONFIDENCE`, `KIND_LABEL`, `HELP_TEXT`, `validateCatalog`, `day`, `matches`, `rowFor`, `summary`, `caseResult`, `plural`, `hostLabel`) and the helpers they need. The code written for the removed editor extension and its tests were deleted; do not bring them back. The file still loads through `require` and as a plain browser script that sets one global. [confirmed: user, 2026-12-10]
 - Decision, 2026-12-10: the eval board counts only results whose key is a defined `<plugin>/<case>`, as its page does, and prints how many results it ignored. The archive keeps the old results; the board still reads them. See `evals.md`. [confirmed: user, 2026-12-10]
