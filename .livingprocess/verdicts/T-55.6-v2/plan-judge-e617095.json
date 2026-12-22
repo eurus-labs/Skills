@@ -1,0 +1,107 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.6-v2",
+  "card_fingerprint": "sha256:cdd212648cf02cb209eeeca823d18b859aa546c7290375e5a85ce95b0d80a53a",
+  "commit": "e6170952f5969aecbf52fed84032e417326b73cc",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "TestSupersededGate.test_two_card_loop_hold_on_first_card and test_two_card_loop_hold_on_second_card",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion names separate tests for each held member, with observable record membership, hold outcome, readiness and exit-code assertions. Both tests are pending implementation. The independent-blocking gap identified in the previous verdict is addressed for the two-card loop."
+    },
+    {
+      "criterion": "AC2",
+      "check": "TestSupersededGate.test_three_card_loop_judges_each_card and test_loop_beside_other_cards_follows_decision_11",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion names distinct tests for three-card loop behavior and mixed-set behavior. Record membership, independent blocking, exit codes and the exclusion of a superseded outside card are observable. Both tests are pending implementation."
+    },
+    {
+      "criterion": "AC3",
+      "check": "The four named TestSupersededGate regression tests",
+      "result": "passed",
+      "evidence": "Ran 4 tests in 15.114s. OK. The existing assertions cover changed-since filtering, default-mode filtering, superseders outside the change and person approval across a three-card chain."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 tools/materialize.py --check",
+      "result": "passed",
+      "evidence": "Exited 0 with 'materialize: all copies up to date'. The previous verdict's gap is closed because AC4 now claims only synchronization of generated copies."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Exited 0 with 'OK .livingprocess/bin/clerk.py' and 'OK .github/workflows/living-process-check.yml'. The check compares installed and source bytes and fails on a mismatch."
+    },
+    {
+      "criterion": "D:13",
+      "check": "doc/plan-55-living-process-auto-gates.md, decision 13, lines 199–202, including its reference to decision 11",
+      "result": "failed",
+      "reason": "Three coverage gaps remain. First, the requirement 'so each one is judged and can block' permits normally evaluated passing cards. AC1 and AC2 specify held-card cases but do not require correct passing outcomes for the other members or readiness when every loop member satisfies the gate. An implementation that automatically holds every loop member could satisfy their stated assertions. Second, 'Cards outside a loop keep decision 11' requires the unsuperseded superseder in a mixed set to retain its evaluated record. AC2 permits the held outside card and the outside superseder to be different cards, leaving the previous verdict's specific superseder-retention gap open. It also does not establish that the skipped card contributes no blocker when all retained cards are ready. Third, the same plan line covers outside cards whose supersedes chain leads into a loop. A test using only a disconnected outside pair would miss an implementation that incorrectly preserves every card leading into a loop. Require normal per-card outcomes and an all-ready loop, explicitly identify and evaluate the retained outside superseder, and cover a chain such as T-4 -> T-5 -> T-1 where T-1 belongs to the loop, T-5 is skipped and T-4 is retained."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1, AC2 and AC3",
+      "result": "passed",
+      "evidence": "The existing TestSupersededGate harness executes shared/scripts/clerk.py through its gate command. AC3 passed, and AC1 and AC2 specify new behavioral checks against that implementation."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "The materialization check covers the generated plugin Clerk copies and exited 0."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "The setup check verifies installed Clerk byte equality and exited 0."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1, AC2 and AC3",
+      "result": "passed",
+      "evidence": "AC1 and AC2 name four new test methods in TestSupersededGate. AC3 names four existing methods in the same class, all of which passed."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC1",
+      "result": "passed",
+      "evidence": "The example forbids ready: true with records: [] for a held-card change. AC1 requires both loop members to retain records, the held member to report hold, readiness false and enforce exit 1."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The allowed files cover the gate change, regression tests and synchronization of Clerk copies. The exclusions expressly preserve existing tests, Clerk version 0.4.1, named-card mode, setup script, manifests, README, catalog and supersedes_chain hold counting."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.6-v2",
+      "result": "passed",
+      "evidence": "Clerk returned size: owner_only, with reason 'owner_only path: .livingprocess/bin/clerk.py'. The card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.6-v2",
+      "result": "passed",
+      "evidence": "Clerk returned one_run: true, files: 8, criteria: 5."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:13 and all four F: items",
+      "result": "failed",
+      "reason": "Decision 13 states 'so each one is judged and can block' and 'Cards outside a loop keep decision 11.' The card could be satisfied by automatically holding otherwise passing loop members, dropping an outside superseder while retaining an unrelated held card, or incorrectly retaining superseded outside cards whose chain reaches a loop. Decision 11 additionally states that a superseded card 'gets no record and blocks nothing'; the mixed-set criterion does not independently establish the latter behavior. All four file items have named checks."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "The packet lock matches and the current HEAD matches the packet. The previous AC4 gap is closed. The revised loop criteria establish independent blocking by each held member, but full judgment outcomes and preservation of decision 11 in mixed sets remain incompletely specified. Address all D:13 and intent gaps in the next card. All existing named checks passed. The four new regression tests are pending implementation. No verdict file was written or submitted to Clerk verdict check, as requested."
+}
