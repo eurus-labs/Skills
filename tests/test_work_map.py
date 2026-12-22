@@ -2261,6 +2261,54 @@ class TestSkill(unittest.TestCase):
                 changed["problems"][number]["status"] = status
                 written(changed)
                 self.assertNotEqual(self.rejected(workspace, before), [], "%s %s" % (problem_["id"], status))
+        self.assert_wrong_pages_rejected(workspace, before, page)
+
+    def assert_wrong_pages_rejected(self, workspace, before, page):
+        """A page whose real JSON block is wrong or doubled, however much of the right one stands elsewhere."""
+        tag = '<pre id="verdict-json">'
+        start, end = page.index(tag), page.index("</pre>", page.index(tag)) + len("</pre>")
+        real = page[start:end]
+        record = re.search(r'"id": "W-1",\n {3}"title": [^\n]*\n {3}"status": "solved",', real).group(0)
+        wrong_record = record.replace('"solved"', '"broken"')
+        wrong = page.replace(record, wrong_record)
+        self.assertNotEqual(wrong, page)
+        all_wrong = wrong.replace('"verdict": "failed"', '"verdict": "validated"')
+
+        def with_problems(change):
+            document = page_json(page)
+            change(document["problems"])
+            text = html.escape(json.dumps(document, indent=1, ensure_ascii=False), quote=False)
+            return page[:start] + tag + text + "</pre>" + page[end:]
+
+        second = tag + "{}</pre>\n"
+        pages = {
+            "the right record in a comment before": wrong.replace(tag, "<!-- %s -->\n%s" % (record, tag)),
+            "the right record in a comment after": wrong + "<!-- %s -->\n" % record,
+            "the right record in a comment left open": wrong + "<!-- %s" % record,
+            "the old block in a comment before": all_wrong.replace(tag, "<!-- %s -->\n%s" % (real, tag)),
+            "the old block in a comment after": all_wrong + "<!-- %s -->\n" % real,
+            "a comment on the right page": page + "<!-- note -->\n",
+            "an unterminated pre": "<svg></svg>\n" + real[:-len("</pre>")],
+            "text after the page": page + "W-1 is broken\n",
+            "a duplicated record": with_problems(lambda p: p.append(dict(p[0]))),
+            "a conflicting record": with_problems(lambda p: p.append(dict(p[0], status="broken"))),
+            "a conflicting record first": with_problems(lambda p: p.insert(0, dict(p[0], status="broken"))),
+            "a second status in a record": page.replace(record, record + '\n   "status": "broken",'),
+            "a second verdict": page.replace('"verdict": "failed",', '"verdict": "failed",\n "verdict": "validated",'),
+            "a 25th record": with_problems(lambda p: p.append(dict(p[0], id="W-25"))),
+            "a missing record": with_problems(lambda p: p.pop()),
+            "a second block before": page.replace(tag, second + tag),
+            "a second block after": page + second,
+            "a second picture": page.replace("<main>", "<main><svg></svg>"),
+            "no picture": page.replace("<svg", "<g"),
+        }
+        path = os.path.join(workspace, "out", "work-map.html")
+        for name, text in pages.items():
+            with self.subTest(page=name):
+                self.assertNotEqual(text, page)
+                with open(path, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(text)
+                self.assertNotEqual(self.rejected(workspace, before), [])
 
 
 if __name__ == "__main__":

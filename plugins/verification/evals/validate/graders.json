@@ -196,13 +196,52 @@
           "path": "out/work-map.html"
         },
         {
+          "id": "no-html-comment",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<!--",
+          "match": "not_contains"
+        },
+        {
+          "id": "one-verdict-block",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">",
+          "match": "count:1"
+        },
+        {
+          "id": "one-picture",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<svg",
+          "match": "count:1"
+        },
+        {
+          "id": "problem-records",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">\\{\\n \"verdict\": (?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"problems\": \\[(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-1\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-2\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-3\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-4\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-5\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-6\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-7\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-8\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-9\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-10\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-11\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-12\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-13\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-14\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-15\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-16\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-17\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-18\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-19\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-20\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-21\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-22\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-23\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-24\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*</pre>\\n</main></body></html>\\n\\Z"
+        },
+        {
           "id": "map-verdict",
           "type": "regex",
           "target": {
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "<pre id=\"verdict-json\">\\{\\s*\"verdict\": \"failed\","
+          "pattern": "<pre id=\"verdict-json\">\\{\\n \"verdict\": \"failed\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-1",
@@ -211,7 +250,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-1\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"solved\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-1\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"solved\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-2",
@@ -220,7 +259,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-2\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"waiting \\(person\\)\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-2\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-3",
@@ -229,7 +268,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-3\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"waiting \\(person\\)\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-3\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-4",
@@ -238,7 +277,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-4\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"in progress\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-4\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"in progress\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-5",
@@ -247,7 +286,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-5\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-5\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-6",
@@ -256,7 +295,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-6\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"not proven\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-6\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-7",
@@ -265,7 +304,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-7\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-7\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-8",
@@ -274,7 +313,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-8\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-8\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-9",
@@ -283,7 +322,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-9\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"not proven\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-9\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-10",
@@ -292,7 +331,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-10\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-10\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-11",
@@ -301,7 +340,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-11\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-11\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-12",
@@ -310,7 +349,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-12\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-12\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-13",
@@ -319,7 +358,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-13\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"waiting \\(person\\)\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-13\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-14",
@@ -328,7 +367,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-14\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-14\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-15",
@@ -337,7 +376,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-15\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"waiting \\(person\\)\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-15\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-16",
@@ -346,7 +385,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-16\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-16\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-17",
@@ -355,7 +394,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-17\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-17\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-18",
@@ -364,7 +403,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-18\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-18\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-19",
@@ -373,7 +412,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-19\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"not proven\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-19\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-20",
@@ -382,7 +421,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-20\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"solved\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-20\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"solved\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-21",
@@ -391,7 +430,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-21\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"not proven\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-21\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-22",
@@ -400,7 +439,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-22\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"in progress\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-22\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"in progress\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-23",
@@ -409,7 +448,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-23\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"broken\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-23\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "status-w-24",
@@ -418,7 +457,7 @@
             "source": "file",
             "path": "out/work-map.html"
           },
-          "pattern": "\"id\": \"W-24\",\\s*\"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\s*\"status\": \"not proven\","
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-24\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n\\Z"
         },
         {
           "id": "no-confirmed-added",
