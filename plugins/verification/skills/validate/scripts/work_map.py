@@ -57,8 +57,10 @@ SAFE_VALUE = re.compile(r"[A-Za-z0-9._/+-]+\Z")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}\Z")
 HEAD_SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
-FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)\Z")
+FENCE = re.compile(r"([ \t]*)(`{3,}|~{3,})(.*)\Z")     # any indentation: a fence inside a list item
 COMMENT = re.compile(r" {0,3}<!--")
+DEEP_COMMENT = re.compile(r"[ \t]+<!--")     # deeper than a comment block: in a list item, or literal code
+MARKERS = re.compile(r"[ \t]*(?:(?:>|(?:[-*+]|[0-9]{1,9}[.)])(?=[ \t]))[ \t]*)+")     # of quotes and lists
 PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 CARD_FILE = re.compile(r"\.livingprocess/cards/([^/]+)\.md\Z")
 VERDICT_FILE = re.compile(r"\.livingprocess/verdicts/([^/]+)/change-judge-[^/]*\.json\Z")
@@ -116,13 +118,16 @@ def split_lines(text):
 
 
 def markdown_parts(text):
-    """("line", line) for each line outside a fence and ("block", content) for each closed fenced block.
+    """(kind, text, hidden) for each part of a Markdown text.
 
-    A fence closes only with its own character, at least as long, and nothing but spaces after it.
-    Outside a fence, the lines of an HTML comment block are neither: it starts where a line starts with
-    `<!--` and ends with the line that holds `-->`, or with the text.
+    `line` is a line outside a fence, `block` the content of a closed fenced block and `open` that of a
+    block the text ends in. A fence may be indented by spaces and tabs, which are taken off its content. It
+    closes only with its own character, at least as long, and nothing but spaces and tabs after it.
+    Outside a fence, the lines of an HTML comment block are none of these: it starts where a line starts with
+    `<!--` and ends with the line that holds `-->`, or with the text. After a `<!--` indented further, which
+    may also be literal code, a block is `hidden` until `-->`.
     """
-    fence, body, comment = "", [], False
+    fence, indent, body, comment, shadow, hidden = "", "", [], False, False, False
     for line in split_lines(text):
         if not fence:
             opened = None if comment else COMMENT.match(line)
@@ -131,15 +136,20 @@ def markdown_parts(text):
                 continue
         mark = FENCE.match(line)
         if not fence:
-            if mark and not (mark.group(1)[0] == "`" and "`" in mark.group(2)):
-                fence, body = mark.group(1), []
-            else:
-                yield "line", line
-        elif mark and mark.group(1).startswith(fence) and not mark.group(2).strip(" "):
+            if mark and not (mark.group(2)[0] == "`" and "`" in mark.group(3)):
+                indent, fence, body, hidden = mark.group(1), mark.group(2), [], shadow
+                continue
+            deep = DEEP_COMMENT.match(line)
+            if deep or shadow:
+                shadow = "-->" not in line[deep.end() if deep else 0:]
+            yield "line", line, False
+        elif mark and mark.group(2).startswith(fence) and not mark.group(3).strip(" \t"):
             fence = ""
-            yield "block", "\n".join(body)
+            yield "block", "\n".join(body), hidden
         else:
-            body.append(line)
+            body.append(line[len(indent):] if line.startswith(indent) else line.lstrip(" \t"))
+    if fence:
+        yield "open", "\n".join(body), hidden
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -509,7 +519,7 @@ class Plan:
 
 def prose_lines(text):
     """The lines outside fenced blocks, so an example in a plan is not read as the plan's own key."""
-    return (part for kind, part in markdown_parts(text) if kind == "line")
+    return (part for kind, part, _ in markdown_parts(text) if kind == "line")
 
 
 def plan_status(text):
@@ -1032,23 +1042,47 @@ def judge_evidence(github, pull, files, plan_paths):
     return found
 
 
-def verify_block(body, head):
-    """The verdict word of the last `verify` JSON block in the PR body that names the PR head."""
+def names_head(value, head):
+    return isinstance(value, str) and bool(SHA.match(value)) and head.startswith(value.lower())
+
+
+def looks_like_verdict(block, head):
+    """A block that cannot be read as JSON but names a `verify` verdict for this head."""
+    return ('"verdict"' in block and any(word in block for word in VERIFY_WORDS)
+            and any(names_head(word, head) for word in re.findall(r"\b[0-9a-fA-F]{7,40}\b", block)))
+
+
+def last_verdict(body, head):
+    """The verdict word of the last block that names the PR head; "" when that block is no proof."""
     word = ""
-    for kind, block in markdown_parts(body):
-        if kind != "block":
+    for kind, block, hidden in markdown_parts(body):
+        if kind == "line":
             continue
         try:
             data = strict_json(block)
         except ValueError:
-            continue
-        if not isinstance(data, dict) or data.get("verdict") not in VERIFY_WORDS:
-            continue
-        change = data.get("change")
-        named = change.get("head") if isinstance(change, dict) else None
-        if isinstance(named, str) and SHA.match(named) and head.startswith(named.lower()):
-            word = data["verdict"]
+            data = None
+        if kind == "open" or data is None:
+            if looks_like_verdict(block, head):
+                word = ""                       # not closed or not JSON: an earlier pass does not stand
+        elif (isinstance(data, dict) and data.get("verdict") in VERIFY_WORDS
+              and names_head(field_of(data.get("change"), "head"), head)):
+            word = data["verdict"] if not hidden or data["verdict"] == "failed" else ""
     return word
+
+
+def verify_block(body, head):
+    """The verdict word of the last `verify` JSON block in the PR body that names the PR head.
+
+    The body is read a second time without the markers of quotes and lists. A block found only that way
+    can take a pass away or fail the change, never give a pass.
+    """
+    plain = last_verdict(body, head)
+    lines = ((line, MARKERS.match(line)) for line in split_lines(body))
+    unmarked = last_verdict("\n".join(line[found.end():] if found else line for line, found in lines), head)
+    if "failed" in (plain, unmarked):
+        return "failed"
+    return plain if plain == unmarked else ""
 
 
 def verify_evidence(pull):

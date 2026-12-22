@@ -439,6 +439,11 @@ class TestPlanAndPr(Case):
                 self.assertEqual(work_map.plan_status("# P\n\n%sStatus: draft\n" % (fence % inside)),
                                  "" if fence == "```\n%s" else "draft")
         self.assertEqual(work_map.plan_status("``` `inline` ```\nStatus: draft\n"), "draft")
+        for pad in ("    ", "\t", " " * 8):
+            with self.subTest(pad=pad):
+                text = "# P\n\n%s```\n%s%s```\t\nStatus: draft\n" % (pad, inside, pad)
+                self.assertEqual(work_map.plan_status(text), "draft")
+                self.assertEqual(work_map.plan_status("# P\n\n%s```\n%s" % (pad, inside)), "")
 
     def test_implemented_without_branch(self):
         world = World()
@@ -693,6 +698,57 @@ class TestEvidence(Case):
                 self.assertEqual(link["result"], expected, link)
         self.assert_an_unclosed_block_is_no_proof(head)
         self.assert_a_commented_block_is_no_proof(head)
+        self.assert_no_layout_hides_a_later_failure(head)
+        self.assert_a_broken_last_block_is_no_proof(head)
+
+    def assert_no_layout_hides_a_later_failure(self, head):
+        def fenced(word, pad="", close="```", first=None):
+            data = json.dumps({"verdict": word, "change": {"head": head}}, indent=1)
+            lines = ["```json"] + data.split("\n") + [close]
+            return "".join((first if first is not None and n == 0 else pad) + line + "\n"
+                           for n, line in enumerate(lines))
+
+        good = fenced("verified")
+        for name, later in (("tab after the closing fence", fenced("failed", close="```\t")),
+                            ("spaces and tabs after it", fenced("failed", close="``` \t ")),
+                            ("in a list item", "1. run\n\n" + fenced("failed", "    ")),
+                            ("indented by a tab", "- run\n\n" + fenced("failed", "\t")),
+                            ("indented far", fenced("failed", " " * 12)),
+                            ("on the line of the list marker", fenced("failed", "  ", first="- ")),
+                            ("in a quote", fenced("failed", "> ")),
+                            ("after a literal fence in indented code", "    ```\n\n" + fenced("failed")),
+                            ("after an indented comment opener", "    <!--\n\n" + fenced("failed"))):
+            with self.subTest(name):
+                word = work_map.verify_block(good + later, head)
+                self.assertNotEqual(word, "verified")
+                if not name.startswith("after a literal"):
+                    self.assertEqual(word, "failed")
+        for name, body, word in (("a list item alone", "- run\n\n" + fenced("verified", "    "), "verified"),
+                                 ("an indented pass after a failure", fenced("failed") + fenced("verified", "\t"),
+                                  "verified"),
+                                 ("an indented comment", "- x\n\n    <!--\n" + fenced("verified", "    ") + "    -->\n",
+                                  ""),
+                                 ("a quoted pass alone", fenced("verified", "> "), "")):
+            with self.subTest(name):
+                self.assertEqual(work_map.verify_block(body, head), word)
+        link = self.evidence(judged=False, body=good + "1. again\n\n" + fenced("failed", "    ")).one("R7")
+        self.assertEqual(link["result"], FAILED, link)
+
+    def assert_a_broken_last_block_is_no_proof(self, head):
+        data = json.dumps({"verdict": "failed", "change": {"head": head[:12]}})
+        good = "```json\n%s\n```\n" % data.replace("failed", "verified")
+        for name, later in (("not closed", "```json\n%s\n" % data),
+                            ("closed by the other character", "```json\n%s\n~~~\n" % data),
+                            ("a trailing comma", "```json\n%s,}\n```\n" % data[:-1]),
+                            ("text after the JSON", "```json\n%s\nsee above\n```\n" % data)):
+            with self.subTest(name):
+                self.assertEqual(work_map.verify_block(good + later, head), "")
+                self.assertEqual(work_map.verify_block(later + good, head), "" if "```\n" not in later
+                                 else "verified")
+        for later in ('```\n{"verdict": "failed", "change": {"head": "fffffffff"},}\n```\n',
+                      "```\npytest %s failed\n```\n" % head, "```\nnot closed\n"):
+            with self.subTest(later=later):
+                self.assertEqual(work_map.verify_block(good + later, head), "verified")
 
     def assert_a_commented_block_is_no_proof(self, head):
         data = json.dumps({"verdict": "verified", "change": {"head": head}})
