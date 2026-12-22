@@ -1,0 +1,131 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.7",
+  "card_fingerprint": "sha256:6f45d6700b3b0df7bc53865852ca8aa9ce736915fe65f4b53fe5c613c0d7ada3",
+  "commit": "2862ad8467634a03f93399aa267681ee1b1f1bb4",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkSafeWrites.test_gate_refuses_a_linked_record / _a_linked_folder / _a_resolved_path_outside_the_root / test_links_are_refused_where_the_machine_cannot_create_them",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on 2862ad8, exit 1). The claim is false today, so a true test must fail on it: in a scratch repository a record linked to ../../README.md made gate exit 0 and overwrite README.md, and a linked records folder put T-1.json into shop/. One test per case, each a visible file, JSON and exit-code result. A related hole outside the listed cases is in the intent row."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkSafeWrites.test_freeze_refuses_a_linked_lock",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on 2862ad8, exit 1). The claim is false today: card freeze with a dangling .lock link exited 0 and created the link's target. The rest of decision 14 on locks is in the D:14 row."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkSafeWrites.test_a_hard_linked_record_does_not_change_the_other_name",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on 2862ad8, exit 1). The claim is false today: with the record hard-linked to README.md, gate changed README.md too."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkBadInput.test_a_bad_card_name_is_reported / test_a_card_that_is_not_utf8_is_reported / test_owner_approval_clears_a_bad_card / test_a_named_bad_card_is_a_usage_error",
+      "result": "passed",
+      "evidence": "The named tests are not built yet (AttributeError on 2862ad8, exit 1). The claim is false today: !bad.md, 'invalid id.md' and a non-UTF-8 card each gave exit 2 and no JSON, both with --changed-since and with all cards. gate --card '!bad' already exits 2, which the criterion keeps."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkBadInput.test_every_verdict_field_with_a_wrong_type / test_verdict_check_on_a_file_that_cannot_be_read / test_gate_ignores_a_verdict_that_cannot_be_read",
+      "result": "failed",
+      "reason": "Card line 'No verdict file crashes the Clerk with a traceback' is wider than the cases its tests list, and a real crash sits outside them. Reproduced on 2862ad8: a verdict whose estimated_usd is an integer of 401 digits is valid for verdict check (exit 0), and gate then stops with OverflowError and no JSON (float() in evaluate_card). Also outside the list: a folder named x.json and a dangling link named x.json in the verdict folder, each exit 2 with no JSON in shadow mode. A Clerk that fixes only the listed cases passes all three tests. Fix: add to AC5 and its tests (a) a 400-digit integer in estimated_usd and in tokens.input: verdict check exits 1 or gate still prints its JSON; (b) a folder and a dangling link where a verdict file should be: gate in shadow exits 0 and names the path."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestClerkChangedPaths.test_a_path_git_quotes_is_owner_only / test_a_rename_counts_both_paths / test_a_deleted_verdict_with_a_quoted_name_holds / test_a_card_glob_counts_a_quoted_path",
+      "result": "failed",
+      "reason": "Card line '`size` and `gate` with `--changed-since` see every path as it is' is tested only with names that are not ASCII. A Clerk that uses core.quotePath=false, the solution decision 15 rejects, passes these cases and is still wrong: in a scratch copy it sized .github/workflows/é.yml as owner_only but a\"b.yml, a<tab>b.yml and a<newline>b.yml as small. With -z the newline name is still small, because glob_re builds `.*` without re.DOTALL. Fix: in AC6, run the owner_only, deleted-verdict and card-glob cases also with a double quote, a tab and a newline in the name (skip on a system that cannot create them), and use a .github/workflows/ path as well, because gate finds .livingprocess/ files by prefix and hides the glob error there."
+    },
+    {
+      "criterion": "AC7",
+      "check": "the numstat, git diff and unittest command of AC7",
+      "result": "passed",
+      "evidence": "Tried in a scratch clone: exit 1 on 2862ad8 (no line gained yet), exit 0 after a test class was added (134 tests OK), exit 1 after one existing line was changed. All 133 existing tests pass today, and still pass with -z and --no-renames in changed_files."
+    },
+    {
+      "criterion": "AC8",
+      "check": "tools/materialize.py --check, then setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Exit 0 on 2862ad8. Exit 1 in a scratch clone after a change to one plugin copy (STALE), and after a change to .livingprocess/bin/clerk.py alone (MISMATCH)."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Two parts of the decision have no check. (1) Plan line 'Records and locks are refused when the target or a folder between the root and it is a symlink, or when the resolved path is outside the root': for locks, AC2 checks only the .lock path itself, and Out of scope excludes 'card freeze on a file in a folder that is itself a link', which contradicts the plan. Reproduced: with .livingprocess/cards linked to ../shop, freeze exits 0 and writes shop/T-1.lock. The plan line cannot be built word for word either: refusing every lock that resolves outside --root broke 59 test results, because the tests' add_card freezes cards in a temporary folder with the default --root, and AC7 needs those tests unchanged. Fix: for a card path that lies under --root, refuse a linked folder and a resolved path outside the root, add both to AC2 with one test each, and remove that Out of scope line; and have the owner add to decision 14 that a card outside --root is refused only when its .lock is a link. Or the owner narrows decision 14 for locks to what AC2 says now. (2) Plan line 'A card or verdict it cannot use (...) becomes a blocking reason in the result': AC5 only asks that the file is named in the card's reasons. Today a ready card with an extra invalid verdict stays ready: true and enforce exits 0, and that would pass AC5. Fix: add to AC5 that an otherwise ready card with an unusable verdict has ready false and enforce exits 1, and that the owner's approval clears it, with one named test (all 133 existing tests passed with this behaviour in a scratch copy); or the owner changes the plan line to say that an unusable verdict is reported and not counted."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Plan lines 'It uses `-z`' and 'rejected: `core.quotePath=false`, because Git still quotes some characters then' have no check that can fail: the rejected solution passes every case of AC6 (shown in the AC6 row). The rename part is covered. Fix as in AC6."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "The tests run this file (CLERK in tests/test_living_process.py); the probes on it show that AC1 to AC6 are false today."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "A change to the judge-plan copy alone made AC8 exit 1."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "A change to this file alone made AC8 exit 1."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "AC1 to AC6 name tests that must be added here and fail while they are absent; AC7 fails when an existing line of it is changed or removed."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example; AC1, AC4, AC5",
+      "result": "passed",
+      "evidence": "The example names a traceback, an exit 2 caused by a file of the pull request, and a changed file outside records/. AC1 checks the last, AC4 and AC5 the first two. Cases they miss are in the AC5 and intent rows."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "Both lists are specific and name no file of files:. AC8 needs exactly the files listed. The one conflict, the lock folder in Out of scope, is with the plan and stands in D:14."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.7",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.7",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 8 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Yes: every word of the criteria can be met and the Goal line 'Whatever a pull request holds, the Clerk writes nothing through a link, finishes with a record instead of a crash' and the plan line 'unusable input never stops it' still be missed. Three groups of files a pull request can add have no check. (a) A linked temporary file: a Clerk that writes T-1.json.tmp and swaps it in passed probes of AC1's link cases and AC3, yet wrote through a committed link T-1.json.tmp into README.md. (b) A .lock that is not UTF-8: exit 2 and no JSON in shadow mode. (c) A record that cannot be written for another reason: .livingprocess/records is a plain file (FileExistsError), records/T-1.json is a folder (IsADirectoryError), or a 252-character card id (file name too long); each a traceback with no JSON. (b) and (c) were reproduced on 2862ad8. Fix: say in AC1 that the temporary file gets a new unpredictable name and is created exclusively (tempfile.mkstemp in the record's folder) and is gone afterwards, with a test that commits links at T-1.json.tmp and similar names; put the non-UTF-8 lock into AC4; and add to AC1 that any OSError while writing a record is a blocking note that names the path, shadow exits 0, enforce exits 1, with one test each for the three cases of (c). The card is at 8 criteria, so extend these criteria, do not add a ninth."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold. The lock matches and the main defects are covered by checks that fail today. Failed rows: AC5, AC6, D:14, D:15, intent. Fixes: (1) AC5: add a 400-digit integer, and a folder and a dangling link in place of a verdict file. (2) AC6 and D:15: add names with a double quote, a tab and a newline, also under .github/workflows/; now the rejected core.quotePath=false passes. (3) D:14: cover locks in a linked folder and outside the root for cards under --root, or have the owner narrow the decision; the literal text also conflicts with AC7, because the existing tests freeze cards outside --root. (4) D:14: decide whether an unusable verdict blocks a ready card (the plan says it does) and test it. (5) intent: a new unpredictable, exclusive temporary file, a non-UTF-8 .lock, and every OSError on the record path. Notes, not failed rows: AC7 counts only removed lines, so an added `return` at the start of an old test passes it; the change judge should read the test diff. A verdict that cannot be read in the folder of a superseded card is read by plan_hold_count too, so the fix belongs in load_verdict; a test on such a card would show it. commit_is_current also uses changed_files, so a file renamed into the verdict folder keeps an old change verdict current today; fixing changed_files itself, not only its callers, repairs it. packet still prints quoted paths. AC4 should say whether a run that approves the head also clears a record that was refused."
+}
