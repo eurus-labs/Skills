@@ -1,0 +1,212 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.4-v8",
+  "card_fingerprint": "sha256:661b04c070a46a4ee8035c7a079a87f80b40ede95d8b351debe2ba2d5592a826",
+  "commit": "0d3ee5e5d38ca63f82b4c4e7cbcd14a72ef656be",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "path-existence check for the eight export paths",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree listing all eight paths; exit 0 after git rm of the eight paths in a scratch clone (LF and core.autocrlf=true). An empty tools/internal/ folder left behind still counts as existing, so the check fails for it. One check for one claim; [confirmed: owner, 2026-12-22]."
+    },
+    {
+      "criterion": "AC2",
+      "check": "whole-file comparison of the five documentation files against f9417cc plus their exact edits, LF-normalized",
+      "result": "failed",
+      "evidence": "Exit 1 on the unbuilt tree (all five files). Exit 0 with the 16 edits applied in an LF clone and in a core.autocrlf=true clone (the v7 CRLF false negative is fixed). One added CRLF line in README.md in the autocrlf clone exits 1. All five old strings match exactly once; f9417cc and HEAD have identical copies of these files.",
+      "reason": "Wrong work passes: in a clone with core.autocrlf unset (the repository has no .gitattributes and all 1092 text files are LF in the index), applying the exact edits and then committing AGENTS.md with CRLF line endings (every line of the committed blob changed, git ls-files --eol shows i/crlf) still exits 0 ('5 []'), because the check normalizes CRLF to LF on the working-tree side. The card's own line 'In the ten edited files, nothing changes beyond the exact edits' and the criterion's purpose ('so a checkout with core.autocrlf=true gives the same result') mean checkout conversion, not a committed line-ending rewrite. Fix: compare the committed or staged blob instead of the working tree, e.g. read the file with git show HEAD:<path> (or :<path>) without CRLF replacement; that blob is LF for correct work in both an LF and an autocrlf=true checkout, and CRLF for the rewrite."
+    },
+    {
+      "criterion": "AC3",
+      "check": "whole-file comparison of the four verification-kit files against f9417cc plus their exact edits, LF-normalized",
+      "result": "failed",
+      "evidence": "Exit 1 on the unbuilt tree (all four files). Exit 0 with the edits applied in the LF and the autocrlf=true clone. Leaving manifest.json and features/README.md unedited exits 1 naming both.",
+      "reason": "Wrong work passes: in a clone with core.autocrlf unset (the repository has no .gitattributes and all 1092 text files are LF in the index), applying the exact edits and then committing .github/verification/manifest.json with CRLF line endings (every line of the committed blob changed, git ls-files --eol shows i/crlf) still exits 0 ('10 []'), because the check normalizes CRLF to LF on the working-tree side. The card's own line 'In the ten edited files, nothing changes beyond the exact edits' and the criterion's purpose ('so a checkout with core.autocrlf=true gives the same result') mean checkout conversion, not a committed line-ending rewrite. Fix: compare the committed or staged blob instead of the working tree, e.g. read the file with git show HEAD:<path> (or :<path>) without CRLF replacement; that blob is LF for correct work in both an LF and an autocrlf=true checkout, and CRLF for the rewrite."
+    },
+    {
+      "criterion": "AC4",
+      "check": "whole-file comparison of CHANGELOG.md against f9417cc plus its one exact edit, LF-normalized",
+      "result": "failed",
+      "evidence": "Exit 1 on the unbuilt tree. Exit 0 with the edit applied in the LF and the autocrlf=true clone. The edit's old text ends the Unreleased Removed list right before '### Fixed', so the bullet lands at the end of that list with no new heading.",
+      "reason": "Wrong work passes: in a clone with core.autocrlf unset (the repository has no .gitattributes and all 1092 text files are LF in the index), applying the exact edits and then committing CHANGELOG.md with CRLF line endings (every line of the committed blob changed, git ls-files --eol shows i/crlf) still exits 0 ('1 []'), because the check normalizes CRLF to LF on the working-tree side. The card's own line 'In the ten edited files, nothing changes beyond the exact edits' and the criterion's purpose ('so a checkout with core.autocrlf=true gives the same result') mean checkout conversion, not a committed line-ending rewrite. Fix: compare the committed or staged blob instead of the working tree, e.g. read the file with git show HEAD:<path> (or :<path>) without CRLF replacement; that blob is LF for correct work in both an LF and an autocrlf=true checkout, and CRLF for the rewrite."
+    },
+    {
+      "criterion": "AC5",
+      "check": "case-insensitive fixed-string git grep for 16 export patterns in AGENTS.md, README.md, CONTRIBUTING.md, .github, tests, tools, plugins, shared, site",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree (matches in tools/internal_export.json and others); exit 0 in both scratch clones after the edits. A broader search of the edited clone (all tracked files outside doc/, CHANGELOG.md and .livingprocess/) for export_internal, internal export, tools/internal, configure.py, internal.config, INTERNAL.md, internal copy/version finds nothing; the only 'forbidden' hits are unrelated words."
+    },
+    {
+      "criterion": "AC6",
+      "check": "three named tests in tests.test_verification_kit (FeatureMapTests x2, RealMirrorTests x1)",
+      "result": "passed",
+      "evidence": "OK on the unbuilt tree and in both edited clones. Counterexample: files deleted but manifest.json and features/README.md left unedited -> FAILED (failures=1), so the check fails when the kit is left inconsistent. The test file itself is guarded by AC7."
+    },
+    {
+      "criterion": "AC7",
+      "check": "git rev-parse origin/feat/internal-export-demo == a0ec292 and git diff --name-only f9417cc for tests/test_verification_kit.py and doc/plan-*.md except plan 55",
+      "result": "passed",
+      "evidence": "Exit 0 now ('0 a0ec292... 0 []') and in both edited clones. Appending to tests/test_verification_kit.py exits 1; appending to doc/plan-1-rendering.md and doc/plan-54-evals-host-adapters.md exits 1; appending to plan 55 exits 0 as the card allows. Note: rev-parse reads the local remote-tracking ref, so a moved remote branch is seen only after a fetch."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0 now and in both edited clones ('OK 10 plugin(s), 30 skill(s)'). Counterexample with manifest.json and features/README.md unedited after the deletions: '1 problem(s).' exit 1."
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in doc/plan-55-living-process-auto-gates.md, Owner update 2",
+      "result": "passed",
+      "evidence": "Every part of the text has a check: the seven files/folders and the internal-export area are removed (AC1, AC3, AC6); 'every live mention in AGENTS.md, README.md, .github/instructions/, .github/verification/' (AC2, AC3, AC5); 'a CHANGELOG.md entry' (AC4); 'The export stays on the branch feat/internal-export-demo (today equal to main at a0ec292)' (AC7); 'Old plans in doc/ keep their text' (AC7). Full test loop of CI run in the edited LF clone: all 82 remaining tests/test_*.py exit 0; on the base only tests/test_export_internal.py fails (its forbidden-term scan on .livingprocess/verdicts), which the card deletes."
+    },
+    {
+      "criterion": "F:tools/export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree and is empty after it is removed."
+    },
+    {
+      "criterion": "F:tools/configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree and is empty after it is removed."
+    },
+    {
+      "criterion": "F:tools/internal_export.json",
+      "check": "AC1, AC5",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree; AC5 also matches its content."
+    },
+    {
+      "criterion": "F:tools/internal/**",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 tests the folder tools/internal itself, so any file left in it, or the empty folder, keeps the check failing."
+    },
+    {
+      "criterion": "F:doc/internal-export.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree and is empty after it is removed."
+    },
+    {
+      "criterion": "F:tests/test_export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree; it is the test that fails on the base (forbidden-term scan)."
+    },
+    {
+      "criterion": "F:tests/test_configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree and is empty after it is removed."
+    },
+    {
+      "criterion": "F:.github/verification/features/internal-export.md",
+      "check": "AC1, AC6",
+      "result": "passed",
+      "evidence": "AC1 lists this path; AC6's index test fails if the file and the index disagree."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "Whole-file comparison with its two exact edits; leaving it unedited exits 1. (The line-ending gap is recorded under AC3.)"
+    },
+    {
+      "criterion": "F:.github/verification/features/catalog-and-site.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Whole-file comparison with its one exact edit; any other content change exits 1. (The line-ending gap is recorded under AC2.)"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-docs.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Whole-file comparison with its one exact edit removing 'forbidden term'; AC5 also greps 'forbidden term'."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC3, AC6",
+      "result": "passed",
+      "evidence": "Whole-file comparison removes exactly the internal-export area; leaving it exits 1 in AC3 and AC6 and AC8."
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC3, AC5",
+      "result": "passed",
+      "evidence": "Whole-file comparison removes the probe, its PROBES entry, the docstring lines and the tempfile import while shutil stays; AC5 greps probe_internal_export."
+    },
+    {
+      "criterion": "F:.github/verification/README.md",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "Whole-file comparison with its three exact edits (probe note, area list, 'for all 17 areas')."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Whole-file comparison with its one exact edit removing the two tool lines; HEAD equals f9417cc for this file and T-55.3-v7 no longer edits it."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Whole-file comparison with its one exact edit; AC5 greps the remaining patterns."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Whole-file comparison with the removal of the '## Internal version' section; an extra line exits 1 even in the autocrlf clone."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "Whole-file comparison with the one bullet at the end of the Unreleased Removed list; HEAD equals f9417cc for this file and no other card of the PR lists it."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC7",
+      "result": "passed",
+      "evidence": "Example: 'a verification test is weakened or deleted to make AC6 pass, or an old plan in doc/ is rewritten (AC7 fails)'. Tried: appending to tests/test_verification_kit.py and to two old plans makes AC7 exit 1. The v7 wrong reference (AC5) is now AC7."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "files: lists the 8 removed paths and the 10 edited files, which are exactly the paths of the Exact edits and AC1. Must not change names the old plans, released CHANGELOG sections, tests/test_verification_kit.py, the demo branch, plugins/, shared/, site/, catalog.json and .livingprocess/; Out of scope names cards T-55.5-v3 and T-55.6-v5 and other verification areas. Overlap with T-55.3-v7 (manifest.json, features/README.md, repo-layout) is settled: that card now edits only doc/living-process-gate-setup.md, and HEAD equals f9417cc for all ten edited files."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.4-v8",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (reason 'owner_only path: AGENTS.md'); the card declares owner_only, not below."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.4-v8",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, files 18, criteria 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk D:10 and the 18 F: items",
+      "result": "passed",
+      "evidence": "Every part of decision 10 and every file in files: has a criterion whose check fails for the missing work (see D:10 and F: rows). The only gap found is the precision of the AC2-AC4 comparisons, recorded in those rows; it is not an unchecked decision text or file behavior."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Packet says lock: matches at 0d3ee5e. All eight checks were run on the unbuilt tree (AC1-AC5 fail as expected, AC6-AC8 pass) and in two scratch clones with the 16 exact edits and 8 removals applied (plain and core.autocrlf=true): all eight pass in both, so correct work can pass and the v7 CRLF false negative is fixed; the full CI test loop passes in the edited clone. Hold for one gap seen in AC2, AC3 and AC4: the LF normalization of the working tree also accepts a committed CRLF rewrite of the ten files (every line of the blob changed), which breaks the card's line 'In the ten edited files, nothing changes beyond the exact edits'. Fix in all three checks: compare git show HEAD:<path> (or :<path>) unnormalized against the expected text instead of the normalized working tree. Note (not a failed row): AC7 reads the local remote-tracking ref, so run git fetch before it."
+}

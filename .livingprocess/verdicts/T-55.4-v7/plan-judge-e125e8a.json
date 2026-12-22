@@ -1,0 +1,214 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.4-v7",
+  "card_fingerprint": "sha256:7a184bd355760dbecc024baed87d87d6a1f67e244cda93b1376236a7053b9356",
+  "commit": "e125e8a365e5980e23fd4f65f6a3c289f100c42e",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Existence checks for eight export paths",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt base, identifying all eight existing paths."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Whole-file comparisons against the five frozen documentation edits",
+      "result": "failed",
+      "evidence": "All five replacements match their baseline text exactly once. The intended LF content exits 0, and removing either previously identified unrelated feature requirement exits 1. The intended CRLF content exits 1 for all five files.",
+      "reason": "The current checkout uses CRLF with core.autocrlf=true. The check compares raw working-tree bytes against LF Git blobs. Correctly edited files retaining their checkout line endings are rejected despite producing identical committed content. Normalize CRLF to LF before comparison."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Whole-file comparisons against the ten frozen verification-kit edits",
+      "result": "failed",
+      "evidence": "All ten replacements match exactly once. The intended LF content exits 0. Removing shutil, changing _QuietHandler.log_message, remapping a surviving probe, removing a surviving manifest uses entry, and modifying a surviving feature-index uses entry each exit 1. The intended CRLF content exits 1 for all four files.",
+      "reason": "The same working-tree versus Git-blob line-ending mismatch falsely rejects correct committed content. Normalize CRLF to LF before comparison."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Whole-file comparison against the single frozen CHANGELOG.md edit",
+      "result": "failed",
+      "evidence": "The intended LF content exits 0. All four v6 changelog counterexamples exit 1. The intended CRLF content exits 1. Git hash-object confirms both line-ending representations produce the same committed content.",
+      "reason": "The v6 check supported CRLF. The replacement loses that support and falsely rejects the correct changelog in this checkout. Normalize CRLF to LF before comparison."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Case-insensitive git grep for sixteen export-related patterns",
+      "result": "passed",
+      "evidence": "Exit 1 on the base. Every matching live file is within the declared scope. Applying all frozen edits in memory leaves no searched pattern in the surviving edited files. A repository-wide search found no additional live references outside the declared scope."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Three named FeatureMapTests and RealMirrorTests methods",
+      "result": "passed",
+      "evidence": "All three tests passed. An in-memory application of the planned manifest and tracked-path removals leaves zero unmapped paths. Retaining the seven removed tracked export paths produces unmapped paths."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Protected branch SHA and protected-file Git comparison",
+      "result": "passed",
+      "evidence": "Exit 0. Output: 0 a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c 0 []."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0. OK 10 plugin(s), 30 skill(s) -- all checks passed."
+    },
+    {
+      "criterion": "D:10",
+      "check": "Decision 10 in doc/plan-55-living-process-auto-gates.md, Owner update 2",
+      "result": "passed",
+      "evidence": "AC1 covers removal of the export files. AC2, AC3 and AC5 cover the live references and verification area. AC4 requires the exact affirmative changelog entry. AC7 covers preservation of the branch and historical plans."
+    },
+    {
+      "criterion": "F:tools/export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detects the existing file."
+    },
+    {
+      "criterion": "F:tools/configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detects the existing file."
+    },
+    {
+      "criterion": "F:tools/internal_export.json",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detects the existing file."
+    },
+    {
+      "criterion": "F:tools/internal/**",
+      "check": "AC1 and AC6",
+      "result": "passed",
+      "evidence": "AC1 detects the directory. AC6 detects the unmapped tracked contents if retained after the area removal."
+    },
+    {
+      "criterion": "F:doc/internal-export.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detects the existing file."
+    },
+    {
+      "criterion": "F:tests/test_export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detects the existing file."
+    },
+    {
+      "criterion": "F:tests/test_configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detects the existing file."
+    },
+    {
+      "criterion": "F:.github/verification/features/internal-export.md",
+      "check": "AC1 and AC6",
+      "result": "passed",
+      "evidence": "AC1 detects the existing feature file. AC6 checks that remaining feature files match the manifest and index."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "The whole-file comparison rejects modification of a surviving uses entry. The v6 preservation gap is closed."
+    },
+    {
+      "criterion": "F:.github/verification/features/catalog-and-site.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Removing the confirmed unknown-featured-plugin failure requirement causes the check to exit 1. The v6 preservation gap is closed."
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-docs.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "Removing the confirmed unsigned-approval requirement causes the check to exit 1. The v6 preservation gap is closed."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC3 and AC6",
+      "result": "passed",
+      "evidence": "The expected manifest contains 17 areas. Removing a surviving catalog-and-site uses entry causes AC3 to exit 1."
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "The expected registry retains shutil, removes tempfile, and has exactly the remaining manifest area keys. Removing shutil or modifying _QuietHandler.log_message each causes exit 1. Both v6 gaps are closed."
+    },
+    {
+      "criterion": "F:.github/verification/README.md",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "The three exact edits remove the export probe documentation and area reference and update the documented count to 17. Whole-file comparison checks preservation of the remaining text."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "The unique frozen replacement removes both obsolete script entries, with whole-file equality required."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "The unique frozen replacement removes the obsolete export instruction, with whole-file equality required."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "The unique frozen replacement removes the complete Internal version section, with whole-file equality required."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "The exact affirmative bullet appears at the end of the existing Unreleased Removed list. Whole-file comparison rejects the denial, future-tense, standalone-prose and indented-code counterexamples from v6."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC7",
+      "result": "passed",
+      "evidence": "AC7 detects changes to the protected verification test and historical plans.",
+      "reason": "The example incorrectly references AC5 for historical-plan preservation. The correct reference is AC7."
+    },
+    {
+      "criterion": "scope",
+      "check": "Declared files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The eight removals and ten edited files correspond to the declared file list. All sixteen exact replacements match their baseline uniquely. The per-card commit boundary and exclusions are specific."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.4-v7",
+      "result": "passed",
+      "evidence": "Clerk result: size owner_only. Reason: owner_only path: AGENTS.md. Card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.4-v7",
+      "result": "passed",
+      "evidence": "Clerk result: one_run true, files 18, criteria 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:10 and all eighteen F: checklist items",
+      "result": "passed",
+      "evidence": "Every part of decision 10 and every declared file has a criterion checking its required behavior. The exact-edit comparisons cover all previously unchecked preservation requirements.",
+      "reason": "The line-ending issue affects acceptance-check reliability. It does not constitute an unchecked decision or file behavior under the fixed intent method."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "The packet reports lock: matches, and HEAD matches its commit. All eight named checks were executed on the unbuilt base. Every substantive coverage gap identified in the v6 verdict is closed, including its outdated cross-card CI reference. Hold for one reproducible check defect affecting AC2, AC3 and AC4: correct content retaining the current checkout's CRLF line endings fails comparison against LF Git blobs, even though the committed content is identical. Normalize line endings while retaining exact whole-file comparison. Correct the AC5 reference in the failure example to AC7. All counterexamples were tested in memory. No files were edited."
+}

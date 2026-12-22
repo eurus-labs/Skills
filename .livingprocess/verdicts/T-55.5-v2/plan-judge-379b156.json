@@ -1,0 +1,175 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.5-v2",
+  "card_fingerprint": "sha256:e5a3adf22d25c4a57e95b3c335ab13a211fd5c80360044f0c2277478fdacc0e1",
+  "commit": "379b156a9919cc781b32b06227c13231a5d2f724",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_changed_since_skips_superseded_cards",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion explicitly covers both hold and pass verdicts and requires the absence of a record and a blocking outcome. The named test is a planned addition absent from the baseline."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_default_mode_skips_superseded_cards",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion explicitly covers the default invocation without a named card or --changed-since. The named test is a planned addition absent from the baseline."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_hold_blocks_when_superseder_is_outside_the_change",
+      "result": "passed",
+      "evidence": "The criterion specifies the previously missing outside-change superseder fixture and requires an observable enforce exit code of 1. Owner-confirmed. The named test is a planned addition absent from the baseline."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestSupersededGate.test_person_approve_counts_holds_along_a_three_card_chain",
+      "result": "passed",
+      "evidence": "The three-card chain with nonadjacent holds distinguishes whole-chain traversal from immediate-predecessor counting. Removing the earlier hold checks the approval threshold through the affected --changed-since invocation. Owner-confirmed. The named test is a planned addition absent from the baseline."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_target tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_parent_folder tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_folder_to_create",
+      "result": "passed",
+      "evidence": "Three named planned tests cover the three enumerated path categories. The criterion explicitly requires both modes, internal and external file targets, dangling links, and refusal without any earlier or later filesystem changes. These checks are observable and owner-confirmed. The broader decision coverage gaps are recorded under D:12."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_clerk_version_0_4_1",
+      "result": "failed",
+      "evidence": "The existing test at tests/test_living_process.py:1353 checks the source marker, runtime version, generated-copy count and generated-copy version strings. It checks neither byte equality nor the installed Clerk. The baseline version test passed. The shared source has SHA-256 eeda1401d8ad3524e8ef140636ddd3de3bfdf56a0c8cfb42aae0b39f34f763c0, while the generated run-living-process copy and installed Clerk both have SHA-256 51a21e9965ab460ef09b36f750497235bd79d9aa8d38cc9f4266063fb1ee3863.",
+      "reason": "The permitted version-only changes cannot make the named test verify all AC6 claims. Moreover, tools/materialize.py:77 inserts a generated-file banner into each copy, so the literal requirement that generated copies be byte-identical to shared/scripts/clerk.py conflicts with AC8. Require the generated copies to match the materializer's expected output and the installed Clerk to be byte-identical to the generated setup source. Name checks that establish both properties."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_living_process_version_0_4_1",
+      "result": "failed",
+      "evidence": "The existing test at tests/test_living_process.py:1367 checks both manifests, both marketplace entries and catalog.json. It does not read the README. The separate test at line 1345 checks the presence of a version string but does not reject an obsolete version string.",
+      "reason": "Renaming the existing version test and changing only its version strings cannot establish the README claim. Name an additional test that requires 0.4.1 and rejects 0.4.0 in plugins/living-process/README.md, or explicitly permit the necessary assertions in the renamed test."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Executed the validator on the baseline with bytecode writes disabled. It exited 0 and reported 'OK 10 plugin(s), 30 skill(s) -- all checks passed'. Its validation failures produce a nonzero exit code."
+    },
+    {
+      "criterion": "D:11",
+      "check": "doc/plan-55-living-process-auto-gates.md:187-191 against AC1-AC4",
+      "result": "failed",
+      "reason": "Decision 11 states 'A held card with no superseding card in the set still blocks.' AC3 checks this in --changed-since mode when a superseder exists outside the change. AC2 only requires skipping the superseded card in default mode. An implementation that discards every card in default mode could satisfy AC2 while silently discarding an unsuperseded held card. Require the default-mode test to establish that an unsuperseded held card remains represented and blocks. The prior gaps concerning the missing default invocation, hold/pass coverage, outside-change superseder and whole-chain approval are otherwise addressed."
+    },
+    {
+      "criterion": "D:12",
+      "check": "doc/plan-55-living-process-auto-gates.md:192-195 against AC5-AC8 and the referenced downstream criteria",
+      "result": "failed",
+      "reason": "Decision 12 requires refusal when 'the target or any folder between `--root` and the target is a symlink, or when the resolved path is outside `--root`'. AC5 does not independently establish resolved-path containment. A Windows directory junction resolving outside the root can evade a symlink-only check. The enumerated ancestor paths also omit .livingprocess, and the directory-creation cases omit .livingprocess/verdicts and .livingprocess/records, which setup_repo.py:23 explicitly creates. Add checks covering those paths and the independent containment condition. The decision also states 'the Skills copy and the companion pull requests (LivingOS 7, livingprocess 1) are updated with `setup_repo.py --update`.' AC6's named version test does not check the installed Skills copy, and its literal byte-equality requirement conflicts with materialization. The companion ownership gap is addressed by the explicit conductor assignment and the verified existence of T-55.3-v3 AC3 and AC4, which compare the committed companion assets against Skills."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1-AC4, AC6",
+      "result": "passed",
+      "evidence": "The planned gate tests exercise superseded-card selection and person approval. The existing version test at tests/test_living_process.py:1353 checks the shared source marker, VERSION constant and runtime version. The remaining coverage gaps are recorded under AC6 and D:11."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC6, AC8",
+      "result": "passed",
+      "evidence": "The existing version test checks the five generated copies for the required version strings, and tools/validate.py:673 invokes the materializer's read-only consistency check. The latter passed on the baseline. The incorrect literal equality requirement is recorded under AC6."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/scripts/setup_repo.py",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "AC5 names three planned tests checking refusal and filesystem preservation for symlinked targets, ancestors and directory-creation targets across both modes. Remaining decision coverage is recorded under D:12."
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "AC7, AC8",
+      "result": "passed",
+      "evidence": "The version test at tests/test_living_process.py:1367 explicitly reads this manifest and asserts its version. The permitted version update makes it reject 0.4.0."
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "AC7, AC8",
+      "result": "passed",
+      "evidence": "The version test at tests/test_living_process.py:1367 explicitly reads this manifest and asserts its version. The permitted version update makes it reject 0.4.0."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "AC7, AC8",
+      "result": "passed",
+      "evidence": "The existing version test explicitly locates the living-process marketplace entry and asserts its version."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "AC7, AC8",
+      "result": "passed",
+      "evidence": "The existing version test explicitly locates the living-process marketplace entry and asserts its version."
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "AC7, AC8",
+      "result": "failed",
+      "reason": "AC7's named version test never reads the README. AC8 validates Markdown links rather than the documented release version. The named checks could pass while the README retains both occurrences of 0.4.0. Add a README-specific version assertion to the named checks."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1-AC7",
+      "result": "passed",
+      "evidence": "The card identifies specific planned tests and existing version-test renames. All four existing tests named in the Must not change exception passed on the baseline. The conflicts between the allowed test edits and the promised assertions are recorded under scope."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC6, AC8",
+      "result": "failed",
+      "reason": "The existing test being renamed for AC6 does not inspect .livingprocess/bin/clerk.py, and AC8 only invokes the materializer's checks for generated destinations. The prior card explicitly named setup_repo.py --check --root ., which detected installed-copy drift. Restore that check or name test_skills_shadow_mode alongside the corrected installed-copy version and consistency assertions."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC7 and T-55.3-v3 AC7",
+      "result": "passed",
+      "evidence": "The version test explicitly reads the living-process catalog entry and asserts its version. The downstream card T-55.3-v3 AC7 names tests.test_build_catalog.Repository.test_the_committed_catalog_is_current, which runs the catalog generator in --check mode and rejects stale generated content."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples against AC3 and AC5",
+      "result": "passed",
+      "evidence": "Both examples now have explicit corresponding negative checks. AC3 specifies an outside-change superseder, and AC5 specifies a symlinked .github/workflows in update mode and requires refusal without filesystem changes."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files and owned decisions",
+      "result": "failed",
+      "reason": "The card permits the two existing version tests to change only their names and version strings. AC6 and AC7 require additional assertions absent from those tests. AC6 also requires literal byte equality that the existing materializer deliberately prevents, while tools/materialize.py is outside the declared files and AC8 requires its consistency check to pass. Correct the equality requirement and name additional checks or permit the necessary assertion changes. The prior CHANGELOG scope gap is closed by removing that file and explicitly excluding it. The four necessary version-string updates are now authorized. Companion ownership is explicitly assigned to the conductor."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.5-v2",
+      "result": "passed",
+      "evidence": "Clerk result: size owner_only, files 15, criteria 8, reasons ['owner_only path: .livingprocess/bin/clerk.py']. The card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.5-v2",
+      "result": "passed",
+      "evidence": "Clerk result: one_run true, files 15, criteria 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk every D: and F: checklist item against the owned decision text and named acceptance checks",
+      "result": "failed",
+      "reason": "Yes. Decision 11 states 'A held card with no superseding card in the set still blocks.' The default-mode check does not require preservation of that blocking hold. Decision 12 states 'the target or any folder between `--root` and the target is a symlink, or when the resolved path is outside `--root`'. The checks omit specific setup destinations and do not establish independent resolved-path containment. Decision 12 also requires that 'the Skills copy' be updated, but none of the named checks verifies the installed Clerk. AC7 states 'plugins/living-process/README.md names 0.4.1 and no 0.4.0', yet its named test does not read the README. AC6 states 'every generated copy and `.livingprocess/bin/clerk.py` are byte-identical to the shared source', but its named test checks version strings only and the materializer deliberately inserts a banner. The remaining D: and F: items have corresponding checks."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "The packet reports lock: matches. The revised card closes many of the previous verdict's gaps, including both gate selection modes, whole-chain approval, the outside-change superseder fixture, the enumerated cross-mode symlink cases, refusal before partial writes, exact manifest and catalog versions, authorized version-string edits, CHANGELOG scope and explicit companion-update ownership. Hold for the remaining default-mode blocking case, independent path containment and omitted setup paths, contradictory byte-equality requirement, missing installed-copy and README assertions, and corresponding test-edit restrictions. Note that the referenced T-55.3-v3 AC1 still explicitly names Clerk 0.4.0, which should be reconciled with the planned 0.4.1 rollout before accepting that downstream card. The goal contains two distinct behavioral changes, but the Clerk confirms one_run true. The validator and four existing version-related tests passed on the baseline. All 26 checklist items are answered. No file was edited. Verdict-file validation was omitted to comply with the JSON-only, no-file-edit request."
+}

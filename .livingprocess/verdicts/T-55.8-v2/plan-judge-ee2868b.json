@@ -1,0 +1,101 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.8-v2",
+  "card_fingerprint": "sha256:644a227e291d73fdfcb88ff42a7e6afafa2a561330edbe271d5cc5aef1cf9c3f",
+  "commit": "ee2868b416c87dc48d38bb6a4a77747013dda00a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the Expected files command of AC1",
+      "result": "passed",
+      "evidence": "Exit 1 on ee2868b (all five files differ), as expected before the build. In a scratch clone each of the ten `old` texts occurs exactly once when applied in order; after the commit the check printed `5 []` and exited 0. A changed phrase in coder-handoff/SKILL.md, an extra line in AGENTS.md and a changed file mode each made it exit 1."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the TLA+, cfg and spec-test diff, the numstat of tests/test_living_process.py, then TestAutoGate and tests.test_handoff_spec",
+      "result": "passed",
+      "evidence": "Exit 0 on ee2868b and with the edits applied (51 tests OK, 3 skipped). Exit 1 in a scratch clone after each of: test_coder_handoff_pre_pr_gate emptied, one line added to HandoffProtocol.tla, to HandoffProtocol.cfg, to tests/test_handoff_spec.py, and a phrase that T-55.2's text checks need removed from coder-handoff. Added lines in tests/test_living_process.py stay allowed, which T-55.7-v2 needs."
+    },
+    {
+      "criterion": "AC3",
+      "check": "git diff --quiet HEAD, then tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0 on ee2868b and with the edits committed; exit 1 with the edits applied but not committed."
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in doc/plan-55-living-process-auto-gates.md, against the text AC1 pins",
+      "result": "passed",
+      "evidence": "Each part of the decision is in the pinned text, and AC1 fails on any other text. One more push with the verdicts and nothing else, after the review and before the pull request, only with config.json: rule 6, step 7, and now also rule 1, step 2, both README passages and AGENTS.md, so no line of these files forbids it any more. Superseded cards left out, and a stop when the Clerk gives no record: step 2a (and step 7). New cards for a revised plan: write-plan step 11."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "check": "AC1, AC2, AC3",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file and fails on the present text; AC2's TestAutoGate also reads it and failed when one required phrase was reworded."
+    },
+    {
+      "criterion": "F:plugins/reasoning/README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file by mode and blob id and fails on the present text."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "check": "AC1, AC2, AC3",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file and fails on the present text; the text then demands a new card with `supersedes:` and steps 8 and 9 again."
+    },
+    {
+      "criterion": "F:.github/verification/specs/README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file and fails on the present text; the new paragraph says the model leaves this push out, which matches HandoffProtocol.tla."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file; one extra line or a mode change made AC1 exit 1."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example; AC1",
+      "result": "passed",
+      "evidence": "The example is a planner push after approval that changes anything outside .livingprocess/verdicts/. The rule 6 text that AC1 pins forbids it, and AC1 fails on the present text, which lacks that sentence."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "The ten edits touch exactly the five files of files:; Must not change names none of them and is specific (Status values, TLA+ model and configurations, version 0.8.0, skill descriptions, tests). The diff of the applied edits changes no skill description. Out of scope names two concrete items for a later card."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.8-v2",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only ('owner_only path: AGENTS.md'); the card says size: owner_only, not below it."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.8-v2",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 5 files, 3 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items, and the pinned steps 2a and 7 run on a scratch repository in enforce mode",
+      "result": "passed",
+      "evidence": "No decision text or file behavior is left without a check. Following the pinned text with T-1 (held) and T-2 (`supersedes: T-1`, passed): T-2's gate exits 1 with stage `build`, so dispatch goes on; T-1 is left out; after the change verdict is committed, `gate --changed-since` is ready with exit 0, the pushed branch head equals the printed `head`, and that push changes only .livingprocess/verdicts/. With the Clerk file missing there is no record, so the text stops."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Pass. The lock matches, all ten edits apply once, the five blob ids are right, and the four failed rows of T-55.8 (AC2, D:16, size, intent) are fixed. With the edits applied the whole test suite passes (1284 tests OK, 20 skipped). Notes, none of them a failed row: (1) plugins/development/skills/implement/SKILL.md:234-235 still says 'the planning session pushes nothing more to it'. It speaks to the coder, whose run is over before the verdict push, and the file is outside this card. (2) The pinned text does not say what to do with a new verdict when a fix run follows a red CI job after the pull request is open; decision 16 allows the push only before the pull request opens. (3) AC2 accepts added lines in tests/test_living_process.py on purpose; the change judge should check that lines added there belong to T-55.7-v2. (4) Some pinned lines are longer than the text around them, for example in step 7 and in the reasoning README; no check asks for a width. (5) The 3 skipped tests in AC2 need tla2tools.jar; CI runs them."
+}

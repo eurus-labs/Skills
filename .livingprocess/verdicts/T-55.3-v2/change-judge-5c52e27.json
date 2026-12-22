@@ -1,0 +1,149 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v2",
+  "card_fingerprint": "sha256:99b9ae9115569fb088c1b8a164eaa1e4c1a9fd7030d0949cd1bc461842588f36",
+  "commit": "5c52e274e655c06b1cbf65ebccf064a3b98ab330",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "Gemini",
+    "tool": "antigravity"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Packet check at 5c52e274e655c06b1cbf65ebccf064a3b98ab330 exited 0 ('OK .livingprocess/bin/clerk.py', 'OK .github/workflows/living-process-check.yml'). Both files are newly added in diff (.livingprocess/bin/clerk.py:5 '# clerk-version: 0.4.0', .livingprocess/bin/clerk.py:36 VERSION = '0.4.0', .github/workflows/living-process-check.yml:1-49 matching plugins/living-process/skills/run-living-process/references/living-process-check.yml:1-49); setup_repo.py:79-97 exits 1 (MISSING) when either file is absent on base d4bf4b11035672f0a5b69ebdb4c9b6f39e0c0b9d."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_skills_shadow_mode tests.test_living_process.TestAutoGate.test_gate_setup_guide",
+      "result": "passed",
+      "evidence": "Packet check at 5c52e274e655c06b1cbf65ebccf064a3b98ab330 exited 0 ('Ran 2 tests in 0.219s', 'OK'). tests/test_living_process.py:1512-1530 (test_skills_shadow_mode) verifies .livingprocess/config.json exists in 'mode': 'shadow' matching assets/config.json alongside Clerk 0.4.0 and workflow; tests/test_living_process.py:1532-1555 (test_gate_setup_guide) and doc/living-process-gate-setup.md:28-81 document LP_OWNER_LOGINS, CODEOWNERS paths with required review, review after the push, marking living-process-check / clerk as a required status check, and switching mode to enforce noting owner_only and owner approval. Both test methods and doc/living-process-gate-setup.md are newly added in the diff, so the check fails on base d4bf4b11035672f0a5b69ebdb4c9b6f39e0c0b9d."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root <LivingOS-clone> && test \"$(git -C <LivingOS-clone> branch --show-current)\" = ci/living-process-gate && python3 -c \"assert __import__('json').load(open('<LivingOS-clone>/.livingprocess/config.json'))['mode'] == 'shadow'\"",
+      "result": "not run",
+      "reason": "Packet check exited 2 with argparse error ('setup_repo.py: error: unrecognized arguments: && ...') because clerk.py packet --run-checks runs without a shell and the command contains unresolved placeholder <LivingOS-clone>. No LivingOS clone path, branch state, config, or check output is in the packet, and this judge cannot run shell commands."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root <livingprocess-clone> && test \"$(git -C <livingprocess-clone> branch --show-current)\" = ci/living-process-gate && python3 -c \"assert __import__('json').load(open('<livingprocess-clone>/.livingprocess/config.json'))['mode'] == 'shadow'\"",
+      "result": "not run",
+      "reason": "Packet check exited 2 with argparse error ('setup_repo.py: error: unrecognized arguments: && ...') because clerk.py packet --run-checks runs without a shell and the command contains unresolved placeholder <livingprocess-clone>. No livingprocess clone path, branch state, config, or check output is in the packet, and this judge cannot run shell commands."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -c 'import json, subprocess, sys; urls = (\"<LivingOS-pr-url>\", \"<livingprocess-pr-url>\"); gh = lambda *a: json.loads(subprocess.check_output([\"gh\", *a])); ok = len(set(urls)) == 2 and all(gh(\"pr\", \"view\", u, \"--json\", \"headRefName\")[\"headRefName\"] == \"ci/living-process-gate\" and any((c.get(\"workflow\"), c.get(\"name\"), c.get(\"state\")) == (\"living-process-check\", \"clerk\", \"SUCCESS\") for c in gh(\"pr\", \"checks\", u, \"--json\", \"workflow,name,state\")) for u in urls); sys.exit(0 if ok else 1)'",
+      "result": "not run",
+      "reason": "Packet check exited 1 because it called gh pr view with literal placeholder '<LivingOS-pr-url>' ('no pull requests found for branch \"<LivingOS-pr-url>\"'). No LivingOS or livingprocess pull request URLs or check outputs are provided in the packet, and this judge cannot run shell commands."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -c 'import json, subprocess, sys; r, pr = \"<LivingAgent-clone>\", \"<LivingAgent-pr-url>\"; git = lambda *a: subprocess.run([\"git\", \"-C\", r, *a], capture_output=True, text=True); out = lambda *a: (lambda p: p.stdout.strip() if p.returncode == 0 else None)(git(*a)); paths = (\".livingprocess/config.json\", \".livingprocess/cards\", \".livingprocess/verdicts\", \".livingprocess/records\"); has_om = git(\"show-ref\", \"--verify\", \"--quiet\", \"refs/remotes/origin/main\").returncode; has_lm = git(\"show-ref\", \"--verify\", \"--quiet\", \"refs/heads/main\").returncode; gh = lambda *a: json.loads(subprocess.check_output([\"gh\", *a])); ok = out(\"rev-parse\", \"--is-inside-work-tree\") == \"true\" and git(\"remote\", \"get-url\", \"origin\").returncode == 0 and ((has_om == 1 and has_lm == 1) if has_om != 0 else (out(\"branch\", \"--show-current\") == \"ci/living-process-gate\" and subprocess.run([sys.executable, \"plugins/living-process/skills/run-living-process/scripts/setup_repo.py\", \"--check\", \"--root\", r]).returncode == 0 and out(\"diff\", \"--name-only\", \"origin/main\", \"--\", *paths) == \"\" and out(\"status\", \"--porcelain\", \"--\", *paths) == \"\" and gh(\"pr\", \"view\", pr, \"--json\", \"headRefName\")[\"headRefName\"] == \"ci/living-process-gate\" and any((c.get(\"workflow\"), c.get(\"name\"), c.get(\"state\")) == (\"living-process-check\", \"clerk\", \"SUCCESS\") for c in gh(\"pr\", \"checks\", pr, \"--json\", \"workflow,name,state\")))); sys.exit(0 if ok else 1)'",
+      "result": "not run",
+      "reason": "Packet check exited 1 because r and pr are literal placeholders '<LivingAgent-clone>' and '<LivingAgent-pr-url>' rather than a real git clone path and PR URL. No LivingAgent clone ref status, update check, PR check output, or deferral evidence is in the packet, and this judge cannot run shell commands."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped tests.test_verification_kit.FeatureMapTests.test_the_index_lists_every_feature_file_and_nothing_else tests.test_verification_kit.RealMirrorTests.test_the_table_matches_ci_and_the_written_rules tests.test_living_process.TestAutoGate.test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "Packet check at 5c52e274e655c06b1cbf65ebccf064a3b98ab330 exited 0 ('Ran 4 tests in 1.797s', 'OK'). .github/verification/manifest.json:475-481 and .github/verification/features/README.md:23 map .livingprocess/** and doc/living-process-gate-setup.md under plugin-living-process (with .github/workflows/** already mapped under ci-and-rules at .github/verification/manifest.json:345 and .github/verification/features/README.md:19); tests/test_living_process.py:1557-1596 (test_feature_index_maps_skills_gate_paths) verifies all four paths via verify.load_manifest, verify.parse_index, and verify.map_paths. Those entries and test are newly added in the diff, so the check fails on base d4bf4b11035672f0a5b69ebdb4c9b6f39e0c0b9d."
+    },
+    {
+      "criterion": "AC8",
+      "check": ".github/verification/verify check",
+      "result": "not run",
+      "reason": "Packet reported 'not run: .github/verification/verify is not installed' (clerk.py runs backticked commands without a shell and cannot directly execute the extensionless Python script on Windows). No Python 3.12 or 3.13 repository check results appear in the packet, and this judge cannot run shell commands."
+    },
+    {
+      "criterion": "D:8",
+      "check": "Does a criterion with a check that can fail cover decision 8 fully? Read doc/plan-55-living-process-auto-gates.md",
+      "result": "passed",
+      "evidence": "Decision 8 (doc/plan-55-living-process-auto-gates.md:62-64) requires starting in shadow mode and switching to enforce (owner_only file requiring owner approval) and marking living-process-check / clerk as a required check after one PR per repo. Covered by AC2 (test_skills_shadow_mode, test_gate_setup_guide), AC3, AC4, and AC5; AC2 passed at 5c52e274e655c06b1cbf65ebccf064a3b98ab330."
+    },
+    {
+      "criterion": "D:9",
+      "check": "Does a criterion with a check that can fail cover decision 9 fully? Read doc/plan-55-living-process-auto-gates.md",
+      "result": "passed",
+      "evidence": "Decision 9 part 3 (doc/plan-55-living-process-auto-gates.md:69-72) covers running setup_repo.py in Skills, LivingOS, livingprocess, and LivingAgent (once main exists) and writing doc/living-process-gate-setup.md. Covered by AC1-AC8; AC1, AC2, AC7 passed in Skills while AC3-AC6 and AC8 are not run in this packet."
+    },
+    {
+      "criterion": "F:.livingprocess/config.json",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC2 (tests/test_living_process.py:1512-1530 verifies mode == 'shadow' and equality with assets/config.json) and AC7 (mapped in .github/verification/manifest.json:475-481 and features/README.md:23)."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC1 (setup_repo.py --check --root . exited 0: 'OK .livingprocess/bin/clerk.py'), AC2 (test_skills_shadow_mode checks clerk-version 0.4.0 and equality with materialized copy), and AC7."
+    },
+    {
+      "criterion": "F:.github/workflows/living-process-check.yml",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC1 (setup_repo.py --check --root . exited 0: 'OK .github/workflows/living-process-check.yml'), AC2 (test_skills_shadow_mode checks equality with plugin template), and AC7."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC2 (tests/test_living_process.py:1532-1555 test_gate_setup_guide checks required owner settings text) and AC7."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC7 (tests/test_living_process.py:1557-1596 test_feature_index_maps_skills_gate_paths loads manifest.json and asserts all four gate paths are mapped, plus FeatureMapTests and RealMirrorTests)."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC7 (tests/test_living_process.py:1557-1596 calls verify.parse_index on features/ and asserts all four gate paths are mapped, plus test_the_index_lists_every_feature_file_and_nothing_else)."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "Is this file checked by a criterion?",
+      "result": "passed",
+      "evidence": "Checked by AC2 (runs test_skills_shadow_mode and test_gate_setup_guide, 2 passed) and AC7 (runs test_feature_index_maps_skills_gate_paths, included in 4 passed)."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Does a criterion check a failure case, not only the happy path?",
+      "result": "passed",
+      "evidence": "Card Examples (.livingprocess/cards/T-55.3-v2.md:29) specifies Must not happen cases; AC1/AC2/AC7 fail when files are missing or mismatched (setup_repo.py:79-97 exits 1 on MISSING/MISMATCH); AC5/AC6 check failure conditions (missing PR check or inventing local main when origin/main is absent)."
+    },
+    {
+      "criterion": "scope",
+      "check": "Do the criteria, the files and the Must-not-change list agree on what the card may touch?",
+      "result": "passed",
+      "evidence": "6 files changed in Skills commit 5c52e274e655c06b1cbf65ebccf064a3b98ab330 (.github/verification/features/README.md, .github/verification/manifest.json, .github/workflows/living-process-check.yml, .livingprocess/bin/clerk.py, doc/living-process-gate-setup.md, tests/test_living_process.py); all 6 are declared in card files: (.livingprocess/cards/T-55.3-v2.md:9) and none appear in Must not change (.livingprocess/cards/T-55.3-v2.md:31-36) or Out of scope (.livingprocess/cards/T-55.3-v2.md:38-42)."
+    },
+    {
+      "criterion": "size",
+      "check": "Copy the Clerk's size word for the card's files (clerk size --card).",
+      "result": "passed",
+      "evidence": "Card header declares size: owner_only (.livingprocess/cards/T-55.3-v2.md:3), matching owner_only paths .livingprocess/config.json, .livingprocess/bin/clerk.py, and .github/workflows/living-process-check.yml."
+    },
+    {
+      "criterion": "one-run",
+      "check": "Copy the Clerk's one_run result (files and criteria counts); never a judgment.",
+      "result": "passed",
+      "evidence": "7 files listed in card header (limit one_run_max_files=20) and 8 criteria AC1-AC8 (limit one_run_max_criteria=8) in .livingprocess/cards/T-55.3-v2.md."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk the D: and F: items above: failed only when a decision text or a file behavior the plan names has no criterion that checks it.",
+      "result": "passed",
+      "evidence": "All D:8, D:9, and F:* checklist items are covered by AC1-AC8 in .livingprocess/cards/T-55.3-v2.md:17-24; no decision or file behavior from doc/plan-55-living-process-auto-gates.md lacks a criterion."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Five criteria are not run: AC3, AC4, AC5, and AC6 rely on unresolved external clone and pull-request URL placeholders (plus shell '&&' chaining in AC3/AC4 incompatible with non-shell clerk.py packet --run-checks) with no LivingOS, livingprocess, or LivingAgent clone or PR evidence in the packet; AC8 reported 'not run: .github/verification/verify is not installed' with no Python 3.12/3.13 check results in the packet. Skills-local criteria AC1, AC2, AC7, scope, and all D:/F:/card-level items passed at commit 5c52e274e655c06b1cbf65ebccf064a3b98ab330."
+}

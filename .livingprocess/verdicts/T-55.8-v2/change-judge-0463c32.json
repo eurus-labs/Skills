@@ -1,0 +1,103 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.8-v2",
+  "card_fingerprint": "sha256:644a227e291d73fdfcb88ff42a7e6afafa2a561330edbe271d5cc5aef1cf9c3f",
+  "commit": "0463c320f75748c90facc56d49d08a5b4cb2d26f",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "tool": "codex",
+    "model": "gpt-6"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -c 'import re, subprocess as s, sys; git = lambda *a: s.run([\"git\", *a], capture_output=True, text=True, encoding=\"utf-8\", check=True).stdout; rows = re.findall(r\"(?m)^\\| (\\S+) \\| (100644 blob [0-9a-f]{40}) \\|$\", git(\"show\", \"HEAD:.livingprocess/cards/T-55.8-v2.md\")); bad = [p for p, want in rows if git(\"ls-tree\", \"HEAD\", p).split(\"\\t\")[0] != want]; print(len(rows), bad); sys.exit(0 if len(rows) == 5 and not bad else 1)'",
+      "result": "passed",
+      "evidence": "Packet lock matches. The Linux packet and Windows temporary clone both returned exit 0, 5 []. Independently checked all five mode/blob pairs at 0463c320. Every corresponding BASE blob differs. In the temporary clone, substituting the BASE coder-handoff file made the identical expected-table predicate fail with one mismatched path. Card lines 48-52."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -c 'import subprocess as s, sys; sys.exit(s.run([\"git\", \"diff\", \"--quiet\", \"dae448a52f33b65adce15981077d8b382bbbfb7f\", \"--\", \".github/verification/specs/*.tla\", \".github/verification/specs/*.cfg\", \"tests/test_handoff_spec.py\"]).returncode or s.run([\"git\", \"diff\", \"--numstat\", \"dae448a52f33b65adce15981077d8b382bbbfb7f\", \"--\", \"tests/test_living_process.py\"], capture_output=True, text=True).stdout.split()[1:2] not in ([], [\"0\"]) or s.run([sys.executable, \"-m\", \"unittest\", \"tests.test_living_process.TestAutoGate\", \"tests.test_handoff_spec\"]).returncode)'",
+      "result": "passed",
+      "evidence": "Linux packet at 0463c320: 51 tests, OK (3 skipped). GitHub validate run 51151930781 green. Direct diff from dae448a5 to HEAD showed 817 additions and 0 deletions in tests/test_living_process.py, with no changes to the hand-off spec tests, TLA+ model or configurations. Changing tests/test_handoff_spec.py in a temporary HEAD clone made the exact AC2 command exit 1. The Windows run encountered two pre-existing NamedTemporaryFile permission errors in unchanged tests. The supplied Linux run provides the positive evidence."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -c 'import subprocess as s, sys; sys.exit(s.run([\"git\", \"diff\", \"--quiet\", \"HEAD\"]).returncode or s.run([sys.executable, \"tools/validate.py\"]).returncode)'",
+      "result": "passed",
+      "evidence": "Linux packet and temporary Windows HEAD clone both returned exit 0, OK 10 plugin(s), 30 skill(s). Appending a line to tracked AGENTS.md in the temporary clone made the exact command exit 1. The original repository was untouched."
+    },
+    {
+      "criterion": "scope",
+      "check": "Files of commit 48c664b versus card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Commit 48c664b modifies exactly .github/verification/specs/README.md, AGENTS.md, plugins/reasoning/README.md, plugins/reasoning/skills/coder-handoff/SKILL.md and plugins/reasoning/skills/write-plan/SKILL.md. No test, model, configuration, description or version change belongs to this commit."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect hand-off and Clerk behavior against the required gaps and plan decisions 14–16",
+      "result": "failed",
+      "evidence": "The verdict-only push exception, supersedes handling, missing-record stops and remote-head check are present in coder-handoff/SKILL.md:55-59, 200-210 and 268-279. GitHub Linux validate run 51151930781 supplies evidence for real symlink cases because Windows skipped nine symlink subtests with WinError 1314. TestClerkSafeWrites.test_links_are_refused_where_the_machine_cannot_create_them passed on Windows without skips. Disabling link_problem in memory caused all 12 of its subtests to fail. test_gate_refuses_a_resolved_path_outside_the_root also passed. Additional HEAD probes demonstrated an outside-lock write through an extended Windows path, a false-ready gate on a literal Git backslash path, loss of distinct non-UTF-8 Git paths, acceptance of malformed verdict fields and non-JSON Infinity output. All-card directory discovery can also raise an unhandled exception. The revised write-plan instructions leave a newly added independent plan part potentially unjudged."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "Decision 14: an extended-length Windows path bypasses root containment. In a temporary repository with cards as a junction to an outside sibling directory, the normal C:\\...\\repo\\cards\\T-1.md path was refused with exit 1 and no outside lock. The same file spelled \\\\?\\C:\\...\\repo\\cards\\T-1.md made base_above return None, freeze exit 0, and created T-1.lock outside the repository.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:208",
+      "actual_at": ".livingprocess/bin/clerk.py:92"
+    },
+    {
+      "summary": "Decision 15: norm_path converts literal backslashes in Git paths into separators on Windows. Git plumbing added .livingprocess\\records\\x/run.py to a previously judged temporary repository. Size counted zero files and enforce returned exit 0, ready true, outcome ok on the old verdict. This non-metadata change must void the verdict. The corresponding POSIX-only test is skipped on Windows.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:215",
+      "actual_at": ".livingprocess/bin/clerk.py:476"
+    },
+    {
+      "summary": "Decision 15: UTF-8 decoding with replacement loses pathname identity. Git plumbing stored data/a followed by byte FE and data/a followed by byte FF as distinct files. changed_files returned two identical replacement-character strings and expand_card_files for data/* returned one entry.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:215",
+      "actual_at": ".livingprocess/bin/clerk.py:154"
+    },
+    {
+      "summary": "Decision 14: rows[].reason and rows[].evidence are type-checked only for selected results, although the verdict schema declares both strings whenever present. A passing verdict with rows[].reason=[] passed verdict check and left an otherwise ready card ready in enforce mode. A hold verdict with rows[].evidence=false also produced no validation errors. The wrong-type test explicitly accepts every replacement of rows.0.reason.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:211",
+      "actual_at": ".livingprocess/bin/clerk.py:766"
+    },
+    {
+      "summary": "Decision 14: two individually finite verdict costs of 1e308 overflow the aggregate. A temporary gate returned enforce exit 0 and ready true while emitting estimated_usd: Infinity, which is invalid JSON. The record uses the same serialization. Non-finite cap_usd values are also accepted by check_card and copied into the record.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:212",
+      "actual_at": ".livingprocess/bin/clerk.py:968"
+    },
+    {
+      "summary": "Decision 14: all-card mode lists the card directory outside the per-card exception handler. A pull-request-controlled link to an unreadable directory can abort discovery before JSON or owner approval is available. A temporary-repository probe injecting PermissionError at os.listdir reproduced an exception escaping main.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:208",
+      "actual_at": ".livingprocess/bin/clerk.py:1137"
+    },
+    {
+      "summary": "Decision 16: write-plan step 11 creates new cards when revision changes an existing card's contents or coverage. Adding an independent plan part while keeping existing frozen cards intact does not trigger that condition. The added part can lack its own card even though decision 1 requires one card per part. coder-handoff checks only the cards that exist.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:219",
+      "actual_at": "plugins/reasoning/skills/write-plan/SKILL.md:109"
+    },
+    {
+      "summary": "Other finding: branch-local configuration is parsed before any gate record. A temporary configuration containing deeply nested JSON reproduced exit 1, RecursionError traceback and empty stdout. CI uses the trusted base configuration, but coder-handoff uses the branch-local default.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:208",
+      "actual_at": ".livingprocess/bin/clerk.py:174"
+    },
+    {
+      "summary": "Explicitly out of scope: an owner_only or big card awaiting owner review makes enforce not ready. Step 7 forbids opening its pull request before the gate is ready, while owner review requires that pull request.",
+      "expected_at": ".livingprocess/cards/T-55.8-v2.md:36",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:274"
+    },
+    {
+      "summary": "Explicitly out of scope: step 7 executes the Clerk from the coder's returned branch without checking it against the trusted version. A modified Clerk could emit a fabricated ready/head result or execute other code.",
+      "expected_at": ".livingprocess/cards/T-55.8-v2.md:36",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:273"
+    },
+    {
+      "summary": "Other finding, pre-existing Windows test portability: two PinnedJarTests reopen a NamedTemporaryFile while its original Windows handle remains open. The temporary HEAD clone raised PermissionError in both tests at verify:826. The spec tests and verify are identical at BASE and HEAD. The supplied Linux packet passes them.",
+      "expected_at": ".livingprocess/cards/T-55.8-v2.md:20",
+      "actual_at": "tests/test_handoff_spec.py:365"
+    }
+  ],
+  "reason": "All three frozen command checks have positive HEAD evidence and negative controls. Commit 48c664b is within scope. Hold because the actual behavior violates decisions 14 and 15 and leaves a revision case uncovered under decision 16. Explicitly deferred issues and unrelated pre-existing Windows test portability are suspected bugs only. Verdict format validation returned ok: true."
+}

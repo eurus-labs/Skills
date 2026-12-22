@@ -1,0 +1,16 @@
+{
+  "card": "T-55.3-v2",
+  "status": "working",
+  "stage": "build",
+  "outcome": "hold",
+  "ready": false,
+  "reasons": [
+    "the change judge held the head commit (.livingprocess/verdicts/T-55.3-v2/change-judge-5c52e27.json); every current verdict must pass, so fix it, then judge again"
+  ],
+  "head": "36f1cd998a858f32861d254d8e78b9c799619c5e",
+  "mode": "shadow",
+  "fingerprint": "sha256:99b9ae9115569fb088c1b8a164eaa1e4c1a9fd7030d0949cd1bc461842588f36",
+  "cap_usd": 8.0,
+  "size": "owner_only",
+  "estimated_usd": 0.0
+}

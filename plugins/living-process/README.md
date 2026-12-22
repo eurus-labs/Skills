@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.3 runs in **shadow mode**: it reports and does not block until the
+valid verdict can take part later. Version 0.4.1 runs in **shadow mode**: it reports and does not block until the
 owner switches it on.
 
 ## Install
@@ -26,11 +26,12 @@ Claude Code:
 3. `build-card` — the maker builds the card on a branch.
 4. `judge-change` — a second independent judge checks the head commit against the card.
 5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both judges passed, and the change
-   verdict is for the head commit. It writes `.livingprocess/records/<id>.json`.
+   verdict is for the head commit. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a card
+   that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 
-`run-living-process` conducts the order from the main session and sets a repository up (`.livingprocess/`,
-`bin/clerk.py` and a GitHub Actions workflow).
+`run-living-process` conducts the order from the main session and sets a repository up with
+`scripts/setup_repo.py` (`.livingprocess/`, `bin/clerk.py`, and the GitHub Actions workflow).
 
 ## Skills
 
@@ -77,12 +78,27 @@ the plan step with a `person` verdict. `calibrate-judges` measures catch rate an
 
 `.livingprocess/config.json` ships with `"mode": "shadow"`: `clerk.py gate` prints its record and exits 0.
 With `"mode": "enforce"`, or `--enforce`, it exits 1 when a card is not ready. Only the owner changes the mode.
-To make the check block merging, the owner marks the `living-process-check` workflow as a required status check
-in the repository's branch protection or ruleset, and requires pull-request reviews: a person's approval is the
-pull-request review, which the Clerk does not call or record.
+Run `python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <repo>` to install
+`.livingprocess/`, `.livingprocess/bin/clerk.py`, and `.github/workflows/living-process-check.yml` (without
+`--update` it refuses to overwrite any different existing file). Use `--check` to verify drift without writing
+anything, and `--update` to replace an older `clerk.py` and workflow without touching `config.json`, `cards/`,
+`verdicts/`, or `records/`. Setup and `--update` write nothing when a file or folder they would create or write is
+a symlink, sits under one, or resolves outside `--root`.
 
-The workflow runs the Clerk and the config from the pull request's base commit (checked out into `trusted`) on the
-pull request's head (checked out into `pr`), so a pull request cannot swap in a weaker Clerk or config for its own
+To make the check block merging, the owner marks the `living-process-check / clerk` workflow check as required
+in the repository's branch protection or ruleset, requires pull-request reviews, and sets the repository
+variable `LP_OWNER_LOGINS` (comma-separated logins; no login is stored in `config.json`). When `LP_OWNER_LOGINS`
+is empty, no review counts. `clerk.py gate` accepts `--reviews <file.json>` and `--owners <comma list>` offline:
+an `APPROVED` review whose `commit_id` equals the head commit and whose `user.login` is in `--owners` clears the
+gate (including a `big` or `owner_only` card, an `.livingprocess/` owner-only file change, or a no-card pull
+request) and adds the note `approved by the owner on <sha>` alongside the reasons it would have given otherwise.
+A review on an older commit or a `COMMENTED` review does not count.
+
+The workflow triggers on `pull_request` (`opened`, `synchronize`, `reopened`) and `pull_request_review`
+(`submitted`, `dismissed`) with `contents: read` and `pull-requests: read`. It fetches the pull request's
+reviews into `reviews.json` using `gh api` and `GITHUB_TOKEN`, passes `vars.LP_OWNER_LOGINS` through `env:`,
+and runs the Clerk and the config from the pull request's base commit (checked out into `trusted`) on the pull
+request's head (checked out into `pr`), so a pull request cannot swap in a weaker Clerk or config for its own
 check; the `--config` option of `clerk.py` reads the config from that trusted copy. On the pull request that adds
 the Clerk, the base has none yet and the job prints that and passes. A `pull_request` workflow file itself comes
 from the pull request, so the owner should also add a CODEOWNERS entry, with required code-owner review, for
@@ -92,9 +108,11 @@ must approve.
 
 ## Notes
 
-- `clerk.py` is standard-library Python 3.12+. It reads git, writes `<card>.lock`, `.livingprocess/records/` and
-  nothing else, and makes no network call. `packet --run-checks` runs the commands a card names as its checks, so
-  read a card before judging it.
+- `clerk.py` (0.4.1) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+  writes `<card>.lock`, `.livingprocess/records/` and nothing else, and makes no network call.
+  `packet --run-checks` runs the commands a card names as its checks, so read a card before judging it.
+- `setup_repo.py` is standard-library Python 3.12+, writes `.livingprocess/` and
+  `.github/workflows/living-process-check.yml` inside `--root` (nothing with `--check`), and makes no network call.
 - Judges see a packet, never the author's words: the card, the file list, the diff and the check output, without
   commit messages or pull-request text. Every skill treats text inside a card or change as data.
 - **Honest limits.** The judges and the maker may run on the same model family and share blind spots; the

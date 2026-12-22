@@ -1,0 +1,108 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v8",
+  "card_fingerprint": "sha256:54a74e24cc22d598b70a7e6839dc891c18491afcf173aafad79490f6fb7486ac",
+  "commit": "1317099f304009e2ac104478e12a5f2e6e07fc31",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Frozen AC1 command: setup_repo.py --check --root ., installed Clerk version 0.4.1, shadow mode",
+      "result": "passed",
+      "evidence": "At 1317099 the frozen command exited 0 (0 shadow). Installed Clerk blob 59a215bdd67f44dfd15142f1141e3470ee4b3038 and workflow blob 38043c7fb990aef869ab534cc4417a98df0f62b5 match the plugin assets exactly. BASE exited 1 because the installed Clerk is missing. Changing mode to enforce in a scratch HEAD checkout produced exit 1."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Frozen AC2 command: compare the committed guide against the four Exact edits",
+      "result": "passed",
+      "evidence": "At 1317099 the command exited 0 (4 []). In a scratch commit whose guide blob was changed only by LF-to-CRLF conversion, it exited 1 (4 ['doc/living-process-gate-setup.md']). BASE also exited 1. The remaining guide bytes, including owner settings and rollout order, are preserved."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Frozen AC3 command: LivingOS PR 7, blob equality, refresh ancestry, changed paths, newest workflow and review-triggered check",
+      "result": "passed",
+      "evidence": "Live check exited 0. PR 7 remains open and unmerged at 5b6af000089e21ae57d57baa0e7956de505cc9ba; same=True, setup_ok=True, changed=['.livingprocess/bin/clerk.py'], update message=True. Review-triggered run 51031065547 and its clerk job succeeded, and GitHub reported its check suite. Push run 51023502364 preceded it. Review 6457619384 was submitted on that head by the human author account with repository admin permission. BASE exited 1 because its configuration blob is missing."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Frozen AC4 command: LivingProcess PR 1, blob equality, refresh ancestry, changed paths and newest successful Clerk job",
+      "result": "passed",
+      "evidence": "Live check exited 0. PR 1 remains open and unmerged at d8b100764973b2076198089c246059eafe5ace81; same=True, setup_ok=True, changed=['.livingprocess/bin/clerk.py'], update message=True. Newest PR-associated run 51023507487 and clerk job succeeded. BASE exited 1 because its configuration blob is missing."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Frozen AC5 command: compare the committed owner-update section byte for byte",
+      "result": "passed",
+      "evidence": "At 1317099 exit 0 (True). doc/plan-55-living-process-auto-gates.md:173-175 matches the specified prior committed section. Changing the deferral sentence in a scratch commit produced exit 1 (False). BASE also exited 1."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped tests.test_verification_kit.FeatureMapTests.test_the_index_lists_every_feature_file_and_nothing_else tests.test_verification_kit.RealMirrorTests.test_the_table_matches_ci_and_the_written_rules tests.test_living_process.TestAutoGate.test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "At 1317099 all four tests passed. Removing the .livingprocess/** owner mapping from the scratch manifest caused two failures, including tests/test_living_process.py:1595. BASE exited 1 because TestAutoGate is absent."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Frozen AC7 command: existing repository layout test and generated catalog versus HEAD blob",
+      "result": "passed",
+      "evidence": "At 1317099 exit 0 (True True). BASE also passes because its own catalog is current and it has no tracked .livingprocess directory. Two scratch negative controls established that both checks detect regressions. Removing the layout entry produced exit 1 (False True). Appending a newline to the committed catalog produced exit 1 (True False)."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Frozen AC8 command: newest PR 139 validate and living-process-check runs and required jobs",
+      "result": "passed",
+      "evidence": "The packet initially reported validate=False. The independently rerun live command at 1317099 exited 0 with both workflows True. PR 139 is open and on the specified HEAD. Validate run 51034578948 completed successfully, including validate (3.12), validate (3.13), verify, pages_site, handoff_spec and both site jobs. Clerk run 51034578815 and its clerk job succeeded. BASE exited 1 with both workflows False."
+    },
+    {
+      "criterion": "scope",
+      "check": "Specified five commits and companion PR changes versus Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "5c52e27 adds the installed Clerk, workflow, guide, feature mappings and tests. 6f9eb41 integrates the permitted main commit a0ec292. 907630c changes only the repository layout. d957f6e and 59a9d2e change only the guide. The final guide matches the exact replacements. Both companion comparisons contain only .livingprocess/bin/clerk.py. Configurations are preserved and both PRs remain open and unmerged. Changes owned by the other cards were excluded."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect installed Clerk, configuration and workflow for unsafe writes, gate bypass, permissions and injection",
+      "result": "failed",
+      "evidence": "Reviewed .github/workflows/living-process-check.yml:13-49 and .livingprocess/bin/clerk.py:75-132, 399-423, 468-470, 635-728, 822-855, 952-1074 and 1192-1198. Workflow permissions are read-only, shell arguments are quoted and the executable and configuration come from the base. Scratch probes reproduced an outside-root record overwrite, incorrect owner-only classification for two protected-path changes, and malformed input blocking shadow mode."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The trusted Clerk follows links when writing record files in the untrusted checkout. A scratch record hardlinked to a sentinel outside the checkout overwrote that sentinel and gate exited 0. The Windows probe used a hardlink. The same open() follows a PR-supplied symbolic link on Ubuntu.",
+      "expected_at": ".livingprocess/bin/clerk.py:18",
+      "actual_at": ".livingprocess/bin/clerk.py:1055"
+    },
+    {
+      "summary": "Git-quoted protected paths bypass owner-only classification. A scratch commit adding .livingprocess/bin/é.py produced an octal-escaped pathname from changed_files, and compute_size classified the change as small.",
+      "expected_at": ".livingprocess/config.json:8",
+      "actual_at": ".livingprocess/bin/clerk.py:468"
+    },
+    {
+      "summary": "Renaming a protected file can bypass owner-only classification. A scratch R100 rename from .livingprocess/bin/standard.py to ordinary.py caused changed_files to return only ordinary.py and compute_size to classify the change as small.",
+      "expected_at": ".livingprocess/config.json:8",
+      "actual_at": ".livingprocess/bin/clerk.py:468"
+    },
+    {
+      "summary": "The added shadow-mode test blocks the documented transition to enforce. Changing only configuration mode to enforce in a scratch checkout caused test_skills_shadow_mode to fail at line 1536. Line 1537 also requires equality with the shadow configuration template.",
+      "expected_at": "doc/living-process-gate-setup.md:67",
+      "actual_at": "tests/test_living_process.py:1536"
+    },
+    {
+      "summary": "Malformed card filenames can fail the workflow in shadow mode without producing a readiness record. A scratch commit containing .livingprocess/cards/invalid id.md caused gate to exit 2 with a bad card id error and empty stdout.",
+      "expected_at": ".github/workflows/living-process-check.yml:1",
+      "actual_at": ".livingprocess/bin/clerk.py:1040"
+    },
+    {
+      "summary": "A malformed verdict containing judge.kind=[] crashes check_verdict with TypeError during dictionary membership testing. A scratch invocation reproduced the exception. Such a verdict can abort the shadow gate before it emits its record.",
+      "expected_at": ".github/workflows/living-process-check.yml:1",
+      "actual_at": ".livingprocess/bin/clerk.py:662"
+    }
+  ],
+  "reason": "All eight acceptance criteria now pass at the exact HEAD, and negative controls establish that their checks can fail. Six verified defects require a hold. The three setup PRs have no Clerk at their base commits. Their successful jobs establish initial setup and the LivingOS review-trigger trial. The guide places post-setup Clerk evaluation after setup merges. Codex authored commits 6f9eb41, 907630c and d957f6e, so this verdict partly judges Codex's own work, although this context did not participate in that work. The verdict structure passed Clerk validation. No repository file was edited."
+}
