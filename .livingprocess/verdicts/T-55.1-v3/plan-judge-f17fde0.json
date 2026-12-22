@@ -1,0 +1,215 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.1-v3",
+  "card_fingerprint": "sha256:27e002dd379de50158c73cb9570c0ed03a91a90bf7003db5834317eef6e45843",
+  "commit": "f17fde0fc9f882f1b05e388b3c5f1afd54f1bc5e",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_owner_review_on_head_clears_gate",
+      "result": "passed",
+      "evidence": "Ran on f17fde0: OK. It can fail: in a scratch clone, removing the owner-list trimming turned it red. It asserts exit 1 without the review, exit 0 and ready:true with it, the note with the head sha, and that the \"names no task card\" reason is kept. Notes in `reason`: single-review list, and the offline claim is only a grep for four import names."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_review_not_counted_cases",
+      "result": "passed",
+      "evidence": "Ran on f17fde0: OK. It can fail: ignoring commit_id, ignoring user.login, or counting any state but COMMENTED each turned it red in a scratch clone. Note in `reason`: a substring login match survives."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_judged_card_ready_without_review",
+      "result": "passed",
+      "evidence": "Ran on f17fde0: OK. It can fail: making readiness need --reviews turned it red. It covers both no review file and an empty list."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_workflow_template",
+      "result": "failed",
+      "reason": "The check passes on f17fde0 but also passes for workflows that break the claim, because it only looks for words anywhere in the text (comments included). Each of these stayed green in a scratch clone, with every other check the card names: (1) the two checkout refs swapped, so `trusted` holds the pull request head and the pull request's own Clerk and config judge it, against card line \"runs the base commit's Clerk on the head commit\"; (2) the pull_request trigger removed and left only as a comment, or the event types swapped between the two triggers; (3) the job renamed `gate-clerk`, against \"keeps job name `clerk`\"; (4) `--owners \"\"` in the run line, so LP_OWNER_LOGINS never reaches the Clerk; (5) GH_TOKEN removed with GITHUB_TOKEN only in a comment. Also green: extra write permissions, and `|| true` after the Clerk. Fix: assert the exact structure (on: block, permissions block, job key, path->ref of each checkout, GH_TOKEN env line, the full Clerk command line), or compare the file with one expected text."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_setup_repo",
+      "result": "failed",
+      "reason": "The check passes on f17fde0 but does not test \"refuses without `--update` to overwrite a different existing file\" for config.json or the workflow. The only refusal run (tests/test_living_process.py:1283-1288) has a different clerk.py, which alone stops the script. In a scratch clone, setup_repo.py changed to refuse only for clerk.py stayed green (with every check the card names and with the whole test file), and on a repository holding {\"mode\":\"enforce\"} it replaced that config.json with the shadow one and exited 0. Fix: add two refusal runs, one where only config.json differs and one where only the workflow differs; each must exit 1, name the file and leave all files unchanged."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_owner_review_clears_big_and_owner_only_card",
+      "result": "passed",
+      "evidence": "Ran on f17fde0: OK. It can fail: not setting the record ready, or replacing its earlier reasons, each turned it red. It covers a big card, an owner_only card and a .livingprocess/config.json change, each shown not ready before the review."
+    },
+    {
+      "criterion": "AC7",
+      "check": "test_run_living_process_setup_and_docs, test_clerk_version_0_4_1, PluginTests.test_materialized_scripts_match_the_source",
+      "result": "passed",
+      "evidence": "Ran on f17fde0: 3 tests OK, one per claim. They can fail: removing setup_repo.py from the Setup section, removing LP_OWNER_LOGINS from the README, and editing one clerk.py copy each turned them red. What the version test asks for beyond the card is in the scope row."
+    },
+    {
+      "criterion": "AC8",
+      "check": "test_living_process_version_0_4_1, test_manifests_are_identical_and_shadow_is_the_default, test_skills_are_tool_neutral, test_no_argument_still_runs_the_whole_validation, test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "Ran on f17fde0: 5 tests OK. They can fail: 0.4.0 in one plugin.json, one marketplace.json or catalog.json each turned them red."
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 in doc/plan-55-living-process-auto-gates.md",
+      "result": "passed",
+      "evidence": "AC1 (no-card change, note, earlier reasons, local file), AC2 (older commit, other login, other state), AC3 (no review needed when judged) and AC6 (big and owner_only) cover every part, each with a check shown able to fail."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Plan line \"The workflow passes `--owners \"${{ vars.LP_OWNER_LOGINS }}\"` through an environment variable\" has no check that can fail for the passing itself: AC4's test stays green when the run line says `--owners \"\"`. The rest is covered (variable only in env: by AC4, empty list by AC2). Fix: assert the env line `LP_OWNER_LOGINS: ${{ vars.LP_OWNER_LOGINS }}` and `--owners \"$LP_OWNER_LOGINS\"` in the Clerk command."
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Plan lines \"Triggers `pull_request` (opened, synchronize, reopened) and `pull_request_review` (submitted, dismissed)\", \"then runs the base's Clerk on the head as today\" and \"The job name stays `clerk`\" have no check that can fail: AC4's test stays green with the pull_request trigger removed, the checkouts swapped, or the job renamed. Fix as in AC4."
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "Plan line \"Without `--update` it never overwrites a different existing file; it reports it\" is checked only for clerk.py; a script that overwrites a different config.json or workflow passes AC5's test. The other parts (created files, checklist, --check, --update, Setup section) are covered by AC5 and AC7. Fix as in AC5."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1, AC2, AC3, AC6, AC7",
+      "result": "passed",
+      "evidence": "The four gate tests run this file (CLERK, tests/test_living_process.py:25) and turned red on wrong versions of it; AC7 checks its version."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/scripts/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 compare all 5 copies with the source; editing the judge-plan copy turned both red, and the loop treats every copy alike."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/scripts/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 compare all 5 copies with the source; editing the judge-plan copy turned both red, and the loop treats every copy alike."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/scripts/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 compare all 5 copies with the source; editing the judge-plan copy turned both red, and the loop treats every copy alike."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/scripts/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 compare all 5 copies with the source; editing the judge-plan copy turned both red, and the loop treats every copy alike."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/scripts/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 compare all 5 copies with the source; editing the judge-plan copy turned both red, and the loop treats every copy alike."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/references/living-process-check.yml",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "test_workflow_template reads this file and turned red when the pull_request types were removed. A criterion covers it; how weak the check is stands in the AC4, D:5 and D:6 rows."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/scripts/setup_repo.py",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "test_setup_repo runs this script and turned red when --check ignored a different workflow and when --update replaced config.json. The missing refusal cases stand in the AC5 and D:7 rows."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_run_living_process_setup_and_docs turned red when the Setup section no longer named scripts/setup_repo.py."
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_run_living_process_setup_and_docs turned red when LP_OWNER_LOGINS was removed from the README."
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_living_process_version_0_4_1 (tests/test_living_process.py:1377-1391) reads the living-process version from this file and compares it with 0.4.1; 0.4.0 in one manifest, one marketplace file and the catalog was tried and turned it red."
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_living_process_version_0_4_1 (tests/test_living_process.py:1377-1391) reads the living-process version from this file and compares it with 0.4.1; 0.4.0 in one manifest, one marketplace file and the catalog was tried and turned it red."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_living_process_version_0_4_1 (tests/test_living_process.py:1377-1391) reads the living-process version from this file and compares it with 0.4.1; 0.4.0 in one manifest, one marketplace file and the catalog was tried and turned it red."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_living_process_version_0_4_1 (tests/test_living_process.py:1377-1391) reads the living-process version from this file and compares it with 0.4.1; 0.4.0 in one manifest, one marketplace file and the catalog was tried and turned it red."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_living_process_version_0_4_1 (tests/test_living_process.py:1377-1391) reads the living-process version from this file and compares it with 0.4.1; 0.4.0 in one manifest, one marketplace file and the catalog was tried and turned it red."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1-AC8",
+      "result": "passed",
+      "evidence": "Every criterion names tests in this file; all ran OK on f17fde0. Their gaps stand in the AC4 and AC5 rows."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC2, AC5",
+      "result": "passed",
+      "evidence": "The example lists older commit, COMMENTED, other login, empty --owners, overwrite without --update and --update touching config or cards. AC2 and AC5 cover them; AC2 turned red on wrong code for commit, login and state. The config.json and workflow part of the overwrite case is not tested; see AC5."
+    },
+    {
+      "criterion": "scope",
+      "check": "criteria, files: and Must not change",
+      "result": "failed",
+      "reason": "AC7's check needs a file the card forbids. test_clerk_version_0_4_1 (tests/test_living_process.py:1372-1375) requires this repository's `.livingprocess/bin/clerk.py` to equal the plugin's copy, but the card says \"`.livingprocess/bin/` and `.github/workflows/living-process-check.yml` in this repository (deferred to part 3, `T-55.3`)\" must not change, and files: does not list it. In a scratch clone, only marking that file 0.4.0 turned AC7 red; commit fedd915, which made the 0.4.1 bump, had to change it too. So any change to shared/scripts/clerk.py under this card breaks either AC7 or Must not change. Fix: add `.livingprocess/bin/clerk.py` to files:, take it out of Must not change and set size: owner_only as the Clerk will then ask, or move that assertion to a test this card does not name."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.1-v3",
+      "result": "passed",
+      "evidence": "Clerk: size big (\"16 files changed, more than big_max_files=10\"); the card says big, not below it."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.1-v3",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 16 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Yes, every named check can be green and the intent missed. Plan line \"then runs the base's Clerk on the head as today\" (decision 6): with the checkouts swapped, a pull request is judged by its own Clerk and config and all of the card's checks still pass. Plan line \"Without `--update` it never overwrites a different existing file\" (decision 7): setup can replace an owner's enforce config with shadow and all checks still pass. Fixes are in the AC4 and AC5 rows."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold. All named checks pass on f17fde0 and no bug was found in the code, but three things in the card need a fix. (1) AC4, D:5, D:6, intent: test_workflow_template only looks for words, so it passes a workflow that runs the pull request's own Clerk, drops the pull_request trigger, renames the job or passes no owners; assert the structure. (2) AC5, D:7, intent: no test that setup without --update refuses a different config.json or workflow; add both runs. (3) scope: AC7's test needs .livingprocess/bin/clerk.py, which the card lists under Must not change; align them. Notes, not failed rows: AC1 and AC2 use lists of one review, so a Clerk that reads only the first review passes; add a list with a COMMENTED review before the APPROVED one. AC2 passes a substring login match (login \"ali\" against \"alice,bob\"); add such a login. AC1's offline claim is a grep for the imports urllib, http, socket and requests; a `gh api` call through subprocess passes it. AC5 does not compare the whole tree after --check and --update, so an extra folder written by --check, or an extra file under cards/ written by --update, passes. The 0.4.1 number comes from decision 12, which the decisions: header does not list; AC7 and AC8 tag it as decisions 4, 5 and 7. The goal holds three linked changes (Clerk approval, workflow, setup script); the Clerk still says one_run true."
+}
