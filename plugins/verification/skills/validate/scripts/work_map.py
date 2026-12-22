@@ -18,6 +18,7 @@ import base64
 import datetime
 import html
 import json
+import math
 import os
 import re
 import secrets
@@ -83,8 +84,14 @@ def strict_json(text):
     """JSON without `NaN` and `Infinity`; any failure, deep nesting included, is a ValueError."""
     def refuse(name):
         raise ValueError("%s is not JSON" % name)
+
+    def finite(number):
+        value = float(number)
+        if not math.isfinite(value):          # `1e999` would be saved again as `Infinity`
+            raise ValueError("%s is out of range" % number[:40])
+        return value
     try:
-        return json.loads(text, parse_constant=refuse)
+        return json.loads(text, parse_constant=refuse, parse_float=finite)
     except RecursionError as exc:
         raise ValueError("nested too deeply") from exc
 
@@ -486,7 +493,7 @@ def read_pull(data, repo):
     merged = data.get("merged_at") if isinstance(data, dict) else None
     texts = [data.get(k) for k in ("title", "body")] if isinstance(data, dict) else [1]
     if not (isinstance(sha, str) and SHA.match(sha) and type(number) is int and number > 0
-            and state in ("open", "closed") and (merged is None or isinstance(merged, str))
+            and state in ("open", "closed") and "merged_at" in data and (merged is None or isinstance(merged, str))
             and all(t is None or isinstance(t, str) for t in texts)):
         raise Unreadable("malformed pull request answer")
     if merged:

@@ -999,6 +999,51 @@ class TestGitHub(Case):
                 self.assertEqual(result.links(rule)[0]["result"], NOT_RUN, result.links(rule))
                 self.assertEqual(result.status(), "not proven")
 
+    def test_missing_merged_at_is_not_closed(self):
+        world, pull = self.one_good()
+        kept = dict(pull)
+        del kept["merged_at"]
+        kept["state"] = "closed"
+        world.search(APP, BRANCH, kept)
+        result = self.check(world, problem())
+        self.assertEqual(result.one("R4")["result"], NOT_RUN)
+        self.assertIn("malformed pull request answer", result.one("R4")["gap"])
+        self.assertEqual((result.results("R6"), result.status()), ([NA], "not proven"))
+
+    def test_numbers_out_of_range_are_refused(self):
+        for text in ("1e999", "[-1e999]", "NaN"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                work_map.strict_json(text)
+        self.assertEqual(work_map.strict_json("[1.5, -2e3]"), [1.5, -2000.0])
+
+    def test_non_ascii_letters_survive(self):
+        world = World()
+        pull = world.good(title="Caf\u00e9 retry")
+        world.planned(text=plan_text(title="Caf\u00e9 plan"), pulls=[pull])
+        result, _ = self.live(world, problem(title="Caf\u00e9 fails"))
+        self.assertEqual(result.document["problems"][0]["title"], "Caf\u00e9 fails")
+        drawn = joined(lanes(result.page)["W-1"])
+        for word in ("Caf\u00e9retry", "Caf\u00e9plan", "Caf\u00e9fails"):
+            self.assertIn(word, drawn)
+
+    def test_interrupt_stops_gh_and_writes_nothing(self):
+        world, _ = self.one_good()
+        work, saved = self.write("work-map.md", problem()), os.path.join(self.dir, "save.json")
+        out = os.path.join(self.dir, "out")
+        fake = FakeGh(world)
+
+        def interrupted(argv, **kwargs):
+            process = fake(argv, **kwargs)
+            process.communicate = mock.Mock(side_effect=KeyboardInterrupt)
+            return process
+
+        for started, killed in ((interrupted, 1), (mock.Mock(side_effect=KeyboardInterrupt), 1)):
+            with fake_gh(started):
+                code, stdout, stderr = invoke(["check", work, "--out", out, "--save", saved])
+            self.assertEqual((code, stdout, fake.killed), (3, "", killed))
+            self.assertIn("interrupted", stderr)
+            self.assertEqual((os.listdir(out), os.path.exists(saved)), ([], False))
+
     def test_save_then_offline(self):
         world, _, text = self.full()
         del world.responses[world.search_path(APP, BRANCH)]          # a 404 answer is saved as well
