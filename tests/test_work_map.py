@@ -524,6 +524,26 @@ class TestEvidence(Case):
             with self.subTest(problem=pid):
                 self.assertIn(reason, result.one(rule, ids.index(pid))["gap"])
 
+    def test_stale_verdicts_name_a_card_once(self):
+        def change(world, pull):
+            for number in (1, 2, 3):
+                for card in ("T-1", "T-2"):
+                    world.judge(pull, card, name="change-judge-%d.json" % number, changed=["src/retry.py"],
+                                commit=sha("%s %d" % (card, number)))
+            world.judge(pull, "T-3")
+        link = self.evidence(judged=False, change=change).one("R7")
+        self.assertEqual(link["result"], NOT_RUN)
+        self.assertEqual((link["gap"].count("T-1:"), link["gap"].count("T-2:")), (1, 1), link["gap"])
+
+    def test_stale_verdict_hides_no_missing_card(self):
+        def change(world, pull):
+            world.judge(pull, "T-1", name="change-judge-0.json", changed=["src/retry.py"], commit=sha("old"))
+            world.judge(pull, "T-1")
+            world.judge(pull, "T-2", name="plan-judge-1.json")
+        gap = self.evidence(judged=False, change=change).one("R7")["gap"]
+        self.assertIn("no current pass for T-2", gap)
+        self.assertNotIn("T-1", gap)
+
 
 # ---------------------------------------------------------------------------------------------------------
 # AC4

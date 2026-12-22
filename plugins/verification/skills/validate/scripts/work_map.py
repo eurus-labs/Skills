@@ -802,7 +802,7 @@ def judge_evidence(github, pull, files, plan_paths):
     if files.problem:
         found.unread.append(files.problem)
     cards, superseded = card_names(github, pull, files, found.unread)
-    passes, holds, stale = set(), [], []
+    passes, holds, stale = set(), [], {}   # stale: one reason per card
     for path in files.names:
         match = VERDICT_FILE.match(path)
         if not match or match.group(1) in superseded:
@@ -822,7 +822,7 @@ def judge_evidence(github, pull, files, plan_paths):
             continue
         commit = verdict.get("commit")
         if not (isinstance(commit, str) and SHA.match(commit)):
-            stale.append("%s: its `commit` is not a commit id" % card)
+            stale.setdefault(card, "its `commit` is not a commit id")
             continue
         try:
             current = verdict_is_current(github, pull, commit, plan_paths)
@@ -832,7 +832,7 @@ def judge_evidence(github, pull, files, plan_paths):
         judge = verdict.get("judge")
         role = judge.get("role") if isinstance(judge, dict) else None
         if not current:
-            stale.append("%s: the verdict is not current (code changed after %s)" % (card, commit[:7]))
+            stale.setdefault(card, "the verdict is not current (code changed after %s)" % commit[:7])
         elif verdict.get("verdict") == "hold":
             holds.append(card)
         elif verdict.get("verdict") == "pass" and role == "change-judge":
@@ -843,7 +843,11 @@ def judge_evidence(github, pull, files, plan_paths):
         found.state, found.note = "passed", "pass on %s" % ", ".join(cards)
     elif cards:
         missing = [c for c in cards if c not in passes]
-        found.note = "; ".join(stale) or "no current pass for %s" % ", ".join(missing)
+        notes = ["%s: %s" % (c, stale[c]) for c in missing if c in stale]
+        unjudged = [c for c in missing if c not in stale]
+        if unjudged:
+            notes.append("no current pass for %s" % ", ".join(unjudged))
+        found.note = "; ".join(notes)
     return found
 
 
