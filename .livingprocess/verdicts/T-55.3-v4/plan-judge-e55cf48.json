@@ -1,0 +1,189 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v4",
+  "card_fingerprint": "sha256:744776e5191e5323e9f14cde8f660262c4998b4af4d56792a3f9869075383f28",
+  "commit": "e55cf48d22f3027ee470d0e41900fd85a418d222",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "setup_repo.py --check and Clerk and guide version assertions",
+      "result": "failed",
+      "evidence": "The command exited 1. Both installed assets passed setup_repo.py --check, but doc/living-process-gate-setup.md:11 still says Clerk 0.4.0. An in-memory probe with the guide claiming Clerk 0.3.0 and mentioning an unrelated 0.4.1 release satisfied the version predicate.",
+      "reason": "Check the version explicitly associated with Clerk in the guide's repository table."
+    },
+    {
+      "criterion": "AC2",
+      "check": "TestAutoGate.test_skills_shadow_mode and TestAutoGate.test_gate_setup_guide",
+      "result": "failed",
+      "evidence": "Both named tests passed. However, test_gate_setup_guide also passed against the original v3 guide and against an in-memory guide that permitted premature enforcement, disabled mandatory code-owner review, removed the expected-record requirement and required observation in only one repository.",
+      "reason": "The keyword assertions in tests/test_living_process.py:1545-1568 permit violations of the criterion. Add checks for the required rollout sequence, per-repository verification, expected record, owner approval and required code-owner review."
+    },
+    {
+      "criterion": "AC3",
+      "check": "LivingOS PR #7 branch, committed asset hashes and Clerk check conclusion",
+      "result": "failed",
+      "evidence": "The actual command raised AssertionError because the companion Clerk blob is 5bd66724a84510634f514aa0c3ed32a1950c33f1 and Skills has 6f83898fe8bf0f66cb05f9bb2fdde23a2ee242f4. An in-memory probe confirmed that the conclusion predicate succeeds with an older successful Clerk check alongside a failed Clerk check.",
+      "reason": "Require the effective latest check from the living-process-check workflow. Update the companion installation to 0.4.1 and rerun the check."
+    },
+    {
+      "criterion": "AC4",
+      "check": "LivingProcess PR #1 branch, committed asset hashes and Clerk check conclusion",
+      "result": "failed",
+      "evidence": "The actual command raised AssertionError on the same Clerk blob mismatch as AC3. Its check-conclusion predicate has the same demonstrated false-positive case.",
+      "reason": "Require the effective latest check from the living-process-check workflow. Update the companion installation to 0.4.1 and rerun the check."
+    },
+    {
+      "criterion": "AC5",
+      "check": "LivingAgent deferral assertion in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "evidence": "The command passed against the current plan. An in-memory probe also passed after replacing the amendment with permission to proceed immediately and moving the required sentence into rejected wording elsewhere in the document.",
+      "reason": "Check the operative Decision 9 amendment and its deferral requirement. The current assertion accepts the sentence anywhere in the document."
+    },
+    {
+      "criterion": "AC6",
+      "check": "FeatureMapTests, RealMirrorTests and TestAutoGate.test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "All four named tests ran and passed. tests/test_living_process.py:1585-1609 explicitly verifies ownership of each of the four setup paths in both the manifest and feature index."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Layout.test_the_tree_names_every_top_level_tracked_path and Repository.test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "Both tests ran. The layout test passed and the catalog test failed with 'catalog.json is out of date. Run: python3 tools/build_catalog.py'. The named checks independently detect their respective defects."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Skills PR #139 head equality and four successful check names",
+      "result": "failed",
+      "evidence": "The PR head matched the packet commit. Clerk succeeded, both Python matrix jobs were in progress and verify had no successful result at observation. The command raised AssertionError. An in-memory probe confirmed that the success predicate also accepts an older successful Clerk check alongside a failed Clerk check.",
+      "reason": "Require the effective latest results of the intended workflows on the actual PR head. The prior v3 CI gap remains unclosed at the observed commit."
+    },
+    {
+      "criterion": "D:8",
+      "check": "Decision 8 at doc/plan-55-living-process-auto-gates.md:73-75",
+      "result": "failed",
+      "reason": "The plan states 'After one pull request per repository shows the expected record, the owner changes `mode` to `enforce`'. AC2 does not enforce this sequence in the guide. Its test passed against guidance explicitly permitting premature enforcement. The actual settings transition remains the owner's later responsibility."
+    },
+    {
+      "criterion": "D:9",
+      "check": "Decision 9 Part 3 and the owner amendments at lines 175 and 192-195",
+      "result": "failed",
+      "reason": "The operative amendment states 'LivingAgent setup is deferred until Plan 1 is complete'. AC5 can pass when this is no longer the operative amendment, and no criterion checks the same deferral in the setup guide. Owner update 2 also states that 'the Skills copy and the companion pull requests (LivingOS 7, livingprocess 1) are updated with `setup_repo.py --update`'. The criteria check resulting assets but do not establish the prescribed update operation. The guide's three repository-specific commands still omit --update."
+    },
+    {
+      "criterion": "F:.livingprocess/config.json",
+      "check": "AC2, AC3 and AC4",
+      "result": "passed",
+      "evidence": "test_skills_shadow_mode passed and explicitly asserts shadow mode and equality with the configuration template. Both companion configuration blob hashes matched Skills."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC1, AC2, AC3 and AC4",
+      "result": "passed",
+      "evidence": "setup_repo.py --check confirmed the installed Clerk matches the plugin copy. test_skills_shadow_mode checks the 0.4.1 marker and materialized content. AC3 and AC4 detected differing companion Clerk blobs."
+    },
+    {
+      "criterion": "F:.github/workflows/living-process-check.yml",
+      "check": "AC1, AC2, AC3 and AC4",
+      "result": "passed",
+      "evidence": "setup_repo.py --check returned OK for the workflow. test_skills_shadow_mode asserts template equality, and both companion workflow blob hashes matched Skills."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "AC1 and AC2 against the guide's required behavior",
+      "result": "failed",
+      "reason": "The guide's version, LivingAgent deferral, repository-specific update commands and mandatory enforcement prerequisites lack reliable checks. The demonstrated false-positive probes for AC1 and AC2 establish these coverage gaps."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "The manifest coverage, explicit setup-path ownership and CI mirror tests ran successfully."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "The feature index completeness and explicit setup-path ownership tests ran successfully."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC2 and AC6",
+      "result": "passed",
+      "evidence": "All three named TestAutoGate methods executed successfully. The insufficient guide assertions are recorded under AC2."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC7 layout test",
+      "result": "passed",
+      "evidence": "The named layout test passed. The layout explicitly includes .livingprocess/."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC7 catalog test",
+      "result": "passed",
+      "evidence": "Repository.test_the_committed_catalog_is_current ran and rejected the stale generated catalog."
+    },
+    {
+      "criterion": "F:doc/plan-55-living-process-auto-gates.md",
+      "check": "AC5",
+      "result": "failed",
+      "reason": "The only dedicated check can succeed when the operative amendment contradicts the required deferral. Check the amendment itself."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples and corresponding criteria",
+      "result": "passed",
+      "evidence": "AC2 explicitly rejects enforce mode in the Skills configuration. AC3 and AC4 reject incorrect companion references and asset mismatches, as demonstrated by the actual Clerk mismatch."
+    },
+    {
+      "criterion": "scope",
+      "check": "Compare files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The ten declared paths cover the rollout, setup guide, verification metadata, tests, layout, catalog and plan amendment. The exclusions explicitly protect historical records, completed plugin work, LivingAgent, repository settings and existing verification tests."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.3-v4",
+      "result": "passed",
+      "evidence": "Clerk returned size: owner_only, matching the card. Reason: owner_only path: .github/workflows/living-process-check.yml, .livingprocess/bin/clerk.py, .livingprocess/config.json."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.3-v4",
+      "result": "passed",
+      "evidence": "Clerk returned one_run: true, files: 10, criteria: 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:8, D:9 and all ten F: items",
+      "result": "failed",
+      "reason": "Decision 8 states 'After one pull request per repository shows the expected record' before enforcement. The guide check does not establish that prerequisite. Decision 9's amendment states 'LivingAgent setup is deferred until Plan 1 is complete'. No criterion reliably checks this requirement in both the operative amendment and the rollout guide. Owner update 2 states that the Skills and companion installations 'are updated with `setup_repo.py --update`'. No criterion establishes that update operation. The plan's risk section at line 160 additionally calls for confirming the newest check result, while AC3, AC4 and AC8 accept any successful same-name result in the returned list. These gaps allow the stated checks to pass despite incorrect rollout guidance or a failed effective Clerk check."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The setup guide still identifies the installed Skills Clerk as version 0.4.0. The installed Clerk is already 0.4.1.",
+      "expected_at": ".livingprocess/cards/T-55.3-v4.md:19",
+      "actual_at": "doc/living-process-gate-setup.md:11"
+    },
+    {
+      "summary": "The guide's repository-specific commands omit --update for the three installations that the owner explicitly directed to update.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:194-195",
+      "actual_at": "doc/living-process-gate-setup.md:11-13"
+    },
+    {
+      "summary": "The guide test passes with the obsolete LivingAgent deferral and guidance permitting premature enforcement.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:73-75,175",
+      "actual_at": "tests/test_living_process.py:1545-1568"
+    }
+  ],
+  "reason": "HOLD. The packet lock matches and all eight criteria carry owner confirmation. Both v3 verdicts and the superseded card were examined. The earlier LivingAgent guide defect is corrected in the current text at doc/living-process-gate-setup.md:14, but the regression remains unchecked. The earlier CI gap remains unclosed at observation. Both companion Clerk copies remain outdated, and the generated catalog is stale. All eight acceptance commands were executed. The packet commit includes the locally recorded origin/main, although the card has no explicit ancestry check. A concurrent HEAD advance added only an unrelated verdict file after the checks. The judgment uses the packet commit as requested. All 25 checklist items are present. No file was edited, and the file-based verdict validation was omitted to comply with the read-only request."
+}
