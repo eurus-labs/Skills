@@ -173,3 +173,23 @@ Claude Code hook.
 ## Owner update (2026-12-22)
 
 LivingAgent setup is deferred until Plan 1 is complete. This supersedes the earlier rollout timing in Decision 9; the three other repositories stay in the current shadow-mode rollout.
+
+## Owner update 2 (2026-12-22): fixes to finish pull request 139
+
+The owner decided these on 2026-12-22, after Codex stopped on PR 139. Sonnet writes the code, Codex judges.
+
+10. **The internal export leaves `main`.** `tools/export_internal.py`, `tools/configure.py`, `tools/internal_export.json`,
+    `tools/internal/`, `doc/internal-export.md`, `tests/test_export_internal.py`, `tests/test_configure.py` and the
+    `internal-export` verification area are removed from `main`, with every live mention in `AGENTS.md`, `README.md`,
+    `.github/instructions/`, `.github/verification/` and a `CHANGELOG.md` entry. The export stays on the branch
+    `feat/internal-export-demo` (today equal to `main` at `a0ec292`). Old plans in `doc/` keep their text (they are logs).
+    — rejected: excluding `.livingprocess/` from the export, because the owner wants the export off `main`.
+11. **The gate skips a card that another card in the change supersedes.** In `clerk.py gate` (with `--changed-since`
+    and with no card named), a card whose id is the `supersedes:` value of another card in the same set gets no
+    record and blocks nothing; the hold count for a person's approve still follows the whole chain. A held card with no
+    superseding card in the set still blocks. — rejected: a separate plan, because `enforce` could never pass a pull
+    request that revised a card.
+12. **`setup_repo.py` never writes through a symlink.** Before any write (setup and `--update`), it refuses when the
+    target or any folder between `--root` and the target is a symlink, or when the resolved path is outside `--root`,
+    and writes nothing. Clerk and living-process versions go to 0.4.1; the Skills copy and the companion pull requests
+    (LivingOS 7, livingprocess 1) are updated with `setup_repo.py --update`.
