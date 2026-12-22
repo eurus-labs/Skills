@@ -1080,12 +1080,13 @@ def last_verdict(body, head):
             data = strict_json(block)
         except ValueError:
             data = None
-        if kind == "open" or data is None:
-            if looks_like_verdict(block, head):
-                word = ""                       # not closed or not JSON: an earlier pass does not stand
-        elif (isinstance(data, dict) and data.get("verdict") in VERIFY_WORDS
-              and names_head(field_of(data.get("change"), "head"), head)):
-            word = data["verdict"] if not hidden or data["verdict"] == "failed" else ""
+        if (isinstance(data, dict) and data.get("verdict") in VERIFY_WORDS
+                and names_head(field_of(data.get("change"), "head"), head)):
+            # a hidden or unclosed block can take a pass away or fail the change, never give a pass
+            sure = kind == "block" and not hidden
+            word = data["verdict"] if sure or data["verdict"] == "failed" else ""
+        elif (kind == "open" or data is None) and looks_like_verdict(block, head):
+            word = ""                       # not closed or not JSON: an earlier pass does not stand
     return word
 
 

@@ -753,9 +753,17 @@ class TestEvidence(Case):
                             ("a trailing comma", "```json\n%s,}\n```\n" % data[:-1]),
                             ("text after the JSON", "```json\n%s\nsee above\n```\n" % data)):
             with self.subTest(name):
-                self.assertEqual(work_map.verify_block(good + later, head), "")
+                # GitHub renders a block that is not closed to the end of the body: its failure counts
+                self.assertEqual(work_map.verify_block(good + later, head), "failed" if name == "not closed" else "")
                 self.assertEqual(work_map.verify_block(later + good, head), "" if "```\n" not in later
                                  else "verified")
+        for word in ("verified", "verification incomplete"):
+            with self.subTest(open_block=word):
+                later = "```json\n%s\n" % data.replace("failed", word)
+                self.assertEqual(work_map.verify_block(good + later, head), "")
+        link = self.evidence(body="```json\n%s\n" % data.replace(head[:12], head)).one("R7")
+        self.assertEqual(link["result"], FAILED, link)
+        self.assertIn("verify failed", link["gap"])
         for later in ('```\n{"verdict": "failed", "change": {"head": "fffffffff"},}\n```\n',
                       "```\npytest %s failed\n```\n" % head, "```\nnot closed\n"):
             with self.subTest(later=later):
