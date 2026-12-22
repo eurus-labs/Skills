@@ -1,6 +1,6 @@
 # Plan 57 — A standard grading sheet for living-process judges
 
-Status: draft
+Status: approved
 Date: 2026-12-22
 Branch: `feat/living-process-severity-grading`
 Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c`. The plan builds on the living-process plugin as Skills
