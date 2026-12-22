@@ -1183,6 +1183,51 @@ class TestPage(Case):
         self.assertHolds("W-15", "PR #115 \u2014 open", "running (1 of 3 done)")
         self.assertHolds("W-24", "not readable", "Carries plan-24-export-totals.md: unknown")
 
+    def test_picture_fields_of_every_problem(self):
+        """Every plan, PR, evidence line and gap of every fixture problem, read from the saved answers."""
+        with open(os.path.join(FIXTURE, "responses.json"), encoding="utf-8") as handle:
+            saved = json.load(handle)["responses"]
+        for pid, entry in self.problems.items():
+            text = self.lane(pid)
+
+            def has(value):
+                self.assertIn(re.sub(r"\s+", "", value), text, "%s lacks %r" % (pid, value))
+
+            links = entry["links"]
+            for link in (x for x in links if x["rule"] == "R2" and x["result"] != NA):
+                repo, path = link["to"].split(":")
+                path, _, ref = path.partition("@")
+                record = saved.get("repos/%s/contents/%s?ref=%s" % (repo, path, ref or "main"))
+                if link["result"] != PASSED:
+                    has(path)
+                    continue
+                plan = base64.b64decode(record["body"]["content"]).decode("utf-8")
+                has(re.search(r"(?m)^# (.*)$", plan).group(1))
+                status = re.search(r"(?m)^Status: (\w+)", plan)
+                has("Status: " + (status.group(1) if status else "none"))
+                branch = re.search(r"(?m)^Branch: `([^`]+)`", plan)
+                has("Branch: " + (branch.group(1) if branch else "none named"))
+                has("Criteria: 2 \u00b7 Decisions: 2")
+                has("Link problem\u2192plan:")
+            for link in (x for x in links if x["rule"] == "R6" and x["result"] != NA):
+                number = link["from"].split("#")[1]
+                state = {PASSED: "merged 2026-12-18 09:30", FAILED: "closed without merge",
+                         WAITING: "open"}[link["result"]]
+                has("PR #%s \u2014 %s" % (number, state))
+                has("Files:")
+                if link["result"] != FAILED:
+                    for name in ("CI", "change-judge", "verify"):
+                        has("%s #%s:" % (name, number))
+            for link in (x for x in links if x["rule"] == "R5" and x["result"] != NA):
+                name = link["to"].split("@")[0].rsplit("/", 1)[1]
+                self.assertRegex(text, "Carries%s:(yes|no|unknown)" % re.escape(name))
+                has("Plan Status at head:")
+                has("Link plan\u2192PR: " + link["result"])
+            for link in (x for x in links if x["rule"] != "R8" and x["result"] in (FAILED, NOT_RUN, WAITING)):
+                for gap in link["gap"].split("; "):
+                    has(" ".join(gap.split()[:3]))
+            has("Next: " + " ".join(entry["next_step"].split()[:3]))
+
     def test_header_and_colours(self):
         svg = svg_of(self.page)
         texts = words(svg)
