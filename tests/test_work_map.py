@@ -2063,6 +2063,19 @@ class TestSkill(unittest.TestCase):
         text = " ".join(self.skill().split())
         for sentence in self.SENTENCES:
             self.assertIn(sentence, text)
+        self.assert_results_match_script()
+
+    def table_row(self, first):
+        return next(line for line in self.skill().split("\n") if line.startswith("| %s |" % first))
+
+    def assert_results_match_script(self):
+        """What the skill says of two results is what the script does with them."""
+        steps = " ".join(self.skill().split("\n## Steps\n")[1].split("\n### ")[0].split())
+        self.assertIn("while CI is still running nobody has to act", steps)
+        self.assertIn("CI is still running and nobody has to act yet", self.table_row("`waiting (person)`"))
+        for words in ("found or could read no plan or pull request", "`No plan:`", "draft plan",
+                      "closed without merge"):
+            self.assertIn(words, self.table_row("`not applicable`"))
 
     def test_one_feature(self):
         text = self.skill()
@@ -2087,6 +2100,10 @@ class TestSkill(unittest.TestCase):
         self.assertRegex(skills, r"(?m)^\|[^|\n]+\| `validate` \|$")
         text = " ".join(readme.split())
         self.assertRegex(text, r"reads GitHub over the network with `gh api`")
+        marks = "`passed`, `failed`, `not run`, `waiting (person)` or `not applicable`"
+        self.assertIn("marks every link " + marks, text)
+        entry = next(line for line in self.read("CHANGELOG.md").split("\n") if "`verification` 0.6.0" in line)
+        self.assertIn("marks every link " + marks, entry)
         for stale in ("One skill sets up", "the other runs", "two skills", "No bundled scripts"):
             self.assertNotIn(stale.lower(), text.lower())
         kinds = []

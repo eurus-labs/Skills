@@ -49,8 +49,9 @@ To add a feature later: one row in this table, its own `### Feature: <name>` sec
 3. **Run the script** of the feature (below). Run it; you do not need to read it.
 4. **Hand over the page.** Give the person the path of the page, which is the last line the script prints.
 5. **Explain the gaps.** Explain every gap, `failed` links first, and say who acts next. The `next_step` of each
-   problem names it; a `waiting (person)` link needs an approval, a review, a merge or a `Confirmed:` line. A
-   file changed outside the plan is a warning: name it, although it does not change the result.
+   problem names it. A `waiting (person)` link needs an approval, a review, a merge or a `Confirmed:` line; the
+   exception is CI: while CI is still running nobody has to act, so say that and run again later. A file
+   changed outside the plan is a warning: name it, although it does not change the result.
 
 ### Feature: work map
 
@@ -82,8 +83,8 @@ Each link of a problem has one result:
 | `passed` | The link holds, and what it needed was read. |
 | `failed` | The link is broken, for example a missing plan, a closed pull request or a red check. |
 | `not run` | It could not be decided: something is missing or could not be read. |
-| `waiting (person)` | A person has to approve, review, merge or confirm. |
-| `not applicable` | There is nothing to follow, because an earlier link found no plan or pull request. |
+| `waiting (person)` | A person has to approve, review, merge or confirm, or CI is still running and nobody has to act yet. |
+| `not applicable` | Nothing to follow: an earlier link found or could read no plan or pull request, the problem has `No plan:` (its plan links), a draft plan has no pull request yet, or the pull request was closed without merge (its evidence). |
 
 Each problem gets the first status that fits:
 
@@ -91,7 +92,7 @@ Each problem gets the first status that fits:
 | --- | --- |
 | `broken` | A link is `failed`. |
 | `not proven` | GitHub could not be read, or a merged pull request has no decided scope or proof. |
-| `waiting (person)` | A link waits for a person. |
+| `waiting (person)` | A link is `waiting (person)`. |
 | `in progress` | Another link is still `not run`, for example an approved plan with no pull request yet. |
 | `solved` | Every other link passed or does not apply, and a person wrote `Confirmed:`. |
 
