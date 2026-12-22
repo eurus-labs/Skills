@@ -1,0 +1,212 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.4-v9",
+  "card_fingerprint": "sha256:d7ff2e15ea09946e676066fddd0f818d1e77aff0688f9ecb67f9fa1235b79d74",
+  "commit": "575cc8c363bd562f2fcdaeed8ec4331a5dd275f7",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "path-existence check for the eight export paths (working tree)",
+      "result": "failed",
+      "evidence": "Exit 1 on the unbuilt tree listing all eight paths. Exit 0 after the 16 edits and git rm of the eight paths, committed, in a plain clone and a core.autocrlf=true clone. An untracked leftover tools/internal/leftover.txt exits 1. One check for one claim; [confirmed: owner, 2026-12-22].",
+      "reason": "Wrong work passes: the check looks at the working tree, not the commit. In a scratch clone the build commit kept .github/verification/features/internal-export.md (git ls-tree HEAD still lists it) and the file was deleted only from the working tree; then all eight checks of the card exit 0 (AC6 passes too, since its tests read the disk), although the committed main still holds the internal-export area file that decision 10 removes. clerk.py packet --run-checks runs the checks in the working tree whatever --head is, so a dirty tree is a real state at check time. The card's own AC2 text says the checks give 'the same result in any checkout'; this one does not (a fresh checkout of that commit exits 1). Fix: also require that the commit drops the paths, e.g. fail when `git ls-tree -r --name-only HEAD -- <the eight paths>` prints anything (keep the working-tree test too)."
+    },
+    {
+      "criterion": "AC2",
+      "check": "whole-file comparison of the five documentation files: HEAD blob vs f9417cc blob plus their exact edits, no line-ending conversion",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree naming all five files. Exit 0 with the edits committed in a plain clone and in a core.autocrlf=true clone (index i/lf, worktree w/crlf), also through clerk.py packet --run-checks. AGENTS.md committed with CRLF bytes (git ls-files --eol i/crlf) exits 1 ['AGENTS.md'], also when committed from the autocrlf clone with core.autocrlf=false. An extra committed line in README.md exits 1. The v8 gap (CRLF commit accepted) is closed. Note: an uncommitted extra change in the working tree exits 0, which is right for a check of the commit. f9417cc and HEAD hold identical copies of the five files; no other card of the PR edits them (T-55.3-v8 edits only doc/living-process-gate-setup.md)."
+    },
+    {
+      "criterion": "AC3",
+      "check": "whole-file comparison of the four verification-kit files: HEAD blob vs f9417cc blob plus their exact edits, no line-ending conversion",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree naming all four files. Exit 0 with the 10 edits committed in the plain and the autocrlf=true clone. manifest.json committed with CRLF bytes exits 1; re-adding 'import tempfile' to registry.py and committing exits 1. All old strings occur exactly once in f9417cc."
+    },
+    {
+      "criterion": "AC4",
+      "check": "whole-file comparison of CHANGELOG.md: HEAD blob vs f9417cc blob plus its one exact edit, no line-ending conversion",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree. Exit 0 with the edit committed in both clones. CHANGELOG.md committed with CRLF bytes exits 1; an added '### Removed' heading committed exits 1. The edit's old text ends the Unreleased Removed list right before '### Fixed', so the bullet goes at the end of that list with no new heading."
+    },
+    {
+      "criterion": "AC5",
+      "check": "case-insensitive fixed-string git grep for 16 export patterns in AGENTS.md, README.md, CONTRIBUTING.md, .github, tests, tools, plugins, shared, site (working tree)",
+      "result": "failed",
+      "evidence": "Exit 1 on the unbuilt tree (matches in repo-layout, verification README and others); exit 0 in both built clones. A search of all tracked files of the built clone outside doc/plan-*, CHANGELOG.md and .livingprocess/ finds no other mention.",
+      "reason": "Wrong work passes: git grep without a tree searches the working tree. In a scratch clone a line 'Run `python3 tools/export_internal.py --out <folder>` for the internal version.' was committed to CONTRIBUTING.md and the working-tree file then restored without committing; all eight checks exit 0, while `git grep ... HEAD` finds the mention and a fresh checkout of that commit makes AC5 exit 1. Fix: grep the commit, `git grep -n -i -F -e ... HEAD -- <paths>` (exit 1 when nothing matches, as now), or fail first when `git status --porcelain --untracked-files=no` is not empty."
+    },
+    {
+      "criterion": "AC6",
+      "check": "three named tests in tests.test_verification_kit (FeatureMapTests x2, RealMirrorTests x1)",
+      "result": "passed",
+      "evidence": "OK on the unbuilt tree and in both built clones. Counterexamples: manifest.json left unedited after the deletions -> FAIL test_the_index_lists_every_feature_file_and_nothing_else; any of seven export paths kept in the commit -> FAIL test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped. Note: the tests read the disk, so they share the working-tree gap recorded under AC1 (features/internal-export.md kept in the commit but absent on disk passes); the AC1 fix closes it."
+    },
+    {
+      "criterion": "AC7",
+      "check": "git rev-parse origin/feat/internal-export-demo == a0ec292 and git diff --name-only f9417cc -- tests/test_verification_kit.py doc/plan-*.md except plan 55 (working tree)",
+      "result": "failed",
+      "evidence": "Exit 0 now and in both built clones. Appending to tests/test_verification_kit.py and doc/plan-54-evals-host-adapters.md in the working tree exits 1; appending to plan 55 exits 0 as allowed; moving the demo ref exits 1.",
+      "reason": "Wrong work passes, and it is the card's own Must not happen example: `git diff <rev> -- paths` compares f9417cc with the working tree, not with the commit. In a scratch clone the build commit weakened tests/test_verification_kit.py (test_the_index_lists_every_feature_file_and_nothing_else made to return at once; git diff f9417cc HEAD names the file) and the working-tree file was restored without committing; AC7 exits 0 and AC6 passes on the restored file. Fix: compare the commit, `git diff --name-only f9417cc2b54e706f8c5739762af5abc4845c3f63 HEAD -- ...`. Note: rev-parse reads the local remote-tracking ref, so fetch first."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0 now and in both built clones ('OK 10 plugin(s), 30 skill(s)'). Counterexample with manifest.json and features/README.md unedited after the deletions fails, as in v8. The full CI test loop (82 tests/test_*.py, compileall, materialize --check, check_eval_definitions) passes in the built plain clone."
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in doc/plan-55-living-process-auto-gates.md, Owner update 2",
+      "result": "passed",
+      "evidence": "Every part of the text has a check that can fail: the seven files/folders and 'the internal-export verification area are removed from main' (AC1, AC3, AC6); 'every live mention in AGENTS.md, README.md, .github/instructions/, .github/verification/' (AC2, AC3, AC5); 'a CHANGELOG.md entry' (AC4); 'The export stays on the branch feat/internal-export-demo (today equal to main at a0ec292)' (AC7; a0ec292 holds tools/export_internal.py, tools/configure.py, tools/internal_export.json, tools/internal, the tests and doc); 'Old plans in doc/ keep their text' (AC7). The working-tree precision gap of AC1, AC5 and AC7 is recorded in those rows."
+    },
+    {
+      "criterion": "F:tools/export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree and is empty after git rm; AC6 fails if it stays tracked."
+    },
+    {
+      "criterion": "F:tools/configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path on the unbuilt tree and is empty after git rm; AC6 fails if it stays tracked."
+    },
+    {
+      "criterion": "F:tools/internal_export.json",
+      "check": "AC1, AC5",
+      "result": "passed",
+      "evidence": "AC1 lists this path; AC5 matches its content on the unbuilt tree."
+    },
+    {
+      "criterion": "F:tools/internal/**",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 tests the folder tools/internal itself; an untracked leftover file in it exits 1."
+    },
+    {
+      "criterion": "F:doc/internal-export.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path; AC6 fails if it stays tracked."
+    },
+    {
+      "criterion": "F:tests/test_export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path; it is the test that fails on the base (forbidden-term scan), and the CI loop passes once it is gone."
+    },
+    {
+      "criterion": "F:tests/test_configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 lists this path; AC6 fails if it stays tracked."
+    },
+    {
+      "criterion": "F:.github/verification/features/internal-export.md",
+      "check": "AC1, AC6",
+      "result": "passed",
+      "evidence": "AC1 lists this path (the commit-vs-working-tree gap for this file is recorded under AC1)."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with its two exact edits; leaving it unedited exits 1."
+    },
+    {
+      "criterion": "F:.github/verification/features/catalog-and-site.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with its one exact edit; any other committed change exits 1."
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-docs.md",
+      "check": "AC2, AC5",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with its one exact edit removing 'forbidden term'; AC5 also greps 'forbidden term'."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC3, AC6, AC8",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison removes exactly the internal-export area; CRLF commit exits 1; leaving it unedited fails AC3 and AC6."
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC3, AC5",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison removes the probe, its PROBES entry, docstring lines and the tempfile import while shutil stays; re-adding tempfile exits 1."
+    },
+    {
+      "criterion": "F:.github/verification/README.md",
+      "check": "AC3",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with its three exact edits (probe note, area list, 'for all 17 areas')."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with its one exact edit removing the two tool lines; T-55.3-v8 does not edit this file."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with its one exact edit; CRLF commit exits 1."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with the '## Internal version' section removed; an extra committed line exits 1."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC4",
+      "result": "passed",
+      "evidence": "HEAD-blob comparison with the one bullet at the end of the Unreleased Removed list; CRLF commit and an extra heading exit 1."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC7",
+      "result": "passed",
+      "evidence": "Example: 'a verification test is weakened or deleted to make AC6 pass, or an old plan in doc/ is rewritten (AC7 fails)'. AC7 names it and exits 1 for those edits in the working tree. That AC7 misses the same edit when it is only committed is recorded as the AC7 failure."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "files: lists the 8 removed paths and the 10 edited files, exactly the paths of AC1 and the Exact edits. Must not change names the old plans, released CHANGELOG sections, tests/test_verification_kit.py, the demo branch, plugins/, shared/, site/, catalog.json and .livingprocess/; Out of scope names cards T-55.5-v3 and T-55.6-v5 and other verification areas except the two named edits. No other card of the PR lists any of the ten edited files except T-55.3-v8, whose Must not change says it edits only doc/living-process-gate-setup.md."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.4-v9",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (reason 'owner_only path: AGENTS.md'); the card declares owner_only, not below."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.4-v9",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, files 18, criteria 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk D:10 and the 18 F: items",
+      "result": "passed",
+      "evidence": "Every part of decision 10 and every file in files: has a criterion whose check fails for missing work (see D:10 and F: rows). The gap found is how AC1, AC5 and AC7 read the working tree instead of the commit, recorded in those rows; it is not an unchecked decision text or file behavior."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Packet says lock: matches at 575cc8c. All eight checks were run on the unbuilt tree (AC1-AC5 fail as expected, AC6-AC8 pass) and in two scratch clones with the 16 exact edits and 8 removals committed (plain and core.autocrlf=true): all eight pass in both, also through clerk.py packet --run-checks, and the full CI test loop passes. The v8 gap is closed: AC2-AC4 now compare the HEAD blob and reject files committed with CRLF bytes and any extra committed change. Hold for one remaining gap of the same kind, in AC1, AC5 and AC7: they read the working tree, not the commit, so committed wrong work passes when the working tree differs from HEAD (clerk.py packet --run-checks runs checks in the working tree whatever --head is). Shown in scratch clones: features/internal-export.md kept in the commit (AC1), an export mention committed to CONTRIBUTING.md (AC5), and a weakened tests/test_verification_kit.py committed, the card's own Must not happen case (AC7); each passes all eight checks once the working-tree file is restored. Fix: AC1 also fails when `git ls-tree -r --name-only HEAD -- <the eight paths>` prints anything; AC5 greps the commit with `git grep ... HEAD -- <paths>`; AC7 uses `git diff --name-only f9417cc2b54e706f8c5739762af5abc4845c3f63 HEAD -- ...`. Or add to each of these checks a first test that `git status --porcelain --untracked-files=no` is empty, which also covers AC6 and AC8, which run on the disk. Note (not a failed row): AC7 reads the local remote-tracking ref, so fetch before it."
+}
