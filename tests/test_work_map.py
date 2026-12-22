@@ -2355,8 +2355,24 @@ class TestSkill(unittest.TestCase):
         for words in ("A live run also needs the GitHub CLI `gh`, signed in", "`--offline` needs neither `gh` nor",
                       "Without `gh` a live run still writes the page"):
             self.assertIn(words, needs)
-        self.assertIn("the link that could not be read is `not run` with the reason, and the links after it have "
-                      "nothing to follow", " ".join(self.skill().split()))
+        self.assert_a_run_without_gh_is_as_described()
+
+    def assert_a_run_without_gh_is_as_described(self):
+        said = ("the link that could not be read is `not run` with the reason, and the links after it have nothing "
+                "to follow (`not applicable`), except the `solved` link (R8), which is `not run`.")
+        self.assertIn(said, " ".join(self.skill().split()))
+        lines = "## W-%d T\nProblem: x (owner)\n%s\n"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "work-map.md")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(lines % (1, "Plans: %s:%s" % (APP, PLAN)) + lines % (2, "No plan: y\nPRs: %s#1" % APP))
+            with mock.patch.object(work_map.shutil, "which", lambda name: None):
+                result = Result(*invoke(["check", path, "--out", os.path.join(folder, "out")]))
+        for number, unread in ((0, "R2"), (1, "R4")):
+            after = {x["rule"]: x["result"] for x in result.document["problems"][number]["links"]
+                     if x["rule"] >= unread}
+            self.assertEqual(after, {rule: NOT_RUN if rule in (unread, "R8") else NA for rule in after}, unread)
+            self.assertIn("R8", after)
 
     def test_one_feature(self):
         text = self.skill()

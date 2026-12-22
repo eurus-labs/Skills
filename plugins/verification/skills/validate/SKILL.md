@@ -99,8 +99,8 @@ Each problem gets the first status that fits:
 | `solved` | Every other link passed or does not apply, and a person wrote `Confirmed:`. |
 
 **When `gh` is missing or not signed in**, the link that could not be read is `not run` with the reason, and the
-links after it have nothing to follow (`not applicable`). Say so, ask the person to install it or to run
-`gh auth login` themselves, then run again. Never ask for a token.
+links after it have nothing to follow (`not applicable`), except the `solved` link (R8), which is `not run`. Say
+so, ask the person to install it or to run `gh auth login` themselves, then run again. Never ask for a token.
 
 ## Requirements
 
