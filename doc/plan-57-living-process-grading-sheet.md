@@ -236,7 +236,7 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
 8. **Old verdicts keep their meaning**: the Clerk reads `/0` verdicts and cards without a sheet by today's rule (any
    `failed` or `not run` row holds). Cards frozen with Clerk 0.5.0 get a sheet and `/1` verdicts.
 9. **The spec changes first** in the LivingProcess repository (`spec/verdict.md`, a new `spec/sheet.md`,
-   `spec/calibration.md`); the Skills copies in `shared/references/livingprocess/` name the source commit.
+   `spec/calibration.md`).
 10. **Clerk and plugin version 0.5.0**; `setup_repo.py --update` brings installed copies up to date.
 11. **The rule "Scores are notes" changes** (owner, 22 Dec 08:54Z). In `spec/verdict.md` the line "**Scores are
     notes.** A judge may add 1–5 scores for people to read; they never decide anything." becomes: "**The Clerk's score decides, a judge's
@@ -279,6 +279,10 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
     the sheet with the templates and the trusted config. The program rows are compared with the Clerk's own run by
     `verdict check --run-checks`, which the judge runs. The templates are a constant inside `clerk.py`, because the
     installed Clerk is one file.
+19. **The Skills copies follow the spec**: the files in `shared/references/livingprocess/` repeat the spec's text and
+    name the LivingProcess commit they were copied from.
+20. **Exact edits format**: a card's `## Exact edits` section holds one JSON list in a fenced block; each entry has
+    `path`, `old` (text that occurs exactly once in the file at that point) and `new`, applied in the order listed.
 
 ## Scope
 
