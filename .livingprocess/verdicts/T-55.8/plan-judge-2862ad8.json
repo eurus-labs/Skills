@@ -1,0 +1,101 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.8",
+  "card_fingerprint": "sha256:ffae0310ae83ddee05592dfc27cfecf4f41968e80942fe69b0c6b58a4752bf4b",
+  "commit": "2862ad8467634a03f93399aa267681ee1b1f1bb4",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the Expected files command of AC1",
+      "result": "passed",
+      "evidence": "Exit 1 on 2862ad8 (all five files differ). In a scratch clone each `old` text occurs exactly once; after the eight edits the check printed `5 []` and exited 0, so the five modes and blob ids are right. One more line in AGENTS.md made it exit 1."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the TLA+ and test-file diff, then TestAutoGate and tests.test_handoff_spec",
+      "result": "failed",
+      "reason": "The check passes with the edits applied (51 tests OK, 3 skipped) and fails when HandoffProtocol.tla changes, but it does not check card line 'neither those tests nor the TLA+ model and its configurations changed' for the text checks of T-55.2: these live in tests/test_living_process.py (TestAutoGate), which the diff does not name. In a scratch clone the bodies of test_coder_handoff_pre_pr_gate and test_write_plan_opt_in_steps were emptied and committed; AC2 and AC3 still exited 0. Fix: also fail when `git diff --numstat dae448a... HEAD -- tests/test_living_process.py` reports a removed line (accept no output, and accept added lines, because T-55.7 adds tests there), and word the claim as 'no line of these tests was removed or changed'."
+    },
+    {
+      "criterion": "AC3",
+      "check": "git diff --quiet HEAD, then tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0 on 2862ad8 and with the edits applied; exit 1 when a tracked file differs from HEAD (tried on AGENTS.md)."
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in doc/plan-55-living-process-auto-gates.md",
+      "result": "failed",
+      "reason": "AC1 fixes the final text, and that text covers the superseded cards, the missing record, the new cards for a revised plan and the verdict push in rule 6 and step 7. But for plan line 'The planner may push once more after the approval push', the same pinned files still say the opposite, and AC1 would refuse the correction: plugins/reasoning/skills/coder-handoff/SKILL.md:39-40, hard rule 1, 'After the approval push, push nothing more to the plan's branch (rule 6)', and plugins/reasoning/README.md:71-72, 'pushes it, and stops pushing to that branch'. A planner that obeys rule 1 never pushes the verdicts and stops at step 7's remote-head check. Fix: add two edits, for example 'push nothing more to the plan's branch except the verdict push of rule 6' and 'stops pushing to that branch, except the `judge-change` verdicts where living-process is set up', and update the two blob ids."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "check": "AC1, AC2, AC3",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file by blob id and fails on the present text. What is wrong inside the pinned text is in the D:16 and intent rows."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "check": "AC1, AC2, AC3",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file by blob id and fails on the present text. Step 11 then demands a new card with `supersedes:` and steps 8 and 9 again."
+    },
+    {
+      "criterion": "F:.github/verification/specs/README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file by blob id and fails on the present text. A factual error in the pinned text is a note in `reason`."
+    },
+    {
+      "criterion": "F:plugins/reasoning/README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file by blob id and fails on the present text. The line it leaves unchanged is in D:16."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 pins the whole file by blob id; one extra line in it made AC1 exit 1."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example; AC1",
+      "result": "passed",
+      "evidence": "The example is a push after approval that changes anything outside .livingprocess/verdicts/. The text AC1 pins forbids it in rule 6, and AC1 fails on the present text without that sentence."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "The eight edits touch exactly the five files of files:, and Must not change names none of them. Both lists are specific."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.8",
+      "result": "failed",
+      "reason": "The Clerk says size owner_only ('owner_only path: AGENTS.md'); the card says size: big, which is below it. Fix: set `size: owner_only` in the new card, or take AGENTS.md out of files:, the table and the edits."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.8",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 5 files, 3 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Yes: all three checks pass and card line '`coder-handoff` can finish in a repository with living-process' is still missed in enforce mode. The new step 2a says 'Stop the same way when the Clerk is missing, exits with an error, or prints no record for a card'. In enforce mode the gate always exits 1 before the build, although the plan step passed and a record is printed: reproduced on a scratch repository with a plan-judge pass, exit 1, stage build, 'no change-judge verdict yet'. Step 7 limits the same words to `shadow` mode, step 2a does not, so a planner who follows it stops every dispatch. No criterion checks this, and AC1 refuses the corrected text. Fix: in step 2a write 'Stop the same way when the Clerk is missing or prints no record for a card: no record is never a pass. In `enforce` mode exit 1 with a record is normal here; only `stage` decides', and update the blob id."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold. The lock matches, all eight edits apply once, and the five blob ids are right. Failed rows: AC2, D:16, size, intent. Fixes: (1) size: owner_only, because AGENTS.md is an owner_only path. (2) AC2: also check that no line of tests/test_living_process.py was removed. (3) D:16: add edits for coder-handoff hard rule 1 and plugins/reasoning/README.md:71-72, which still forbid the push the owner allowed. (4) intent: step 2a must not stop on exit 1 when a record is printed, else enforce mode never dispatches. Update the blob ids of coder-handoff/SKILL.md and plugins/reasoning/README.md after (3) and (4). Notes, not failed rows: the sentence for .github/verification/specs/README.md, 'it changes no plan, code or `Status`, so no invariant depends on it', is not true: PlannerNeverPushesAfterApproval says the planner pushes nothing after approval, and ImplementedOnlyByStatusOnlyCommit needs the last commit at `implemented` to be Status-only, which a verdict commit is not. Better in the same round: 'The model leaves this push out; PlannerNeverPushesAfterApproval and ImplementedOnlyByStatusOnlyCommit hold for every other planner push', and update that blob id. The 3 skipped tests in AC2 need tla2tools.jar; CI runs them."
+}

@@ -39,7 +39,7 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
   plugin is missing; without the config file, nothing changes. Fires on "write the plan to a file", "plan this
   for another session".
 - **`coder-handoff`** — starts when you approve a plan. It sets `Status: approved` and pushes (its last push
-  to the branch), then dispatches the plan to a subagent on the coder the plan's `Coder:` line names. The coder is chosen by
+  to the branch, except the `judge-change` verdicts where living-process is set up), then dispatches the plan to a subagent on the coder the plan's `Coder:` line names. The coder is chosen by
   total cost (tokens, retries, waiting), not by the planner's tier: Sonnet (terra on GPT) by default, Haiku (luna)
   only for large mechanical plans, Opus (sol) only on your word. In Claude Code that is the Agent tool with
   `model: sonnet` and `isolation: worktree`. It asks before using a coder outside that ladder. When the subagent's report returns, it verifies the
@@ -69,7 +69,7 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 1. `write-plan` writes the plan with `Status: draft` on its own branch, committed and pushed (after you
    confirm the push), and revises it with you.
 2. You approve. `coder-handoff` sets `Status: approved` (only you decide this), pushes it, and stops pushing to
-   that branch. The order of these steps is model-checked: the repository verification harness holds a TLA+ model of the
+   that branch (except the `judge-change` verdicts where living-process is set up). The order of these steps is model-checked: the repository verification harness holds a TLA+ model of the
    hand-off protocol that CI checks with TLC.
 3. It dispatches the plan to a subagent on the coder the plan's `Coder:` line names (Sonnet by default, Haiku
    only for large mechanical plans, Opus only on your word). The planner does not touch the branch while

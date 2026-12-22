@@ -1868,5 +1868,154 @@ class EvalSampleTests(Verdicts):
         self.assert_answer_key(CHANGE_SAMPLES)
 
 
+class TestSheetSafeWrites(lp.ClerkCase):
+    """The sheet is written and read with the protection of the lock, and a refused /1 verdict blocks a card."""
+
+    def assert_refused_unchanged(self, root, card, *folders, freeze_only=False):
+        """`sheet` and `card freeze` exit non-zero without a traceback and no file below `folders` changes."""
+        before = self.snapshot(*folders)
+        commands = [("card", "freeze", card)] + ([] if freeze_only else [("sheet", "--card", "T-1")])
+        for command in commands:
+            with self.subTest(command=command[0]):
+                code, out, err = run(*command, root=root)
+                self.assertNotEqual(code, 0, out)
+                self.assertNotIn("Traceback", err)
+                self.assertEqual(self.snapshot(*folders), before)
+
+    def test_a_linked_sheet_is_not_written(self):
+        data = clerk.sheet_bytes(clerk.build_sheet(CARD, clerk.DEFAULT_CONFIG)).decode("ascii")
+        for where in ("inside", "outside", "dangling"):
+            with self.subTest(link=where):
+                case, outside = Case(self), self.folder()
+                target = os.path.join(case.root if where == "inside" else outside, "target.json")
+                if where != "dangling":
+                    lp.spit(target, data)  # an accepted sheet: only the link can make the Clerk refuse
+                self.link(target, case.sheet)
+                self.assert_refused_unchanged(case.root, case.card, case.root, outside)
+
+    def test_a_linked_cards_folder_gets_no_sheet(self):
+        for where in ("inside", "outside"):
+            with self.subTest(link=where):
+                repo, outside = lp.Repo(self), self.folder()
+                real = os.path.join(repo.root if where == "inside" else outside, "real-folder")
+                os.makedirs(real)
+                self.link(real, repo.path(".livingprocess", "cards"), is_dir=True)
+                card = repo.path(".livingprocess", "cards", "T-1.md")
+                lp.spit(card, CARD)
+                self.assert_refused_unchanged(repo.root, card, repo.root, outside)
+
+    def test_a_hard_linked_sheet_does_not_change_the_other_name(self):
+        case = Case(self)
+        other = case.repo.path("other.json")
+        lp.spit(other, json.dumps(case.make()))  # the same sheet on one line, so `sheet` writes other bytes
+        os.remove(case.sheet)
+        try:
+            os.link(other, case.sheet)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest("cannot create hard links here: %s" % exc)
+        before = lp.slurp(other)
+        case.make()
+        self.assertEqual(lp.slurp(other), before)
+        self.assertNotEqual(lp.slurp(case.sheet), before)
+
+    def test_a_refused_freeze_leaves_no_new_file(self):
+        with self.subTest("the lock cannot be written after the sheet was made"):
+            case = Case(self)
+            os.makedirs(case.lock)
+            before = self.snapshot(case.root)
+            code, out = case.freeze()
+            self.assertEqual(code, 1, out)
+            self.assertIn("the lock is not written", out["errors"][0])
+            self.assertEqual(self.snapshot(case.root), before)
+        with self.subTest("a sheet that was there stays"):
+            case = Case(self)
+            os.makedirs(case.lock)
+            case.make()
+            before = self.snapshot(case.root)
+            self.assertEqual(case.freeze()[0], 1)
+            self.assertEqual(self.snapshot(case.root), before)
+        with self.subTest("a linked lock"):
+            case = Case(self)
+            self.link(os.path.join(self.folder(), "target"), case.lock)
+            self.assert_refused_unchanged(case.root, case.card, case.root, freeze_only=True)
+
+    def test_a_failed_write_leaves_no_temporary_file(self):
+        case = Case(self)
+        before = self.snapshot(case.root)
+        for name in ("os.replace", "os.chmod"):
+            with self.subTest(failing=name), mock.patch(name, side_effect=OSError("disk says no")):
+                code, out, err = run("sheet", "--card", "T-1", root=case.root)
+                self.assertEqual(code, 2, out)
+                self.assertIn("clerk: cannot write", err)
+                code, out = case.freeze()
+                self.assertEqual(code, 1, out)
+                self.assertIn("the sheet is not written", out["errors"][0])
+                self.assertEqual(self.snapshot(case.root), before)
+
+    def assert_blocks_until_approved(self, repo, base):
+        name = ".livingprocess/verdicts/T-1/hold.json"
+        args = ("gate", "--card", "T-1", "--base", base, "--enforce")
+        code, out = run_json(*args, root=repo.root)
+        record = out["records"][0]
+        self.assertEqual((code, record["outcome"], record["ready"]), (1, "person", False), record)
+        self.assertIn("ignored invalid verdict " + name, " ".join(record["reasons"]))
+        self.assertIn("a verdict file that cannot be used (%s)" % name, " ".join(record["reasons"]))
+        code, out = run_json(*args, *self.approval(repo), root=repo.root)
+        self.assertEqual((code, out["records"][0]["ready"]), (0, True), out)
+
+    def test_a_refused_hold_beside_a_pass_blocks_until_the_owner_approves(self):
+        with self.subTest("rows that do not fit the sheet"):
+            case = Graded(self)
+            for step in ("plan", "change"):
+                case.repo.write_verdict(step + ".json", case.verdict(step))
+            self.assertTrue(case.gate("--base", case.base)["ready"])
+            hold = case.verdict("change", word="hold")
+            hold["rows"] = hold["rows"][1:]
+            case.repo.write_verdict("hold.json", hold)
+            self.assert_blocks_until_approved(case.repo, case.base)
+        with self.subTest("a card without a sheet"):
+            repo = self.judged()
+            row = {"criterion": "AC1", "check": "read", "result": "passed", "evidence": "shop/coupon.py:1"}
+            hold = lp.verdict("T-1", clerk.fingerprint(lp.CARD), lp.git(repo.root, "rev-parse", "HEAD"),
+                              "change-judge", "hold", rows=[row])
+            hold["format"] = "livingprocess.verdict/1"
+            repo.write_verdict("hold.json", hold)
+            self.assert_blocks_until_approved(repo, repo.base)
+
+    def test_an_unreadable_sheet_makes_the_card_not_ready(self):
+        for bad in ("a folder", "not UTF-8"):
+            with self.subTest(sheet=bad):
+                case = Case(self)
+                case.frozen()
+                os.remove(case.sheet)
+                if bad == "a folder":
+                    os.makedirs(case.sheet)
+                else:
+                    with open(case.sheet, "wb") as fh:
+                        fh.write(b"\xff\xfe")
+                    with open(case.sheet, "rb") as fh:
+                        lp.spit(case.lock, clerk.sealed_fingerprint(CARD, fh.read()) + "\n")
+                code, out, err = run("gate", "--card", "T-1", "--enforce", root=case.root)
+                self.assertEqual(code, 1, out)
+                self.assertNotIn("Traceback", err)
+                self.assertFalse(json.loads(out)["records"][0]["ready"], out)
+
+    def test_a_hostile_sheet_of_an_older_card_grades_nothing(self):
+        case = Graded(self)
+        data, good = case.verdict("plan"), case.read()
+        self.assertTrue(clerk.counts_by_sheet(data, json.dumps(good).encode("utf-8")))
+        hostile = {
+            "no step": dict(good, items=[{"id": "AC1"}]),
+            "an id that is a list": dict(good, items=[dict(good["items"][0], id=[])]),
+            "no pass mark": {"items": good["items"]},
+            "a huge pass mark": dict(good, pass_mark="1e999999999"),
+            "a weight that is text": dict(good, items=[dict(i, weight="x") for i in good["items"]]),
+        }
+        for name, sheet in hostile.items():
+            with self.subTest(name):
+                self.assertTrue(clerk.sheet_verdict_errors(data, sheet))
+                self.assertFalse(clerk.counts_by_sheet(data, json.dumps(sheet).encode("utf-8")))
+
+
 if __name__ == "__main__":
     unittest.main()

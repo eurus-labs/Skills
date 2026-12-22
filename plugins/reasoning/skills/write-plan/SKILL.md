@@ -107,7 +107,9 @@ plan-judge verdict beside the plan. When the user approves it, name `coder-hando
    under `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan.
 10. **Confirm, then push** (rule 5). Report the push result as it was, including a refusal.
 11. **Revise on request**, as new commits on the same branch, until the user approves. When
-    `.livingprocess/config.json` exists, report each card's plan-judge verdict beside the plan. On approval,
+    `.livingprocess/config.json` exists and the revision changes what a card says or covers, never edit the
+    frozen card: write a new card that names it in `supersedes:`, then repeat steps 8 and 9 for the new card.
+    Report each card's plan-judge verdict beside the plan. On approval,
     leave `Status` at `draft`, tell the user the next step is `coder-handoff`, and stop.
 
 ## Bundled resources

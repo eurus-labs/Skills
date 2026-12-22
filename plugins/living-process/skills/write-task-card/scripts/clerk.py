@@ -48,7 +48,8 @@ Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` 
 and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
 check commands in temporary worktrees as below, and leaves unreferenced git objects when it needs the card or the
 edits in a commit of such a copy, without moving a branch, HEAD or the index; `gate` writes `.livingprocess/records/<id>.json`
-and reads `--reviews` locally when given; `packet --run-checks` runs the backticked commands a card names as its
+and reads `--reviews` locally when given. No lock, sheet or record is written through a symlink or, under the root,
+outside it. `packet --run-checks` runs the backticked commands a card names as its
 checks (no shell, 120 s each), each in its own temporary detached `git worktree` of the `--head` commit outside the
 repository folder, which it adds and removes again; `verdict check --run-checks` does the same with the commit of a
 `/1` verdict and with `--base`. Apart from that it calls git for read-only commands.
@@ -152,7 +153,10 @@ def out(obj):
     print(json.dumps(obj, indent=2, sort_keys=False))
 
 
-def read_text(path):
+def read_text(path, any_kind=False):
+    # A link to a device such as /dev/zero would be read without end.
+    if not any_kind and os.path.exists(path) and not os.path.isfile(path):
+        raise ClerkError("cannot read %s: not a regular file" % path)
     try:
         with open(path, encoding="utf-8", newline="") as fh:
             return fh.read()
@@ -160,15 +164,76 @@ def read_text(path):
         raise ClerkError("cannot read %s: %s" % (path, exc))
 
 
-def git(root, *args, check=True, env=None):
+def one_line(exc):
+    return " ".join(("%s: %s" % (type(exc).__name__, exc)).split())[:300]
+
+
+def base_above(root, path):
+    """The spelling of `root` (as given, or resolved) that `path` lies under, or None."""
+    for base in (os.path.abspath(root), os.path.realpath(root)):
+        try:
+            if os.path.commonpath([base, os.path.abspath(path)]) == base:
+                return base
+        except ValueError:
+            pass
+    return None
+
+
+def link_problem(root, path):
+    """Why `path` may not be written, or None: it, or a folder between `root` and it, is a symlink, or it
+    resolves outside `root`. With no root, only `path` itself is looked at."""
+    if root is None:
+        return "%s is a symlink" % path if os.path.islink(path) else None
+    cur = root
+    for part in os.path.relpath(path, root).split(os.sep):
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            return "%s is a symlink" % cur
+    base, real = (os.path.normcase(os.path.realpath(p)) for p in (root, path))
     try:
-        proc = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", env=env)
+        inside = os.path.commonpath([base, real]) == base
+    except ValueError:
+        inside = False
+    return None if inside else "%s resolves outside the root" % path
+
+
+def safe_write(path, text, root=None):
+    """Write `text` to a new file beside `path` and swap it in, so nothing is written through a link."""
+    problem = link_problem(root, path)
+    if problem:
+        raise OSError(problem)
+    folder = os.path.dirname(path) or "."
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".lp-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        # mkstemp makes the file 0600; give it what open(path, "w") would.
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(tmp, 0o666 & ~mask)
+        os.replace(tmp, path)
+    finally:
+        if os.path.lexists(tmp):
+            os.remove(tmp)
+
+
+def git(root, *args, check=True, env=None, binary=False):
+    try:
+        proc = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=not binary,
+                              encoding=None if binary else "utf-8", errors=None if binary else "replace", env=env)
     except OSError as exc:
         raise ClerkError("git is not available: %s" % exc)
     if check and proc.returncode != 0:
-        raise ClerkError("git %s failed: %s" % (" ".join(args), proc.stderr.strip()))
+        err = proc.stderr.decode("utf-8", "replace") if binary else proc.stderr
+        raise ClerkError("git %s failed: %s" % (" ".join(args), err.strip()))
     return proc
+
+
+def git_paths(root, *args):
+    """Paths that a git command lists with -z, as Git stores them: nothing quoted or translated."""
+    listed = git(root, *args, binary=True).stdout.decode("utf-8", "replace")
+    return [p for p in listed.split("\0") if p]
 
 
 def resolve(root, rev):
@@ -446,8 +511,21 @@ def cmd_card(args):
         out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
     in_folder = in_cards_dir(args.root, args.file)  # only such a card has a sheet
-    sheet = read_sheet(args.file) if in_folder else None
     lock = lock_path(args.file)
+    base = base_above(args.root, lock)
+
+    def refused(what, why):
+        out({"ok": False, "card": header["card"], "errors": ["the %s is not written: %s" % (what, why)]})
+        return 1
+
+    problem = link_problem(base, lock)
+    if problem:
+        return refused("lock", problem)
+    if in_folder:  # before either file is written
+        problem = link_problem(base_above(args.root, sheet_path(args.file)), sheet_path(args.file))
+        if problem:
+            return refused("sheet", problem)
+    sheet = read_sheet(args.file) if in_folder else None
     if os.path.isfile(lock):
         fp = sealed_fingerprint(text, sheet)
         if read_text(lock).strip() != fp:
@@ -455,6 +533,7 @@ def cmd_card(args):
                 "the card is already frozen with a different fingerprint; write a new card (new id) instead"]})
             return 1
     else:
+        made = False
         if header.get("plan"):
             errors, found, _ = lint_card(args.root, args.file, text, args.base)
             warnings = warnings + found
@@ -463,15 +542,23 @@ def cmd_card(args):
                 return 1
         if in_folder and sheet is None:
             sheet = sheet_bytes(build_sheet(text, cfg))
-            write_sheet(args.file, sheet)
+            try:
+                write_sheet(args.root, args.file, sheet)
+            except ClerkError as exc:
+                return refused("sheet", exc)
+            made = True
         elif sheet is not None:
             errors = check_sheet(sheet, text, cfg)
             if errors:
                 out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
                 return 1
         fp = sealed_fingerprint(text, sheet)
-        with open(lock, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(fp + "\n")
+        try:
+            safe_write(lock, fp + "\n", base)
+        except OSError as exc:
+            if made:  # a refused freeze leaves no new file
+                os.remove(sheet_path(args.file))
+            return refused("lock", one_line(exc))
     result = {"ok": True, "card": header["card"], "fingerprint": fp, "lock": lock, "warnings": warnings}
     if sheet is not None:
         result["sheet"] = sheet_path(args.file)
@@ -500,6 +587,8 @@ def read_sheet(path):
     sheet = sheet_path(path)
     if not os.path.lexists(sheet):
         return None
+    if os.path.exists(sheet) and not os.path.isfile(sheet):
+        raise ClerkError("cannot read %s: not a regular file" % sheet)
     try:
         with open(sheet, "rb") as fh:
             return fh.read()
@@ -507,13 +596,10 @@ def read_sheet(path):
         raise ClerkError("cannot read %s: %s" % (sheet, exc))
 
 
-def write_sheet(path, data):
+def write_sheet(root, path, data):
     sheet = sheet_path(path)
-    if os.path.islink(sheet):
-        raise ClerkError("will not write %s: it is a link" % sheet)
     try:
-        with open(sheet, "wb") as fh:
-            fh.write(data)
+        safe_write(sheet, data.decode("ascii"), base_above(root, sheet))
     except OSError as exc:
         raise ClerkError("cannot write %s: %s" % (sheet, exc))
 
@@ -700,7 +786,7 @@ def cmd_sheet(args):
         if why:
             return refuse([why + "; repair it, or delete it to start again"])
         warnings = keep_edits(sheet, old)
-    write_sheet(path, sheet_bytes(sheet))
+    write_sheet(args.root, path, sheet_bytes(sheet))
     out({"ok": True, "card": args.card, "sheet": sheet_path(path), "items": len(sheet["items"]),
          "warnings": warnings})
     return 0
@@ -728,11 +814,12 @@ def glob_re(pat):
         else:
             out_re += re.escape(pat[i])
             i += 1
-    return re.compile(out_re + r"\Z")
+    return re.compile(out_re + r"\Z", re.DOTALL)
 
 
 def norm_path(p):
-    p = p.replace("\\", "/")
+    # Only the machine's own separator: elsewhere a backslash is part of a name.
+    p = p.replace(os.sep, "/")
     while p.startswith("./"):
         p = p[2:]
     return p
@@ -773,7 +860,7 @@ def one_run(n_files, cfg, n_criteria=None):
 def tree_files(root, rev):
     """Paths of the tree at `rev`; the files on disk when `rev` is not given or the folder is not a repository."""
     if rev:
-        return [ln for ln in git(root, "ls-tree", "-r", "--name-only", rev).stdout.split("\n") if ln.strip()]
+        return git_paths(root, "ls-tree", "-r", "--name-only", "-z", rev)
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d != ".git"]
@@ -801,8 +888,8 @@ def expand_card_files(root, entries, rev):
 
 
 def changed_files(root, base, head):
-    proc = git(root, "diff", "--name-only", "%s...%s" % (base, head))
-    return [ln for ln in proc.stdout.split("\n") if ln.strip()]
+    # --no-renames: a rename counts as both paths.
+    return git_paths(root, "diff", "--name-only", "--no-renames", "-z", "%s...%s" % (base, head))
 
 
 def cmd_size(args):
@@ -1149,9 +1236,10 @@ def check_verdict(data):
             if key in judge and not isinstance(judge[key], str):
                 errs.append("`judge.%s` must be a string" % key)
     verdict = data.get("verdict")
-    if kind in VERDICTS and verdict not in VERDICTS[kind]:
+    known = isinstance(kind, str) and kind in VERDICTS
+    if known and verdict not in VERDICTS[kind]:
         errs.append("a %s judge's `verdict` must be one of %s" % (kind, ", ".join(VERDICTS[kind])))
-    elif kind not in VERDICTS and not _is_str(verdict):
+    elif not known and not _is_str(verdict):
         errs.append("`verdict` must be a non-empty string")
     rows = data.get("rows")
     bad_rows = False
@@ -1208,7 +1296,8 @@ def check_verdict(data):
             for k in ("input", "output"))):
         errs.append("`tokens` must hold non-negative integers `input` and `output`")
     cost = data.get("estimated_usd")
-    if cost is not None and not (isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0):
+    if cost is not None and not (isinstance(cost, (int, float)) and not isinstance(cost, bool)
+                                 and 0 <= cost <= sys.float_info.max):
         errs.append("`estimated_usd` must be a non-negative number")
     return errs
 
@@ -1235,12 +1324,24 @@ def check_sheet_fields(data):
 
 
 def load_verdict(path):
+    """(verdict or None, errors). Never raises for what the file is or holds."""
+    if not os.path.isfile(path):
+        return None, ["not a regular file"]
     try:
         data = json.loads(read_text(path))
+        errs = check_verdict(data)
     except ValueError as exc:
         return None, ["not valid JSON: %s" % exc]
-    errs = check_verdict(data)
+    except Exception as exc:  # not UTF-8, nested too deep, unreadable
+        return None, ["cannot be used: " + one_line(exc)]
     return (data if not errs else None), errs
+
+
+def card_verdicts(root, cid):
+    """(name, verdict or None, errors) of every verdict file of a card."""
+    for path in sorted(glob.glob(os.path.join(root, LP_DIR, "verdicts", cid, "*.json"))):
+        data, errs = load_verdict(path)
+        yield os.path.relpath(path, root).replace(os.sep, "/"), data, errs
 
 
 def checklist_errors(data, text):
@@ -1304,7 +1405,7 @@ def work_out(data, sheet, lock_ok=True):
             total += item["weight"]
             passed += item["weight"] if row["result"] == "passed" else 0
     score = fractions.Fraction(passed, total) if total else fractions.Fraction(1)
-    reached = score >= fractions.Fraction(str(sheet["pass_mark"]))
+    reached = score >= fractions.Fraction(str(float(sheet["pass_mark"])))
     result = "pass" if reached and lock_ok and not failed_gates and not not_run else "hold"
     return {"score": float(score), "pass_mark": sheet["pass_mark"], "failed_gates": failed_gates,
             "not_run": not_run, "result": result}
@@ -1318,7 +1419,10 @@ def word_errors(data, worked):
 
 def sheet_verdict_errors(data, sheet):
     """Why `gate` does not count a `/1` verdict on the card of this sheet: rows that do not fit it or a wrong word."""
-    return sheet_row_errors(data, sheet) or word_errors(data, work_out(data, sheet))
+    try:
+        return sheet_row_errors(data, sheet) or word_errors(data, work_out(data, sheet))
+    except Exception as exc:  # an older card's sheet is not checked before this
+        return ["the verdict cannot be graded by the sheet: " + one_line(exc)]
 
 
 def criterion_word(root, item, commit, base):
@@ -1413,6 +1517,8 @@ def check_by_sheet(args, data):
 
 
 def cmd_verdict(args):
+    if not os.path.lexists(args.file):
+        raise ClerkError("cannot read %s: it does not exist" % args.file)
     data, errs = load_verdict(args.file)
     extra = {}
     if data is not None and data["format"] == SHEET_VERDICT_FORMAT:
@@ -1443,6 +1549,8 @@ def cmd_agree(args):
         raise ClerkError(printable(why))  # card ids, roles and rows are text from the files
 
     for path in paths:
+        if not os.path.lexists(path):
+            refuse("cannot read %s: it does not exist" % path)
         data, errs = load_verdict(path)
         if errs:
             refuse("%s is refused: %s" % (path, errs[0]))
@@ -1507,9 +1615,8 @@ def commit_is_current(root, commit, head):
 
 def deleted_files(root, base, head):
     """Files deleted by any commit in `base..head`, even ones added and deleted inside that range."""
-    proc = git(root, "log", "--diff-filter=D", "--name-only", "--no-renames", "--format=", "%s..%s" % (base, head),
-               "--", LP_DIR + "/verdicts")
-    return sorted({ln for ln in proc.stdout.split("\n") if ln.strip()})
+    return sorted(set(git_paths(root, "log", "--diff-filter=D", "--name-only", "--no-renames", "--format=", "-z",
+                                "%s..%s" % (base, head), "--", LP_DIR + "/verdicts")))
 
 
 def commit_in_history(root, commit, head):
@@ -1550,8 +1657,7 @@ def plan_hold_count(root, cid, fp, current_plan):
             prev_fp = sealed_fingerprint(read_text(prev_path), prev_sheet)
         except ClerkError:
             continue
-        for vpath in sorted(glob.glob(os.path.join(root, LP_DIR, "verdicts", prev, "*.json"))):
-            data, errs = load_verdict(vpath)
+        for _, data, errs in card_verdicts(root, prev):
             if errs or data["card"] != prev or data["card_fingerprint"] != prev_fp:
                 continue
             if data["format"] == SHEET_VERDICT_FORMAT and not counts_by_sheet(data, prev_sheet):
@@ -1565,12 +1671,7 @@ def counts_by_sheet(data, raw):
     """True when a `/1` verdict fits the sheet with these bytes. An older card's sheet is not checked against
     today's settings, so one that cannot be read counts for nothing."""
     sheet = parse_sheet(raw)[0] if raw is not None else None
-    if sheet is None:
-        return False
-    try:
-        return not sheet_verdict_errors(data, sheet)
-    except (KeyError, TypeError, ValueError, ZeroDivisionError):
-        return False
+    return sheet is not None and not sheet_verdict_errors(data, sheet)
 
 
 def judge_notes(verdicts, sheet):
@@ -1589,12 +1690,17 @@ def judge_notes(verdicts, sheet):
     return notes
 
 
+def new_record(cid, cfg, head):
+    return {"card": cid, "status": "waiting", "stage": "card", "outcome": "pending", "ready": False,
+            "reasons": [], "head": head, "mode": cfg["mode"]}
+
+
 def evaluate_card(root, cid, cfg, head, base):
-    rec = {"card": cid, "status": "waiting", "stage": "card", "outcome": "pending", "ready": False,
-           "reasons": [], "head": head, "mode": cfg["mode"]}
+    rec = new_record(cid, cfg, head)
     path = card_path(root, cid)
     if not os.path.isfile(path):
-        rec["reasons"].append("card file .livingprocess/cards/%s.md does not exist" % cid)
+        why = "is not a regular file" if os.path.lexists(path) else "does not exist"
+        rec["reasons"].append("card file .livingprocess/cards/%s.md %s" % (cid, why))
         return rec
     text = read_text(path)
     errors, _, header = check_card(text, None, cfg["check_granularity"])
@@ -1630,13 +1736,11 @@ def evaluate_card(root, cid, cfg, head, base):
                                   "a card, restore it or write a new card" % gone[0])
             return rec
     parsed = parse_sheet(sheet)[0] if sheet is not None else None
-    valid, old_holds, cost = [], [], 0.0
-    vdir = os.path.join(root, LP_DIR, "verdicts", cid)
-    for vpath in sorted(glob.glob(os.path.join(vdir, "*.json"))):
-        data, errs = load_verdict(vpath)
-        name = os.path.relpath(vpath, root).replace(os.sep, "/")
+    valid, old_holds, cost, unusable = [], [], 0.0, []
+    for name, data, errs in card_verdicts(root, cid):
         if errs:
             rec["reasons"].append("ignored invalid verdict %s: %s" % (name, errs[0]))
+            unusable.append(name)
             continue
         if data["card"] != cid:
             rec["reasons"].append("ignored %s: it judges card %s" % (name, data["card"]))
@@ -1661,6 +1765,7 @@ def evaluate_card(root, cid, cfg, head, base):
                 errs = sheet_verdict_errors(data, parsed)
             if errs:
                 rec["reasons"].append("ignored invalid verdict %s: %s" % (name, errs[0]))
+                unusable.append(name)
                 continue
         cost += float(data.get("estimated_usd") or 0)
         valid.append((name, data))
@@ -1733,10 +1838,14 @@ def evaluate_card(root, cid, cfg, head, base):
         rec["reasons"].append("the change judge held the head commit (%s); every current verdict must pass, so fix it, "
                               "then judge again" % held_change[0])
         return rec
-    if size != "small":
+    if size != "small" or unusable:
         rec.update(status="needs_you", stage="person", outcome="person")
-        rec["reasons"] += size_reasons or ["the card is %s" % size]
-        rec["reasons"].append("a %s card needs a person's approval: the pull-request review" % size)
+        if size != "small":
+            rec["reasons"] += size_reasons or ["the card is %s" % size]
+            rec["reasons"].append("a %s card needs a person's approval: the pull-request review" % size)
+        if unusable:
+            rec["reasons"].append("blocked by a verdict file that cannot be used (%s); it needs a person's approval: "
+                                  "the pull-request review" % unusable[0])
         return rec
     rec.update(status="done", stage="person", outcome="ok", ready=True)
     rec["reasons"].append("card frozen, plan judged, change judged on the head commit")
@@ -1772,7 +1881,8 @@ def drop_superseded(root, ids):
         return False
 
     superseded = set(prev.values())
-    return [cid for cid in ids if cid not in superseded or in_loop(cid)]
+    # A name that is not a card id is always reported, whatever another card says about it.
+    return [cid for cid in ids if cid not in superseded or in_loop(cid) or not CARD_ID.match(cid)]
 
 
 def owner_approval(reviews_path, owners_arg, head):
@@ -1781,7 +1891,7 @@ def owner_approval(reviews_path, owners_arg, head):
         return False
     owners = set(split_list(owners_arg))
     try:
-        reviews = json.loads(read_text(reviews_path))
+        reviews = json.loads(read_text(reviews_path, any_kind=True))
     except ValueError as exc:
         raise ClerkError("%s is not valid JSON: %s" % (reviews_path, exc))
     if not isinstance(reviews, list):
@@ -1818,6 +1928,7 @@ def cmd_gate(args):
             notes.append(msg)
             blocking.append(msg)
     if args.card:
+        card_path(root, args.card)  # a bad --card is a usage error
         ids = [args.card]
     elif args.changed_since:
         ids = cards_in_change(files)
@@ -1831,24 +1942,34 @@ def cmd_gate(args):
     if not args.card:
         ids = drop_superseded(root, ids)
     for cid in ids:
-        rec = evaluate_card(root, cid, cfg, head, base)
+        # Whatever one card brings, it ends as a record that is not ready, never as a crash.
+        try:
+            rec = evaluate_card(root, cid, cfg, head, base)
+            if args.card and not base and rec["ready"] and enforce:
+                rec.update(status="needs_you", outcome="person", ready=False)
+                rec["reasons"].append("no base given: size not checked")
+            if approval and rec["stage"] == "person" and rec["outcome"] == "person" and not rec["ready"]:
+                rec["status"] = "done"
+                rec["ready"] = True
+                rec["reasons"].append(approval_note)
+        except Exception as exc:
+            rec = new_record(cid, cfg, head)
+            rec["reasons"].append("the card cannot be evaluated: " + one_line(exc))
         if base:
             n_files = len([f for f in files if not norm_path(f).startswith(SIZE_IGNORED)])
             if n_files > cfg["one_run_max_files"]:
                 notes.append("%s changed %d files, more than one_run_max_files=%d"
                              % (cid, n_files, cfg["one_run_max_files"]))
-        if args.card and not base and rec["ready"] and enforce:
-            rec.update(status="needs_you", outcome="person", ready=False)
-            rec["reasons"].append("no base given: size not checked")
-        if approval and rec["stage"] == "person" and rec["outcome"] == "person" and not rec["ready"]:
-            rec["status"] = "done"
-            rec["ready"] = True
-            rec["reasons"].append(approval_note)
-        rdir = os.path.join(root, LP_DIR, "records")
-        os.makedirs(rdir, exist_ok=True)
-        with open(os.path.join(rdir, cid + ".json"), "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(rec, fh, indent=2)
-            fh.write("\n")
+        if CARD_ID.match(cid):  # any other name gets no file
+            try:
+                safe_write(os.path.join(root, LP_DIR, "records", cid + ".json"), json.dumps(rec, indent=2) + "\n",
+                           root)
+            except Exception as exc:
+                msg = "record %s/records/%s.json not written: %s" % (LP_DIR, cid, one_line(exc))
+                notes.append(msg)
+                blocking.append(msg)
+                rec.update(status="needs_you", ready=False)
+                rec["reasons"].append(msg)
         records.append(rec)
     if args.card and not base:
         msg = "no base given: size not checked"

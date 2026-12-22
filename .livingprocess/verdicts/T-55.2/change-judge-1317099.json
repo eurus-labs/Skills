@@ -1,0 +1,121 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.2",
+  "card_fingerprint": "sha256:6467eafa2f4164433bd027a003d8558fcc61ea843dc95afc98d217afaf53e0fb",
+  "commit": "1317099f304009e2ac104478e12a5f2e6e07fc31",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "tool": "codex",
+    "model": "gpt-6"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_write_plan_opt_in_steps",
+      "result": "passed",
+      "evidence": "HEAD test passed. With only the write-plan skill replaced by its BASE contents in a temporary HEAD archive, the same test failed on the missing opt-in exception in hard rule 1. plugins/reasoning/skills/write-plan/SKILL.md:36-38 and :95-107 contain the required initial card and judge steps."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_write_plan_unchanged_without_config tests.test_living_process.TestAutoGate.test_write_plan_stops_without_living_process_plugin",
+      "result": "passed",
+      "evidence": "Both tests passed at HEAD. Changing the absent-config instruction to run the steps anyway made the first test fail. Changing the missing-plugin stop to continue made the second fail. Both mutations were in temporary copies. See plugins/reasoning/skills/write-plan/SKILL.md:96-107."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_coder_handoff_pre_dispatch_gate",
+      "result": "passed",
+      "evidence": "HEAD test passed and failed with BASE coder-handoff skill contents in the same temporary archive. plugins/reasoning/skills/coder-handoff/SKILL.md:149-153, :193-205 and :208-210 prescribe the requested per-card stage check, stop conditions and coder prompt. Integration failure cases are listed in suspected_bugs."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_coder_handoff_pre_pr_gate",
+      "result": "failed",
+      "evidence": "The named test passed at HEAD and failed when BASE coder-handoff text replaced it. However, plugins/reasoning/skills/coder-handoff/SKILL.md:197-198 and :55-58 still forbid a planner push after approval. Step 7 at :265-273 commits verdicts on the local head and gates that head before opening a remote PR, without publishing those verdicts. The named test checks the presence of instructions only.",
+      "reason": "The prescribed gate can accept a different head from the one actually submitted for review. The enforce-mode person-approval path also cannot reach a PR under the new step."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_reasoning_skills_name_the_gate tests.test_validate_cli.Arguments.test_no_argument_still_runs_the_whole_validation",
+      "result": "failed",
+      "evidence": "Both checks passed at HEAD. The first failed with BASE skill contents, and the validator test failed when a link escaping the reasoning plugin was inserted. Direct commands and links in the reasoning skills satisfy the install boundary, but coder-handoff/SKILL.md:265 invokes judge-change without establishing the repository-held Clerk as its executable. The invoked skill explicitly uses its bundled scripts/clerk.py in plugins/living-process/skills/judge-change/SKILL.md:14-15, and write-task-card/SKILL.md:42-46 likewise selects its bundled script.",
+      "reason": "Following the delegated skill instructions can use a different Clerk version from the one in the target repository, defeating the repository-copy contract despite the direct-command text check."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_handoff_spec.StatusTests.test_the_spec_and_the_hand_off_text_use_the_same_status_values",
+      "result": "passed",
+      "evidence": "HEAD passed. In a scratch copy, changing the step 1 routing status implemented to done made the same test fail with mismatched status sets. plugins/reasoning/skills/coder-handoff/SKILL.md:193-195 and .github/verification/specs/HandoffProtocol.tla:27 retain draft, approved and implemented."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_handoff_spec.ReviewFixStepTests.test_step_6_sets_status_back_to_approved_before_fixing_and_to_implemented_last",
+      "result": "passed",
+      "evidence": "HEAD passed. Replacing the review-fix return to approved with leaving implemented in a scratch copy made the same test fail. plugins/reasoning/skills/coder-handoff/SKILL.md:256-260 retains the approved and final Status-only implemented commits."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_reasoning_version_and_readme tests.test_build_catalog.Repository.test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "Both tests passed at HEAD. Restoring the BASE GitHub reasoning manifest caused the version/manifest test to fail. Setting the reasoning catalog entry to 0.7.1 in a separate scratch archive caused both named tests to fail. All five version locations are 0.8.0 at HEAD, and plugins/reasoning/README.md:35-56 describes the opt-in steps."
+    },
+    {
+      "criterion": "scope",
+      "check": "Files changed by 6d587ca versus Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "git diff --name-status 6d587ca^ 6d587ca lists exactly the nine paths in .livingprocess/cards/T-55.2.md:9. No prohibited paths, trigger descriptions, TLA+ specs or review-fix Status transitions were changed by this commit. Files owned by the other five cards were excluded from this scope comparison."
+    },
+    {
+      "criterion": "security",
+      "check": "Read this card's diff for unsafe execution, writes, injection, credentials and check bypasses",
+      "result": "failed",
+      "evidence": "Read plugins/reasoning/skills/write-plan/SKILL.md:96-107, plugins/reasoning/skills/coder-handoff/SKILL.md:149-153 and :199-210, :263-273, tests/test_living_process.py:1402-1519, and the invoked gate implementation .livingprocess/bin/clerk.py:1008-1074. The new post-coder invocation executes the candidate checkout's Clerk without a trusted-copy check, and that gate writes records in the candidate tree. No workflow is changed by this card. The named textual skill tests passed on Windows with both skill files converted to CRLF in scratch.",
+      "reason": "The post-coder gate instructions lack a trust check on the executable and writable record paths, so a compromised candidate checkout can control the reported gate result or cause unsafe local writes."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "When the user revises the draft plan after the initial card judging, step 11 only reports the existing verdicts. It never replaces or re-judges cards for changed decisions, scope or plan parts. The Clerk's plan gate checks the card fingerprint and verdict history, so the previous card can pass while describing an obsolete plan.",
+      "expected_at": ".livingprocess/cards/T-55.2.md:16",
+      "actual_at": "plugins/reasoning/skills/write-plan/SKILL.md:109-111"
+    },
+    {
+      "summary": "The pre-dispatch loop gates every historical card with the matching plan header, including a held card superseded by a replacement. The explicit --card path deliberately bypasses drop_superseded (.livingprocess/bin/clerk.py:1026-1039). A valid replacement therefore cannot unblock dispatch if the old card still has stage plan, contradicting the supersedes behavior intended for revised cards.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:187-191",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:200-205"
+    },
+    {
+      "summary": "The pre-dispatch conditional stops only for a record with stage card or plan. It specifies no stop for a missing Clerk executable, invalid JSON, absent record or other failure without a valid stage. The gate can legitimately return exit 1 with stage build in enforce mode before implementation (.livingprocess/bin/clerk.py:924-928 and :1069-1074), so merely checking the exit code cannot establish that plan judgment succeeded.",
+      "expected_at": ".livingprocess/cards/T-55.2.md:13",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:199-205"
+    },
+    {
+      "summary": "The planner is required to commit change-judge verdicts after the coder's final push but is still forbidden to push after approval. The local gate can see verdict commits absent from the remote pull-request head. Publishing them would instead violate PlannerNeverPushesAfterApproval and the modeled requirement that the implemented head's last commit be Status-only (.github/verification/specs/HandoffProtocol.tla:306 and :315).",
+      "expected_at": ".livingprocess/cards/T-55.2.md:13",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:55-58, :197-198, :265-273"
+    },
+    {
+      "summary": "A valid big or owner_only card needs a person's approval in a pull-request review. The local pre-PR gate supplies no reviews or owners, so .livingprocess/bin/clerk.py:942-946 and :1013, :1049-1068 leave ready false. The new step forbids opening that very pull request in enforce mode, making the required owner review unreachable through this procedure even when both judges pass.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:48-54",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:268-270"
+    },
+    {
+      "summary": "The fresh judge-change invocation does not pass the target Clerk path to the new context. judge-change's hard rules explicitly invoke scripts/clerk.py from its bundled resources. write-plan also invokes write-task-card whose required check/freeze steps select its bundled Clerk before the explicit repository-copy step. A separately installed living-process version can therefore check or freeze using a different implementation from the repository's gate.",
+      "expected_at": ".livingprocess/cards/T-55.2.md:20",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:265-268; plugins/reasoning/skills/write-plan/SKILL.md:99-106"
+    },
+    {
+      "summary": "The new post-coder gate runs the executable and loads configuration from the returned candidate branch, with no check that the executable is unchanged or trusted. The coder prompt prohibits editing cards, verdicts, records and config but omits the Clerk executable. A changed or symlinked Clerk can emit ready true or execute arbitrary code with the planner's permissions. The CI workflow's separate trusted base checkout does not protect this local invocation.",
+      "expected_at": ".livingprocess/cards/T-55.2.md:19",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:149-153, :268-270"
+    },
+    {
+      "summary": "Both new gate calls write .livingprocess/records/<id>.json (.livingprocess/bin/clerk.py:1053-1057). Step 7 introduces this write on the candidate tree even though rule 6 says review changes nothing except verdict commits. There is no instruction to verify safe record destinations, and the gate's ordinary open(..., 'w') follows an existing symlink. The caller can overwrite a target outside the checkout if the candidate supplies a symlinked record destination. The generated or modified records also have no disposition before dispatch or opening the PR.",
+      "expected_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:55-58",
+      "actual_at": "plugins/reasoning/skills/coder-handoff/SKILL.md:202, :268"
+    }
+  ],
+  "reason": "The packet lock matches. All 11 named unittest checks passed on an archive of the exact HEAD, and negative checks were demonstrated with BASE skill contents or scratch mutations, including the unchanged TLA+ status checks. The scope row uses only 6d587ca. The skill text does not reliably carry the judged head to the actual pull request, cannot open a pull request that requires owner approval in enforce mode, and has the additional gate integration and security gaps listed above. Hold. No repository files were edited."
+}

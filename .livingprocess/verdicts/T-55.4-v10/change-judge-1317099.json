@@ -1,0 +1,59 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.4-v10",
+  "card_fingerprint": "sha256:30d689d240cc46e6f62a4b3fe7d7bff2707a9a54757979a406f35545ea302c42",
+  "commit": "1317099f304009e2ac104478e12a5f2e6e07fc31",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -c 'import re, subprocess as s, sys; git = lambda *a: s.run([\"git\", *a], capture_output=True, text=True, encoding=\"utf-8\", check=True).stdout; rows = re.findall(r\"(?m)^\\| (\\S+) \\| (100644 blob [0-9a-f]{40}|absent) \\|$\", git(\"show\", \"HEAD:.livingprocess/cards/T-55.4-v10.md\")); bad = [p for p, want in rows if (git(\"ls-tree\", \"HEAD\", p).split(\"\\t\")[0] or \"absent\") != want]; print(len(rows), bad); sys.exit(0 if len(rows) == 18 and not bad else 1)'",
+      "result": "passed",
+      "evidence": "HEAD check exits 0 (18 []) in both LF and CRLF Windows checkouts. Running the frozen-table predicate against BASE exits 1 with 18 mismatches. Independently replayed all 16 literal edits from f9417cc2b54e706f8c5739762af5abc4845c3f63 in memory. All ten calculated LF blob hashes match HEAD and the expected table."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -c 'import subprocess as s, sys; pats = [\"export_internal\", \"internal_export\", \"internal export\", \"tools/internal\", \"configure.py\", \"configure-check\", \"internal.config.json\", \"probe_internal_export\", \"internal-export\", \"internal copy\", \"temporary export folder\", \"out-of-repo\", \"INTERNAL.md\", \"internal version\", \"forbidden term\"]; r = s.run([\"git\", \"grep\", \"-n\", \"-i\", \"-F\"] + [x for p in pats for x in (\"-e\", p)] + [\"HEAD\", \"--\", \"AGENTS.md\", \"README.md\", \"CONTRIBUTING.md\", \".github\", \"tests\", \"tools\", \"plugins\", \"shared\", \"site\"]); sys.exit(0 if r.returncode == 1 else 1)'",
+      "result": "passed",
+      "evidence": "HEAD check exits 0 with zero matches in both LF and CRLF Windows checkouts. The same check on BASE exits 1 with 161 matching lines. Additional search of non-plan doc/ paths found no matching references."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -c 'import subprocess as s, sys; sys.exit(s.run([\"git\", \"diff\", \"--quiet\", \"HEAD\"]).returncode or s.run([sys.executable, \"-m\", \"unittest\", \"tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped\", \"tests.test_verification_kit.FeatureMapTests.test_the_index_lists_every_feature_file_and_nothing_else\", \"tests.test_verification_kit.RealMirrorTests.test_the_table_matches_ci_and_the_written_rules\"]).returncode)'",
+      "result": "passed",
+      "evidence": "All three tests pass at HEAD in LF and CRLF Windows checkouts. BASE passes the consistency invariant. In a disposable HEAD clone, modifying tracked README.md caused the exact check to exit 1. Recreating the removed feature file independently caused test_the_index_lists_every_feature_file_and_nothing_else to fail at tests/test_verification_kit.py:1531."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -c 'import subprocess as s, sys; sys.exit(s.run([\"git\", \"diff\", \"--quiet\", \"HEAD\"]).returncode or s.run([sys.executable, \"tools/validate.py\"]).returncode)'",
+      "result": "passed",
+      "evidence": "HEAD check exits 0 in LF and CRLF Windows checkouts: OK 10 plugin(s), 30 skill(s). BASE also validates. Modifying tracked README.md in a disposable HEAD clone caused the exact check to exit 1. Independently corrupting a scratch plugin manifest caused the validator to exit 1 with 12 structural problems."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -c 'import subprocess as s, sys; git = lambda *a: s.run([\"git\", *a], capture_output=True, text=True, check=True).stdout; demo = git(\"ls-remote\", \"https://github.com/eurus-labs/Skills.git\", \"refs/heads/feat/internal-export-demo\").split()[:1]; diff = git(\"diff\", \"--name-only\", \"f9417cc2b54e706f8c5739762af5abc4845c3f63\", \"HEAD\", \"--\", \"tests/test_verification_kit.py\", \"doc/plan-*.md\", \":(exclude)doc/plan-55-living-process-auto-gates.md\"); print(demo, diff); sys.exit(0 if demo == [\"a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c\"] and not diff else 1)'",
+      "result": "passed",
+      "evidence": "Packet check exits 0. Independent git ls-remote confirms the exact required GitHub branch SHA. Both the protected-path diff and commit history are empty. Scratch controls return exit 1 when the local substitute remote points to HEAD or when tests/test_verification_kit.py is modified."
+    },
+    {
+      "criterion": "scope",
+      "check": "files vs Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Commit 3b7d353 changes exactly 18 authorized paths. All ten modified blobs match the specified edits. CHANGELOG.md:161-163 adds the required bullet without altering historical text. No prohibited files are changed by this card's commit."
+    },
+    {
+      "criterion": "security",
+      "check": "Read card-owned diff and resulting code for obvious security problems",
+      "result": "passed",
+      "evidence": "Reviewed 3b7d353, .github/verification/probes/registry.py:3-20,164-193,291-316 and .github/verification/manifest.json:320-349. Removal of the export probe, temporary-directory import and registry entry leaves no dangling reference. No new unsafe file operation, injection surface, credential handling or workflow permission change is introduced. Windows LF and CRLF checks pass."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "All five acceptance criteria, scope and security pass. AC1 and AC2 fail against BASE. AC3, AC4 and AC5 preserve existing invariants and have observed failing scratch-copy controls. Clerk verdict validation returned ok: true. No repository files were edited."
+}

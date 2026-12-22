@@ -200,3 +200,22 @@ The owner decided these on 2026-12-22, after Codex stopped on PR 139. Sonnet wri
     T-2 and T-2 names T-1, or a longer loop), `clerk.py gate` keeps a record for every card of the loop, so each one is
     judged and can block. Cards outside a loop keep decision 11. — rejected: leaving it, because two cards written to
     name each other would make the gate pass with no record at all.
+
+## Owner update 4 (2026-12-22): one fix round after the final change judging
+
+The change judge held five cards at 1317099. The owner chose one fix round with two new cards, then a merge commit.
+
+14. **The Clerk writes only to real files inside the root, and unusable input never stops it.** Records and locks are
+    refused when the target or a folder between the root and it is a symlink, or when the resolved path is outside the
+    root; otherwise the Clerk writes a temporary file and swaps it in. For a card outside `--root`, `card freeze`
+    refuses only a `.lock` that is itself a symlink, because the caller chose that folder. A card or verdict it cannot use (a bad name, not
+    UTF-8, a field of the wrong type, JSON nested too deep) becomes a blocking reason in the result, so shadow mode
+    still exits 0 and the owner's approval still counts. — rejected: exit 2 on the first bad file, because a pull
+    request could then turn the shadow check red and hide the owner's approval.
+15. **The Clerk reads changed paths from Git as they are.** It uses `-z` and counts a rename as both paths. —
+    rejected: `core.quotePath=false`, because Git still quotes some characters then.
+16. **The planner may push once more after the approval push: the `judge-change` verdicts and nothing else,** after the
+    review passes and before the pull request opens, only where `.livingprocess/config.json` exists. Dispatch leaves out
+    a card that a newer card of the plan supersedes, and stops when the Clerk gives no record. A plan revised after its
+    cards were frozen gets new cards. — rejected: leaving the verdicts out of the pull request, because CI could then
+    never see them.
