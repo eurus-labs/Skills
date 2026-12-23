@@ -16,6 +16,7 @@
   "repository": "https://github.com/eurus-labs/Skills",
   "license": "MIT",
   "skills": [
+    "./skills/ask-owner/",
     "./skills/build-card/",
     "./skills/calibrate-judges/",
     "./skills/judge-change/",

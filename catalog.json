@@ -3040,6 +3040,14 @@
       "runs": [],
       "skills": [
         {
+          "description": "Put a question to the owner as one short ask file, checked by a program, and send the short message the program makes from it instead of a long post.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "ask-owner"
+        },
+        {
           "description": "Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names.",
           "evals": {
             "cases": 0,

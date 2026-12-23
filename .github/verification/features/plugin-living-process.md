@@ -1,6 +1,6 @@
 # Plugin: living-process
 
-The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges` and `run-living-process`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, makes a card's grading sheet, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here.
+The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges`, `run-living-process` and `ask-owner`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, makes a card's grading sheet, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here. `ask-owner` puts a question to the owner as a short ask, checked by `skills/ask-owner/scripts/ask_page.py`.
 
 ## Sub-features
 - write-task-card: writes a card with a goal and acceptance criteria; the Clerk refuses a card with open questions and freezes it with a fingerprint in `<card>.lock`.
@@ -9,14 +9,16 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - judge-change: a judge verdicts the diff on the head commit.
 - calibrate-judges: computes metrics from graded sample results.
 - run-living-process: drives the whole flow and the `clerk.py gate` check, in shadow mode by default.
+- ask-owner: `ask_page.py lint` refuses an ask that is too long or incomplete; `ask_page.py text` turns a good one into a chat message of at most 15 lines.
 
 ## How to get to it (user POV)
 - Install with `<host> plugin install living-process@<marketplace>`, then ask to write a task card, or to run the living process on a card.
 
 ## Driving it
 - `python3 -B tests/test_living_process.py`, `python3 -B tests/test_living_process_checks.py` and `python3 -B tests/test_living_process_sheet.py` build temporary git repositories and run the Clerk; no network, no model.
+- `python3 -B tests/test_living_process_ask.py` runs the ask script on temporary files; no network, no model.
 - `python3 shared/scripts/clerk.py card check <card>` and `python3 shared/scripts/clerk.py verdict check <verdict.json>` check one card or one verdict file; `python3 shared/scripts/clerk.py gate --card <card>` reports the step state (shadow mode exits 0).
-- `$V run plugin-living-process` runs the three test files as the area probe; `$V check validate-py312 materialize` prove structure and the materialized copy.
+- `$V run plugin-living-process` runs the four test files as the area probe; `$V check validate-py312 materialize` prove structure and the materialized copy.
 - The behavior of the skills is measured by `plugins/living-process/evals/`, which is never run here without the user's agreement for that run and a named cost ceiling passed with `--max-cost-usd`.
 
 ## Expected behavior
@@ -38,6 +40,8 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - `card lint` names a criterion that does not give one command. [confirmed: test tests/test_living_process_checks.py::LintTests.test_criterion_without_one_command]
 - The `expect` helpers judge a commit; `expect blob` needs the exact blob id. [confirmed: test tests/test_living_process_checks.py::ExpectTests.test_blob_needs_the_exact_id]
 - `agree` lists and counts the items two judges answered differently. [confirmed: test tests/test_living_process_sheet.py::AgreeTests.test_differing_items_are_listed_and_counted]
+- An ask that breaks a rule is named line by line and is never turned into a message. [confirmed: test tests/test_living_process_ask.py::TextTests.test_refused_ask_prints_no_message]
+- The largest allowed ask gives a message of at most 15 lines. [confirmed: test tests/test_living_process_ask.py::TextTests.test_largest_ask_fits_fifteen_lines]
 
 ## Suspected bugs
 - None found.
