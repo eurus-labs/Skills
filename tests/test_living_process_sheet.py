@@ -3967,6 +3967,31 @@ class PacketAndUndoFixTests(Verdicts):
                     os.kill(pid, 0)
                 os.remove(marker)
 
+    def test_the_test_script_counts_only_tests_that_ran(self):
+        folder = tempfile.mkdtemp(prefix="lp-classes-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        head = "import unittest\n\n\n"
+        whole = ("class Skipped(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
+                 "        raise unittest.SkipTest('no')\n\n    def test_it(self):\n        pass\n\n\n")
+        good = "class Good(unittest.TestCase):\n    def test_it(self):\n        pass\n"
+        subtests = ("class Sub(unittest.TestCase):\n    def test_it(self):\n        for n in range(3):\n"
+                    "            with self.subTest(n):\n                %s\n")
+        files = {"test_class.py": head + whole,
+                 "test_module.py": head + "def setUpModule():\n    raise unittest.SkipTest('no')\n\n\n" + good,
+                 "test_subtests.py": head + subtests % "self.skipTest('no')",
+                 "test_beside.py": head + whole + good,
+                 "test_some.py": head + subtests % "self.skipTest('no') if n else None"}
+        for name, text in files.items():
+            lp.spit(os.path.join(folder, name), text)
+        for name, code, ran in (("test_class.py", 1, 0), ("test_module.py", 1, 0), ("test_subtests.py", 1, 0),
+                                ("test_beside.py", 0, 1), ("test_some.py", 0, 1)):
+            with self.subTest(file=name):
+                proc = subprocess.run([sys.executable, "-B", os.path.join(lp.REPO, "tools", "run_test_classes.py"),
+                                       name], cwd=folder, capture_output=True, text=True, timeout=60)
+                self.assertEqual(proc.returncode, code, proc.stdout)
+                self.assertIn(", %d tests ran" % ran, proc.stdout)
+                self.assertEqual("ran no test" in proc.stdout, not ran, proc.stdout)
+
 
 class RepairedTextTests(unittest.TestCase):
     def test_the_repaired_sentences(self):

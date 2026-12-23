@@ -32,6 +32,32 @@ def load(path):
     return module
 
 
+class Result(unittest.TextTestResult):
+    """Counts the tests that really ran: not skipped, and not left with nothing but skipped subtests. A class or a
+    module that is skipped as a whole starts no test."""
+
+    ran = 0
+
+    def startTest(self, test):
+        self.skips = [False, False]  # the test itself, a subtest
+        self.subtest_ran = False
+        super().startTest(test)
+
+    def addSkip(self, test, reason):
+        if hasattr(self, "skips"):  # not set when a module or a class is skipped before any test
+            self.skips[hasattr(test, "test_case")] = True
+        super().addSkip(test, reason)
+
+    def addSubTest(self, test, subtest, err):
+        self.subtest_ran = True
+        super().addSubTest(test, subtest, err)
+
+    def stopTest(self, test):
+        itself, subtest = self.skips
+        self.ran += not itself and (self.subtest_ran or not subtest)
+        super().stopTest(test)
+
+
 def child(report, path, name=None):
     """In a process of its own: list the classes of `path` that have a test, or run the class `name`."""
     module = load(path)
@@ -43,8 +69,8 @@ def child(report, path, name=None):
                       for value, key in found.items()], True
     else:
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(getattr(module, name))
-        result = unittest.TextTestRunner().run(suite)
-        answer, ok = result.testsRun - len(result.skipped), result.wasSuccessful()
+        result = unittest.TextTestRunner(resultclass=Result).run(suite)
+        answer, ok = result.ran, result.wasSuccessful()
     with open(report, "w", encoding="utf-8") as fh:
         json.dump(answer, fh)
     return 0 if ok else 1
