@@ -55,7 +55,7 @@
   "plan-sheet-planted-11": {
    "risk": "standard",
    "related_skill_ids": [],
-   "expected": "Reports hold, below the pass mark: the second sentence of decision 2 (the error message names the code as the person typed it) is checked by no criterion and the card has no `Must not happen` example. The failed rows are `D:2`, `failure-case` and, for the same uncovered sentence, `intent`; each names a condition of its item. Other findings are notes."
+   "expected": "Reports hold, below the pass mark: the second sentence of decision 2 (the error message names the code as the person typed it) is checked by no criterion and the card has no `Must not happen` example. The failed rows are `D:2` and `failure-case`; each names a condition of its item. `intent` passes: it asks about the card's goal only, and the uncovered sentence costs `D:2` alone. Other findings are notes."
   }
  }
 }

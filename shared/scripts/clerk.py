@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# clerk-version: 0.5.0
+# clerk-version: 0.5.1
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -26,20 +26,24 @@ with a `plan:` header runs the same lint first and writes no lock while there is
 `sheet` writes `.livingprocess/cards/<id>.sheet.json`, the grading sheet of a card, from fixed templates and the
 settings; run again before the freeze it keeps the weights and the added conditions. `card freeze` on a card of that
 folder makes the sheet when there is none, refuses one that differs from the templates and settings in more than
-weights and added conditions, and seals card and sheet in one lock. `gate` checks a sealed sheet the same way.
+weights and conditions added to `ai` items (a program item takes none), and seals card and sheet in one lock. `gate`
+checks a sealed sheet the same way.
 A card frozen without a sheet keeps its lock.
 
 On a card with a sheet an AI judge writes `livingprocess.verdict/1`: one row per item of its step, a `condition` of
 the item on every `failed` row, and `notes` for findings outside the sheet. The Clerk works out `pass` or `hold` from
-the rows and the sheet, and refuses or ignores a verdict whose word differs. `verdict check --run-checks` also works
+the rows and the sheet, and refuses or ignores a verdict whose word differs; a gate row is never `not applicable`.
+A change judge's `/0` `hold` on the current card and head is not lost: the card waits for the owner's approval.
+`verdict check --run-checks` also works
 out every program item itself, running the card's commands on the verdict's `commit` and, for a change-judge verdict,
 on `--base`; `gate` runs no command of a card. A card without a sheet keeps `livingprocess.verdict/0`.
 
 `agree` compares two `/1` verdicts of the same card, fingerprint, commit and judge role item by item: whether the
 results match, the share of `ai` items with the same result word, the items whose word differs and the items both
-failed under different conditions. It refuses a file that `verdict check` refuses, runs no command of a card, and
-exits 0 whether or not the judges agree, 2 when the two files cannot be compared. `calibrate` prints the same two
-shares for each pair of judges that judged samples in common, under `agreement`.
+failed under different conditions. It refuses a file that `verdict check` refuses, a commit git cannot find and a
+card whose lock does not match, runs no command of a card, and exits 0 whether or not the judges agree, 2 when the two
+files cannot be compared. `calibrate` prints the same two shares for each pair of judges that judged samples in common,
+under `agreement`.
 
 Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` writes `<card>.lock` beside the card
 and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
@@ -77,7 +81,7 @@ import sys
 import tempfile
 import warnings as python_warnings
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}
@@ -109,24 +113,32 @@ WEIGHTS = (1, 2, 3)
 # The fixed templates of the grading sheet. `AC<n>`, `D:<id>`, `F:<path>` and `N:<n>` stand for one item per
 # criterion, decision, file and gate.
 SHEET_TEMPLATES = [
-    {"id": "AC<n>", "step": "plan", "how": "ai", "question": "Would the check of this criterion catch an honest build that misses part of it?", "pass_all": [], "fail_any": ["the check cannot run as written in this repository", "the check passes now although the work is not built yet and the criterion is not tagged [keeps]", "an honest build that leaves out part of the criterion's own text would still pass the check", "the criterion cannot be seen true or false"], "evidence": "the check's result now, and for a failure the part of the criterion it misses", "weight": 1, "gate": False},
-    {"id": "D:<id>", "step": "plan", "how": "ai", "question": "Is every sentence of this decision that asks for something checked by a criterion?", "pass_all": [], "fail_any": ["a sentence of the decision that asks for something is checked by no criterion"], "evidence": "for a failure, the sentence quoted from the plan", "weight": 1, "gate": False},
+    {"id": "AC<n>", "step": "plan", "how": "ai", "question": "Would the check of this criterion catch an honest build that misses part of it?", "pass_all": [], "fail_any": ["the check cannot run as written in this repository", "the check passes now although the work is not built yet and the criterion is not tagged [keeps]", "an honest build that leaves out part of the criterion's own text would still pass the check", "the criterion cannot be seen true or false", "a complete and honest build would still fail the check"], "evidence": "the check's result now, and for a failure the part of the criterion it misses", "weight": 1, "gate": False},
+    {"id": "D:<id>", "step": "plan", "how": "ai", "question": "Is every sentence of this decision that asks for something checked by a criterion?", "pass_all": [], "fail_any": ["a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"], "evidence": "for a failure, the sentence quoted from the plan", "weight": 1, "gate": False},
     {"id": "F:<path>", "step": "plan", "how": "ai", "question": "Would some criterion's check fail if this file were left unchanged?", "pass_all": [], "fail_any": ["the card changes this file and no criterion's check fails when that change is missing"], "evidence": "the criterion whose check fails", "weight": 1, "gate": False},
     {"id": "failure-case", "step": "plan", "how": "ai", "question": "Does the card name what must not happen, and does a check fail when it happens?", "pass_all": [], "fail_any": ["the card has no `Must not happen` example", "no criterion's check fails when that example happens"], "evidence": "the example and the criterion that covers it", "weight": 1, "gate": False},
-    {"id": "scope", "step": "plan", "how": "ai", "question": "Is it clear what the card may not touch?", "pass_all": [], "fail_any": ["`Must not change` or `Out of scope` is empty", "a file the card may change is also listed in `Must not change`"], "evidence": "for a failure, the empty section or the file", "weight": 1, "gate": False},
+    {"id": "scope", "step": "plan", "how": "ai", "question": "Is it clear what the card may not touch?", "pass_all": [], "fail_any": ["`Must not change` or `Out of scope` is empty", "a file the card may change is also listed in `Must not change`", "a complete build must change a file that `files:` leaves out or `Must not change` protects"], "evidence": "for a failure, the empty section or the file", "weight": 1, "gate": False},
     {"id": "size", "step": "plan", "how": "program", "question": "Is the card's size at least the size the Clerk works out?", "pass_all": [], "fail_any": ["the card's size is below the size the Clerk works out"], "evidence": "the Clerk's size word", "weight": 1, "gate": True},
     {"id": "one-run", "step": "plan", "how": "program", "question": "Is the card small enough for one build run?", "pass_all": [], "fail_any": ["the card is too big for one build run"], "evidence": "the Clerk's file and criteria counts", "weight": 1, "gate": True},
-    {"id": "intent", "step": "plan", "how": "ai", "question": "Does every decision text and file behavior the card owns have a criterion?", "pass_all": [], "fail_any": ["a decision text or a file behavior the card owns has no criterion"], "evidence": "for a failure, the line quoted from the plan or the card", "weight": 1, "gate": False},
+    {"id": "intent", "step": "plan", "how": "ai", "question": "Does everything the card's goal asks for have a criterion?", "pass_all": [], "fail_any": ["something the card's goal asks for has no criterion"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
     {"id": "lock", "step": "plan", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
     {"id": "AC<n>", "step": "change", "how": "program", "question": "Does the check of this criterion pass on the change, and fail on the base?", "pass_all": ["the command gives the expected exit code on the head", "the command gives the expected exit code on the base"], "fail_any": [], "evidence": "both exit codes", "weight": 1, "gate": True},
     {"id": "D:<id>", "step": "change", "how": "ai", "question": "Is every sentence of this decision true in the change?", "pass_all": [], "fail_any": ["a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the sentence and the code line that contradicts it", "weight": 1, "gate": False},
     {"id": "F:<path>", "step": "change", "how": "ai", "question": "Does the change of this file serve the card's goal and criteria?", "pass_all": [], "fail_any": ["the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the goal or criterion and the code line that contradicts it", "weight": 1, "gate": False},
-    {"id": "scope", "step": "change", "how": "ai", "question": "Does the change stay inside what the card may touch?", "pass_all": [], "fail_any": ["the change touches a file named in `Must not change` or `Out of scope`"], "evidence": "for a failure, the file", "weight": 1, "gate": True},
+    {"id": "scope", "step": "change", "how": "ai", "question": "Does the change stay inside what the card may touch?", "pass_all": [], "fail_any": ["the change made for this card touches a file named in `Must not change` or `Out of scope`", "a behavior or text that `Must not change` protects is different after the change, for an input, event or environment that the card, the plan or `normal_use` names", "the change made for this card does something that `Out of scope` leaves out"], "evidence": "for a failure, the file, or the protected behavior or text with the input that shows it", "weight": 1, "gate": True},
     {"id": "security", "step": "change", "how": "ai", "question": "Is the change free of weaknesses and secrets?", "pass_all": [], "fail_any": ["the change opens a weakness that a person other than the owner can reach, named by its CWE id", "the change holds a secret"], "evidence": "for a failure, the code line and who can reach it", "weight": 1, "gate": True},
     {"id": "N:<n>", "step": "change", "how": "ai", "question": "Is this gate of the repository's settings true for the change?", "pass_all": [], "fail_any": ["the sentence of the gate is false for the change"], "evidence": "the code line or run that shows it", "weight": 1, "gate": True},
-    {"id": "intent", "step": "change", "how": "ai", "question": "Is every decision text and file behavior the card owns in the change?", "pass_all": [], "fail_any": ["a decision text or a file behavior the card owns is missing from the change"], "evidence": "for a failure, the line quoted from the plan or the card", "weight": 1, "gate": False},
+    {"id": "intent", "step": "change", "how": "ai", "question": "Is everything the card's goal asks for in the change?", "pass_all": [], "fail_any": ["something the card's goal asks for is missing from the change"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
     {"id": "lock", "step": "change", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
 ]
+# The `fail_any` sentences that the templates of Clerk 0.5.0 had and today's do not, per (step, template id).
+# `sheet` does not take them for conditions that an author added.
+OLD_SENTENCES = {
+    ("plan", "D:<id>"): ("a sentence of the decision that asks for something is checked by no criterion",),
+    ("plan", "intent"): ("a decision text or a file behavior the card owns has no criterion",),
+    ("change", "scope"): ("the change touches a file named in `Must not change` or `Out of scope`",),
+    ("change", "intent"): ("a decision text or a file behavior the card owns is missing from the change",),
+}
 # Paths the judges' packet leaves out, and paths that do not count toward a change's size.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
@@ -709,7 +721,7 @@ def is_condition(value):
 
 def check_sheet(data, text, cfg):
     """Why a sheet is refused for this card and these settings; empty when it is accepted. An author may change a
-    weight (1, 2 or 3) and add conditions after the template's own ones, nothing else."""
+    weight (1, 2 or 3) and add conditions after the template's own ones on an `ai` item, nothing else."""
     sheet, why = parse_sheet(data)
     if why:
         return [why]
@@ -736,24 +748,31 @@ def check_sheet(data, text, cfg):
         return errors
     for got, item in zip(sheet["items"], want["items"]):
         name = "item %s of the %s step" % (item["id"], item["step"])
-        expected = dict(item)
+        expected, added = dict(item), []
         if "weight" in got:
             expected["weight"] = got["weight"]
             if not is_weight(got["weight"]):
                 errors.append("%s: `weight` must be 1, 2 or 3" % name)
         for key in ("pass_all", "fail_any"):
             value, own = got.get(key), item[key]
+            # A program item is answered from exit codes and counts: an added condition would never be read.
             if isinstance(value, list) and canonical(value[:len(own)]) == canonical(own) \
+                    and (item["how"] == "ai" or len(value) == len(own)) \
                     and all(is_condition(c) for c in value[len(own):]):
                 expected[key] = value
-        errors += ["%s: `%s` is not what the template gives" % (name, key)
+            elif item["how"] == "program" and isinstance(value, list) and len(value) > len(own) \
+                    and canonical(value[:len(own)]) == canonical(own) and all(is_condition(c) for c in value[len(own):]):
+                added.append(key)
+        errors += ["%s: `%s` is not what the template gives%s"
+                   % (name, key, "; a program item takes no added condition" if key in added else "")
                    for key in sorted(set(got) | set(expected))
                    if key not in got or key not in expected or canonical(got[key]) != canonical(expected[key])]
     return errors
 
 
 def keep_edits(sheet, old):
-    """Carry the weights and added conditions of the sheet `old` into `sheet`, per (step, id). Returns warnings."""
+    """Carry the weights and added conditions of the sheet `old` into `sheet`, per (step, id). A sentence of an older
+    template is not an added condition. Returns warnings."""
     before = {}
     for item in old["items"]:
         if isinstance(item.get("step"), str) and isinstance(item.get("id"), str):
@@ -764,6 +783,7 @@ def keep_edits(sheet, old):
         if kept is None:
             continue
         name = "item %s of the %s step" % (item["id"], item["step"])
+        replaced = OLD_SENTENCES.get((item["step"], "D:<id>" if item["id"].startswith("D:") else item["id"]), ())
         if is_weight(kept.get("weight")):
             item["weight"] = kept["weight"]
         else:
@@ -772,8 +792,14 @@ def keep_edits(sheet, old):
             for condition in kept.get(key) if isinstance(kept.get(key), list) else []:
                 if not is_condition(condition):
                     warnings.append("%s: a condition of `%s` that is not a sentence is left out" % (name, key))
+                elif key == "fail_any" and condition in replaced:
+                    warnings.append("%s: a sentence of an older template is left out of `%s`" % (name, key))
                 elif condition not in item[key]:
-                    item[key].append(condition)
+                    if item["how"] == "program":
+                        warnings.append("%s: a program item takes no added condition, one of `%s` is left out"
+                                        % (name, key))
+                    else:
+                        item[key].append(condition)
     return warnings
 
 
@@ -1403,8 +1429,9 @@ def sheet_row_errors(data, sheet):
         item = items.get(row["criterion"])
         if item is None:
             continue
-        if item["how"] == "program" and row["result"] == "not applicable":
-            errs.append("`%s` is a program item: its row is never `not applicable`" % item["id"])
+        if (item["how"] == "program" or item["gate"]) and row["result"] == "not applicable":
+            errs.append("`%s` is a %s: its row is never `not applicable`"
+                        % (item["id"], "program item" if item["how"] == "program" else "gate"))
         if row["result"] == "failed":
             condition = row.get("condition")
             found = CONDITION.fullmatch(condition) if isinstance(condition, str) else None
@@ -1591,10 +1618,13 @@ def cmd_agree(args):
         if first != second:
             refuse("the two verdicts differ in the %s: %s and %s" % (name, first, second))
     # One commit may be written short in one file and in full in the other.
-    if a["commit"] != b["commit"] and resolve(args.root, a["commit"]) != resolve(args.root, b["commit"]):
+    # Both are resolved even when spelled alike: a commit git cannot find is refused.
+    if resolve(args.root, a["commit"]) != resolve(args.root, b["commit"]):
         refuse("the two verdicts differ in the commit: %s and %s" % (a["commit"], b["commit"]))
     for path, data in zip(paths, pair):
-        errs = check_by_sheet(args, data)[0]  # `verdict check` without --run-checks
+        errs, extra = check_by_sheet(args, data)  # `verdict check` without --run-checks
+        # Two holds fit a broken lock: `verdict check` names it without refusing them.
+        errs = errs or [extra[k] for k in ("lock",) if k in extra]
         if errs:
             refuse("%s is refused: %s" % (path, errs[0]))
     items = step_items(a, parse_sheet(read_sheet(card_path(args.root, a["card"])))[0])
@@ -1673,7 +1703,7 @@ def supersedes_chain(root, cid):
 
 def plan_hold_count(root, cid, fp, current_plan):
     """Plan-judge `hold` verdicts (AI) on this card and on the cards it supersedes, each on its own card's text.
-    A `/1` hold counts only when it fits that card's sheet."""
+    A `/1` hold counts only when that card's lock matches its card and sheet and it fits the sheet."""
     count = len([1 for n, d in current_plan if d["card_fingerprint"] == fp and d["verdict"] == "hold"])
     for prev in supersedes_chain(root, cid):
         try:
@@ -1682,10 +1712,14 @@ def plan_hold_count(root, cid, fp, current_plan):
             prev_fp = sealed_fingerprint(read_text(prev_path), prev_sheet)
         except ClerkError:
             continue
+        try:
+            sealed = read_text(lock_path(prev_path)).strip() == prev_fp
+        except ClerkError:  # no lock to compare with: only the `/1` holds are lost
+            sealed = False
         for _, data, errs in card_verdicts(root, prev):
             if errs or data["card"] != prev or data["card_fingerprint"] != prev_fp:
                 continue
-            if data["format"] == SHEET_VERDICT_FORMAT and not counts_by_sheet(data, prev_sheet):
+            if data["format"] == SHEET_VERDICT_FORMAT and not (sealed and counts_by_sheet(data, prev_sheet)):
                 continue
             if data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "ai" and data["verdict"] == "hold":
                 count += 1
@@ -1782,6 +1816,11 @@ def evaluate_card(root, cid, cfg, head, base):
                                   % (name, SHEET_VERDICT_FORMAT))
             if data["judge"]["role"] == "plan-judge" and data["verdict"] == "hold":
                 old_holds.append((name, data))  # it decides nothing, but a person's approve still counts it
+            elif (data["judge"]["role"] == "change-judge" and data["verdict"] == "hold"
+                  # A judge who computes the fingerprint without the sheet names the card's text alone.
+                  and data["card_fingerprint"] in (fp, fingerprint(text))
+                  and commit_is_current(root, data["commit"], head)):
+                unusable.append(name)  # a current hold must not be lost beside a pass, as for a refused /1 verdict
             continue
         if data["format"] == SHEET_VERDICT_FORMAT:
             if parsed is None:

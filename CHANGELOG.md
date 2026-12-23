@@ -173,6 +173,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **`living-process` repairs its grading sheet** (plan 57, part D; `living-process` 0.5.1, Clerk 0.5.1): the sheet now
+  fails a change that breaks what `Must not change` protects or does what `Out of scope` leaves out, and a card that a
+  complete and honest build could not pass. One gap costs one item: `intent` asks only about the card's goal. A gate is
+  always answered, never `not applicable`. A `program` item takes no added condition. On a card with a sheet, a change
+  judge's `hold` in the old format on the current card and commit blocks the card until the owner approves. A `/1` plan
+  `hold` on an older card counts toward a person's approval only when that card's lock matches. `agree` refuses a commit
+  that git cannot find and a card whose lock does not match. The gate refuses every card sealed with a sheet by 0.5.0
+  that a pull request adds or changes: write it again as a new card. On an unfrozen 0.5.0 sheet run `sheet` again. The
+  owner of an installed repository runs `setup_repo.py --update` and merges it before the next card is frozen, because
+  an older Clerk refuses a sheet made by 0.5.1.
 - **`evaluate-skill` teaches the current runner** (`skill-authoring` 0.2.2): in a repository with `tools/run_eval.py` it
   writes the `evals/<skill>/{cases,graders,expected}.json` layout, checks it with `check_eval_definitions.py` and runs
   it with `run_eval.py` (pinned `--model`, `--runs`, `--arms`, `--max-cost-usd`, Copilot cost note), and reads its

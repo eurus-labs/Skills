@@ -39,18 +39,19 @@ This skill runs the judges on such samples and reports the measures. A judge tha
 6. **Two judges.** To compare two verdicts on the same card, sheet and commit, run
    `python3 scripts/clerk.py agree <verdict> <verdict>`: it lists each item with different answers. A condition two
    judges read differently is unclear: propose a clearer wording to the owner, then judge the sample again. Agreement
-   does not replace the catch rate: two judges that always say `pass` agree on everything.
+   does not replace the catch rate: two judges that always say `pass` agree on everything. `agree` reads the two verdict
+   files, their card, its sheet and its lock, and needs their commit in the repository.
 7. **In shadow mode**, add every case where the owner rejected work a judge passed as a new sample.
 
 ## Output format
 
 ```
 Judge          catch rate  consistency  false passes  false holds  evidence validity  cost
-plan-judge     3/3         4/4 samples  0             0 of 3       9/9                $1.80
-plan-judge-b   3/3                      0             1 of 2       8/8                $1.60
-change-judge   4/4         0             1 of 2       11/12              $3.10
+plan-judge     9/9         6/6 samples  0             0 of 9       54/54              $5.40
+plan-judge-b   3/3         -            0             1 of 2       14/14              $1.60
+change-judge   4/4         -            0             1 of 2       11/12              $3.10
 Agreement      plan-judge / plan-judge-b: 5 samples, same result 4/5, same answers 0.93
-Results: 17 — 15 passed, 2 failed (plan-05 by plan-judge-b and change-04: known-good, held), 0 not run
+Results: 29 — 27 passed, 2 failed (plan-05 by plan-judge-b and change-04 by change-judge: known-good, held), 0 not run
 ```
 
 Do not state that a judge may gain power: the owner sets that bar after the first run.
@@ -59,7 +60,7 @@ Do not state that a judge may gain power: the owner sets that bar after the firs
 
 | Path | Load when |
 | ---- | --------- |
-| `scripts/clerk.py` | Steps 5 and 6. Run it; do not read it. `calibrate` only reads the results folder and `agree` the two verdict files, their card and its sheet. |
+| `scripts/clerk.py` | Steps 5 and 6. Run it; do not read it. `calibrate` only reads the results folder. `agree` reads the two verdict files, their card, its sheet and its lock, and needs their commit in the repository. |
 | `references/results-format.md` | Step 4: the shape of a sample result file. |
 | `references/livingprocess/calibration.md` | Step 1: the kinds of planted problems and the rules for gaining power. |
 | `references/livingprocess/verdict.md`, `verdict-1.schema.json` and `verdict.schema.json` | You need the verdict rules the judges follow. |

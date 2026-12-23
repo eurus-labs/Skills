@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "LivingProcess grading sheet",
-  "description": "Format livingprocess.sheet/1. clerk.py card freeze and gate also compare the sheet with the card, the templates and the settings: only a weight and added conditions may differ.",
+  "description": "Format livingprocess.sheet/1. clerk.py card freeze and gate also compare the sheet with the card, the templates and the settings: only a weight, and conditions added to an `ai` item, may differ.",
   "type": "object",
   "additionalProperties": false,
   "required": [

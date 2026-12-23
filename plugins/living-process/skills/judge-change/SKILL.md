@@ -22,6 +22,7 @@ the maker's conversation, commit messages or pull-request text, and it never edi
   is `not run` with the reason `not shown to fail on base`. Zero tests run is not a pass. Use only `passed`, `failed`,
   `not applicable` (with a reason), `not run` (with the blocker); a missing tool is `not run`. A criterion tagged
   `[keeps]` passes before and after: it shows that nothing broke.
+- **A gate is never `not applicable`.** A judge who finds nothing answers `passed` and says what was looked at.
 - **A `failed` row names a condition of the sheet**, such as `fail_any[0]`, and evidence that this condition holds. Never
   add a condition, and never fail an item for a reason the sheet does not list: that finding is a note.
 - **The score decides, not you.** The Clerk works out `pass` or `hold` from your rows: a failed gate or a `not run` row
@@ -46,7 +47,11 @@ the maker's conversation, commit messages or pull-request text, and it never edi
    - `D:<id>` and `F:<path>`: the sentence must be false for an input, event or environment that the card, the plan or
      the sheet's `normal_use` names. Quote the sentence and give the file and line that breaks it. A defect on an input
      nobody names is a note.
-   - `scope`: compare the file list with `Must not change` and `Out of scope`.
+   - `scope` is a gate with three conditions. `fail_any[0]`, files: the change made for this card touches a file named
+     in `Must not change` or `Out of scope`. `fail_any[1]`, protected behavior: a behavior or text that
+     `Must not change` protects is different, for an input, event or environment that the card, the plan or
+     `normal_use` names. `fail_any[2]`, out of scope work: the change made for this card does something that
+     `Out of scope` leaves out.
    - `security`: read the diff for injection, unsafe deserialization or file paths, disabled checks (name the CWE) and
      secrets. `passed` needs the files you read as evidence.
    - `N:<n>`: is the sentence of the repository's gate true for the change?

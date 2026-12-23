@@ -2,7 +2,7 @@
 
 Status: implemented
 Date: 2026-12-22
-Branch: `feat/living-process-severity-grading`
+Branch: `feat/living-process-severity-grading` (Parts A to C), `feat/living-process-protected-behavior` (Part D)
 Baseline: `feat/living-process-auto-gates` (Skills PR 139) at `59a9d2e`, Clerk 0.4.1. The owner said to start without
 waiting for PR 139 to merge (22 Dec 09:50Z), so this branch is stacked on PR 139's branch. It is rebased on `main` once
 PR 139 merges, and its pull request is merged only after that.
@@ -291,6 +291,48 @@ so about USD 10-30 for 10 samples. It runs only after the owner says yes, after 
     a card. The sample report of `calibrate-judges` adds up. The lists of fixtures and feature areas name
     `living-process-sheet/`, and the count of eval situations follows the four new samples. No rule of judging changes.
 
+Decisions 22 to 30 are Part D: one round of repairs to the sheet after Parts A to C merged (owner, 23 Dec 02:30Z and
+07:14Z). They come from a review of LivingProcess pull request 3, from the plan judges of T-57.9 and T-57.10, and from the
+judges of the final code. All template changes known today come at once, because every such change makes the gate refuse
+the cards sealed before it.
+
+22. **The change step's `scope` covers behavior.** Before, a card could say "the response format must not change" and a
+    change that breaks it, but touches no forbidden file, was only a note. `scope` stays a gate. Its `fail_any` list is:
+    0: "the change made for this card touches a file named in `Must not change` or `Out of scope`";
+    1: "a behavior or text that `Must not change` protects is different after the change, for an input, event or
+    environment that the card, the plan or `normal_use` names";
+    2: "the change made for this card does something that `Out of scope` leaves out".
+    Its evidence line is "for a failure, the file, or the protected behavior or text with the input that shows it".
+23. **A judge can fail a card for not being buildable.** Two conditions are added at the end of their lists in the plan step. `AC<n>`
+    gets 4: "a complete and honest build would still fail the check". `scope` gets 2: "a complete build must change a file
+    that `files:` leaves out or `Must not change` protects". These items are no gates: on a large card they cost points and
+    may still leave a `pass`, and then the person sees them as failed items.
+24. **One gap costs one item.** `intent` asks about the card's goal only and no longer repeats `D:` and `F:`. Its
+    condition is, in the plan step, "something the card's goal asks for has no criterion", and in the change step,
+    "something the card's goal asks for is missing from the change". The plan step's `D:<id>` condition becomes "a sentence
+    of the decision that asks for something is checked by no criterion, and the card does not name the other card that
+    checks it". The question of `intent` becomes "Does everything the card's goal asks for have a criterion?" and "Is
+    everything the card's goal asks for in the change?", its evidence line in both steps "for a failure, the words quoted
+    from the card's goal".
+25. **A gate is never `not applicable`.** The Clerk refuses such a row on an `ai` gate, as it already does on a `program`
+    item. A judge who finds nothing to object to answers `passed` and says what was looked at.
+26. **A person's approval stays in format `/0`,** also on a card with a sheet. The Clerk already accepts it; the
+    specification says so, and `verdict-1.schema.json` allows only `ai` as `judge.kind`.
+27. **Text repairs and version 0.5.1.** The sample report of `calibrate-judges` adds up. `run-living-process` says that a
+    freeze after the build needs `--base <commit before the build>`, and that a lock that does not match needs a new card.
+    The agents `plan-judge` and `change-judge` name the case in which a judge writes no verdict. The owner's setup guide no
+    longer calls merged pull requests open. The changelog test finds its entry under any heading. Clerk and plugin become
+    0.5.1.
+28. **A `program` item takes no added condition,** because the Clerk answers it from exit codes and counts and never reads
+    one. `card freeze` and the gate refuse it, and `sheet` leaves it out with a warning. A weight stays allowed.
+29. **Only what was sealed is compared.** A `/1` plan `hold` on an older card counts toward a person's approval only when
+    that card's lock matches its card and sheet. `agree` refuses a commit it cannot find, also when both verdicts name the
+    same one, and a card whose lock does not match.
+30. **A current hold in the old format blocks.** On a card with a sheet, a change judge's `/0` `hold` on the current card
+    and commit makes the card wait for the owner's approval, as a refused `/1` verdict does. Other `/0` verdicts of AI
+    judges on such a card still count for nothing, except that a plan judge's `/0` `hold` counts toward a person's approval
+    of the plan step, as before.
+
 ## Scope
 
 In:
@@ -307,6 +349,10 @@ In:
   `.livingprocess/bin/clerk.py` via `setup_repo.py --update`.
 - Part C, after Part B merges: `setup_repo.py --update` in LivingOS, livingprocess and (when set up) LivingAgent, with
   no repository gates; then the agreement sample run if the owner says yes to its cost.
+- Part D, after Part B merged: decisions 22 to 30. T-57.13 changes the LivingProcess texts, T-57.14 the Clerk, its
+  templates and the eval samples. The copies of the texts, decisions 26 and 27 and the version number follow in the same
+  pull request without a card: they are copies and words with tests, and no rule changes there. Then Part C runs once,
+  straight to 0.5.1.
 
 Out:
 
@@ -314,6 +360,7 @@ Out:
 - Re-judging PR 139's cards: PR 139 finishes under Clerk 0.4.1.
 - Any change to `review-code`, `verify` or `tools/run_eval.py`.
 - Per-card pass marks.
+- Keeping the old templates in the Clerk so that sheets sealed by 0.5.0 stay valid: two sets of rules for no open card.
 
 ## Baseline
 
@@ -375,9 +422,17 @@ Part B (Skills), each a test in `tests/test_living_process.py`, run by
 - [ ] The repository's required checks pass: `.github/verification/verify check` and the pull request's CI (validate
   3.12, 3.13, verify, Clerk).
 
+Part D: the acceptance criteria of cards T-57.13 and T-57.14, and for the part without a card:
+
+- [ ] `sheet.md` and `verdict.md` in `shared/references/livingprocess/` repeat the LivingProcess texts and name their commit.
+- [ ] `verdict-1.schema.json` allows only `ai` as `judge.kind`, as the Clerk does.
+- [ ] A test adds up the counts of the sample report in `calibrate-judges`, and tests find each other repaired sentence.
+- [ ] No file of the plugin, no Clerk copy and no setup text names 0.5.0; the changelog says that cards sealed by 0.5.0 are
+  refused.
+
 Part C:
 
-- [ ] In each companion repository, `python3 .livingprocess/bin/clerk.py --version` prints `clerk.py 0.5.0`, and its
+- [ ] In each companion repository, `python3 .livingprocess/bin/clerk.py --version` prints `clerk.py 0.5.1`, and its
   pull request's Clerk check succeeds.
 - [ ] If the owner approves the paid run: the agreement report meets the target above, or each disagreeing item has a
   rewritten condition and a re-run.

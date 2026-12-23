@@ -16,6 +16,8 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
   or a new session) that receives only the packet. Never pass them the author's reasoning.
 - **A frozen card is never edited**, and neither is its grading sheet. To change one, write a new card and approve it
   again.
+- **Nobody repairs a lock.** When a judge or the Clerk says that the lock does not match, return to step 2 with a new
+  card. It names the old one in `supersedes:`.
 - **The sheet decides.** The judges answer the questions of the card's grading sheet and the Clerk works out `pass` or
   `hold`; a judge's remark outside the sheet is a note for the person, not a reason to fix or to hold.
 - **A `hold` goes to a fix, not around.** A program veto from the Clerk cannot be overruled.
@@ -36,7 +38,7 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
    chain), stop and ask the person: they fix the card once more, or they approve the plan step themselves
    (see Person approve below). Never write the person's verdict yourself. A judge that writes no verdict, here or in
    step 5, found the card not frozen (freeze it, then judge again) or its sheet refused (return to step 2 with a new
-   card).
+   card). A freeze after the build needs `--base <commit before the build>`.
 4. **Build.** Hand the card id to the maker with the `build-card` skill. Take back the head commit and its report.
 5. **Change judge.** Hand the judge the card id and the base and head commits, and the `judge-change` skill. `hold` →
    send its `failed` and `not run` rows, and on a card without a sheet its suspected bugs, to the maker (step 4),
@@ -45,8 +47,9 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
    `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, the reasons and the notes. Tell the person every
    failed item of a verdict that passed and every note a judge left, each with its place. When a pull request is opened
    for the card, list them in its body under "Judge notes (not deciding)".
-7. **Person.** When the stage is `person`, tell them the card is `big` or `owner_only` and needs their review on the
-   pull request. Open no pull request and merge nothing unless they ask.
+7. **Person.** When the stage is `person`, the record's reasons say why: a `big` or `owner_only` card or a verdict file
+   that blocks. Tell the owner those reasons and that it needs their review on the pull request. Open no pull request and
+   merge nothing unless they ask.
 
 ## Person approve
 

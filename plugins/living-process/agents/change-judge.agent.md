@@ -24,6 +24,7 @@ It must be a different context from the one that built the change.
    passes: build notes, summaries, a claim that the work is done.
 2. **Run `judge-change`** from the packet to the checked verdict file.
 3. **Do not stop for the user.** It runs as a subagent; a check it cannot run is a `not run` row with the blocker.
+   When the card is not frozen or its sheet is refused, it writes no verdict and reports that instead.
 4. **Return** the verdict.
 
 ## What it returns

@@ -1,0 +1,222 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.14-v2",
+  "card_fingerprint": "sha256:5326dda58bfd343ee97a809d82a9d0f57bf4358b37b281f7714f4c2c348aa5e3",
+  "commit": "caa0311c39322439ac5988046c98651336d825db",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's test file and the base's Clerk, test_templates_of_decisions_22_to_24 also fails (13 failures), so it tests the texts and not only its own existence."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's tests and the base's Clerk both tests fail (2 failures each)."
+    },
+    {
+      "criterion": "AC3",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's tests and the base's Clerk both tests fail (3 failures each); removing the gate rule at shared/scripts/clerk.py:1416 breaks both."
+    },
+    {
+      "criterion": "AC4",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's tests and the base's Clerk all three fail; removing the rule at shared/scripts/clerk.py:752 breaks the freeze and gate tests, removing the warning breaks the sheet test."
+    },
+    {
+      "criterion": "AC5",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's tests and the base's Clerk the lock test and the agree test fail; dropping `sealed` at shared/scripts/clerk.py:1706, or the lock line at 1611, breaks them, and asking a lock of a /0 hold breaks the test of the old format."
+    },
+    {
+      "criterion": "AC6",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's tests and the base's Clerk the first two fail; five changed forms of the rule at shared/scripts/clerk.py:1803-1805 (any fingerprint, any commit, exact head only, a pass too) are each caught."
+    },
+    {
+      "criterion": "AC7",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311, exit 1 on the base 31c80f7. With the head's tests and the base's Clerk, samples and expected text both fail."
+    },
+    {
+      "criterion": "AC8",
+      "check": "the card's command on the head and on the base",
+      "result": "passed",
+      "evidence": "exit 0 at caa0311 (40 test classes, 326 tests, none bad), exit 0 on the base 31c80f7 (39 classes, 306 tests); tagged [keeps], base any."
+    },
+    {
+      "criterion": "D:22",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:128 holds the three conditions and the evidence line word for word (compared by script with the plan's text), gate stays true; verdict check and gate give `hold` for a `scope` row with fail_any[1] and with fail_any[2]."
+    },
+    {
+      "criterion": "D:23",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:116 has the new condition as fail_any[4] of the plan step's AC<n> and line 120 as fail_any[2] of its `scope`, both last and `gate` false, word for word as in the plan."
+    },
+    {
+      "criterion": "D:24",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:123 and 131 hold both questions, conditions and evidence lines of `intent`, line 117 the new D:<id> condition, word for word as in the plan; a sheet that the Clerk makes for a card holds nothing else. The case of an older unfrozen sheet, which the card and the plan do not name, is a note."
+    },
+    {
+      "criterion": "D:25",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:1416 refuses `not applicable` on each gate; run on size, one-run, lock, AC<n>, scope, security and N:1: verdict check refuses it and gate leaves the card not ready. Items that are no gate still take it with a reason."
+    },
+    {
+      "criterion": "D:28",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:752 refuses an added condition on a program item in `card freeze` and `gate` (all 7 program items, both lists); line 782 leaves it out in `sheet` with a warning; a changed weight is kept."
+    },
+    {
+      "criterion": "D:29",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:1699-1706 counts a /1 hold of an older card only with a matching lock (tried: missing, other content, a folder in its place, older than the sheet); 1606 resolves both commits, 1611 refuses a broken lock, also for two holds: exit 2."
+    },
+    {
+      "criterion": "D:30",
+      "check": "every sentence against the code",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:1803-1805: a current /0 change hold beside a /1 pass gives not ready, needs_you, and the owner's approval clears it; a /0 pass, a hold on another card version and one on an older commit change nothing; a plan judge's /0 hold still counts for a person."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "the diff against the goal and AC1 to AC8",
+      "result": "passed",
+      "evidence": "All hunks of 7ddd257 serve the card. 360 random cards without a sheet, with mixed verdicts, locks and commits, gave the same gate record with the base's and the head's Clerk (12 ready, 8 approved by a person, 0 differences)."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "copies against the source",
+      "result": "passed",
+      "evidence": "`tools/materialize.py --check` at the head says all copies are up to date; the five copies differ from shared/scripts/clerk.py only by the generated header."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "copy against the source",
+      "result": "passed",
+      "evidence": "A test of AC8 (test_clerk_version_0_5_1 in tests/test_living_process.py) compares it byte for byte with the copy of run-living-process and passes."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "diff of the tests in 7ddd257",
+      "result": "passed",
+      "evidence": "All 17 tests that AC1 to AC7 name are new. The changed old assertions are the five that the card names, and in test_running_again_keeps_weights_and_added_conditions the item AC1 of the change step became D:3, which the plan judge allowed."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.sheet.json",
+      "check": "sheet made again",
+      "result": "passed",
+      "evidence": "EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes makes the sheet again with the head's Clerk and compares the bytes: passes at the head, fails with the base's sheets."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.lock",
+      "check": "lock made again",
+      "result": "passed",
+      "evidence": "The same test freezes the sample again and compares the lock: passes at the head."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/*/.livingprocess/cards/T-1.sheet.json",
+      "check": "sheets made again",
+      "result": "passed",
+      "evidence": "The same test for plan-10 and plan-11: the bytes are what the head's Clerk makes; the expected words stay pass and hold."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/*/.livingprocess/cards/T-1.lock",
+      "check": "locks made again",
+      "result": "passed",
+      "evidence": "The same test for plan-10 and plan-11: the locks are what `card freeze` writes."
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-plan/expected.json",
+      "check": "text against AC7",
+      "result": "passed",
+      "evidence": "Line 58 says that the failed rows are `D:2` and `failure-case`, that `intent` passes and that the answer is `hold`; the test of AC7 works out the same rows and result."
+    },
+    {
+      "criterion": "scope",
+      "check": "the files of the card's commit 7ddd257 against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "15 files, all in `files:`. No reference text, schema, skill or agent text, README, changelog or manifest; the version stays 0.5.0 in that commit; the functions of `expect` and `card lint` have no changed line."
+    },
+    {
+      "criterion": "security",
+      "check": "read the whole diff of shared/scripts/clerk.py, the tests, the setup guide and the skill texts",
+      "result": "passed",
+      "evidence": "No new command, file write, network call or deserialization. The commit of a verdict is checked as 7 to 40 hex digits before git sees it (shared/scripts/clerk.py:1258), the text of `agree` goes through `printable`. No secret in the diff."
+    },
+    {
+      "criterion": "intent",
+      "check": "each part of the goal and each decision against the change",
+      "result": "passed",
+      "evidence": "The new conditions of `scope`, `AC<n>`, `D:<id>` and `intent`, the gate rule, the program item rule, the lock of older cards, `agree`, the old hold and the samples are all in 7ddd257, each at the lines given above."
+    },
+    {
+      "criterion": "lock",
+      "check": "the Clerk's fingerprint",
+      "result": "passed",
+      "evidence": "sha256:5326dda5... in the lock is what the base's Clerk works out for card and sheet (lock: matches)."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "`sheet` run on an unfrozen sheet made by Clerk 0.5.0 keeps each replaced template sentence as an added condition, without a warning, and `card freeze` then accepts it. `intent` again fails for a missing decision (what decision 24 removed) and the gate `scope` again has the sentence without `made for this card`. Reproduced. `card freeze` first refuses the old sheet, so running `sheet` again is the natural next step; only sheet.md says to delete it.",
+      "at": "shared/scripts/clerk.py:781"
+    },
+    {
+      "summary": "A /0 change hold on the current head whose card_fingerprint is that of the card alone, as every /0 verdict had before sheets existed, is treated as one on another card version: the card is ready and the hold decides nothing. Reproduced. The record still says that the file was ignored.",
+      "at": "shared/scripts/clerk.py:1804"
+    },
+    {
+      "summary": "A person's `veto` or `reject` as plan-judge or change-judge is accepted by `verdict check` but ignored by `gate`, and the card is ready. Reproduced. The base does the same, but the copied verdict text now says that a person answers with one approve, reject or veto also on a card with a sheet.",
+      "at": "shared/scripts/clerk.py:1793"
+    },
+    {
+      "summary": "A sheet made by Clerk 0.5.1 is refused by a repository whose base still runs 0.5.0, because the two sets of templates differ (reproduced with this card: 15 errors). A person who updates the plugin first and freezes a card gets a veto in CI until the repository's Clerk is updated and merged.",
+      "at": "shared/scripts/clerk.py:115"
+    },
+    {
+      "summary": "When `card freeze` or `gate` refuses a condition on a program item, the message says only that the list `is not what the template gives`; it does not say that a program item takes no condition, as the warning of `sheet` does.",
+      "at": "shared/scripts/clerk.py:756"
+    },
+    {
+      "summary": "The packet of a card without a sheet still asks `intent` to walk the D: and F: items, as the card requires, while judge-plan now says without exception that `intent` asks only about the goal.",
+      "at": "plugins/living-process/skills/judge-plan/SKILL.md:49"
+    },
+    {
+      "summary": "The changelog says that `an unfrozen 0.5.0 sheet is deleted and made again`; no program deletes it, the author must. It also says that cards sealed by 0.5.0 are refused `when a pull request changes them again`; an open pull request that adds such a card is refused too.",
+      "at": "CHANGELOG.md:182"
+    },
+    {
+      "summary": "The conductor tells the person that stage `person` means a big or owner_only card; a small card now also reaches it through an old-format hold.",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:50"
+    },
+    {
+      "summary": "The schema's description still says that a weight and added conditions may differ, without the limit to `ai` items.",
+      "at": "shared/references/livingprocess/sheet.schema.json:4"
+    }
+  ],
+  "reason": "Every item of the sheet passes. The notes name what the sheet does not ask."
+}
