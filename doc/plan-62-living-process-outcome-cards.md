@@ -1,6 +1,6 @@
 # Plan 62 — Outcome-driven, cheaper cards in LivingProcess
 
-Status: approved
+Status: implemented
 Date: 2026-12-23
 Branch: `feat/living-process-outcome-cards` (Skills), `docs/spec-outcome-cards` (LivingProcess)
 Baseline: Skills `main` at `64221c7eb29bf3d531668f6071702ad28db17139`, LivingProcess `main` at `9a1bb3d1e8b4cef8ae38aaac88f5574fc4e50b5f`
