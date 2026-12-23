@@ -1,11 +1,11 @@
 # Plan 62 — Outcome-driven, cheaper cards in LivingProcess
 
-Status: draft
+Status: approved
 Date: 2026-12-23
 Branch: `feat/living-process-outcome-cards` (Skills), `docs/spec-outcome-cards` (LivingProcess)
 Baseline: Skills `main` at `64221c7eb29bf3d531668f6071702ad28db17139`, LivingProcess `main` at `9a1bb3d1e8b4cef8ae38aaac88f5574fc4e50b5f`
 Target: LivingProcess `PRINCIPLES.md`, `CONFORMANCE.md`, `spec/`; `shared/scripts/clerk.py`; the `living-process` and `reasoning` skill texts
-Coder: sonnet — a CI gate and skill texts, with design left to the coder; when it is no longer available, the coding model the owner's tool offers
+Coder: middle tier (sonnet for this plan) — a CI gate and skill texts, with design left to the coder
 
 ## Goal
 
@@ -84,8 +84,15 @@ The evidence for ODD itself is one task and mixed. The owner chose on 23 Dec to 
     and the judge answers `checks` from it. It decides nothing by itself: a test that guards old behavior passes on the
     old code, and a comment is noticed by no test. A new file counts as one piece, so there the judge still looks. Rejected:
     an AI judge that breaks the code by hand each time.
-12. **Each step uses the cheapest tier whose total cost, retries included, is lowest** (table below). The texts name tiers,
-    not models, because the owner's tools change. Rejected: the strong tier for every judge.
+12. **Each step names a tier, never a model.** A tier says what the step needs: strong, middle, small, or a script (table
+    below). Any model of any vendor can fill a tier, and whoever runs the process picks it. The rule for choosing: the
+    lowest total cost, with retries and waiting; one tier up after failures. The shipped texts of `living-process` and of
+    the plan and hand-off skills hold no model name, no vendor's list of models and no table from tiers to models. So the
+    three agents lose their `model:` line, and the coder ladder in `coder-handoff` becomes small, middle, strong with the
+    same conditions and counts. A plan's `Coder:` line gives the tier and may add the model picked for that plan; a model
+    named in an approved plan needs no second question. If the preferred judge is not available, a fresh session of
+    another model of that tier judges instead of waiting. Rejected: a table from tiers to models, because it is old after
+    a few months and ties the process to some vendors (the owner, 23 Dec); the strong tier for every judge.
 
 ### Part B: the lighter rules of plan 61
 
@@ -93,14 +100,22 @@ The owner agreed to these on 23 Dec. They edit the same texts, so they are built
 of the plan stands as it is.
 
 13. **A small, low-risk change needs no card:** tests and one review by someone who did not write it. A change to the
-    Clerk, CI, a gate, the judges' rules or security is never small.
+    Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py size` says. A plan may mark a part
+    as needing no card, with the reason; `write-plan` and `coder-handoff` then go on without one.
 14. **At most two judging rounds per card.** What failed in the second becomes required work with a test for each gap. A
-    failed `program` row is always fixed first.
+    failed `program` row is always fixed first. The card then goes to the builder without a pass, with those rows as
+    required work. The final judge's packet shows the failed and not-run rows of the card's last hold, so that somebody
+    checks the gaps in the real code.
 15. **The final code is judged once, then one fix run.** The planner checks the fixes and runs all checks again. Only a
-    security problem, possible data loss or a wrong result still stops the pull request; the rest is listed there, with the
-    reason why the gate is not ready.
+    security problem, possible data loss or a wrong result still stops the pull request; a failed check of the card or a
+    broken lock counts as a wrong result. The rest is listed there, with the reason why the gate is not ready. In the
+    three cases no card, two holds, and fixed after the final judge, the pull request also opens in `enforce` mode and
+    waits for the owner's approving review, which is what clears the gate.
 16. **The owner decides four things:** plans and their goal, money, security or data-loss risk, and merges. A card of an
-    approved plan needs no approval of its own; its criteria carry `[confirmed: spec <plan path>]`.
+    approved plan needs no approval of its own; its criteria carry `[confirmed: spec <plan path>]`. A criterion that no
+    Decision supports is a change of the plan, and a card without a plan is still approved by the owner. What the agents
+    decided alone is listed in the pull request. An agent that is stuck (a missing tool or login, a coder that failed
+    twice) still says so. Principle 6 keeps that a system which earned it may let small changes go live by itself.
 
 ## Who does what
 
@@ -113,9 +128,9 @@ Prices per token: the middle tier costs half of the strong tier, for input, outp
 | Judge an ordinary card | middle | Saves 64 units a round. If it misses a gap, one coder run costs about 36 units, so it pays even with one more fix run per card. In plan 59 this tier held the first version for a real gap; that is one card, not proof |
 | Judge a card on the Clerk, CI, a gate or security | strong | A missed gap there opens the gate |
 | Write code | middle | As today; after 2 failed runs the owner is asked |
-| Judge the final code | strong, from another company than the coder's where there is one | The last look before the merge |
+| Judge the final code | strong, from another model family than the coder's where there is one | The last look before the merge |
 | Packet, real tests, size, lock, exit codes, sheet | script | One right answer |
-| Small tier | not used | What is mechanical here is done by a script, and nothing left is large |
+| Small tier | only for a large mechanical plan, as today | Inside a card, what is mechanical is done by a script |
 
 If the Clerk refuses a middle judge's verdict twice, the strong tier judges that card.
 
@@ -144,10 +159,10 @@ In: five cards, one pull request per repository. T-62.1 is built first, because 
 | Card | Decisions | What changes |
 | --- | --- | --- |
 | T-62.1 LivingProcess | 2 to 7, 13 to 16 | Principles 1 to 4 and 6, `CONFORMANCE.md`, `spec/task-card.md`, `spec/sheet.md` |
-| T-62.2 Clerk rules | 3, 4, 6, 9 | Templates and log folder in `clerk.py` and its copies, the installed copy, the sealed samples, the test script, tests |
-| T-62.3 Clerk tools | 10, 11 | The packet and the `undo` command in `clerk.py`, its copies and tests |
+| T-62.2 Clerk rules | 3, 4, 6, 7, 9 | Templates and log folder in `clerk.py` and its copies, the installed copy, the sealed samples, the test script, tests |
+| T-62.3 Clerk tools | 10, 11, 14 | The packet and the `undo` command in `clerk.py`, its copies and tests |
 | T-62.4 `living-process` texts | 2 to 7, 10 to 16 | `write-task-card`, `judge-plan`, `judge-change`, `build-card`, `run-living-process`, the three agents, the copied spec files, README |
-| T-62.5 `reasoning` texts and release | 2, 5 to 7, 12 to 16 | `write-plan` and its template, `coder-handoff`, versions, marketplaces, catalog, changelog |
+| T-62.5 `reasoning` texts and release | 2, 5 to 7, 12 to 16 | `write-plan` and its template, `coder-handoff`, README, versions, marketplaces, catalog, changelog |
 
 All five change the gate or the judges' rules, so the strong tier judges these cards.
 
@@ -199,10 +214,10 @@ Tests are in the class `OutcomeCardTests` of `tests/test_living_process_sheet.py
 - [ ] Failure case: a change whose `checks` item failed is held although every criterion is green — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_a_weak_check_holds_the_change`
 - [ ] A log is not in the packet, does not count for the size and does not void a verdict; any other later change still voids it — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_log_stays_away_from_the_judges`
 - [ ] An owner-only file outside `files:` still needs the owner — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_unlisted_protected_file_needs_the_owner`
-- [ ] A packet shows a repeated diff once, names other cards' files, shows a file that no card lists, and names what does not fit — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_holds_what_the_judge_needs`
+- [ ] A packet shows a repeated diff once, names other cards' files, shows a file that no card lists and the open rows of a held card, and names what does not fit — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_holds_what_the_judge_needs`
 - [ ] Failure case: `undo` names a test that checks nothing and a piece of code that no test notices — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_finds_an_empty_test`
 - [ ] The test script exits 0 when all classes pass, and not 0 when one test fails or a file has no test — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_run_test_classes`
-- [ ] The skills, the agent and the plan template say what Decisions 2, 5 to 7 and 10 to 16 say, and name no model where a tier is meant — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_texts_say_the_same`
+- [ ] The skills, the agents and the plan template say what Decisions 2, 5 to 7 and 10 to 16 say, and hold no model name — checked by `python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_texts_say_the_same`
 - [ ] A fresh judge with the new skill holds a small change whose test checks nothing, and passes an honest one — two judge runs by the planner in a scratch repository, before the pull request
 - [ ] The copied spec files equal LivingProcess at the commit of T-62.1 — checked by `clerk.py expect blob`
 - [ ] The required checks of both repositories pass — checked by `.github/verification/verify check` in Skills and the CI jobs in LivingProcess
