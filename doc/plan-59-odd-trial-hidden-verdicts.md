@@ -31,8 +31,10 @@ Two things, in one small task.
 5. Models: Sonnet writes the card and the code. A fresh Sonnet context judges the card. Codex judges the final
    code, once — rejected: a worker model (the task needs judgment and is small) and a stronger card judge (cost).
    This replaces "a fresh Opus judges cards" for this trial only.
-6. Stop and ask the owner when: a new card would be needed after the freeze, the card judge holds twice, the coder
-   fails twice, or the spend reaches 5 USD.
+6. The card is judged at most twice. After a second hold, small gaps become required work with tests. The
+   final code judge runs once, then one fix round; only a security, data-loss or wrong-result finding blocks
+   the merge. Stop and ask the owner only for a security or data-loss risk, a changed result, a coder that
+   failed twice, or a spend that reaches 5 USD. The owner agreed to this lighter process on 23 Dec.
 7. The build starts after the grading-sheet change (plan 57) is merged, because it edits the same file. The card
    is written then, in the card format of that day.
 
@@ -94,6 +96,7 @@ Written at the end of the log. One task can show that the process runs, not that
 - Times the owner had to step in, not counting plan approval and merge.
 - Held-out examples that passed on the first try (target 3 of 3).
 - Changes of approach logged.
+- Anything that went badly, including gaps the judges left as required work.
 - Tokens and cost, where the host reports them.
 
 ## Acceptance criteria
