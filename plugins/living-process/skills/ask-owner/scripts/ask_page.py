@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Check an ask (one question to a person) and turn it into a short chat message.
+"""Check an ask (one question to a person) and turn it into a short chat message or a one-file page.
 
     ask_page.py lint <ask.md>   # exit 0 and print nothing, or exit 1 with one line per broken rule
     ask_page.py text <ask.md>   # print the chat message; refuses what lint refuses
+    ask_page.py html <ask.md> [-o <page.html>]   # write the page and print its path; refuses what lint refuses
 
-Standard library only, Python 3.12+. Reads the one file it is given, writes no file, makes no network call.
+Standard library only, Python 3.12+. Reads the one file it is given and makes no network call. Only `html`
+writes a file: the page at -o/--out, or in a new temporary folder.
 """
 
 import argparse
 import math
+import os
 import re
 import sys
+import tempfile
 import unicodedata
+from html import escape
 
 KINDS = ("plan", "card", "scope", "money", "security", "merge", "other")
 REQUIRED_KEYS = ("ask", "kind", "title", "recommended")
@@ -23,6 +28,46 @@ CONSEQUENCE_LIMIT = 25
 LEVEL_1_LIMIT = 150
 MIN_OPTIONS, MAX_OPTIONS = 2, 4
 DASH = " \u2014 "
+
+# A phone first: one column, 390 px wide. tests/test_living_process_ask.py estimates the height of level 1
+# from these rules, so keep the selectors to one tag or one class.
+STYLE = """
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:#f3ece2;color:#1f1d1a;font-family:system-ui,sans-serif;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+main{margin:0 auto;max-width:480px}
+h1{margin:0 0 8px;padding:0;font-size:19px;line-height:1.25}
+h2{margin:0;padding:0;font-size:14px}
+p{margin:0;padding:0}
+ul{margin:0;padding:0;list-style:none}
+ol{margin:0;padding:0;list-style:none}
+li{margin:0;padding:0}
+.box{margin:0 0 8px;padding:6px 10px;border:2px solid #1f1d1a;border-radius:12px;box-shadow:3px 3px 0 #1f1d1a;background:#fbf8f3}
+.problem{background:#f6d9d4}
+.context{background:#d9e5f5}
+.decision{background:#d6ead0}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 0}
+.tile{padding:3px 6px;border:1px solid #1f1d1a;border-radius:8px;background:#ffffff;font-size:14px;line-height:1.3}
+.value{font-weight:700}
+.opts{display:grid;gap:5px;margin:4px 0 0}
+.opt{padding:3px 8px;border:1px solid #1f1d1a;border-radius:8px;background:#ffffff}
+.rec{border:3px solid #2f612a}
+.mark{color:#2f612a;font-weight:700;font-size:14px}
+.why{margin:6px 0 0}
+details{margin:8px 0 0}
+summary{padding:10px 12px;border:2px solid #1f1d1a;border-radius:12px;background:#fbf8f3;font-weight:700;cursor:pointer}
+summary:focus-visible{outline:3px solid #1d4f91;outline-offset:2px}
+.text{margin:8px 4px 0;white-space:pre-wrap}
+pre{margin:8px 4px 0;padding:8px;border:1px solid #1f1d1a;border-radius:8px;background:#ffffff;font-size:14px;white-space:pre-wrap}
+a{color:#1d4f91}
+@media (min-width:900px){
+main{max-width:880px}
+.level1{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+h1{grid-column:1/-1}
+.decision{grid-column:1/-1}
+}
+"""
+LINK = re.compile(r"\[([^\[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)")
+FENCE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
 
 
 def words(text):
@@ -169,7 +214,7 @@ def load(path):
     total = sum(map(words, level_1))
     if total > LEVEL_1_LIMIT:
         problems.append("level 1: %d words, at most %d" % (total, LEVEL_1_LIMIT))
-    return {"header": header, "text": text, "options": options}, problems
+    return {"header": header, "text": text, "options": options, "details": sections.get("Details", [])}, problems
 
 
 def message(ask):
@@ -197,22 +242,161 @@ def message(ask):
                      for line in lines)
 
 
+def clean(text):
+    """Text from the ask, safe inside the page: no control characters but line breaks and tabs, no markup."""
+    return escape("".join(c for c in text if c in "\n\t" or unicodedata.category(c) != "Cc"))
+
+
+def safe_address(address):
+    """https://, http:// or a relative path. A browser reads \\ as / and drops some characters, so none pass."""
+    if not address or any(c == "\\" or c.isspace() or unicodedata.category(c)[0] == "C" for c in address):
+        return False
+    if address.lower().startswith(("https://", "http://")):
+        return True
+    return ":" not in address and not address.startswith("//")
+
+
+def linked(text):
+    """Prose of Details as HTML: a Markdown link with a safe address is a link, all else stays as typed."""
+    out, done = [], 0
+    for match in LINK.finditer(text):
+        label, address = match.groups()
+        if safe_address(address):
+            out += [clean(text[done:match.start()]),
+                    '<a href="%s">%s</a>' % (escape(address), clean(label.strip() or address))]
+            done = match.end()
+    return "".join(out) + clean(text[done:])
+
+
+def blocks(lines):
+    """[(heading, [(is code, text)])] of Details: one block per `### ` heading outside fenced code."""
+    found = [("Details", [(False, [])])]
+    fence = None
+    for line in lines:
+        parts = found[-1][1]
+        mark = FENCE.match(line)
+        if fence:
+            if mark and mark[1].startswith(fence) and not line[mark.end():].strip():
+                fence = None
+                parts.append((False, []))
+            else:
+                parts[-1][1].append(line)
+        elif mark:
+            fence = mark[1]
+            parts.append((True, []))
+        elif line.startswith("### "):
+            found.append((line[4:].strip() or "Details", [(False, [])]))
+        else:
+            parts[-1][1].append(line)
+    result = []
+    for number, (heading, parts) in enumerate(found):
+        texts = []
+        for code, content in parts:
+            text = "\n".join(content)
+            if text.strip():
+                # Blank lines around a part go; the indent of its first line stays.
+                texts.append((code, text if code else re.sub(r"\A(?:[ \t]*\n)+", "", text).rstrip()))
+        # Text before the first heading is a block of its own only when there is some.
+        if number or texts:
+            result.append((heading, texts))
+    return result
+
+
+def page(ask):
+    """The whole page: level 1 open, then one closed block per Details heading. No script, nothing loaded."""
+    header, text = ask["header"], ask["text"]
+    tiles = [(name, value, note) for key, name, value, note in (
+        ("cost_usd", "Cost", "$%s" % header.get("cost_usd"), ""),
+        ("risk", "Risk", header.get("risk"), header.get("risk_note", "")),
+        ("scope", "Scope", header.get("scope"), "")) if key in header]
+    # No lang attribute: an ask may be written in any language.
+    out = ["<!DOCTYPE html>", "<html>", "<head>", '<meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           "<title>%s</title>" % clean(header["title"]), "<style>%s</style>" % STYLE, "</head>", "<body>",
+           "<main>", '<div class="level1">', "<h1>%s</h1>" % clean(header["title"]),
+           '<section class="box problem">', "<h2>Problem</h2>", "<p>%s</p>" % clean(text["Problem"]), "</section>",
+           '<section class="box context">', "<h2>Context</h2>", "<p>%s</p>" % clean(text["Context"])]
+    if tiles:
+        out.append('<ul class="tiles">')
+        for name, value, note in tiles:
+            note = "<p>%s</p>" % clean(note) if note else ""
+            out.append('<li class="tile"><p>%s</p><p class="value">%s</p>%s</li>' % (name, clean(value), note))
+        out.append("</ul>")
+    out += ["</section>", '<section class="box decision">', "<h2>Your decision</h2>", '<ol class="opts">']
+    for number, label, consequence in ask["options"]:
+        recommended = number == header["recommended"]
+        mark = '<p class="mark">Recommended</p>' if recommended else ""
+        out.append('<li class="opt%s">%s<p><strong>%s. %s</strong>%s%s</p></li>'
+                   % (" rec" if recommended else "", mark, number, clean(label), DASH, clean(consequence)))
+    out += ["</ol>", '<p class="why"><strong>Why:</strong> %s</p>' % clean(text["Why"]), "</section>", "</div>"]
+    for heading, parts in blocks(ask["details"]):
+        out += ["<details>", "<summary>%s</summary>" % clean(heading)]
+        for code, part in parts:
+            # A newline right after <pre> is dropped by the browser, so one is added for it to drop.
+            out.append("<pre>\n%s</pre>" % clean(part) if code else '<div class="text">%s</div>' % linked(part))
+        out.append("</details>")
+    return "\n".join(out + ["</main>", "</body>", "</html>"]) + "\n"
+
+
+def save(ask_path, content, out):
+    """Write the page and return its path. The old page stays whole unless the new one is complete."""
+    made = None
+    if out is None:
+        made = tempfile.mkdtemp(prefix="ask-")
+        out = os.path.join(made, "ask.html")
+    if os.path.isdir(out):
+        raise ValueError("output: is a folder")
+    if not os.path.isdir(os.path.dirname(out) or "."):
+        raise ValueError("output: its folder does not exist")
+    if os.path.exists(out):
+        # samefile also sees through a symlink, a hard link and another spelling of the path.
+        if os.path.samefile(ask_path, out):
+            raise ValueError("output: is the ask itself")
+        if not os.path.isfile(out):
+            raise ValueError("output: is not a file")
+    temporary = os.path.join(os.path.dirname(out), ".ask-%s.tmp" % os.urandom(8).hex())
+    try:
+        with open(temporary, "xb") as fh:
+            fh.write(content.encode("utf-8"))
+        os.replace(temporary, out)
+        made = None
+    finally:
+        if os.path.lexists(temporary):
+            os.remove(temporary)
+        if made:
+            os.rmdir(made)
+    return out
+
+
 def write(stream, text):
     """UTF-8 whatever the console's encoding is."""
-    stream.buffer.write((text + "\n").encode("utf-8"))
+    stream.buffer.write((text + "\n").encode("utf-8", "backslashreplace"))
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Check an ask and turn it into a short chat message.")
-    parser.add_argument("command", choices=("lint", "text"))
+    parser = argparse.ArgumentParser(description="Check an ask and turn it into a chat message or a page.")
+    parser.add_argument("command", choices=("lint", "text", "html"))
     parser.add_argument("ask", help="the ask file (Markdown with a header)")
+    parser.add_argument("-o", "--out", help="html only: the page to write (default: in a new temporary folder)")
     args = parser.parse_args(argv)
+    if args.out is not None and args.command != "html":
+        parser.error("-o/--out is only for html")
     ask, problems = load(args.ask)
     if problems:
         write(sys.stderr, "\n".join(problems))
         return 1
     if args.command == "text":
         write(sys.stdout, message(ask))
+    elif args.command == "html":
+        try:
+            path = save(args.ask, page(ask), args.out)
+        except ValueError as exc:
+            write(sys.stderr, str(exc))
+            return 1
+        except OSError as exc:
+            write(sys.stderr, "output: cannot be written (%s)" % (exc.strerror or type(exc).__name__))
+            return 1
+        write(sys.stdout, path)
     return 0
 
 

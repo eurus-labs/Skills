@@ -9,7 +9,8 @@ description: Put a question to the owner as one short ask file, checked by a pro
 
 A question to a person becomes one ask file with three parts (Problem, Context, the decision), within word
 limits. `scripts/ask_page.py` refuses a file that is too long or incomplete and turns a good one into a chat
-message of at most 15 lines.
+message of at most 15 lines, and on request into one page: what is needed to decide on the first screen, the
+details closed below it.
 
 ## When to use this skill
 
@@ -32,7 +33,13 @@ This skill does not decide which questions go to the owner.
 3. **Check it:** `python3 scripts/ask_page.py lint <ask.md>`. Fix every line it prints and run it again until it
    prints nothing and exits 0.
 4. **Make the message:** `python3 scripts/ask_page.py text <ask.md>`.
-5. **Send that output** to the person instead of free prose, and wait for the answer.
+5. **Make a page when** `## Details` holds more than the person should get in a message, such as an explanation,
+   code or several links, or when they ask for a page:
+   `python3 scripts/ask_page.py html <ask.md> -o <page.html>` (`--out` is the same as `-o`; without either it
+   writes into a new temporary folder). It prints the path. Write the page outside the repository. A relative
+   link in it is followed from the folder of the page, not of the ask, so prefer `https://` links.
+6. **Send the output** of `text` to the person instead of free prose, with the page or its path when you made
+   one, and wait for the answer. The page has no script and no buttons: the person answers in the chat.
 
 ## Hard rules
 
@@ -65,7 +72,7 @@ Cost: $0 | Risk: low (no gate changes) | Scope: inside
 | Path | Load when |
 | ---- | --------- |
 | `references/ask-format.md` | Step 1: before writing an ask. |
-| `scripts/ask_page.py` | Steps 3 and 4. Run it; do not read it. It needs Python 3.12+, reads the ask file, writes no file and uses no network. |
+| `scripts/ask_page.py` | Steps 3 to 5. Run it; do not read it. It needs Python 3.12+, reads the ask file and uses no network. `html` writes only the page, at `-o` or in a new temporary folder; `lint` and `text` write no file. |
 
 ## Conventions
 

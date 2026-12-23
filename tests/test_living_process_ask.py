@@ -8,13 +8,16 @@ is written with escapes, because the repository holds English only.
 """
 
 import importlib.util
+import io
 import json
+import math
 import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -216,7 +219,481 @@ class TextTests(unittest.TestCase):
         self.assertNotIn("\x1b", out)
 
 
+FIXTURE = os.path.join(REPO, "tests", "fixtures", "ask-longest.md")
+VOID = ("meta", "br", "hr", "img", "link", "input", "source", "base", "embed")
+
+
+class Node:
+    def __init__(self, tag, attrs=None, parent=None):
+        self.tag, self.attrs, self.parent, self.children = tag, attrs or {}, parent, []
+
+    def walk(self):
+        yield self
+        for child in self.children:
+            if isinstance(child, Node):
+                yield from child.walk()
+
+    def find(self, tag):
+        return [node for node in self.walk() if node.tag == tag]
+
+    def classes(self):
+        return (self.attrs.get("class") or "").split()
+
+    def text(self):
+        return "".join(c.text() if isinstance(c, Node) else c for c in self.children)
+
+
+class Tree(HTMLParser):
+    """The page as a tree. A tag closed out of order is an error."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.root = self.here = Node("#root")
+        self.feed(text)
+        self.close()
+        assert self.here is self.root, "unclosed <%s>" % self.here.tag
+
+    def handle_starttag(self, tag, attrs):
+        node = Node(tag, dict(attrs), self.here)
+        self.here.children.append(node)
+        if tag not in VOID:
+            self.here = node
+
+    def handle_endtag(self, tag):
+        assert tag == self.here.tag, "</%s> closes <%s>" % (tag, self.here.tag)
+        self.here = self.here.parent
+
+    def handle_data(self, data):
+        self.here.children.append(data)
+
+
+def make_page(content):
+    """(exit code, page or None, stderr lines) of `html` on an ask."""
+    with tempfile.TemporaryDirectory() as tmp:
+        source, out = os.path.join(tmp, "ask.md"), os.path.join(tmp, "page.html")
+        with open(source, "wb") as fh:
+            fh.write(content.encode("utf-8"))
+        code, _, errors = run_html(source, "-o", out)
+        return code, read(out) if os.path.exists(out) else None, errors
+
+
+def run_html(source, *args):
+    proc = subprocess.run([sys.executable, "-B", SCRIPT, "html", source] + list(args), capture_output=True)
+    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8").splitlines()
+
+
+def style_of(page):
+    return Tree(page).root.find("style")[0].text()
+
+
+def css_rules(css):
+    """[(selector, {property: value})] outside @media."""
+    css = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}", "", css)
+    rules = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        declared = dict((k.strip(), v.strip()) for k, v in (d.split(":", 1) for d in body.split(";") if d.strip()))
+        rules += [(selector.strip(), declared) for selector in selectors.split(",")]
+    return rules
+
+
+# What the height estimate reads, and what takes no room. Any other property in level 1 fails the test.
+SIZES = {"margin", "padding", "border", "font-size", "line-height", "display", "gap", "grid-template-columns",
+         "max-width", "width"}
+PAINT = {"background", "color", "border-radius", "box-shadow", "font-family", "font-weight", "overflow-wrap",
+         "list-style", "cursor", "box-sizing", "white-space", "outline", "outline-offset"}
+INLINE = ("strong", "a")
+
+
+def px(value):
+    if value in ("0", "auto"):
+        return 0.0
+    assert value.endswith("px"), "a length the estimate cannot read: " + value
+    return float(value[:-2])
+
+
+def sides(value):
+    """(top, right, bottom, left) of a margin or padding."""
+    top, *rest = [px(v) for v in value.split()]
+    right = rest[0] if rest else top
+    bottom = rest[1] if len(rest) > 1 else top
+    return top, right, bottom, rest[2] if len(rest) > 2 else right
+
+
+def line_count(text, per_line):
+    lines, used = 0, 0
+    for word in text.split():
+        if used and used + 1 + len(word) <= per_line:
+            used += 1 + len(word)
+        else:
+            lines += max(1, math.ceil(len(word) / per_line))
+            used = len(word) % per_line or per_line
+    return lines
+
+
+def level_one_bottom(page, width=390):
+    """Where level 1 ends, in px, on a page `width` wide: a small box model over the page's own CSS.
+
+    Character width is 0.52 of the type size. Margins are added up, never collapsed, so it errs upwards.
+    """
+    rules = css_rules(style_of(page))
+
+    def style(node):
+        found = {}
+        for wanted in [node.tag] + ["." + name for name in node.classes()]:
+            for selector, declared in rules:
+                if selector == wanted:
+                    unknown = set(declared) - SIZES - PAINT
+                    assert not unknown, "%s: the estimate does not know %s" % (selector, unknown)
+                    found.update(declared)
+        return found
+
+    def height(node, outer, size, leading):
+        css = style(node)
+        if node.tag in ("h1", "h2", "p", "ul", "ol", "body"):
+            assert "margin" in css and "padding" in css, node.tag + " keeps the browser's own margin or padding"
+        if node.tag in ("h1", "h2"):
+            assert "font-size" in css, node.tag + " keeps the browser's own size"
+        size = px(css["font-size"]) if "font-size" in css else size
+        leading = float(css.get("line-height", leading))
+        margin, padding = sides(css.get("margin", "0")), sides(css.get("padding", "0"))
+        border = px(css["border"].split()[0]) if "border" in css else 0.0
+        inner = outer - margin[1] - margin[3]
+        if "max-width" in css:
+            inner = min(inner, px(css["max-width"]))
+        inner -= padding[1] + padding[3] + 2 * border
+        blocks = [c for c in node.children if isinstance(c, Node) and c.tag not in INLINE + ("details",)]
+        if blocks:
+            assert not any(c.strip() for c in node.children if isinstance(c, str)), "text beside blocks"
+            gap = px(css.get("gap", "0"))
+            columns = re.match(r"repeat\((\d+),", css.get("grid-template-columns", ""))
+            assert columns or "grid-template-columns" not in css, "columns the estimate cannot read"
+            count = int(columns[1]) if columns else 1
+            cell = (inner - gap * (count - 1)) / count
+            rows = [max(height(child, cell, size, leading) for child in blocks[i:i + count])
+                    for i in range(0, len(blocks), count)]
+            content = sum(rows) + gap * (len(rows) - 1)
+        else:
+            content = line_count(node.text(), int(inner / (0.52 * size))) * size * leading
+        return margin[0] + margin[2] + padding[0] + padding[2] + 2 * border + content
+
+    body = Tree(page).root.find("body")[0]
+    css = style(body)
+    size, leading = px(css["font-size"]), float(css["line-height"])
+    margin, padding = sides(css["margin"]), sides(css["padding"])
+    main = body.find("main")[0]
+    level = next(node for node in main.walk() if "level1" in node.classes())
+    inner = width - margin[1] - margin[3] - padding[1] - padding[3]
+    assert sides(style(main).get("padding", "0")) == (0, 0, 0, 0) and "border" not in style(main)
+    inner = min(inner, px(style(main)["max-width"]))
+    return margin[0] + padding[0] + height(level, inner, size, leading)
+
+
+def scaled(page, prop, factor):
+    """The page with every px value of one CSS property multiplied."""
+    return re.sub(r"(?<=[{;])%s:[^;}]*" % prop,
+                  lambda m: re.sub(r"[\d.]+(?=px)", lambda n: "%g" % (float(n[0]) * factor), m[0]), page)
+
+
+def luminance(colour):
+    digits = colour.lstrip("#")
+    if len(digits) == 3:
+        digits = "".join(c * 2 for c in digits)
+    parts = [int(digits[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    red, green, blue = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+class HtmlTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = folder.name
+        self.source = self.put("ask.md", ask(TILES))
+
+    def put(self, name, content):
+        path = os.path.join(self.tmp, name)
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(content)
+        return path
+
+    def page_of(self, content):
+        code, page, errors = make_page(content)
+        self.assertEqual((code, errors), (0, []))
+        return page
+
+    def test_page_is_written_where_asked(self):
+        for flag in ("-o", "--out"):
+            out = os.path.join(self.tmp, "page%s.html" % flag)
+            before = set(os.listdir(self.tmp))
+            self.assertEqual(run_html(self.source, flag, out), (0, out + "\n", []))
+            self.assertEqual(set(os.listdir(self.tmp)) - before, {os.path.basename(out)})
+            self.assertTrue(read(out).startswith("<!DOCTYPE html>"))
+        # A second run replaces the page.
+        self.assertEqual(run_html(self.put("new.md", ask({"title": "Again?"})), "-o", out)[0], 0)
+        self.assertIn("Again?", read(out))
+
+    def test_default_is_a_new_temporary_folder(self):
+        paths = []
+        with mock.patch.dict(os.environ, {"TMPDIR": self.tmp, "TEMP": self.tmp, "TMP": self.tmp}):
+            for _ in range(2):
+                code, out, errors = run_html(self.source)
+                self.assertEqual((code, errors), (0, []))
+                paths.append(out.rstrip("\n"))
+        self.assertEqual(len({os.path.dirname(path) for path in paths}), 2)
+        for path in paths:
+            self.assertEqual(os.path.dirname(os.path.dirname(path)), self.tmp)
+            self.assertEqual(os.listdir(os.path.dirname(path)), [os.path.basename(path)])
+            self.assertIn("Merge the fix?", read(path))
+
+    def test_the_commands_are_lint_text_and_html(self):
+        proc = subprocess.run([sys.executable, "-B", SCRIPT, "--help"], capture_output=True, text=True)
+        self.assertIn("{lint,text,html}", proc.stdout)
+        for command in ("lint", "text"):
+            refused = subprocess.run([sys.executable, "-B", SCRIPT, command, self.source, "-o", self.source],
+                                     capture_output=True)
+            self.assertEqual(refused.returncode, 2)
+        clerk = read(REPO, "shared", "scripts", "clerk.py")
+        self.assertNotRegex(clerk, r"add_parser\(\s*[\"']ask|ask_page")
+
+    def test_page_has_no_script_and_loads_nothing(self):
+        details = ("<script>x()</script> [a](javascript:x()) ![i](https://example.org/i.png)\n"
+                   "<img src=x onerror=x()>")
+        for page in (self.page_of(ask(TILES, {"Details": details})), self.page_of(read(FIXTURE))):
+            for node in Tree(page).root.walk():
+                self.assertNotIn(node.tag, ("script", "img", "link", "iframe", "frame", "object", "embed", "video",
+                                            "audio", "source", "base", "form", "svg"))
+                for name, value in node.attrs.items():
+                    self.assertFalse(name.startswith("on") or name in ("src", "srcset", "action", "style"), name)
+                    self.assertNotIn("javascript:", (value or "").lower())
+                    self.assertNotIn(name, () if node.tag == "a" else ("href",))
+                    self.assertNotIn("refresh", (value or "").lower())
+            self.assertNotRegex(style_of(page), r"url\(|@import|@font-face")
+
+    def test_level_one_is_open_and_in_order(self):
+        page = self.page_of(ask(dict(TILES, recommended="2"), {"Details": "### How\nMore."}))
+        root = Tree(page).root
+        level = next(node for node in root.walk() if "level1" in node.classes())
+        node = level
+        while node.parent:
+            self.assertNotEqual(node.tag, "details")
+            node = node.parent
+        self.assertEqual(level.find("details"), [])
+        text = level.text()
+        parts = ["Merge the fix?", "Orders fail.", "You approved the card.", "Cost", "$5.00", "Risk", "low",
+                 "no gate changes", "Scope", "inside", "1. Choice %s it ships" % DASH, "Recommended",
+                 "2. Choice %s it waits" % DASH, "It is small."]
+        places = [text.index(part) for part in parts]
+        self.assertEqual(places, sorted(places), text)
+        marked = [n for n in level.walk() if "rec" in n.classes()]
+        self.assertEqual(len(marked), 1)
+        self.assertIn("2. Choice", marked[0].text())
+        self.assertEqual(text.count("Recommended"), 1)
+        self.assertNotIn('class="tiles"', self.page_of(ask()))
+
+    def test_each_details_heading_is_one_closed_block(self):
+        details = ("Before.\n\n### One\nfirst\n\n- a\n- b\n\n```text\n### not a heading\n  [x](y)\n```\n"
+                   "### Two\n    indented\n~~~~\n~~~\n### still code\n~~~~\n#### deeper\n### Three")
+        page = self.page_of(ask(body={"Details": details}))
+        found = Tree(page).root.find("details")
+        self.assertEqual([d.find("summary")[0].text() for d in found], ["Details", "One", "Two", "Three"])
+        for node in found:
+            self.assertNotIn("open", node.attrs)
+            self.assertEqual(next(c.tag for c in node.children if isinstance(c, Node)), "summary")
+        # Line breaks, blank lines and lists stay as typed; fenced code is literal.
+        self.assertEqual([n.text() for n in found[1].find("div")], ["first\n\n- a\n- b"])
+        self.assertEqual([n.text() for n in found[1].find("pre")], ["\n### not a heading\n  [x](y)"])
+        self.assertEqual(found[1].find("a"), [])
+        self.assertEqual(found[2].find("div")[0].text(), "    indented")
+        self.assertEqual(found[2].find("pre")[0].text(), "\n~~~\n### still code")
+        self.assertEqual(found[2].find("div")[1].text(), "#### deeper")
+        rules = dict(css_rules(style_of(page)))
+        self.assertEqual(rules[".text"]["white-space"], "pre-wrap")
+        self.assertEqual(rules["pre"]["white-space"], "pre-wrap")
+        only = Tree(self.page_of(ask(body={"Details": "### Only\nx"}))).root.find("summary")
+        self.assertEqual([n.text() for n in only], ["Only"])
+
+    def test_text_of_every_field_is_escaped(self):
+        odd = "<b>&amp; \"q\" 'q' </details>"
+        options_text = "1. %s %s %s\n2. No %s waits" % (odd, DASH, odd, DASH)
+        page = self.page_of(ask(
+            {"title": odd, "risk": "low", "risk_note": odd},
+            {"Problem": odd + " \x1b[2J", "Context": odd, "Options": options_text, "Why": odd,
+             "Details": "### %s\n%s\n```\n%s</pre>\n```\n[%s](a.md?x=\"<b>&y)" % (odd, odd, odd, odd)}))
+        root = Tree(page).root
+        self.assertEqual((root.find("b"), len(root.find("details"))), ([], 1))
+        self.assertNotIn("\x1b", page)
+        self.assertEqual(root.find("title")[0].text(), odd)
+        self.assertEqual(root.find("h1")[0].text(), odd)
+        self.assertEqual(root.find("summary")[0].text(), odd)
+        self.assertEqual(root.find("div")[1].text(), odd)
+        self.assertEqual(root.find("pre")[0].text(), "\n%s</pre>" % odd)
+        self.assertEqual(root.find("a")[0].text(), odd)
+        self.assertEqual(root.find("a")[0].attrs, {"href": "a.md?x=\"<b>&y"})
+        # Problem, Context, two parts of the option, Why, the risk note, then title and h1.
+        level = next(node for node in root.walk() if "level1" in node.classes())
+        self.assertEqual(level.text().count(odd), 7, level.text())
+
+    def test_only_safe_addresses_become_links(self):
+        allowed = ["https://example.org/a_(b)?c=1&d=2#e", "HTTP://example.org", "a.md", "../doc/plan.md",
+                   "/root/page", "#how"]
+        refused = ["javascript:alert(1)", "JavaScript:alert(1)", "java\tscript:alert(1)", "java\nscript:alert(1)",
+                   "data:text/html,x", "vbscript:x", "file:///etc/passwd", "mailto:a@example.org",
+                   "//example.org", "/\\example.org", "\\\\example.org", "\\/example.org",
+                   "\x01javascript:alert(1)", "\x00//example.org", " //example.org", "a b.md", "\u00a0x",
+                   "\u200bjavascript:x", "https://example.org/\\x", "https://a b", ""]
+        for address in allowed + refused:
+            with self.subTest(ascii(address)):
+                script = load_script()
+                html = script.linked("see [here](%s) now" % address)
+                links = Tree(html).root.find("a")
+                if address in allowed:
+                    self.assertEqual([n.attrs["href"] for n in links], [address])
+                else:
+                    self.assertEqual(links, [], html)
+                    self.assertIn("[here](", html)
+        page = self.page_of(ask(body={"Details": "[ok](a.md) [no](JavaScript:alert(1))",
+                                      "Problem": "[x](https://example.org)"}))
+        self.assertEqual([n.attrs["href"] for n in Tree(page).root.find("a")], ["a.md"])
+        self.assertIn("[no](JavaScript:alert(1))", page)
+
+    def test_layout_is_phone_first(self):
+        page = self.page_of(read(FIXTURE))
+        root = Tree(page).root
+        self.assertIn({"name": "viewport", "content": "width=device-width,initial-scale=1"},
+                      [n.attrs for n in root.find("meta")])
+        # The ask may be in any language, so the page does not claim one.
+        self.assertNotIn("lang", root.find("html")[0].attrs)
+        css = style_of(page)
+        rules = dict(css_rules(css))
+        self.assertEqual(rules["body"]["font-family"], "system-ui,sans-serif")
+        self.assertEqual(rules["body"]["overflow-wrap"], "anywhere")
+        self.assertNotIn("grid-template-columns", rules.get(".level1", {}))
+        self.assertIn("@media (min-width:900px)", css)
+        self.assertIn("grid-template-columns", css.split("@media (min-width:900px)", 1)[1])
+        self.assertNotIn("nowrap", css)
+        for size in re.findall(r"font-size:([^;}]+)", css):
+            self.assertGreaterEqual(px(size), 14)
+        # WCAG AA: every text colour on every background the page uses.
+        colours = set(re.findall(r"(?<![-\w])color:(#\w+)", css))
+        for back in set(re.findall(r"background:(#\w+)", css)):
+            for colour in colours:
+                low, high = sorted((luminance(colour), luminance(back)))
+                self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5, (colour, back))
+        # Native closed blocks keep the keyboard, and the focus shows.
+        self.assertIn("outline", rules["summary:focus-visible"])
+        self.assertNotIn("tabindex", page)
+
+    def test_longest_ask_fits_one_phone_screen(self):
+        page = self.page_of(read(FIXTURE))
+        self.assertLessEqual(level_one_bottom(page), 844)
+        # The estimate follows the page's CSS: clearly more room around the text, or bigger text, does not fit.
+        for prop, factor in (("padding", 3), ("margin", 5), ("font-size", 1.3), ("gap", 8), ("border", 8)):
+            with self.subTest(prop):
+                self.assertGreater(level_one_bottom(scaled(page, prop, factor)), 844)
+        self.assertGreater(level_one_bottom(page.replace("line-height:1.4", "line-height:1.9")), 844)
+
+    def test_refused_ask_leaves_the_old_page(self):
+        content = ask({"kind": "bug"}, {"Problem": many(41)})
+        source, out = self.put("bad.md", content), self.put("page.html", "old")
+        self.assertEqual(run_html(source, "-o", out), (1, "", run("lint", content)[2]))
+        self.assertEqual(read(out), "old")
+        with mock.patch.dict(os.environ, {"TMPDIR": self.tmp, "TEMP": self.tmp, "TMP": self.tmp}):
+            self.assertEqual(run_html(source)[:2], (1, ""))
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["ask.md", "bad.md", "page.html"])
+
+    def test_bad_output_path_is_one_line(self):
+        content = read(self.source)
+        os.mkdir(os.path.join(self.tmp, "folder"))
+        cases = [(self.source, "is the ask itself"),
+                 (os.path.join(self.tmp, "folder", "..", ".", "ask.md"), "is the ask itself"),
+                 (os.path.join(self.tmp, "folder"), "is a folder"),
+                 (os.path.join(self.tmp, "none", "page.html"), "folder does not exist"),
+                 (os.path.join(self.source, "page.html"), "folder does not exist"),
+                 ("", "output:")]
+        for name, make in (("hard.html", os.link), ("soft.html", os.symlink)):
+            path = os.path.join(self.tmp, name)
+            try:
+                make(self.source, path)
+            except OSError:  # a system without the right to make links
+                continue
+            cases.append((path, "is the ask itself"))
+        before = sorted(os.listdir(self.tmp))
+        for out, needle in cases:
+            with self.subTest(out):
+                code, printed, errors = run_html(self.source, "-o", out)
+                self.assertEqual((code, printed, len(errors)), (1, "", 1), errors)
+                self.assertIn(needle, errors[0])
+        self.assertEqual(read(self.source), content)
+        self.assertEqual(sorted(os.listdir(self.tmp)), before)
+
+    def test_failed_write_leaves_no_half_page(self):
+        script = load_script()
+        out = self.put("page.html", "old")
+
+        def half(path, mode="r", *args, **kwargs):
+            fh = open(path, mode, *args, **kwargs)
+            if "x" not in mode:
+                return fh
+            write = fh.write
+
+            def fail(data):
+                write(data[:len(data) // 2])
+                raise failure
+
+            fh.write = fail
+            return fh
+
+        failure = OSError(28, "No space left on device")
+        streams = [io.TextIOWrapper(io.BytesIO()), io.TextIOWrapper(io.BytesIO())]
+        with mock.patch.object(script, "open", half, create=True), mock.patch.object(sys, "stdout", streams[0]), \
+                mock.patch.object(sys, "stderr", streams[1]):
+            self.assertEqual(script.main(["html", self.source, "-o", out]), 1)
+            with mock.patch.object(script.tempfile, "tempdir", self.tmp):
+                self.assertEqual(script.main(["html", self.source]), 1)
+        printed, errors = [s.buffer.getvalue().decode("utf-8") for s in streams]
+        self.assertEqual((printed, errors), ("", "output: cannot be written (No space left on device)\n" * 2))
+        self.assertEqual(read(out), "old")
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["ask.md", "page.html"])
+        failure = KeyboardInterrupt()
+        with mock.patch.object(script, "open", half, create=True), self.assertRaises(KeyboardInterrupt):
+            script.main(["html", self.source, "-o", out])
+        self.assertEqual(read(out), "old")
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["ask.md", "page.html"])
+
+    def test_longest_fixture_is_at_the_limit(self):
+        self.assertEqual(run_path("lint", FIXTURE), (0, "", []))
+        script = load_script()
+        found, _ = script.load(FIXTURE)
+        header = found["header"]
+        level_1 = [header["title"], header["risk_note"]] + list(found["text"].values())
+        level_1 += [part for _, label, consequence in found["options"] for part in (label, consequence)]
+        self.assertEqual(sum(len(part.split()) for part in level_1), 150)
+        self.assertEqual(len(found["options"]), 4)
+        for key in ("cost_usd", "risk", "risk_note", "scope"):
+            self.assertIn(key, header)
+        self.assertEqual({c for c in read(FIXTURE) if ord(c) > 127}, {DASH})
+        links = [n.attrs["href"] for n in Tree(self.page_of(read(FIXTURE))).root.find("a")]
+        self.assertEqual(len(links), 2)
+        for link in links:
+            self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(FIXTURE), link)), link)
+
+    def test_fixture_is_in_the_manifest_and_the_index(self):
+        name = "tests/fixtures/ask-longest.md"
+        verification = os.path.join(REPO, ".github", "verification")
+        areas = json.loads(read(verification, "manifest.json"))["areas"]
+        self.assertIn(name, next(a for a in areas if a["name"] == "plugin-living-process")["owns"])
+        index = read(verification, "features", "README.md")
+        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-living-process]"))
+        self.assertIn("`%s`" % name, line)
+
+
 class SkillTextTests(unittest.TestCase):
+    def test_skill_says_when_to_make_a_page(self):
+        text = " ".join(read(SKILL, "SKILL.md").split())
+        for needle in ("Make a page when", "ask_page.py html <ask.md> -o <page.html>", "outside the repository",
+                       "no script", "writes only the page"):
+            self.assertIn(needle, text)
+
     def test_reference_and_script_agree(self):
         script = load_script()
         text = read(SKILL, "references", "ask-format.md")
