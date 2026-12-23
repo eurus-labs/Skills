@@ -15,6 +15,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1411,10 +1412,16 @@ class PictureTests(unittest.TestCase):
             self.assertEqual(json.loads(read(picture)), a_picture())
             # Started from another folder, without -B: the module is found and no __pycache__ appears.
             env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
-            proc = subprocess.run([sys.executable, os.path.relpath(SCRIPT, tmp), "html", "ask.md", "-o", "p.html",
-                                   "--picture", "steps.json"], cwd=tmp, env=env, capture_output=True, text=True)
+            # A copy of the two scripts, because the checkout may already hold a __pycache__ (CI compiles first).
+            scripts = os.path.join(tmp, "scripts")
+            os.mkdir(scripts)
+            for name in ("ask_page.py", "step_picture.py"):
+                shutil.copy(os.path.join(SKILL, "scripts", name), scripts)
+            proc = subprocess.run([sys.executable, os.path.join("scripts", "ask_page.py"), "html", "ask.md", "-o",
+                                   "p.html", "--picture", "steps.json"], cwd=tmp, env=env, capture_output=True,
+                                  text=True)
             self.assertEqual((proc.returncode, proc.stderr), (0, ""))
-            self.assertFalse(os.path.exists(os.path.join(SKILL, "scripts", "__pycache__")))
+            self.assertFalse(os.path.exists(os.path.join(scripts, "__pycache__")))
 
     def test_skill_says_when_a_picture_helps(self):
         text = " ".join(read(SKILL, "SKILL.md").split())
