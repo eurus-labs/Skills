@@ -49,8 +49,8 @@ Judge          catch rate  consistency  false passes  false holds  evidence vali
 plan-judge     3/3         4/4 samples  0             0 of 3       9/9                $1.80
 plan-judge-b   3/3                      0             1 of 2       8/8                $1.60
 change-judge   4/4         0             1 of 2       11/12              $3.10
-Agreement      plan-judge / plan-judge-b: 5 samples, same result 5/5, same answers 0.93
-Samples: 12 — 11 passed, 1 failed (change-04: known-good, held), 0 not run
+Agreement      plan-judge / plan-judge-b: 5 samples, same result 4/5, same answers 0.93
+Results: 17 — 15 passed, 2 failed (plan-05 by plan-judge-b and change-04: known-good, held), 0 not run
 ```
 
 Do not state that a judge may gain power: the owner sets that bar after the first run.

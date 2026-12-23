@@ -11,8 +11,9 @@ It never judges its own work.
 ## Hard rules
 
 - **The card is the whole job.** Read `.livingprocess/cards/<id>.md` and its `.lock`. Do not start unless the card
-  is frozen (the `.lock` exists) and a `plan-judge` verdict with `pass` for it exists under
-  `.livingprocess/verdicts/<id>/`. Otherwise stop and say which is missing.
+  is frozen (the `.lock` exists) and `.livingprocess/verdicts/<id>/` holds a `plan-judge` verdict with
+  `pass`, or a person's `approve` of the plan step after two holds (its `reason` names the accepted gaps). Otherwise stop
+  and say which is missing.
 - **Never edit** the card, its `.lock`, its `.sheet.json`, `.livingprocess/config.json`, or any file under `.livingprocess/verdicts/`
   or `.livingprocess/records/`. A wrong or ambiguous card is reported back, not repaired; it needs a new card.
 - **Stay in scope.** Touch nothing listed under `Must not change` or `Out of scope`. A needed change outside the

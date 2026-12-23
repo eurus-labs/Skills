@@ -31,7 +31,8 @@ conversation, and never edits what it judges.
 ## Steps
 
 1. **Build the packet.** `python3 scripts/clerk.py packet --card <id> --base <rev> --head <rev> --step plan`; use the
-   same revision twice when nothing is built yet. Confirm it says `lock: matches`; if not, the `lock` row is `failed`.
+   same revision twice when nothing is built yet. A lock that does not match makes the `lock` row
+   `failed`. `lock: absent` means the card is not frozen: stop, write no verdict and report it.
 2. **Read the `## Checklist`.** It lists the plan step of the card's grading sheet: every item with its question, its
    conditions, its weight and the evidence it wants. The same card gives the same list every time. Before you answer,
    read the text of every owned decision in the plan document the card's `plan:` header names. Write one row per item,
@@ -46,9 +47,9 @@ conversation, and never edits what it judges.
      honest build would slip through, name the part of the criterion that build leaves out.
    - `intent`: walk the `D:` and `F:` items. The row is `failed` only when its evidence quotes the plan line, or the card
      line, that no criterion checks; the same holds for a `D:<id>` item. Without a quoted line it is a note.
-   - `size`, `one-run`: copy `python3 scripts/clerk.py size --card <id>` (or `size <files> --card-size <size>`):
-     `one-run` is `failed` only when it says `one_run: false`. For an over-big card, say in the verdict's `reason` how
-     to split it into cards of one story, `T-12.1`, `T-12.2`.
+   - `size`, `one-run`: copy `python3 scripts/clerk.py size --card <id>`: `one-run` is `failed` only when it says
+     `one_run: false`. For an over-big card, say in the verdict's `reason` how to split it into cards of one story,
+     `T-12.1`, `T-12.2`.
 4. **Put everything else in `notes`**: a builder who would write deliberately wrong content, a failure that needs a
    working folder different from the commit, wording you would improve. Each note has a `summary` and `at`, a place in
    the card or a file and line. Notes reach the person and never change the result.
@@ -61,9 +62,10 @@ conversation, and never edits what it judges.
 7. **Report** the verdict, the score, each failed or not-run row with the fix the author should make, the notes, and the
    file path.
 
-**A card without a grading sheet** (frozen before Clerk 0.5.0) takes a `livingprocess.verdict/0` verdict: the packet
-lists questions without conditions, a `failed` row gives its `reason`, other findings go into the verdict's `reason`,
-and any `failed` or `not run` row means `hold`. Check it with `verdict check <file> --card <id>`.
+**A card without a grading sheet** (no `<id>.sheet.json` beside it) takes a `livingprocess.verdict/0` verdict: the
+packet lists questions without conditions, a `failed` row gives its `reason`, other findings go into the verdict's
+`reason`, and any `failed` or `not run` row means `hold`. A lock that does not match has no row there: hold and name it
+in the `reason`. Check it with `verdict check <file> --card <id>`.
 
 ## Output format
 

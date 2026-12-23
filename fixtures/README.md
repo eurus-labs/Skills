@@ -46,6 +46,7 @@ resolves it independently.
 | [`22-company-template/`](22-company-template/) | `build-deck` | A fictional company's slide template with three designed sample slides, and an outline. Is the deck built by duplicating the samples, with the template's theme, masters and layouts unchanged? |
 | [`23-flawed-deck/`](23-flawed-deck/) | `verify-deck`, `validate-presentation` | A short deck with its outline and talk plan. Does the check find what is wrong with how the deck is built, and does the review find what is wrong with the talk for its audience? |
 | [`living-process/`](living-process/) | `judge-plan`, `judge-change` | Twelve calibration samples for the living-process judges: six task cards and six changes against one frozen card, some clean and some with a planted problem. Built as git repositories from `base/`, `base-t1/`, `plan/` and `change/`; `verdicts/` holds verdict files the Clerk's tests use. |
+| [`living-process-sheet/`](living-process-sheet/) | `judge-plan`, `judge-change` | Four samples whose cards carry a grading sheet. Does the judge fail an item only by a condition of the sheet, and leave a finding outside it as a note? Built as git repositories from `living-process/base/`, `base-t2/`, `plan/` and `change/`. |
 | [`../tests/contracts/layered-repo/`](../tests/contracts/layered-repo/) | `document-codebase` | For "write an architecture overview", does it choose an architecture preset and explain the real layers and flow instead of producing the default manual? |
 
 ## Running a demo

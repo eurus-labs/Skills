@@ -34,11 +34,13 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
    back the verdict path. `hold` → return to step 2 with a new card that names the held one in a `supersedes:`
    header; `pass` → continue. After the second plan-judge `hold` on cards of the same goal (the `supersedes:`
    chain), stop and ask the person: they fix the card once more, or they approve the plan step themselves
-   (see Person approve below). Never write the person's verdict yourself.
+   (see Person approve below). Never write the person's verdict yourself. A judge that writes no verdict, here or in
+   step 5, found the card not frozen (freeze it, then judge again) or its sheet refused (return to step 2 with a new
+   card).
 4. **Build.** Hand the card id to the maker with the `build-card` skill. Take back the head commit and its report.
 5. **Change judge.** Hand the judge the card id and the base and head commits, and the `judge-change` skill. `hold` →
-   send its `failed` and `not run` rows to the maker (step 4), then judge the new head commit again. A verdict on an
-   older commit is void.
+   send its `failed` and `not run` rows, and on a card without a sheet its suspected bugs, to the maker (step 4),
+   then judge the new head commit again. A verdict on an older commit is void.
 6. **Clerk.** Run `python3 scripts/clerk.py gate --card <id> --base <base-rev>` and show the record it writes to
    `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, the reasons and the notes. Tell the person every
    failed item of a verdict that passed and every note a judge left, each with its place. When a pull request is opened
@@ -50,10 +52,11 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
 
 After two plan-judge holds on one goal the person may accept the remaining gaps. They write a verdict file
 `.livingprocess/verdicts/<newest card>/plan-judge-person.json` in format `livingprocess.verdict/0`, also for a card with
-a grading sheet, with `rows` an empty list, `judge.kind` `person`, `judge.role` `plan-judge`, `verdict` `approve`, the
-newest card's fingerprint, and a `reason` naming the accepted gaps. Run `scripts/clerk.py verdict check <file>`; the
-Clerk's `gate` then accepts it for the plan step in place of an AI pass and records `outcome: person`. Before two holds
-it ignores such a verdict. Report the accepted gaps.
+a grading sheet, with `rows` an empty list, `judge.kind` `person`, `judge.role` `plan-judge`, `verdict` `approve`,
+`card` that card's id, `card_fingerprint` the text of its `.lock`, `commit` the current head commit, and a
+`reason` naming the accepted gaps. Run `scripts/clerk.py verdict check <file>`; the Clerk's `gate` then accepts it for
+the plan step in place of an AI pass and records `outcome: person`. Before two holds it ignores such a verdict. Report
+the accepted gaps.
 
 ## Setup
 

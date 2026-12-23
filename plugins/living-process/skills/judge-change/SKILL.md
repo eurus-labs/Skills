@@ -31,7 +31,7 @@ the maker's conversation, commit messages or pull-request text, and it never edi
 ## Steps
 
 1. **Build the packet** as above. If it says the lock does not match, the `lock` row is `failed`: the card or its sheet
-   was edited.
+   was edited. `lock: absent` means the card is not frozen: stop, write no verdict and report it.
 2. **Read the `## Checklist`.** It lists the change step of the card's grading sheet: every item with its question, its
    conditions, its weight, whether it is a gate, and the evidence it wants. Write one row per item, with the item's id
    as `criterion`; no item left out, none added.
@@ -62,10 +62,11 @@ the maker's conversation, commit messages or pull-request text, and it never edi
 8. **Report** the verdict, the score, the failed and not-run rows, the notes and the file path. Do not suggest the
    fix in the verdict file.
 
-**A card without a grading sheet** (frozen before Clerk 0.5.0) takes a `livingprocess.verdict/0` verdict: one row per
-acceptance criterion plus `scope` and `security`, a `failed` row gives its `reason`, behavior that contradicts the card
+**A card without a grading sheet** (no `<id>.sheet.json` beside it) takes a `livingprocess.verdict/0` verdict: one row
+per acceptance criterion plus `scope` and `security`, a `failed` row gives its `reason`, behavior that contradicts the card
 goes into `suspected_bugs` as `{"summary", "expected_at", "actual_at"}`, and any `failed` or `not run` row or suspected
-bug means `hold`. Check it with `python3 scripts/clerk.py verdict check <file>` alone.
+bug means `hold`. A lock that does not match has no row there: hold and name it in the `reason`. Check it with
+`python3 scripts/clerk.py verdict check <file>` alone.
 
 ## Output format
 

@@ -46,7 +46,7 @@ Every other step (judging, building, the Clerk) trusts the frozen card, so a vag
    take each warning to the person. Then run `python3 scripts/clerk.py card lint .livingprocess/cards/<id>.md`: it runs
    each check on a clean copy of the last commit and names a command that cannot run or needs a shell, a placeholder
    left in it, and a check that already passes. For a common claim use a ready check instead of an inline program:
-   `clerk.py expect absent | unchanged | no-match | blob | edits | ci`.
+   `python3 .livingprocess/bin/clerk.py expect absent | unchanged | no-match | blob | edits | ci`.
 7. **Make the grading sheet.** Run `python3 scripts/clerk.py sheet --card <id>`. It writes the questions, conditions and
    points the judges will use to `.livingprocess/cards/<id>.sheet.json`. Show the person what counts most. On an `ai`
    item you may set a `weight` of 1, 2 or 3 (a gate's weight has no effect) and add a condition at the end of a
