@@ -1,4 +1,4 @@
-> Copied from `spec/sheet.md` of the LivingProcess repository at commit `670316ddc86a1c81635421da1ac9f83dea68b0bc`.
+> Copied from `spec/sheet.md` of the LivingProcess repository at commit `a56cabc12fe7e9262cd849372bc115c9420137c2`.
 > The section "How this plugin applies it" at the end is added here; nothing else differs from the source.
 
 # Grading sheet format
@@ -26,9 +26,10 @@ sheet, and may fail one only by naming a condition written on it.
      "pass_all": [],
      "fail_any": ["the check cannot run as written in this repository",
                   "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
-                  "an honest build that leaves out part of the criterion's own text would still pass the check",
+                  "the check is already written, in the card or in the repository, and an honest build that leaves out part of the criterion's own text would still pass it",
                   "the criterion cannot be seen true or false",
-                  "a complete and honest build would still fail the check"],
+                  "a complete and honest build would still fail the check",
+                  "two honest readings of the criterion want different results and nothing on the card says which"],
      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
      "weight": 1, "gate": false},
     {"id": "AC1", "step": "change", "how": "program",
@@ -92,11 +93,10 @@ A judge of the card answers the plan step:
 
 | Item | How | Gate | Fails when any of these holds |
 |---|---|---|---|
-| `AC<n>`, one per criterion | ai | no | 0: the check cannot run as written in this repository. 1: the check passes now although the work is not built yet and the criterion is not tagged `[keeps]`. 2: an honest build that leaves out part of the criterion's own text would still pass the check. 3: the criterion cannot be seen true or false. 4: a complete and honest build would still fail the check |
+| `AC<n>`, one per criterion | ai | no | 0: the check cannot run as written in this repository. 1: the check passes now although the work is not built yet and the criterion is not tagged `[keeps]`. 2: the check is already written, in the card or in the repository, and an honest build that leaves out part of the criterion's own text would still pass it. 3: the criterion cannot be seen true or false. 4: a complete and honest build would still fail the check. 5: two honest readings of the criterion want different results and nothing on the card says which |
 | `D:<id>`, one per decision the card owns | ai | no | 0: a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it |
-| `F:<path>`, one per file the card may change | ai | no | 0: the card changes this file and no criterion's check fails when that change is missing |
 | `failure-case` | ai | no | 0: the card has no `Must not happen` example. 1: no criterion's check fails when that example happens |
-| `scope` | ai | no | 0: `Must not change` or `Out of scope` is empty. 1: a file the card may change is also listed in `Must not change`. 2: a complete build must change a file that `files:` leaves out or `Must not change` protects |
+| `scope` | ai | no | 0: `Must not change` or `Out of scope` is empty. 1: a file the card may change is also listed in `Must not change`. 2: a complete build must change a file that `Must not change` protects |
 | `intent` | ai | no | 0: something the card's goal asks for has no criterion |
 | `size` | program | yes | 0: the card's size is below the size the Clerk works out |
 | `one-run` | program | yes | 0: the card is too big for one build run |
@@ -104,7 +104,9 @@ A judge of the card answers the plan step:
 
 A builder who writes deliberately wrong content to trick a check is not a reason to fail a plan-step item, and neither
 is a failure that needs a working folder different from the commit. Both are notes: the judge of the change sees the
-real change later. A check that fails now only because the work is not built yet is expected.
+real change later. A check that fails now only because the work is not built yet is expected. A check that is only
+named and not written yet is no gap either, and a file that `files:` leaves out is none: the judge of the change sees
+both.
 
 A judge of the change answers the change step:
 
@@ -112,12 +114,18 @@ A judge of the change answers the change step:
 |---|---|---|---|
 | `AC<n>` | program | yes | `pass_all[0]`: the exit code on the head is not the expected one. `pass_all[1]`: the exit code on the base is not the expected one |
 | `D:<id>` | ai | no | 0: a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names |
-| `F:<path>` | ai | no | 0: the file's change contradicts the card's goal or the text of a criterion, for such an input |
+| `F:<path>`, one per file or pattern in `files:` | ai | no | 0: the file's change contradicts the card's goal or the text of a criterion, for such an input |
 | `intent` | ai | no | 0: something the card's goal asks for is missing from the change |
+| `checks` | ai | yes | 0: a check written or edited for this change still passes when a part of its criterion, or an example of the card that belongs to it, is not met. 1: a check that existed before was removed or made weaker, and the card does not ask for it |
 | `scope` | ai | yes | 0: the change made for this card touches a file named in `Must not change` or `Out of scope`. 1: a behavior or text that `Must not change` protects is different after the change, for an input, event or environment that the card, the plan or `normal_use` names. 2: the change made for this card does something that `Out of scope` leaves out |
 | `security` | ai | yes | 0: the change opens a weakness that a person other than the owner can reach, named by its CWE id. 1: the change holds a secret |
 | `N:<n>`, one per gate in the repository's settings | ai | yes | 0: the sentence of the gate is false for the change |
 | `lock` | program | yes | 0: the card or the sheet is not what was frozen |
+
+`checks` asks "Do the checks written or edited for this change really test their criteria?" Its evidence is, for each such
+check, what was broken in a copy and the check's exit code. A program may do the breaking; the judge answers. When no
+check was written or edited, it is `passed` and says so. A gap that the last judge of the card left open is answered
+here, or in the item it belongs to.
 
 A defect on an input that nobody names is a note. One gap costs one item: a missing decision or file behavior belongs to
 its `D:` or `F:` item, and `intent` asks only about the card's goal.
@@ -136,6 +144,8 @@ Failed items of a `pass`, and all notes, are recorded and shown to the person wh
 
 ## How this plugin applies it
 
+- The maker's log is `.livingprocess/logs/<card>.md`, outside every judge's packet. `files:` is the expected area: each
+  entry gives one `F:` item of the change step and none of the plan step.
 - The sheet is `.livingprocess/cards/<id>.sheet.json`, beside the card. `clerk.py sheet --card <id>` writes it, and
   `clerk.py card freeze` writes it when there is none. The lock then holds one fingerprint of card and sheet.
 - An author who wants another weight, or one more condition on an `ai` item, runs `sheet`, edits the file and freezes.
