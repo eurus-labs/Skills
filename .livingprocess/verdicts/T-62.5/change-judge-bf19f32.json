@@ -1,0 +1,324 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.5",
+  "card_fingerprint": "sha256:7ef2b64870b4a307313568469be757a31995f194aea0ab0fb1ba4c0afb84d79e",
+  "commit": "bf19f3253597ce8bab8e0e1b1d4ba05ce49f49bb",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_write_plan_leaves_the_approach_open",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_handoff_uses_tiers",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_plan_and_handoff_name_no_model",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_handoff_follows_the_lighter_rules",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_handoff_lists_the_changes_of_approach",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_living_process_version_0_7_0 tests.test_living_process.TestAutoGate.test_reasoning_version_0_9_0",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_every_list_names_the_new_rules tests.test_living_process_sheet.OutcomeCardTests.test_texts_say_the_same",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32, exit 1 on the base; with the new test files put on the base's texts it exits 1 too"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/run_test_classes.py tests/test_living_process.py tests/test_living_process_ask.py tests/test_living_process_checks.py tests/test_living_process_sheet.py tests/test_build_catalog.py tests/test_handoff_spec.py",
+      "result": "passed",
+      "evidence": "exit 0 at bf19f32 (62 classes, 486 tests); on the base not 0, because tools/run_test_classes.py is not there"
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 against write-plan and its template",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/write-plan/SKILL.md:103-106 says result and limits only, criteria with named checks, no patch or exact edit unless that text is the wanted result; plugins/reasoning/skills/write-plan/references/plan-template.md:38 repeats it"
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 against the builder prompt",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/coder-handoff/SKILL.md:184-190: log path, state before the work, one line with reason for each assumption and change, approach/environment/code, no weaker test or changed criterion, stop when two readings or a limit; a log under doc/ is named nowhere"
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 against step 7",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/coder-handoff/SKILL.md:336-337 reads the log after the verdict, not before, and lists the changes of approach in the body; no gate on the log is added"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 against the prompt, write-plan and the template",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/coder-handoff/SKILL.md:186-187 a file outside files: only when no limit protects it, with a line in the log; plugins/reasoning/skills/write-plan/SKILL.md:43 and plugins/reasoning/skills/write-plan/references/plan-template.md:29-34 Decisions binding, Approach (open) a proposal"
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 against the five texts",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/coder-handoff/SKILL.md:74-104 and 290-299: small, middle, strong with the base's six conditions and the counts 3, 2, 1; plugins/reasoning/skills/coder-handoff/SKILL.md:97 a named model needs no second question; plugins/reasoning/skills/coder-handoff/SKILL.md:140 a fresh session of another model of that tier; no model name and no tier-to-model table in the two skills, the template and both READMEs (searched by hand too)"
+    },
+    {
+      "criterion": "D:13",
+      "check": "decision 13 against write-plan and coder-handoff",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/write-plan/SKILL.md:108-110 and plugins/reasoning/skills/coder-handoff/SKILL.md:142-146, 257: a marked part goes on without a card, and the change that is never small is named as in the decision"
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 against write-plan and coder-handoff",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/write-plan/SKILL.md:119-122 and plugins/reasoning/skills/coder-handoff/SKILL.md:147-151, 254, 195: two rounds along the supersedes chain, failed and not-run rows as required work with a test each, a failed program row fixed first"
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 against step 7",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/coder-handoff/SKILL.md:322-335: judged once, one fix run, planner checks and runs all checks again, the three kinds of finding that stop, open findings listed with the reason, the three cases open in both modes. Tried on the Clerk: plan pass, change hold, then a fix: not ready in enforce, ready after the owner's approving review on the head"
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 against the three texts",
+      "result": "passed",
+      "evidence": "plugins/reasoning/skills/coder-handoff/SKILL.md:133-135 and 337, plugins/reasoning/skills/write-plan/SKILL.md:106-107: four things, spec tag, no approval card by card, own decisions listed, a stuck agent says so"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "steps 5, 8, 9 and 11 say what AC1 to AC3 ask; read whole"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/references/plan-template.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "the sections Approach (open) and Task cards and a Coder: line by tier, as AC1 to AC3 ask"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "rule 11, the section With the living process, the prompt and steps 2a, 3, 6 and 7 say what AC2 to AC5 ask; read whole, against the base"
+    },
+    {
+      "criterion": "F:plugins/reasoning/README.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "lines 8-10, 32-67 and 84-86 name tiers and the lighter rules; no model name"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "line 7 versions, lines 35-86 results, checks, undo, log, packet, lighter rules, tiers, update; the old model lines are gone"
+    },
+    {
+      "criterion": "F:plugins/reasoning/.claude-plugin/plugin.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "0.9.0, equal to the other manifest"
+    },
+    {
+      "criterion": "F:plugins/reasoning/.github/plugin/plugin.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "0.9.0, equal to the other manifest"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "0.7.0, equal to the other manifest"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "0.7.0, equal to the other manifest"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "0.7.0 and 0.9.0, equal to the other marketplace file"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "0.7.0 and 0.9.0, equal to the other marketplace file"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "both versions; tools/build_catalog.py --check says it is up to date"
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "rows of reasoning and living-process name tiers, results and limits"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "one entry under [Unreleased] for plan 62 with both versions, the Clerk and the update step"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "names outcome cards, checks, undo, log, packet, lighter rules, tiers and the update; the tests it cites exist"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-reasoning.md",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "names tiers, Approach (open) and the lighter rules; the tests it cites exist"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "the two version tests keep their other assertions; only the version numbers and names change in the commit of this card"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "the change of this file against the goal and criteria",
+      "result": "passed",
+      "evidence": "the seven tests of AC1 to AC5 and AC7 fail on the old texts; 7 of 22 breaks of the texts, tried in a copy, are noticed (the rest is in the notes)"
+    },
+    {
+      "criterion": "scope",
+      "check": "the change against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Status protocol, the planner's pushes, the three causes and the identity rule read the same as on the base; design-solution, the eval prompts and other cards' texts are untouched by this card's commit; only version assertions changed in existing tests. The template's section Task cards, which AC1 needs, is the only new thing in a repository without the process, see the note"
+    },
+    {
+      "criterion": "security",
+      "check": "the changed texts, manifests and tests of this card",
+      "result": "passed",
+      "evidence": "read the two skills, the template, both READMEs, manifests, marketplaces and test changes: no secret, no new command or permission; merging still needs the user's word (rule 5, step 8)"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against the change",
+      "result": "passed",
+      "evidence": "\"follow the same rules as living-process\", \"name tiers and no model\" and \"both plugins are released\" (0.7.0 and 0.9.0) are all in the change"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint of card and sheet against the lock",
+      "result": "passed",
+      "evidence": "the base's Clerk says the lock matches: sha256:7ef2b648..."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "WRONG RESULT: the exception \"Without a card\" is not tied to a part that the approved plan marks. Status `implemented` (line 243, \"open the PR for plan 6\", a plan built with `implement` by the user) goes to step 5 and never runs step 2a, the only place that stops for a missing card. In enforce mode a session then opens a pull request for a plan with no card and no mark, also for a change to the Clerk or CI. The base opened nothing there. The owner's review still has to clear the gate.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:332"
+    },
+    {
+      "summary": "WRONG RESULT: what follows a fix run that fails is not said. Step 5 finds it not verified and step 6 then names a retry by the count of failures, but the fix run \"does not count\", so the table has no row for 0 failures, and with 1 earlier failure on the middle tier it orders another run. A session that follows it makes a second fix run after the final judge and opens the pull request, against \"then one fix run\".",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:324"
+    },
+    {
+      "summary": "WRONG RESULT: only a `hold` leads to a fix or to a list. A final verdict that passes (0.9) may still hold a failed decision row or a note that names a wrong result or data loss. Step 7 never tells the session to read them, and in enforce mode with a ready gate nothing puts them in the pull request, which opens. run-living-process step 6 tells the person and lists them under \"Judge notes (not deciding)\"; coder-handoff does not.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:322"
+    },
+    {
+      "summary": "WRONG RESULT (older than this change, kept by AC4): in enforce mode an owner_only or big card that both judges passed can never get its pull request. The gate is not ready until the owner reviews the pull request, and the text opens none. A held and fixed card does get one. Settle it before enforce is switched on.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:334"
+    },
+    {
+      "summary": "Smaller: the texts differ outside the three cases. coder-handoff opens nothing in enforce mode while the gate is not ready; run-living-process says \"In any other case open one only when asked\", without naming the gate or the mode, so there a not-ready gate can get a pull request when somebody asks. test_texts_say_the_same compares only the three cases.",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:75"
+    },
+    {
+      "summary": "Smaller: in a plan with several parts the exceptions are for a card but the pull request is for the plan. The text does not say that every reason why the gate is not ready must come from one of the three cases, so one part without a card can carry another card that is not ready for a different reason.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:332"
+    },
+    {
+      "summary": "Smaller: step 2a stops for a part that has neither a card nor a mark only when no card at all names the plan. With one card present, an uncovered part goes on silently. The base had the same gap, but now a missing card is an allowed state, so it is harder to see.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:257"
+    },
+    {
+      "summary": "Smaller: after two holds a revision that changes the goal or a Decision also gets an unjudged card: step 11 counts the rounds along the `supersedes:` chain, and coder-handoff then goes on with the rows of an old hold. Decision 14 only meant what failed in the second round.",
+      "at": "plugins/reasoning/skills/write-plan/SKILL.md:127"
+    },
+    {
+      "summary": "Smaller: \"A failed `program` row is fixed first: write the card again with only that fixed, and do not have it judged\" does not say it is meant after the second round. Read after a first hold it gives an unjudged card with one hold on its chain, and coder-handoff step 2a then stops the dispatch.",
+      "at": "plugins/reasoning/skills/write-plan/SKILL.md:120"
+    },
+    {
+      "summary": "Smaller: when a security problem, possible data loss or a wrong result stops the pull request, no next step is given (whom to tell, with which choices), and the verdict is committed only after that sentence, so it is not committed. A later session at `implemented` cannot see that the final judge was already used and asks one again.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:326"
+    },
+    {
+      "summary": "Smaller: \"a coder that failed twice says so\" and the table row that retries the small tier after 1 or 2 failures and moves on after 3 without a question do not fit together for a small-tier plan.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:134"
+    },
+    {
+      "summary": "Smaller: `Coder: strong tier` without a model no longer gets the question that the base asked before dispatch; the approval of the plan is taken as the yes. AC2 lifts the second question only for a model named in the plan. It is written down clearly, so the owner can decide whether it is right.",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:94"
+    },
+    {
+      "summary": "Smaller: in a repository without `.livingprocess/config.json` each new plan now holds the section \"Task cards\" with \"None\". The card protects the behavior there apart from the tiers and `Approach (open)`; AC1 asks the template for these sentences. Leaving the section out there would keep both.",
+      "at": "plugins/reasoning/skills/write-plan/references/plan-template.md:36"
+    },
+    {
+      "summary": "Smaller: write-plan writes and freezes the cards while the plan is still `draft`, yet speaks of \"a card of an approved plan\" when it asks for `[confirmed: spec <plan path>]`. Say that the tag is written then and becomes true with the plan's approval.",
+      "at": "plugins/reasoning/skills/write-plan/SKILL.md:106"
+    },
+    {
+      "summary": "Smaller, weak test: AC2 asks for the same conditions as today, but the needles are cut short. The test stays green when \"no concurrency, no migration of data, no change to a public interface\" or \"No design choice is left to the coder\" is deleted, when a small edit goes to the small tier, when the default for a plan without a `Coder:` line is deleted, and when the rule for a host without the coder is turned around.",
+      "at": "tests/test_living_process_sheet.py:2684"
+    },
+    {
+      "summary": "Smaller, weak test: AC4 stays green when step 2a goes on instead of stopping for a plan without a card or mark, when the stop for a marked part that is never small is deleted, when the fix run gets no rows, and when a sentence is added that opens an ordinary hold (the card's Must not happen).",
+      "at": "tests/test_living_process_sheet.py:2711"
+    },
+    {
+      "summary": "Smaller, weak test: no test reads the two judging rounds in write-plan. \"There are any number of judging rounds\" and \"write a third version\" both pass test_write_plan_leaves_the_approach_open and test_texts_say_the_same.",
+      "at": "tests/test_living_process_sheet.py:2668"
+    },
+    {
+      "summary": "Smaller, weak test: the check for a table from tiers to models only looks for a list of known model names; a table with two names outside the list passes.",
+      "at": "tests/test_living_process_sheet.py:2817"
+    }
+  ],
+  "reason": "Every criterion passes on the head and fails on the base, and the texts say what Decisions 2, 5 to 7 and 12 to 16 say. Four notes name paths where coder-handoff, read literally, gives a wrong result: no card without a mark, a failed fix run, findings of a passing verdict, and owner_only cards in enforce mode."
+}

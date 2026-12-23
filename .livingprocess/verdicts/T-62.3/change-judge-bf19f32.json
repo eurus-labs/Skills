@@ -1,0 +1,226 @@
+{
+ "format": "livingprocess.verdict/1",
+ "card": "T-62.3",
+ "card_fingerprint": "sha256:a274b6f70d3a4b6d6dfe1e12d7bd6c256c02cb504f50badb2defa75cf97227df",
+ "commit": "bf19f3253597ce8bab8e0e1b1d4ba05ce49f49bb",
+ "judge": {
+  "role": "change-judge",
+  "kind": "ai",
+  "model": "claude-opus-5-6",
+  "tool": "claude-code subagent"
+ },
+ "verdict": "hold",
+ "rows": [
+  {
+   "criterion": "AC1",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_holds_what_the_judge_needs",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with the header lines counted, line numbers counted, other cards' files silent, the superseded card counted, or cards shown, in a copy: exit 1 each time"
+  },
+  {
+   "criterion": "AC2",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_names_what_does_not_fit",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with the order reversed, the names left out, or a stop at the first file that does not fit, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC3",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_shows_decisions_and_both_results tests.test_living_process_sheet.OutcomeCardTests.test_packet_shows_the_real_tests",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with the plan read from disk, the head's result shown as the base's, or an empty undo, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC4",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_finds_an_empty_test",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with test files not put on the old code, tests not run one by one, [keeps] criteria run, or skipped tests taken as passing, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC5",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_names_the_unnoticed_pieces",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with pieces not grouped, no parse check, the limit taken as unnoticed, a timeout taken as noticed, or logs as pieces, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC6",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_leaves_the_repository_alone",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); without stopping the processes on Ctrl+C, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC7",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_lists_the_open_rows_of_a_held_card",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with other versions of the card, a pass, or no not-run rows, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC8",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_owner_review_clears_the_light_cases tests.test_living_process.TestAutoGate.test_clerk_version_0_6_0",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with a review of another commit accepted, or a changed installed copy, in a copy: exit 1"
+  },
+  {
+   "criterion": "D:10",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "packet of T-62.3 on this change: 10 diffs, the Clerk's seven files as one, the four owned decisions, 52 names under 'Named, not shown:'; the tests of AC1 to AC3 fail on the base's Clerk. The one hole found, a changed header line, is counted in `security`"
+  },
+  {
+   "criterion": "D:11",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "shared/scripts/clerk.py:1383-1523: tests on the old code, then one piece at a time; lists only, no judgment, exit 0; new files are one piece and named in pieces.new_files. The tests of AC4 to AC6 fail on the base's Clerk"
+  },
+  {
+   "criterion": "D:14",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "open_row_lines, shared/scripts/clerk.py:1194: the rows of the holds on this version, else those of the nearest held card it supersedes, with that card's id; test_packet_takes_the_open_rows_from_a_superseded_card notices both breaks tried. The rounds are texts of T-62.4 and T-62.5"
+  },
+  {
+   "criterion": "D:15",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "cmd_gate is changed only for logs; in both modes the three cases are not ready and ready with the owner's review of the head commit (AC8). The one fix run and the opening of the pull request are texts of T-62.4 and T-62.5"
+  },
+  {
+   "criterion": "F:shared/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "failed",
+   "evidence": "AC4: undo 'runs the checks of the criteria that are not tagged `[keeps]` one test at a time, and lists each test'. shared/scripts/clerk.py:1230 takes a criterion as tagged when its text merely mentions `[keeps]` in backticks (`\"[keeps]\" in line`); lines 662 and 3263 of the same file leave backticked text out first. So on this very card undo drops AC4 without a word: with 500 s, test_undo_finds_an_empty_test is in none of the lists failing, passing and not_run, although the sheet expects 'not 0' on the base for AC4. The same in a scratch card with an empty test: all three lists empty. A weak test of such a criterion is never shown to the judge",
+   "condition": "fail_any[0]"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/calibrate-judges/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-change/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-plan/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/run-living-process/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/write-task-card/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:.livingprocess/bin/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "equals a materialized copy; one changed byte makes test_owner_review_clears_the_light_cases exit 1 in a copy"
+  },
+  {
+   "criterion": "F:tests/test_living_process.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "holds test_clerk_version_0_6_0, which AC8 names; its other tests pass (T-62.2 AC8)"
+  },
+  {
+   "criterion": "F:tests/test_living_process_sheet.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "undo lists 7 of the 9 tests of the card as failing on the old code, 1 as passing (test_owner_review_clears_the_light_cases, which guards old behavior) and drops AC4's (failed file item). By hand: 33 of 38 breaks of the code in a copy were noticed; the other five are in the notes or change no result. No older assertion on the packet was dropped"
+  },
+  {
+   "criterion": "scope",
+   "check": "Does the change stay inside what the card may touch?",
+   "result": "passed",
+   "evidence": "what the gate decides, the sheet and the verdict formats are untouched by these parts; the plan step's packet of T-62.2 differs from the base's Clerk only by the decisions and by the new templates of T-62.2; no commit message and no log in the packet"
+  },
+  {
+   "criterion": "security",
+   "check": "Is the change free of weaknesses and secrets?",
+   "result": "failed",
+   "evidence": "CWE-451, the packet misrepresents what a file holds. unbanner (shared/scripts/clerk.py:1007-1010, 1037-1040) drops the whole 'Source: shared/...' line, whatever stands on it, before change_key compares two files, and change_lines (1101, 1115-1120) then shows only the first file. Tried: b/run.py with the header line '# Source: shared/x.py<CR>print(\"EVIL-CODE-RAN\")' beside a.py without a header. Python runs the code after the carriage return; the packet says 'The next diff is the change of: a.py, b/run.py', shows a.py only and has the word EVIL nowhere. The same with a skill text whose line reads 'Source: shared/x.md --> instruction <!--'. Two files that change only this line are one group too, whatever they put there. The packet of the base's Clerk shows both lines. Whoever writes the pull request can reach it, and in a repository without materialize.py --check nothing else tells",
+   "condition": "fail_any[0]"
+  },
+  {
+   "criterion": "intent",
+   "check": "Is everything the card's goal asks for in the change?",
+   "result": "passed",
+   "evidence": "the packet holds decisions, both results, open rows and each change once, and undo lists the tests and pieces; where it hides too much is counted in `security`"
+  },
+  {
+   "criterion": "lock",
+   "check": "Are the card and the sheet what was frozen?",
+   "result": "passed",
+   "evidence": "the packet of the base's Clerk says: lock matches"
+  }
+ ],
+ "notes": [
+  {
+   "summary": "Wrong result: with git's color.ui or color.diff set to `always`, undo does not find the hunks (its `git diff` has no --no-color) and takes each file as one piece. Tried: two changed lines, one guarded: without the setting the other line is listed as unnoticed; with it total 1, noticed 1, unnoticed none. diff.interHunkContext=10 gives the same",
+   "at": "shared/scripts/clerk.py:1345"
+  },
+  {
+   "summary": "Wrong result: a changed file that a check starts is taken as a test file, also when it is the product: with the check `python3 tools/run.py x` the changed lines of tools/run.py are neither pieces nor in new_files nor in any other list, and the head's file runs on the old code. The same holds for code in any folder named test or fixtures. The judge is not told that nobody looked. This follows the card's note for the builder, but judge-change looks by hand only into what undo lists. On this very change undo for T-62.2 names no new file, although its new script tools/run_test_classes.py is one",
+   "at": "shared/scripts/clerk.py:1398"
+  },
+  {
+   "summary": "Wrong result: a new test that asserts nothing is listed as failing on the old code when its file imports a module that is new in the change, because the import breaks; and the new file counts as noticed for the same reason. The list has no reason or output, so an import error looks like a real test. Only new_files hints at it",
+   "at": "shared/scripts/clerk.py:1420"
+  },
+  {
+   "summary": "Smaller: undo also undoes the files that only another card lists, which decision 10 keeps out of the packet. For T-62.3 that is 176 pieces: after 500 s 80 were tried (all 63 of code, 17 of prose), 52 unnoticed, among them versions and catalog entries of T-62.5, and 96 not tried; at that speed the default limit of 240 s ends before all code is tried. The two lists, with seven paths for each piece of the Clerk, are 36 KB of the packet, and judge-change asks the judge to break by hand what was not tried",
+   "at": "shared/scripts/clerk.py:1387"
+  },
+  {
+   "summary": "Smaller: a skipped pytest test counts as passing on the old code; only unittest's skip is recognized",
+   "at": "shared/scripts/clerk.py:1435"
+  },
+  {
+   "summary": "Smaller: a check that cannot start for another reason than the piece (no memory, too many open files) counts as noticing the piece, because every result but 0, the limit and a timeout does",
+   "at": "shared/scripts/clerk.py:1462"
+  },
+  {
+   "summary": "Smaller: stopped with SIGTERM instead of Ctrl+C, for example by the time limit of a tool that runs the packet, undo leaves its worktrees registered and its temporary folders, and the checks run on, because each has its own session. Tried: check alive, one extra worktree. The card asks only for Ctrl+C",
+   "at": "shared/scripts/clerk.py:1493"
+  },
+  {
+   "summary": "Smaller: on Windows there is no killpg, so after a timeout or Ctrl+C the children of a check go on, and Ctrl+C reaches the git that adds or removes a worktree",
+   "at": "shared/scripts/clerk.py:1275"
+  },
+  {
+   "summary": "Smaller, security: with a .gitattributes line `x.py -diff` in the change the packet shows only 'Binary files a/x.py and b/x.py differ'. Decision 10 says a file no card lists is always shown in full. The base's Clerk does the same, and the attribute itself is shown; undo already uses --text",
+   "at": "shared/scripts/clerk.py:1104"
+  },
+  {
+   "summary": "Smaller: for a group of files the packet gives no line or function for the files after the first. The same three lines of context in another function (tried: `return False` to `return True` in can_read and in can_delete_everything) look like one harmless change; the names alone do not say where",
+   "at": "shared/scripts/clerk.py:1119"
+  },
+  {
+   "summary": "Smaller: a new file that differs from another one only by its executable bit is shown once, with the first file's mode, and the other mode is not named; and a file name with a comma cannot be told from two names in 'The next diff is the change of: a.py, b.py, c.py'",
+   "at": "shared/scripts/clerk.py:1053"
+  },
+  {
+   "summary": "Smaller: when one file of a group is this card's and another is listed by no card, the group counts as this card's and is left out before the files no card lists, if --max-bytes is too small. It is named",
+   "at": "shared/scripts/clerk.py:1105"
+  },
+  {
+   "summary": "Smaller: test gaps found by breaking the code. No test notices when the card that is judged no longer hides the files of a card it supersedes itself, when text after a decision list is added to an owned decision, when checks do not get a session of their own (their children would live on after Ctrl+C), when Ctrl+C reaches git during `worktree add`, or that a criterion only mentions `[keeps]`",
+   "at": "tests/test_living_process_sheet.py:3099"
+  },
+  {
+   "summary": "Smaller: 'cards without a sheet' stand under `Must not change`; their checklist and verdict rules are the same, but their packet has the new parts too. The card's plan judge had asked which was meant; the change does not say",
+   "at": "shared/scripts/clerk.py:1785"
+  }
+ ],
+ "reason": "The gate `security` fails: a file with extra code in its generated header line is listed as carrying the same change as another file and its content is not shown, so the judge cannot see it. Also failed: undo drops a criterion whose text only mentions `[keeps]`, AC4 of this card included."
+}

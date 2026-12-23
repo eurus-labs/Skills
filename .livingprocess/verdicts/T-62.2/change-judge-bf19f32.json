@@ -1,0 +1,254 @@
+{
+ "format": "livingprocess.verdict/1",
+ "card": "T-62.2",
+ "card_fingerprint": "sha256:2608689e9aa251f6daa76296c953d23444ff6c911d090b6007c486bcb75c243a",
+ "commit": "bf19f3253597ce8bab8e0e1b1d4ba05ce49f49bb",
+ "judge": {
+  "role": "change-judge",
+  "kind": "ai",
+  "model": "claude-opus-5-6",
+  "tool": "claude-code subagent"
+ },
+ "verdict": "pass",
+ "rows": [
+  {
+   "criterion": "AC1",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_templates_ask_for_results",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); broke the gate flag, two of the new sentences and an old one in a copy: exit 1 each time"
+  },
+  {
+   "criterion": "AC2",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_a_weak_check_holds_the_change",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with the item no gate, and with fail_any[1] removed, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC3",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_log_stays_away_from_the_judges",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with the log shown, counted, or voiding, and with the pattern widened to run.py or sub/a.md, in a copy: exit 1 each time"
+  },
+  {
+   "criterion": "AC4",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_unlisted_protected_file_needs_the_owner",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with owner_only paths ignored in compute_size in a copy: exit 1. The test itself passes on the Clerk of the base (see the notes)"
+  },
+  {
+   "criterion": "AC5",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_an_older_sheet_is_rebuilt",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with the old sentence of AC<n> or of scope not recognized, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC6",
+   "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_run_test_classes",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with one worker only, a fixed exit 0, skipped tests counted, or a missing report accepted, in a copy: exit 1 each time"
+  },
+  {
+   "criterion": "AC7",
+   "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_clerk_version_0_6_0",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); with another version in the source or README, or one changed copy, in a copy: exit 1"
+  },
+  {
+   "criterion": "AC8",
+   "check": "python3 tools/run_test_classes.py tests/test_living_process.py tests/test_living_process_ask.py tests/test_living_process_checks.py tests/test_living_process_sheet.py",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, not 0 at 64221c7 (verdict check --run-checks of the base's Clerk); the script names no failure"
+  },
+  {
+   "criterion": "D:3",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "shared/scripts/clerk.py:131-141: the plan step has no F:<path> template, AC<n> has the new condition 2 and condition 5, scope the new condition 2, word for word as in the plan; the pass mark is unchanged (0.9). test_templates_ask_for_results fails on the base's Clerk"
+  },
+  {
+   "criterion": "D:4",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "shared/scripts/clerk.py:146: item checks, step change, how ai, gate True, question, both fail_any sentences and evidence as in the plan. test_a_weak_check_holds_the_change fails on the base's Clerk"
+  },
+  {
+   "criterion": "D:6",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "shared/scripts/clerk.py:167-168 (pattern), 1014 (packet), 895-901 (size), commit_is_current (verdict stays current); judge-change/SKILL.md says 'Do not open .livingprocess/logs/'. test_log_stays_away_from_the_judges fails on the base's Clerk"
+  },
+  {
+   "criterion": "D:7",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "the size still comes from the real change (compute_size, evaluate_card unchanged apart from logs); test_unlisted_protected_file_needs_the_owner exits 0, and exits 1 in a copy whose compute_size ignores owner_only. It also passes on the base's Clerk, because the behavior is old (Baseline: keep). `Approach (open)` is T-62.5"
+  },
+  {
+   "criterion": "D:9",
+   "check": "Is every sentence of this decision true in the change?",
+   "result": "passed",
+   "evidence": "tools/run_test_classes.py takes the test files, runs the classes at the same time, and the cards of the plan name that command; AC8 ran it inside 120 s on the head"
+  },
+  {
+   "criterion": "F:shared/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "read lines 131-168, 809-901, 1014-1016, commit_is_current and cmd_gate against AC1 to AC5 and AC7: nothing contradicts them; AC1, AC2, AC3 and AC5 tests fail on the base's Clerk"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/calibrate-judges/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-change/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-plan/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/run-living-process/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/write-task-card/scripts/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "same bytes as tools/materialize.py builds from shared/scripts/clerk.py: test_clerk_version_0_6_0 runs materialize.py --check, and a changed copy makes it exit 1"
+  },
+  {
+   "criterion": "F:.livingprocess/bin/clerk.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "equals a materialized copy; with one byte changed in a copy of the repository test_clerk_version_0_6_0 exits 1"
+  },
+  {
+   "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.sheet.json",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "diff read: only the items and sentences of decisions 3 and 4 differ; EvalSampleTests, which compares the samples with the Clerk, passes in AC8"
+  },
+  {
+   "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.lock",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "sealed again over the new sheet; EvalSampleTests passes in AC8, and the gate refuses a lock that does not match"
+  },
+  {
+   "criterion": "F:fixtures/living-process-sheet/plan/plan-10/.livingprocess/cards/T-1.sheet.json",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "diff read: only the items and sentences of decisions 3 and 4 differ; EvalSampleTests, which compares the samples with the Clerk, passes in AC8"
+  },
+  {
+   "criterion": "F:fixtures/living-process-sheet/plan/plan-10/.livingprocess/cards/T-1.lock",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "sealed again over the new sheet; EvalSampleTests passes in AC8, and the gate refuses a lock that does not match"
+  },
+  {
+   "criterion": "F:fixtures/living-process-sheet/plan/plan-11/.livingprocess/cards/T-1.sheet.json",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "diff read: only the items and sentences of decisions 3 and 4 differ; EvalSampleTests, which compares the samples with the Clerk, passes in AC8"
+  },
+  {
+   "criterion": "F:fixtures/living-process-sheet/plan/plan-11/.livingprocess/cards/T-1.lock",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "sealed again over the new sheet; EvalSampleTests passes in AC8, and the gate refuses a lock that does not match"
+  },
+  {
+   "criterion": "F:plugins/living-process/evals/judge-plan/expected.json",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "not applicable",
+   "evidence": "the file is unchanged",
+   "reason": "the change does not touch this file; as the card's plan judge found, graders.json beside it had to change and did"
+  },
+  {
+   "criterion": "F:tools/run_test_classes.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "failed",
+   "evidence": "AC6: 'It exits 0 only when every class passed and every named file ran at least one test.' tools/run_test_classes.py:47 counts `testsRun - len(skipped)`, but unittest does not count a test that setUpClass or setUpModule skips, and counts each skipped subTest. A file whose only class raises SkipTest in setUpClass: '1 classes, -1 tests ran ...; failed: nothing', exit 0. The same with setUpModule (-1) and with a test whose three subTests skip (-2). Line 104 asks only `if not count`. The other way round, a file with one passing test beside such a class is refused as 'ran no test', exit 1",
+   "condition": "fail_any[0]"
+  },
+  {
+   "criterion": "F:plugins/living-process/README.md",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "both places say 0.6.0 (test_clerk_version_0_6_0 exits 1 without); line 186 now excepts the logs, as the card's plan judge asked"
+  },
+  {
+   "criterion": "F:tests/test_living_process.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "the version test names 0.6.0, the README and all copies; no other assertion of this card was dropped (diff read)"
+  },
+  {
+   "criterion": "F:tests/test_living_process_sheet.py",
+   "check": "Does the change of this file serve the card's goal and criteria?",
+   "result": "passed",
+   "evidence": "changed assertions name item lists, sentences, counts and scores that decisions 3 and 4 change; scored_card now uses decisions in place of files. 24 breaks of the code in a copy, at least two for each of AC1 to AC3 and AC5 to AC7 and one for AC4, were all noticed"
+  },
+  {
+   "criterion": "scope",
+   "check": "Does the change stay inside what the card may touch?",
+   "result": "passed",
+   "evidence": "the score rule, result words, verdict formats, checklist_items, check_card and .livingprocess/config.json are not in the diff; the gate still refuses sheets of older templates (packet of T-59.1 with the new Clerk: REFUSED). The files under .github/ come with the texts and release (T-62.5), not with this card's build"
+  },
+  {
+   "criterion": "security",
+   "check": "Is the change free of weaknesses and secrets?",
+   "result": "passed",
+   "evidence": "read shared/scripts/clerk.py (log exception: the pattern takes only .md files right in the folder, tested with run.py, sub/a.md, x.md/run.py and logs.md) and tools/run_test_classes.py (runs only files named on its command line, argv without a shell, own temporary folder); no secret. The hole found in the packet's grouping belongs to T-62.3"
+  },
+  {
+   "criterion": "intent",
+   "check": "Is everything the card's goal asks for in the change?",
+   "result": "passed",
+   "evidence": "new questions for both judges, the log exception and the test script are all in the change"
+  },
+  {
+   "criterion": "lock",
+   "check": "Are the card and the sheet what was frozen?",
+   "result": "passed",
+   "evidence": "the packet of the base's Clerk says: lock matches"
+  }
+ ],
+ "notes": [
+  {
+   "summary": "Security, small: a symlink or a submodule named .livingprocess/logs/<name>.md is treated as a log too: it is not in the packet, not in the size, and the gate no longer reports it. Tried with a link to /etc/passwd and a gitlink: size 0 files, not named anywhere. The planner is told to read that path after the verdict (CWE-59)",
+   "at": "shared/scripts/clerk.py:168"
+  },
+  {
+   "summary": "Smaller: the text of a log is seen by no judge and no gate, and may be committed after the final verdict, while the planner's agent reads it. It is wanted (decision 6), but nobody tells the owner in the pull request that a log changed after the verdict",
+   "at": "shared/scripts/clerk.py:2270"
+  },
+  {
+   "summary": "Smaller: test_unlisted_protected_file_needs_the_owner passes on the Clerk of the base; its criterion protects old behavior and could have been tagged [keeps]. 'Fails on the base' is only the missing test file there",
+   "at": "tests/test_living_process_sheet.py:2983"
+  },
+  {
+   "summary": "Smaller: test_run_test_classes has a skipped test, but no class or module that skips as a whole, so it does not notice the wrong count of the failed file item",
+   "at": "tests/test_living_process_sheet.py:3020"
+  },
+  {
+   "summary": "Smaller: rebuilding a sheet of an older Clerk drops an author's own condition and weight on an F: item of the plan step without a warning, while a dropped old sentence is warned about",
+   "at": "shared/scripts/clerk.py:799"
+  },
+  {
+   "summary": "Smaller: the comment above `OutcomeCardTests = GateTests = None` says the script starts classes in the order of their names' first binding; it sorts by the number of tests now, so the comment is wrong and the line has no use",
+   "at": "tests/test_living_process_sheet.py:58"
+  }
+ ],
+ "reason": "All eight checks and every gate pass; one file item fails: tools/run_test_classes.py exits 0 for a file whose tests were all skipped by setUpClass or setUpModule, so that no test ran."
+}
