@@ -46,7 +46,8 @@ The judge of the change also answers the gate `checks`: do the checks written or
 test their criteria? `clerk.py undo --card <id> --base <rev> --head <rev>` helps it: it puts the new test files
 on the old code and runs the card's tests, then undoes one changed piece at a time, and lists the tests that pass
 on the old code and the pieces that no test notices, and names the new code files, inside which it did not look. It decides nothing by itself. It stops after
-`--max-seconds` (default 240) and names what it did not try.
+`--max-seconds` (default 240) and names what it did not try. It also names test-folder files it did not undo, tests
+that failed only on a broken import and scripts it took from the head.
 
 The judge's packet holds only what it needs: each different diff once, with the files that share it named, the
 text of the decisions the card owns, the check results on the change and on the base, and the open rows of a held

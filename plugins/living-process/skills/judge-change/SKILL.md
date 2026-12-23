@@ -73,7 +73,8 @@ the maker's conversation, commit messages or pull-request text, and it never edi
        test files are left out of `pieces.new_files` on purpose. For each file in `pieces.new_files`, and for what
        `undo` did not try (`pieces.not_tried`, `tests_on_the_old_code.not_run`, `checks_not_used`), break the code
        by hand, in a copy: at least once for every part of each criterion's text and for every example of the card,
-       the `Must not happen` one included.
+       the `Must not happen` one included. Do the same for `pieces.not_undone`, `failing_on_import` and rows with
+       `from_head`.
      - (c) For each such check, write in the evidence what you broke and the check's exit code.
      - (d) A weak test costs one item: it fails `checks`, not also `F:<test file>`.
      - (e) A test that covers its criterion's text but misses more of a decision that the criterion `covers:` is a

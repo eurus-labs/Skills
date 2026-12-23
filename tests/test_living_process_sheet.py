@@ -2537,6 +2537,7 @@ JUDGE_PLAN_SAYS = (
 
 JUDGE_CHANGE_SAYS = (
     "`checks` is a gate: do the checks written or edited for this change really test their criteria?",
+    "Do the same for `pieces.not_undone`, `failing_on_import` and rows with `from_head`.",
     "A check you distrust although its exit codes are right is still `passed` here; the doubt whether it is real goes "
     "to the `checks` gate.",
     "A test that covers its criterion's text but misses more of a decision that the criterion `covers:` is a note, not "
