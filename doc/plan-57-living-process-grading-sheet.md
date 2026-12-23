@@ -1,6 +1,6 @@
 # Plan 57 — A standard grading sheet for living-process judges
 
-Status: approved (Parts A to C are implemented and merged; Part D is open)
+Status: implemented
 Date: 2026-12-22
 Branch: `feat/living-process-severity-grading` (Parts A to C), `feat/living-process-protected-behavior` (Part D)
 Baseline: `feat/living-process-auto-gates` (Skills PR 139) at `59a9d2e`, Clerk 0.4.1. The owner said to start without
