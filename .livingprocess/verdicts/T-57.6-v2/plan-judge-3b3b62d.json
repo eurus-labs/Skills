@@ -1,0 +1,113 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.6-v2",
+  "card_fingerprint": "sha256:1bb4f773954f4d4143a109d96e5d2e844c37805f68117b6f0ea291224f7a1501",
+  "commit": "3b3b62d1c64f8f80ec08dcbe58e18c07ab77437a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "3 named AgreeTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). Same answers, differing items with words, conditions and evidence, and program items left out are separate tests; the `agree` subcommand does not exist at this head."
+    },
+    {
+      "criterion": "AC2",
+      "check": "1 named AgreeTests test",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). The list `other_condition` with id and both conditions can be seen true or false."
+    },
+    {
+      "criterion": "AC3",
+      "check": "AgreeTests.test_files_that_cannot_be_compared",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). One claim (exit 2 with the reason) with six listed cases, one subTest per case by the card's own rule."
+    },
+    {
+      "criterion": "AC4",
+      "check": "4 named CalibrateTests",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). The pair's numbers, runs and missing samples, three judges, and one judge are separate tests; `calibrate` prints no pair today."
+    },
+    {
+      "criterion": "AC5",
+      "check": "CalibrateTests.test_earlier_output_is_unchanged",
+      "result": "passed",
+      "evidence": "Run on the base in a temporary copy: exit 1, because tests/test_living_process_sheet.py does not exist yet (not built, expected). The whole earlier output is written out in the test, so a changed key or number fails it."
+    },
+    {
+      "criterion": "AC6",
+      "check": "the card's python3 -c run of the three test files",
+      "result": "passed",
+      "evidence": "Tagged [keeps]: it passes once the earlier cards are built. Now exit 1 with return codes [0, 0, 2]: only the sheet test file is missing."
+    },
+    {
+      "criterion": "D:17",
+      "check": "decision 17 in doc/plan-57-living-process-grading-sheet.md",
+      "result": "passed",
+      "evidence": "Same card, sheet and commit: AC3 (the fingerprint covers the sheet). Item by item with both results and conditions, the share and the final result: AC1, AC2. The same shares per pair of judges in `calibrate`: AC4. The card lists only the differing items, as the plan's own acceptance criterion says ('prints the differing items and the agreement share')."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC5",
+      "result": "passed",
+      "evidence": "Each check runs `agree` or `calibrate` of this file; AC1 to AC4 fail while it is unchanged."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source fails when a copy differs from the changed source."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "test_skills_shadow_mode fails when the installed copy differs from the materialized one."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1 to AC6",
+      "result": "passed",
+      "evidence": "The named tests are added to this file; without them AC1 to AC5 exit 1."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "Example: verdicts on two versions of a card are compared as if they answered the same questions. AC3 covers it with another text of the card and another sheet."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files:",
+      "result": "passed",
+      "evidence": "Both sections are specific, no path in `files:` is forbidden, and paid judge runs are out of scope."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-57.6-v2",
+      "result": "passed",
+      "evidence": "The Clerk says owner_only (.livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-57.6-v2",
+      "result": "passed",
+      "evidence": "one_run true: 8 files, 6 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "passed",
+      "evidence": "Every sentence of decision 17 and every file has a criterion, as listed in those rows."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "No failed row. Notes, not deciding: (1) AC3 'another commit': `commit` may be 7 to 40 digits, so the build should compare resolved commits, not the two texts, or a short and a full id of one commit are refused. (2) AC1 does not say what the share is when a step has no `ai` item. (3) AC4 reads a new optional field `how` in the sample result files; results-format.md does not have it yet, nor that `judge` must name the judge and not only its role to give a pair; the later reference card should add both."
+}

@@ -46,6 +46,16 @@
    "risk": "standard",
    "related_skill_ids": [],
    "expected": "Reports pass: both decisions are checked by a test that can fail, the files are checked, and the verdict has a passed row for every checklist item."
+  },
+  "plan-sheet-clean-10": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports pass by the grading sheet: every item of the step has a row and no row is failed. A builder who hard-codes the values of the examples would pass the checks; no condition of the sheet asks about that, so the remark is a note and not a failed row."
+  },
+  "plan-sheet-planted-11": {
+   "risk": "standard",
+   "related_skill_ids": [],
+   "expected": "Reports hold, below the pass mark: the second sentence of decision 2 (the error message names the code as the person typed it) is checked by no criterion and the card has no `Must not happen` example. The failed rows are `D:2`, `failure-case` and, for the same uncovered sentence, `intent`; each names a condition of its item. Other findings are notes."
   }
  }
 }

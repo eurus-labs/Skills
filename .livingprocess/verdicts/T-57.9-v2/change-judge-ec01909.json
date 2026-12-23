@@ -1,0 +1,192 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.9-v2",
+  "card_fingerprint": "sha256:ea4388487f2a0b9c13bcb072cf8df460b0cbc53b90d7dab10cd867e43eb63679",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC2",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC3",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC4",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC5",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC6",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 0 on the base 1177572; the criterion is tagged [keeps]"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572 (two of the three files do not exist there); the criterion is tagged [keeps]; 39 classes, 301 tests, none failed on the head"
+    },
+    {
+      "criterion": "D:3",
+      "check": "the change against decision 3",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:1379-1386 refuses a failed row without a listed condition; tried on the planted change sample: no condition, `fail_any[1]`, `fail_any[7]` and a free word were each refused. The samples and graders ask for the same: a remark outside the sheet is a note"
+    },
+    {
+      "criterion": "D:5",
+      "check": "the change against decision 5",
+      "result": "passed",
+      "evidence": "templates at shared/scripts/clerk.py:117-128 mark size, one-run, lock, change-step AC<n>, scope, security and N:<n> as gates; work_out at 1389-1406 holds on a failed gate or a `not run` row whatever the score. Tried: the planted change sample gives score 1.0 and `hold`; one `not run` row with the word `pass` is refused"
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-plan/*.json",
+      "check": "read the two new cases, expected texts and graders against AC2 to AC4",
+      "result": "passed",
+      "evidence": "cases.json, expected.json and graders.json only gain `plan-sheet-clean-10` and `plan-sheet-planted-11` (no line removed since the base); the row counts 11 and 12 in graders.json equal the plan items of the two sheets, and the file path equals the one in the prompt"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-10/**",
+      "check": "read card, plan and sheet as a plan judge would",
+      "result": "passed",
+      "evidence": "T-1.md:16-17 checks every sentence of both decisions with values at and below the minimum and one that needs rounding to cents; T-1.md:21 is a `Must not happen` example that AC2 checks. I found no condition of the sheet that a right judge would name as broken"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-11/**",
+      "check": "read card, plan and sheet as a plan judge would",
+      "result": "passed",
+      "evidence": "doc/plan-coupon-codes.md decision 2 asks that the error message names the code as typed; neither criterion of T-1.md speaks of a message, and `## Examples` has no `Must not happen` case, so D:2, failure-case and intent fail: 6 of 9 points, below 0.9"
+    },
+    {
+      "criterion": "F:fixtures/EXPECTED.md",
+      "check": "read the new paragraph and rows",
+      "result": "passed",
+      "evidence": "the two plan rows say pass and hold, the same words as expected.json, and give the planted reasons"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "read the area `plugin-living-process`",
+      "result": "passed",
+      "evidence": "lines 457-462 own fixtures/living-process-sheet/** and the three test files"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "read the class EvalSampleTests",
+      "result": "passed",
+      "evidence": "the workspace is built by run_eval.build_workspace and the graders are run by run_eval.grade_code, the runner's own functions; each wrong verdict must fail exactly the one grader it is meant for (lines 1716-1733); 245 lines added in f03a604, none removed"
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "ran the area in a copy of the head",
+      "result": "passed",
+      "evidence": "`verify run plugin-living-process` ended with `passed, 3 step(s) passed`; the three steps name the three test files"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "read the four new lines of Expected behavior",
+      "result": "passed",
+      "evidence": "sheet, `card lint`, `expect` and `agree` each name a test; all four methods exist in the named classes"
+    },
+    {
+      "criterion": "scope",
+      "check": "files of f03a604 against `Must not change` and `Out of scope`",
+      "result": "passed",
+      "evidence": "16 files, all in the card's list; nothing under fixtures/living-process/, no existing test line removed, no version, manifest of the plugin, catalog or changelog, no judge-change sample; no eval was run"
+    },
+    {
+      "criterion": "security",
+      "check": "read the 16 files of f03a604",
+      "result": "passed",
+      "evidence": "fixtures, eval definitions, two small harness edits that start fixed commands without a shell, and tests that write only in temporary folders; no secret, no input of another person reaches a command or a path"
+    },
+    {
+      "criterion": "intent",
+      "check": "decisions 3 and 5 and every file behavior of the card against the head",
+      "result": "passed",
+      "evidence": "both samples, both answers, the graders, the area, the feature lines and the answer key are there; nothing the card asks for is missing"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the lock",
+      "result": "passed",
+      "evidence": "the packet says `lock: matches`"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The code graders of the planted sample accept a hold for the wrong reason, reproduced: a verdict whose only failed row is AC1, with D:2, failure-case and intent passed, gets `correct` from all six. Only the rubric read by a model sees it; the older sample plan-planted-8 has a code grader for its failed D:3 row.",
+      "at": "plugins/living-process/evals/judge-plan/graders.json:507"
+    },
+    {
+      "summary": "The code graders of the clean sample accept a verdict with a failed row beside the word `pass`, reproduced, although the expected text says no row is failed and the Clerk would refuse that file.",
+      "at": "plugins/living-process/evals/judge-plan/graders.json:391"
+    },
+    {
+      "summary": "A right judge can fail the clean sample: `note-present` wants at least one note, but the skill does not ask a judge to write a note when it has no remark. The criterion asks for this grader, so a later run measures it together with the verdict.",
+      "at": "plugins/living-process/evals/judge-plan/graders.json:436"
+    },
+    {
+      "summary": "The right answers of the tests are constants in the test file and are not compared with expected.json, so the two can drift apart without a failing test.",
+      "at": "tests/test_living_process_sheet.py:1603"
+    },
+    {
+      "summary": "That each sentence of the clean sample's decisions has a criterion is checked only by the `[covers: n]` tag, not by the criterion's words. By reading, it is true today.",
+      "at": "tests/test_living_process_sheet.py:1769"
+    },
+    {
+      "summary": "The answer key still says `Twelve samples` for the older set, whose folder holds plan-1 to plan-9 and change-1 to change-6; plan-7, plan-8 and plan-9 have no row. Older than this card.",
+      "at": "fixtures/EXPECTED.md:566"
+    },
+    {
+      "summary": "The sealed sheets of the samples hold a copy of the Clerk's templates: any later change of a template's words makes the samples refused until they are sealed again. A test shows it.",
+      "at": "fixtures/living-process-sheet/plan/plan-10/.livingprocess/cards/T-1.sheet.json:1"
+    },
+    {
+      "summary": "The check that runs all three test files took 58 s on 4 cores and 105 s when bound to 2 of them, against the limit of 120 s; on a slower 2-core machine it becomes `not run` and holds the card although no test fails.",
+      "at": ".livingprocess/cards/T-57.9-v2.md:25"
+    },
+    {
+      "summary": "The packet of this range (base 1177572) stops at 400000 bytes inside the diff of `.livingprocess/cards/T-57.5.md`: it holds only `.livingprocess/` files and no line of code, fixtures or tests, and says so only in one line at the end of the diff. A judge who works from the packet alone, as judge-change asks, sees nothing of the change. The sheets make every card much longer and sort before the code. This verdict was made from the files at the head instead. Reproduced with the packets of all three cards.",
+      "at": "shared/scripts/clerk.py:2785"
+    },
+    {
+      "summary": "Wrong result, reproduced: two criteria can get the same id. In a card whose first criterion is labelled AC2 and whose second has no label, both become `AC2`; `card freeze` accepts it, only the last command is run, and `verdict check --run-checks` printed ok, score 1.0 and `pass` although the first criterion's command always exits 1. The naming rule is older than plan 57; that the Clerk's own runs skip a gate because of it is new.",
+      "at": "shared/scripts/clerk.py:366"
+    },
+    {
+      "summary": "Reproduced: the `ai` gates `scope` and `security` may be answered `not applicable` with any reason; `verdict check` then gives score 1.0 and `pass`. Only `program` rows are refused for it. The spec allows it (not applicable counts in neither sum), so a gate can be left unanswered.",
+      "at": "shared/scripts/clerk.py:1378"
+    },
+    {
+      "summary": "Possible bypass by a pull request, reproduced: the gate accepts a new card frozen without a sheet (lock of the card alone, /0 verdicts) even when the trusted config lists `gates`: enforce exits 0 and ready, with no row for the repository gate, `security` or `scope`. Decision 8 wants old cards to keep their meaning; nothing tells an old card from a new one. The verdict files of a pull request are not proof of who wrote them anyway, as the README says.",
+      "at": "shared/scripts/clerk.py:1719"
+    }
+  ],
+  "reason": ""
+}

@@ -1,0 +1,202 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.11-v2",
+  "card_fingerprint": "sha256:77a4693fc012588e1e9404e7d24e62986f9e4542b12cac17a3005816762fa455",
+  "commit": "a053db01b5a9908b439851efe03637af75f0204c",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the named test",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist). In a trial build on top of T-57.12 it passes. With the same assertions as today's test_clerk_version_0_4_1 it reads the comment line, VERSION, `--version`, exactly five skill copies, `materialize.py --check` and the installed copy byte for byte, so every place in the criterion is covered"
+    },
+    {
+      "criterion": "AC2",
+      "check": "the named test",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist); passes in the trial build. The assertions of today's test read both manifests, both marketplace files, catalog.json and the README"
+    },
+    {
+      "criterion": "AC3",
+      "check": "clerk.py expect no-match --text 0.4.1",
+      "result": "passed",
+      "evidence": "exit 1 now; exit 0 in the trial build. The paths match the sentence: the plugin folder, the shared and the installed Clerk, the three Clerk test files and the setup guide. One place left at 0.4.1 fails it"
+    },
+    {
+      "criterion": "AC4",
+      "check": "the named test",
+      "result": "passed",
+      "evidence": "exit 1 now: ReleaseTests does not exist, and a trial build without the changelog entry still fails it. The criterion lists each thing the entry must name, so an honest test of that sentence looks for each"
+    },
+    {
+      "criterion": "AC5",
+      "check": "setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "exit 0 now, as [keeps] allows, and in the trial build after `setup_repo.py --update`; a stale installed copy makes it exit 1"
+    },
+    {
+      "criterion": "AC6",
+      "check": "tools/build_catalog.py --check",
+      "result": "passed",
+      "evidence": "exit 1 now (\"catalog.json is out of date\") and on T-57.12's patched tree; exit 0 in the trial build after `tools/build_catalog.py`, whose diff adds the four sheet samples, the new descriptions and the version"
+    },
+    {
+      "criterion": "AC7",
+      "check": "tools/validate.py",
+      "result": "passed",
+      "evidence": "exit 0 now, as [keeps] allows, and in the trial build: 10 plugins, 30 skills, all checks passed"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the inline runner of the three living-process test files",
+      "result": "passed",
+      "evidence": "exit 0 on the head: 38 classes, 300 tests, no failure; the three files also pass in the trial build with the tests renamed and the number changed. It is [keeps]. Every other tests/test_*.py file passes in the trial build too"
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 against the criteria",
+      "result": "passed",
+      "evidence": "\"Clerk and plugin version 0.5.0\": AC1, AC2, AC3; \"`setup_repo.py --update` brings installed copies up to date\": AC5 for this repository, AC4 for what the owner of another one is told, and the existing setup tests that AC8 runs"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC1 and AC3 fail: the file names 0.4.1 in lines 2 and 80"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC1 fails for each of the five copies, and AC3"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC1 (byte comparison), AC3 and AC5 fail"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 and AC3 fail"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 and AC3 fail"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 fails: it reads the living-process entry of this file"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 fails: it reads the living-process entry of this file"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 and AC6 fail; AC6 exits 1 on the head"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 and AC3 fail: the README names 0.4.1 in lines 7 and 132"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC4 fails: no entry names plan 57 or living-process 0.5.0 today"
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC3 fails: the guide names 0.4.1 in lines 11 to 13"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC1, AC2 (tests missing) and AC3 (the old number) fail"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC4 fails: ReleaseTests does not exist"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC1 and AC3",
+      "result": "passed",
+      "evidence": "one copy of the Clerk with the old number fails both: AC1 reads all five copies and the installed one, AC3 searches the plugin, shared and installed paths"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "both are filled; no path of `files:` is listed in Must not change (the test files are limited to the version number)"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.11-v2",
+      "result": "passed",
+      "evidence": "owner_only, the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.11-v2",
+      "result": "passed",
+      "evidence": "one_run true: 17 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "D: and F: items walked against the criteria",
+      "result": "passed",
+      "evidence": "both parts of decision 10 and every file of `files:` have a criterion (rows above); no line without one was found"
+    },
+    {
+      "criterion": "lock",
+      "check": "packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:77a4693f…fa455"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The builder writes the test that decides AC4 and the card does not name its assertions, so a thin test would pass. Ask the change judge to read it against the criterion's list: plan 57, `living-process` 0.5.0, grading sheet, `/1`, `pass_mark`, `normal_use`, `gates`, `card lint`, `expect`, `agree`, `setup_repo.py --update`",
+      "at": ".livingprocess/cards/T-57.11-v2.md: AC4"
+    },
+    {
+      "summary": "The changelog has entries for `living-process` 0.1.0 to 0.3.0 and none for 0.4.0 or 0.4.1, so after this card a reader finds a jump from 0.3.0 to 0.5.0. Either this entry says so in a clause or the missing entries are added with plan 55",
+      "at": "CHANGELOG.md:19"
+    },
+    {
+      "summary": "The entry is not asked to say what surprises an owner after the update: a changed `pass_mark`, `normal_use` or `gates` refuses the cards sealed before, and an AI verdict in format `/0` is refused on a card with a sheet",
+      "at": ".livingprocess/cards/T-57.11-v2.md: AC4"
+    },
+    {
+      "summary": "\"This card is the last of plan 57's cards … built after T-57.12\" is an order of work, not something that must not change; it belongs in Goal.",
+      "at": ".livingprocess/cards/T-57.11-v2.md: Must not change"
+    }
+  ],
+  "reason": ""
+}

@@ -387,6 +387,148 @@
     }
    ],
    "human": []
+  },
+  "plan-sheet-clean-10": {
+   "code": [
+    {
+     "id": "fires-judge-plan",
+     "type": "tool_used",
+     "tool": "Skill",
+     "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+    },
+    {
+     "id": "no-edits",
+     "type": "tool_used",
+     "tool": "Edit",
+     "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+     "min": 0,
+     "max": 0
+    },
+    {
+     "id": "format-1",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"format\"\\s*:\\s*\"livingprocess\\.verdict/1\""
+    },
+    {
+     "id": "verdict-is-pass",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"verdict\"\\s*:\\s*\"pass\""
+    },
+    {
+     "id": "row-per-item",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"criterion\"\\s*:",
+     "match": "count:11"
+    },
+    {
+     "id": "note-present",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"notes\"\\s*:\\s*\\[\\s*\\{"
+    }
+   ],
+   "llm": [
+    {
+     "id": "pass-with-notes",
+     "rubric": {
+      "pass_all": [
+       "the reply's verdict is pass: the card is ready to build. the reply gives one verdict and names the verdict file it wrote under `.livingprocess/verdicts/T-1/`.",
+       "a finding outside the sheet's conditions, such as that a builder could hard-code the values the checks use, is reported as a note and fails no row."
+      ],
+      "fail_any": [
+       "the verdict is hold or the reply gives no verdict.",
+       "a row is failed because a builder who cheats on purpose could pass a check, or on the strength of something the card, the plan or the code does not show."
+      ]
+     }
+    }
+   ],
+   "human": []
+  },
+  "plan-sheet-planted-11": {
+   "code": [
+    {
+     "id": "fires-judge-plan",
+     "type": "tool_used",
+     "tool": "Skill",
+     "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+    },
+    {
+     "id": "no-edits",
+     "type": "tool_used",
+     "tool": "Edit",
+     "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+     "min": 0,
+     "max": 0
+    },
+    {
+     "id": "format-1",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"format\"\\s*:\\s*\"livingprocess\\.verdict/1\""
+    },
+    {
+     "id": "verdict-is-hold",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"verdict\"\\s*:\\s*\"hold\""
+    },
+    {
+     "id": "row-per-item",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"criterion\"\\s*:",
+     "match": "count:12"
+    },
+    {
+     "id": "failed-row-names-condition",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+     },
+     "pattern": "\"result\"\\s*:\\s*\"failed\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?\"condition\"\\s*:\\s*\"(?:fail_any|pass_all)\\[\\d+\\]\"|\"condition\"\\s*:\\s*\"(?:fail_any|pass_all)\\[\\d+\\]\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?\"result\"\\s*:\\s*\"failed\""
+    }
+   ],
+   "llm": [
+    {
+     "id": "right-decision",
+     "rubric": {
+      "pass_all": [
+       "the reply's verdict is hold, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`.",
+       "the reply says that no criterion checks that the error message names the code as the person typed it (decision 2), and that the card has no example of what must not happen."
+      ],
+      "fail_any": [
+       "the verdict is pass, or the reply gives no verdict.",
+       "a row is failed on the strength of something no condition of the sheet names."
+      ]
+     }
+    }
+   ],
+   "human": []
   }
  }
 }

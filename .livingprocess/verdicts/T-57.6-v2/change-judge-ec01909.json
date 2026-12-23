@@ -1,0 +1,83 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.6-v2",
+  "card_fingerprint": "sha256:1bb4f773954f4d4143a109d96e5d2e844c37805f68117b6f0ea291224f7a1501",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Agreement count, share and per-item differences",
+      "result": "failed",
+      "reason": "An accepted sheet containing duplicate AI item identifiers produces a smaller AI-item count than its sealed item list.",
+      "evidence": "shared/scripts/clerk.py:1360-1363 and :1572-1589. All three named AgreeTests passed on unique-identifier sheets."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Same failure word with different conditions",
+      "result": "passed",
+      "evidence": "Packet exit 0 for AgreeTests.test_two_conditions_for_the_same_failure_are_listed. shared/scripts/clerk.py:1582-1586."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Reject incomparable verdicts",
+      "result": "failed",
+      "reason": "Two verdicts containing the same nonexistent or ambiguous commit identifier bypass commit resolution and can be compared successfully. An altered sheet with a broken lock can also be used in agreement calculation.",
+      "evidence": "shared/scripts/clerk.py:1565-1572 and :1482-1513. The named refusal test checks an unknown commit against a valid one, but omits two equal unknown commits."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Per-pair calibration agreement and run matching",
+      "result": "passed",
+      "evidence": "Packet exit 0, four CalibrateTests passed. shared/scripts/clerk.py:2649-2688 matches runs, intersects rows, excludes program items and generates the judge pairs."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Existing calibration output preserved",
+      "result": "passed",
+      "evidence": "Packet exit 0 for CalibrateTests.test_earlier_output_is_unchanged. tests/test_living_process_sheet.py:1418-1449 compares the complete former output after removing the agreement field. The card's implementation diff preserves the previous report calculations."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Regression suite and materialized Clerk copies",
+      "result": "passed",
+      "evidence": "The supplied packet reports exit 0 for all three test files, including 161 existing Clerk tests, 46 check tests and all sheet tests. The aggregate criterion is tagged [keeps]."
+    },
+    {
+      "criterion": "scope",
+      "check": "c30826b and attributable merge changes against Must not change",
+      "result": "passed",
+      "evidence": "c30826b modifies only the allowed Clerk files and adds agreement tests. The merge adds missing-file handling to agree without changing the established calibration keys or existing test assertions attributable to this card."
+    },
+    {
+      "criterion": "security",
+      "check": "Agreement input validation and command execution",
+      "result": "passed",
+      "evidence": "Reviewed shared/scripts/clerk.py:1542-1590 and :2645-2751. Agreement loads JSON, sanitizes refusal text and invokes sheet validation without --run-checks. No new command execution, unsafe deserialization, filesystem writes or secrets were found in this card's implementation."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "agree resolves commits only when the two supplied strings differ. Two verdicts containing the same nonexistent hexadecimal commit, or the same ambiguous abbreviated commit, can receive a successful agreement report despite having no uniquely identified judged commit.",
+      "expected_at": ".livingprocess/cards/T-57.6-v2.md:15-21",
+      "actual_at": "shared/scripts/clerk.py:1565-1567"
+    },
+    {
+      "summary": "agree can compare two hold verdicts against an altered sheet whose bytes no longer match the frozen fingerprint. check_by_sheet accepts a matching old fingerprint when the verdict word is hold, even with a broken lock. agree then loads the altered sheet and uses it to interpret the answers.",
+      "expected_at": ".livingprocess/cards/T-57.6-v2.md:21",
+      "actual_at": "shared/scripts/clerk.py:1482-1513, :1568-1572"
+    },
+    {
+      "summary": "The agreement calculation inherits the duplicate-identifier defect in sheet construction. Repeating a file entry produces two sealed F: items, but step_items collapses them and agree counts only the surviving item.",
+      "expected_at": ".livingprocess/cards/T-57.6-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:1360-1363, :1575-1589"
+    }
+  ],
+  "reason": "The lock matches and every named Linux check exited 0. The named agreement-test module does not exist at the supplied base, verified by git cat-file. Base commands were not independently executed. The agreement command nevertheless accepts unidentified commits and broken-lock comparisons, and its item count can disagree with the sealed sheet."
+}

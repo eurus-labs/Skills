@@ -1,0 +1,125 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.3",
+  "card_fingerprint": "sha256:d3e9b5051a56f0d2af538c4f06e584d31f404c0546ff2bf707365984f0700640",
+  "commit": "a57b15a11c4dc6a73b5fcee37f793a32f7551e3c",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_unparsable_command_and_inner_backtick and 4 more",
+      "result": "passed",
+      "evidence": "ran on a57b15a: exit 1, 5 of 5 tests error because the test module does not exist yet (No module named 'tests.test_living_process_checks'), the expected state before the build. Exit code, JSON entries and each listed case can be seen true or false; one test per group of cases (parse/backtick, placeholder, shell word, interpreter, compile); confirmed tag present. The narrow shell-word rule is judged under D:16"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_command_that_cannot_run_on_the_base and 3 more",
+      "result": "passed",
+      "evidence": "ran on a57b15a: exit 1, 4 of 4 tests error because the test module does not exist yet (No module named 'tests.test_living_process_checks'), the expected state before the build. Four claims (cannot run, expect exit 2, passes without [keeps], fails with [keeps]), four named tests; confirmed tag present"
+    },
+    {
+      "criterion": "AC3",
+      "check": "the Clerk's `Checks named by the card` list in the packet",
+      "result": "failed",
+      "reason": "the card line 'runs every check: an `expect` check that still fails is an error' holds the text `check:` before the real check, and the Clerk reads the command after the first `check:`. The packet says for AC3 'result: not run: no backticked command to run', so `packet --run-checks` can never run AC3's tests for the change judge. The command itself is sound when run by hand (exit 1 now, 4 of 4 tests error because the module is not built). Fix: reword the sentence so `check:` occurs once, for example 'and runs all the checks; an `expect` command that still fails is an error, any other failing command a warning'"
+    },
+    {
+      "criterion": "AC4",
+      "check": "criterion text against decision 16 and `git grep` behavior",
+      "result": "failed",
+      "reason": "the card line '`git grep` or `git diff` that names no second commit' is wrong for `git grep`, which takes one commit: in a scratch repository with a changed working file `git grep -c new HEAD -- f` reads the commit (exit 1) and `git grep -c new -- f` reads the disk (exit 0). Read literally, AC4 demands a warning on a correct `git grep <text> HEAD`, while the plan warns only for a '`git` command that reads the files on disk'; a coder who does the right thing breaks the frozen text. The named tests exist for every group and fail now (exit 1, module not built). Fix: '`git grep` that names no commit, or `git diff` that names fewer than two commits (a range `A..B` counts as two, and `--cached` reads the index, say which side it is on)', and have the test also show no warning for `git grep x HEAD` and `git diff A B`"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_warns_when_two_live_cards_share_a_file and 1 more",
+      "result": "passed",
+      "evidence": "ran on a57b15a: exit 1, 2 of 2 tests error because the test module does not exist yet (No module named 'tests.test_living_process_checks'), the expected state before the build. One test for the warning, one for both no-warning cases; confirmed tag present"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_freeze_refuses_a_plan_card_with_a_lint_error and 2 more",
+      "result": "passed",
+      "evidence": "ran on a57b15a: exit 1, 3 of 3 tests error because the test module does not exist yet (No module named 'tests.test_living_process_checks'), the expected state before the build. Exit code, printed errors and a missing .lock can each be seen false; three claims, three tests; confirmed tag present"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_a_correct_card_has_no_error_and_no_warning",
+      "result": "passed",
+      "evidence": "ran on a57b15a: exit 1, the test errors because the test module does not exist yet (No module named 'tests.test_living_process_checks'), the expected state before the build. It fails for a lint that reports too much, so it guards AC1 to AC5 against false alarms"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tests/test_living_process.py",
+      "result": "passed",
+      "evidence": "ran on the a57b15a checkout: exit 0, 133 tests OK, which is right for a must-stay-true criterion. It can fail: test_clerk_version_0_4_1 compares .livingprocess/bin/clerk.py byte for byte with the plugin copy and runs materialize.py --check; test_materialized_scripts_match_the_source compares the 5 plugin copies with the shared source"
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in the plan, clause by clause",
+      "result": "failed",
+      "reason": "covered: parse and backtick, placeholder, interpreter, compile (AC1); base run and [keeps] both ways (AC2); exact edits, dry build, other failing check (AC3); disk, any/all, substring, gh and origin/ warnings (AC4); shared file (AC5); freeze refusal (AC6). Not covered: (a) plan line 'it needs a shell (`&&`, `|`, `>`)': AC1 only asks for shell words 'standing alone in the command', so the usual attached forms are reported by no criterion: shlex.split gives ['python3','a.py;','python3','b.py'] for `python3 a.py; python3 b.py`, ['python3','a.py','>/dev/null','2>&1'] for `python3 a.py >/dev/null 2>&1`, and ['python3','a.py&&python3','b.py'] without spaces; a build that meets AC1 word for word lets all three be frozen. (b) plan line 'checks each criterion's command before a judge sees the card': no criterion says what lint does when a criterion has no command the Clerk can find. It happens in practice: on this very card the Clerk's card_checks returns no command for AC3, and `card check` still says ok with no warning. A lint that skips such a criterion and prints ok: true meets every criterion. Fix (a): make AC1 cover shell operators outside quotes, attached or not (`a.py; b`, `>/dev/null`, `2>&1`, `a&&b`), and not report them inside a quoted argument, with cases for both in test_shell_words. Fix (b): add to AC1 'a criterion with no command that can be found after `check:`, or with `check:` more than once' as an error, with its own test"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "every LintTests test runs the new lint or freeze code of this file; all 23 named tests fail on a57b15a, where `card lint` is an invalid choice (exit 2)"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_materialized_scripts_match_the_source and `materialize.py --check` in test_clerk_version_0_4_1 fail when one of the 5 copies is not regenerated"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_clerk_version_0_4_1 compares its bytes with the generated plugin copy, so it fails when this copy is left behind"
+    },
+    {
+      "criterion": "F:tests/test_living_process_checks.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "each check names tests in this file by full name; a missing test makes its command exit 1, as all seven do now"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example, AC2 and AC6",
+      "result": "passed",
+      "evidence": "the example (frozen although a check already passes on the base without [keeps]) is caught by AC2 test_passing_on_the_base_needs_the_keeps_tag (it is a lint error) with AC6 test_freeze_refuses_a_plan_card_with_a_lint_error (a lint error writes no .lock)"
+    },
+    {
+      "criterion": "scope",
+      "check": "files: against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "both sections are specific and not empty; none of the 4 files: entries is listed there; the overlap with card T-57.2 on clerk.py, its copies and the test file is stated (goal, and 'Later cards of plan 57 also change ...'). Existing tests that freeze a plan card (PLAN_CARD in tests/test_living_process.py) name a missing test module, which fails on the base without [keeps], so AC6 does not force an existing assertion to change"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.3",
+      "result": "passed",
+      "evidence": "size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.3",
+      "result": "passed",
+      "evidence": "one_run true, 8 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "all F: items are checked. For decision 16 every word of the card can be met while missing the plan lines 'it needs a shell (`&&`, `|`, `>`)' (attached operators such as `a.py; b`, `2>&1`) and 'checks each criterion's command' (a criterion whose command the Clerk cannot find is skipped in silence). Same gaps and fixes as D:16"
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold: AC3's own check cannot be read by the Clerk; AC4 is wrong for `git grep`; D:16 (and so intent) has two uncovered parts: attached shell operators, and a criterion whose command is not found. The card has the maximum of 8 criteria, so put the fixes inside AC1, AC3 and AC4. Notes, not deciding: (1) A card is normally frozen before it is committed, so the clean copy of --base does not hold it; an `expect edits --card <id>` check would then exit 2, a lint error by AC2. State that lint gives the copy the card being linted, and that AC7's test leaves the card uncommitted. (2) AC1 says each entry names its criterion, but the exact-edits error (AC3) and the shared-file warning (AC5) belong to no criterion; say what they name. (3) AC5 with the default --base HEAD sees only cards not committed yet; two cards committed on one branch are missed unless --base is the branch point. Say so, and that committed and uncommitted cards both count. (4) AC3 counts `old` in the base, decision 20 'in the file at that point': an edit whose `old` appears only after an earlier edit is valid for `expect edits` and an error for lint. Say which one holds. (5) AC8's command passes on the base by design; once this card is built, such a check needs [keeps]. (6) The card needs T-57.2 built first; at a57b15a neither the clean copy nor `expect` exists."
+}

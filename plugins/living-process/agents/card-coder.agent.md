@@ -20,8 +20,8 @@ safeguard, not the builder's model.
 ## How it works
 
 1. **Take the request.** It needs a card id, and the branch to work on or permission to create one.
-2. **Check the preconditions** of `build-card`: a frozen card and a passing plan-judge verdict. Stop and report
-   when either is missing.
+2. **Check the preconditions** of `build-card`: a frozen card and a plan-judge verdict with `pass` or a person's
+   `approve`. Stop and report when either is missing.
 3. **Run `build-card`** and commit on the branch.
 4. **Do not stop for the user** unless the card is wrong or ambiguous; then stop and report, and do not repair it.
 5. **Return** the report.

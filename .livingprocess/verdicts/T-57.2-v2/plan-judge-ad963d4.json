@@ -1,0 +1,149 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.2-v2",
+  "card_fingerprint": "sha256:cdaade234b581bc659abc602a062253bba5dedaf056fb71b6941ca29420d2b88",
+  "commit": "ad963d4ca42059e3e28aa3b0d640d8845666f21d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests (2 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. Observable, two claims with one test each. Today run_check (shared/scripts/clerk.py) uses cwd=root, so both a differing disk file and an older --head would fail the tests."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests (2 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. Observable, two claims with one test each: a copy made with autocrlf=true gives CRLF and fails the first; a copy that normalises every file fails the second."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests (2 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. Observable through git worktree list, the folder, git status --porcelain and HEAD; the cases success, failure and timeout are all named by the two tests."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests (3 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. clerk.py has no expect subcommand, so each test fails on the base. One test per helper; each listed case is an exit code a person can see. The folder case that is not listed is recorded under D:15."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests (5 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. One test each for commit-not-disk, exact blob id, byte comparison, old text not exactly once, and edits in order; each lists a case that must exit 1."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests (3 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. With a stand-in gh, the accepted case, each refused case and a moved-on head are separate observable exit codes."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests (2 tests)",
+      "result": "passed",
+      "evidence": "tests/test_living_process_checks.py does not exist at the head (ModuleNotFoundError, exit 1 when tried), the expected state before the build. Exit 2 for each listed call, and a commit whose own clerk.py always exits 0 must still give a failing result: a packet that runs the committed clerk.py fails that test."
+    },
+    {
+      "criterion": "AC8",
+      "check": "AC8's python3 -c command, run in a temporary clone of the head",
+      "result": "passed",
+      "evidence": "Ran in 55 s (limit 120 s): tests/test_living_process.py 133 tests OK, the second part exit 1 because FeatureIndexTests does not exist yet, so the whole command fails on the base. test_clerk_version_0_4_1 compares .livingprocess/bin/clerk.py byte for byte and runs materialize.py --check."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in the plan",
+      "result": "passed",
+      "evidence": "Sentence by sentence: run in a temporary worktree of the exact commit (AC1), outside the repository folder (AC3), autocrlf=false (AC2), removed also on failure or timeout (AC3), the commit and not the working folder decides (AC1)."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in the plan",
+      "result": "failed",
+      "reason": "Plan line '`no-match --text <text> <path>...`: no file under these paths contains the text, ignoring case': no criterion checks the 'under these paths' part, a folder path. AC4 lists only the text in another letter case and a path that names nothing for no-match (it names the folder case for `absent` only). A build that reads each path with `git show <rev>:<path>` would meet every listed case and still pass falsely on a folder: tried on shared/scripts, git show exits 0 and prints only file names, so the text 'LivingProcess' is not found although shared/scripts/clerk.py holds it. Fix: in AC4 add that `no-match` fails when the text is only in a file inside a folder given as the path, and that `unchanged` fails for a folder in which a file changed; the existing two tests can hold these cases."
+    },
+    {
+      "criterion": "D:20",
+      "check": "decision 20 in the plan",
+      "result": "passed",
+      "evidence": "AC5 checks `path`, `old`, `new`, 'exactly once in the file at that point' and the order (test_edits_refuses_an_old_text_that_is_not_there_exactly_once, test_edits_are_applied_in_order); AC7 checks a missing, empty or non-JSON section."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "Every behavior the card adds to this file is exercised by a named test that fails today (no worktree in run_check, no expect subcommand)."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py test_materialized_scripts_match_the_source and test_clerk_version_0_4_1 (materialize.py --check) fail when one of the 5 copies differs from the shared source."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "test_clerk_version_0_4_1 compares its bytes with the materialized copy; setup_repo.py --check is also run by the same suite."
+    },
+    {
+      "criterion": "F:tests/test_living_process_checks.py",
+      "check": "AC1 to AC8",
+      "result": "failed",
+      "reason": "Card line 'the file runs as a script like the other test files' (Examples) is checked by no criterion: every check loads the file with `python3 -m unittest`. CI and the verification manifest run `python3 \"$test\"` for each tests/test_*.py (.github/workflows/validate.yml line 95, .github/verification/manifest.json lines 143 and 152). Tried in a temporary clone: a file with a failing test and no unittest.main() exits 0 as a script and 1 with -m unittest, so all eight checks could be green while CI never runs the new tests. Fix: add to AC8 that running tests/test_living_process_checks.py as a script runs its tests, with a check that can fail, for example run it as a script and require exit 0 and 'Ran <n> tests' with n above 0 in its output."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "Tried in a temporary clone: with the new test file tracked and the manifest unchanged, test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped fails and names tests/test_living_process_checks.py."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "FeatureIndexTests.test_the_index_lists_this_test_file is to fail while the plugin-living-process index line does not list the new file, as it does not today; test_the_index_lists_every_feature_file_and_nothing_else keeps the other entries."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example, AC1 and AC7",
+      "result": "passed",
+      "evidence": "'a check passes because the file on disk is right while the commit is wrong (AC1), or an empty list counts as success (AC7)'; AC1, AC4 and AC5 test the first, AC7 the second."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope and files:",
+      "result": "passed",
+      "evidence": "Both sections are specific and not empty; tests/test_living_process.py is in Must not change and not in files:; .github/verification/ is limited to the mapping of the new test file, which is what the two listed files hold. The plan's later cards that share clerk.py are named."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-57.2-v2",
+      "result": "passed",
+      "evidence": "size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-57.2-v2",
+      "result": "passed",
+      "evidence": "one_run true, 10 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "The same two gaps as rows D:15 and F:tests/test_living_process_checks.py: plan line 'no file under these paths contains the text' (a folder path has no check) and card line 'the file runs as a script like the other test files' (no check runs it as a script). Fixing those two rows fixes this one."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Two gaps, each a short addition. (1) D:15: AC4 has no folder case for `no-match` ('no file under these paths') or `unchanged`. (2) F:tests/test_living_process_checks.py: nothing checks that the new test file runs as a script, the only way CI runs it. `intent` fails for the same two only. The card already has 8 criteria, the most one run allows, so add to AC4 and AC8 instead of a new criterion. Notes, not deciding: (a) AC7's packet test could use a --head older than HEAD, to show that `expect` inside a packet also judges the packet's commit; (b) neither card nor plan says what `expect ci` does when `gh` is missing or fails (exit 2 fits AC7's 'cannot be judged'); (c) an `## Exact edits` entry without `path`, `old` or `new`, or valid JSON that is not a list, is not among AC7's exit-2 cases, and an uncaught Python error would exit 1; (d) AC5 could say outright that `expect edits` reads the card's edit list from the commit too; (e) AC3 could add a command that is not installed to the cases after which the copy is gone; (f) the goal holds two changes, the clean copy and the expect helpers; T-57.2a and T-57.2b would split them, but the Clerk says one run is enough; (g) AC8 took 55 s here of the 120 s limit, so a machine half as fast comes close to it."
+}
