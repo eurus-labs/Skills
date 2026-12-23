@@ -3035,10 +3035,18 @@
           ]
         }
       ],
-      "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON.",
+      "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
       "name": "living-process",
       "runs": [],
       "skills": [
+        {
+          "description": "Put a question to the owner as one short ask file, checked by a program, and send the short message the program makes from it instead of a long post.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "ask-owner"
+        },
         {
           "description": "Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names.",
           "evals": {
@@ -3088,7 +3096,7 @@
           "name": "write-task-card"
         }
       ],
-      "version": "0.5.2"
+      "version": "0.6.1"
     }
   ],
   "schemaVersion": 1

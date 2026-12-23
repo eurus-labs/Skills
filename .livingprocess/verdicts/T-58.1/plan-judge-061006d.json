@@ -1,0 +1,209 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.1",
+  "card_fingerprint": "sha256:b9cf6f776908d4891f7883f5b036d1d154ecd27cabab80e1c87fee8ff7f40604",
+  "commit": "061006d3cbeeb5f87218fa725ea58f61da281844",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Seven kinds, each with and without the four optional keys: a build that refuses one kind or one key exits 1 or prints a line and fails"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Every broken rule is a named case with one line and exit 1, tried alone, and test_each_limit_itself_passes holds the other side, so a missing rule or a limit off by one fails"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Three rules at once give three lines, so a build that stops at the first problem fails; the four unreadable inputs are named one by one"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Hand-worked counts, byte order mark, CRLF and a cp1252 console are named cases; plain print() under cp1252 raises UnicodeEncodeError on Japanese text, so a build that forgets it fails"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Line count, parts in order, and no message for a refused ask have one test each. The count is reachable: title, problem, context, tiles, four options, reason and the blank lines between them fit 15"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). One test compares kinds, keys, sections and limits of the reference with the script, the other runs lint on the printed example, so a limit changed in one place only fails"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now: the two new tests do not exist yet, the four existing ones pass. In a trial build with a stub skill, catalog.json and the two manifests had to change for the existing tests to stay green; index line, page and probe are held by test_verification_area_owns_and_runs_these_tests"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "exit 0 now, as [keeps] allows (10 plugins, 31 skills). It exits 1 on a skill with a broken link or a skill missing from a manifest"
+    },
+    {
+      "criterion": "D:1",
+      "check": "decision 1 against AC1, AC5, AC6",
+      "result": "passed",
+      "evidence": "one format for the seven kinds: AC1; Markdown with a short header: AC1 to AC3; the reference: AC6"
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 against AC1, AC2, AC3, AC6",
+      "result": "passed",
+      "evidence": "40, 40, 25, 25, 150, 2 to 4 options and recommended: AC2; the tiles: AC1 and AC2; \"## Details ... has no limit\" is held by AC6, because the reference and the script must give the same limits (see the note)"
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 against AC4",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "plan line \"Tests, fixtures and skill text are English only (the owner's rule for repository content).\" has no check: AC4 covers only the counting, no existing test or tools/validate.py looks at the language, and the card names no other card for it. AC4 even asks for a test with Japanese text"
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 against AC6; spec/ask.md read at the named commit",
+      "result": "passed",
+      "evidence": "the reference repeats the rules and names its source: AC6. spec/ask.md is done before the build: commit 1d29915 is on origin/main of LivingProcess and states the three blocks, the limits and the seven kinds, equal to AC1 and AC2"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "the file does not exist now; test_skill_is_listed_and_says_how_to_send reads it"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/references/ask-format.md",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "the file does not exist now; both AC6 tests read it"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/scripts/ask_page.py",
+      "check": "AC1 to AC5",
+      "result": "passed",
+      "evidence": "the file does not exist now; every test of AC1 to AC5 runs it"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "\"both manifests list it\"; tools/validate.py (AC8) also refuses manifests that differ"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "\"both manifests list it\"; without the entry the skill is not in the plugin"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_the_committed_catalog_is_current fails when it is not rebuilt; in the trial build the rebuilt file differs by 8 lines"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "without it every named test of the module is an ImportError, as now"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_every_tracked_path_belongs_to_an_area fails for the new test file until the manifest owns it"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "\"its line of the index\" in test_verification_area_owns_and_runs_these_tests"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "\"its own page\" in the same test"
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "\"its probe\" in the same test; probe_plugin_living_process lists three test files now"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC5",
+      "result": "passed",
+      "evidence": "\"an ask that breaks a rule is still turned into a message\": test_refused_ask_prints_no_message fails when it happens"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, a trial build in a clone",
+      "result": "passed",
+      "evidence": "both sections are filled and name no file of `files:`. A trial build with a stub skill that touched only listed files passed tools/validate.py, test_verification_kit, test_build_catalog, test_skill_manager, PluginTests and TestAutoGate, so no unlisted file is forced"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "size big, equal to the card's size (11 files, more than big_max_files=10)"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "one_run true: 11 files, 8 criteria (limits 20 and 8)"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against AC1 to AC7",
+      "result": "passed",
+      "evidence": "one short ask file: AC1, AC6, AC7; \"refuses the file when it is too long or incomplete\": AC2, AC3; \"turns a good one into a short chat message\": AC5"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the .lock",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:b9cf6f776908d4891f7883f5b036d1d154ecd27cabab80e1c87fee8ff7f40604"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC2 does not list a missing required header key. An ask without `ask`, `title`, `kind` or `recommended` could pass lint although the goal says \"incomplete\". Fix: add \"a missing required header key\" to the cases of test_each_broken_rule_fails",
+      "at": ".livingprocess/cards/T-58.1.md: AC2"
+    },
+    {
+      "summary": "AC4 needs non-English text while decision 6 says tests are English only. Fix: write those letters as \\u escapes in the test and say so on the card",
+      "at": ".livingprocess/cards/T-58.1.md: AC4; doc/plan-58-living-process-ask-pages.md: Decision 6"
+    },
+    {
+      "summary": "No case shows that a long Details section passes. AC6 would catch a limit only if the reference states \"None\" for Details. Fix: give the ask of test_valid_ask_passes a Details section of a few hundred words",
+      "at": ".livingprocess/cards/T-58.1.md: AC1"
+    },
+    {
+      "summary": "\"The largest allowed ask\" is defined by options and tiles only. A Problem or Context written over several lines would break the 15 lines if `text` copies it as it is. Fix: include a Problem of several lines in test_largest_ask_fits_fifteen_lines",
+      "at": ".livingprocess/cards/T-58.1.md: AC5"
+    }
+  ],
+  "reason": "Passes with one failed item, D:6: the English-only sentence of decision 6 has no check, and AC4 asks for Japanese text in a test. Say on the card how such text is written (escapes) and check it."
+}

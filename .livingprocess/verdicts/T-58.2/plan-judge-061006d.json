@@ -1,0 +1,164 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.2",
+  "card_fingerprint": "sha256:76e22ee6b9765fdbf0d23c268955bd553338bd176f6f15800488d53dbc1e2259",
+  "commit": "061006d3cbeeb5f87218fa725ea58f61da281844",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Written file and printed path, --out, the default folder and the list of commands have a test each"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Script tags, event attributes, javascript: addresses and every loaded resource are named, so a page with a web font or an onclick fails"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Order and position outside <details>, one closed block per heading and the block named \"Details\" are named cases"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Escaping is asked for every field, and links have allowed and refused addresses, in any letter case"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Viewport, one column, system font, word breaking and the 900 px rule can each be read in the page's style. It does not say that level 1 fits the screen: see intent"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). The old page after a refused ask, three bad output paths and a write that fails half way have a test each"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now: three new tests do not exist yet, the two existing ones pass. The fixture's exact count, the manifest, the index and the SKILL.md text each have a test"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the three named tests, and tools/validate.py on a clone with a broken link",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "the part \"The repository's structure checks\" is left out. The same words are `python3 tools/validate.py` in AC8 of T-58.1 and T-58.3, and no named test runs it. Tried: with a link to a missing file in a SKILL.md, tools/validate.py exits 1 while test_skills_are_tool_neutral passes; the other two tests look only at lint and text"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 against AC1, AC6, AC8",
+      "result": "passed",
+      "evidence": "html, -o and the three commands: AC1; no Clerk command: AC1; the skill itself, lint and text are the work of T-58.1, which the card names in the goal and AC8"
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 against AC2, AC3, AC5",
+      "result": "passed",
+      "evidence": "one file without JavaScript or network: AC2; level 1 open, levels 2 and 3 in <details>: AC3; phone first and a layout for wide screens: AC5"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_skill_says_when_to_make_a_page fails without the new text"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/scripts/ask_page.py",
+      "check": "AC1 to AC6",
+      "result": "passed",
+      "evidence": "T-58.1 leaves no `html` command, so every HtmlTests case fails"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "the HtmlTests class does not exist without the change"
+    },
+    {
+      "criterion": "F:tests/fixtures/ask-longest.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_longest_fixture_is_at_the_limit reads it; the path is not git-ignored"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_every_tracked_path_belongs_to_an_area fails for tests/fixtures/ask-longest.md until it is listed"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_fixture_is_in_the_manifest_and_the_index"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC4",
+      "result": "passed",
+      "evidence": "`JavaScript:alert(1)` as a link: test_only_safe_addresses_become_links fails when it happens"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, `files:`",
+      "result": "passed",
+      "evidence": "both filled; no listed file is protected. The new fixture needs only the manifest and the index, both listed"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "size small, equal to the card's size"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "one_run true: 6 files, 8 criteria (limits 20 and 8)"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against AC1 to AC8; a trial page measured in headless Chromium",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "the goal's words \"whose first screen on a phone holds everything the owner needs to decide\" have no criterion: AC3 checks the order, AC5 the layout rules, and Out of scope leaves the 390 x 844 look to the planning session. The gap is real: a plain page that follows AC2, AC3 and AC5 with a 150-word level 1, four options and all tiles, 390 px wide, is 1135 px high with 16 px text and 918 px with 14 px, against 844"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the .lock",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:76e22ee6b9765fdbf0d23c268955bd553338bd176f6f15800488d53dbc1e2259"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "Order of commits: AC8 has no [keeps], so the change judge's program row wants it to fail on the base. It fails on the commit before T-58.1 but passes on the head of T-58.1. Give the change judge the commit before T-58.1 as base for all four cards",
+      "at": ".livingprocess/cards/T-58.2.md: AC8"
+    },
+    {
+      "summary": "\"A relative path\" does not say what happens to `//host/path`, which a browser opens on another host, or to a scheme split by a tab or a newline (`java\\tscript:`), which a browser joins. Fix: name both as addresses that stay plain text in test_only_safe_addresses_become_links",
+      "at": ".livingprocess/cards/T-58.2.md: AC4"
+    },
+    {
+      "summary": "If the builder also changes the frontmatter `description` of SKILL.md to mention pages, catalog.json goes stale, and it is not in `files:`. Fix: keep the description as T-58.1 wrote it, or add catalog.json",
+      "at": ".livingprocess/cards/T-58.2.md: files"
+    }
+  ],
+  "reason": "17 of 19 points (0.89), below 0.9. Fix both in one new version: (1) add a criterion, or a part of AC5 or AC7, that level 1 of tests/fixtures/ask-longest.md fits 390 x 844, for example a height worked out by the test from font size, line height and characters per line, or lower the limits, or change the goal's words; (2) make AC8 run the structure checks, or take those words out of it."
+}

@@ -16,6 +16,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`ask-owner`: short questions to the owner** (plan 58; `living-process` 0.6.0, the Clerk stays 0.5.1): the new
+  `ask-owner` skill puts a question to the owner as one ask file with a problem, a context and the decision, within
+  word limits. Its script has three commands: `lint` refuses an ask that is too long or incomplete, `text` makes a chat
+  message of at most 15 lines and `html` writes one page without JavaScript. For a plan or a new design,
+  `html --picture <steps.json>` adds an optional picture of boxes and arrows that is read step by step. Ask files and pages stay outside the
+  repository, and where the status board is installed the question shows there. `run-living-process` asks through
+  `ask-owner` and asks "Could a script do this?" before each step, proposing a script or skill that is created only
+  after the owner agrees.
 - **`living-process` grades cards and changes by a sheet fixed beforehand** (plan 57; `living-process` 0.5.0, Clerk 0.5.0):
   `clerk.py sheet --card <id>` writes the grading sheet (questions, the conditions that fail them and their points) and
   `card freeze` seals it with the card; on such a card a judge writes verdict format `/1` and the Clerk works out the
@@ -173,11 +181,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- **`living-process` reads every verdict file of a card** (plan 59; `living-process` 0.5.2, Clerk 0.5.2): the gate
+- **`living-process` reads every verdict file of a card** (plan 59; `living-process` 0.6.1, Clerk 0.5.2): the gate
   skipped a verdict file whose name starts with a dot or ends in `.JSON`, so a broken file, or a judge's `hold`, left
   the card `ready: true`. It now reads every entry of a card's verdict folder whose name ends in `.json`, in any letter
-  case; other names are ignored as before. A repository that already holds such a file sees it named in the gate's
-  reasons. The owner of an installed repository runs `setup_repo.py --update` and merges it.
+  case; other names are ignored as before. A repository that already holds a broken file or a `hold` under such a name
+  sees it named in the gate's reasons (a valid `pass` is read but not named). The owner of an installed repository runs
+  `setup_repo.py --update` and merges it.
 - **`living-process` repairs its grading sheet** (plan 57, part D; `living-process` 0.5.1, Clerk 0.5.1): the sheet now
   fails a change that breaks what `Must not change` protects or does what `Out of scope` leaves out, and a card that a
   complete and honest build could not pass. One gap costs one item: `intent` asks only about the card's goal. A gate is

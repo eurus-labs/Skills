@@ -1,0 +1,158 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.2-v2",
+  "card_fingerprint": "sha256:d67eda109d227d1cd2af170207340fc101d0f336d43dc34205d433dac123cb10",
+  "commit": "d796eb28b35aad25ea6f2c68a285bb78364e068b",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_page_is_written_where_asked tests.test_living_process_ask.HtmlTests.test_default_is_a_new_temporary_folder tests.test_living_process_ask.HtmlTests.test_the_commands_are_lint_text_and_html",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_page_has_no_script_and_loads_nothing",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_level_one_is_open_and_in_order tests.test_living_process_ask.HtmlTests.test_each_details_heading_is_one_closed_block",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_text_of_every_field_is_escaped tests.test_living_process_ask.HtmlTests.test_only_safe_addresses_become_links",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_layout_is_phone_first tests.test_living_process_ask.HtmlTests.test_longest_ask_fits_one_phone_screen",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_refused_ask_leaves_the_old_page tests.test_living_process_ask.HtmlTests.test_bad_output_path_is_one_line tests.test_living_process_ask.HtmlTests.test_failed_write_leaves_no_half_page",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_ask.HtmlTests.test_longest_fixture_is_at_the_limit tests.test_living_process_ask.HtmlTests.test_fixture_is_in_the_manifest_and_the_index tests.test_living_process_ask.SkillTextTests.test_skill_says_when_to_make_a_page tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped tests.test_verification_kit.FeatureMapTests.test_the_index_lists_every_feature_file_and_nothing_else",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process_ask.LintTests.test_each_broken_rule_fails tests.test_living_process_ask.TextTests.test_every_part_is_there_in_order tests.test_living_process.PluginTests.test_skills_are_tool_neutral tests.test_validate_cli.Arguments.test_no_argument_still_runs_the_whole_validation",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "D:3",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "the script is in the new skill ask-owner with lint, text and html; clerk.py is unchanged by the branch; exit codes and the 15 lines are tried by tests that fail on the base"
+    },
+    {
+      "criterion": "D:4",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "rendered the fixture in Chrome: at 390 x 844 level 1 is open and ends at 752 px, at 1280 px it is readable in two columns; one file, no script, nothing loaded, Details are closed <details> blocks"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/skills/ask-owner/SKILL.md: read: its ask_page.py commands were run, and the board line was compared with `board.py set --help`, not run; nothing against the goal or a criterion"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/scripts/ask_page.py",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/skills/ask-owner/scripts/ask_page.py: read and tried on the fixture, link forms, output paths and 16670 generated asks that lint accepts; nothing against goal or criteria for a named input"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "tests/test_living_process_ask.py: read the tests the criteria name: each compares real output or text and all fail on the base; no network, temporary folders only"
+    },
+    {
+      "criterion": "F:tests/fixtures/ask-longest.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "tests/fixtures/ask-longest.md: an ordinary English ask, 150 words at level 1, four options, every tile; 752 px high in Chrome at 390 px wide"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": ".github/verification/manifest.json: read the diff: the new test file and the fixture are owned by plugin-living-process and the summary names ask-owner"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": ".github/verification/features/README.md: read the diff: the area's line names the new test file, the fixture and ask-owner, as the manifest does"
+    },
+    {
+      "criterion": "scope",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "the build commit changes the 6 files of the card; lint on 60000 generated asks, and text on the 16670 accepted ones, give the same as the script of T-58.1; the ask format and the Clerk are unchanged; no button and no browser test; the rest of the branch diff is the work of the sibling cards"
+    },
+    {
+      "criterion": "security",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "read ask_page.py page(), clean(), safe_address(), save(): each field is escaped, no javascript:, data:, // or backslash address became a link, temporary file opened with xb beside the page and removed on failure; no secret"
+    },
+    {
+      "criterion": "intent",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "one page from the same ask; the named fixture fits the first screen (752 of 844 px in Chrome) with details closed below"
+    },
+    {
+      "criterion": "lock",
+      "check": "the Clerk's packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:d67eda109d227d1cd2af170207340fc101d0f336d43dc34205d433dac123cb10"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "wrong result: text on the opening line of a code fence is dropped from the page. In Details '~~~ Rollback was never tested ~~~' gives a page without those words, and all that follows, later `### ` headings and links included, falls into the same code box",
+      "at": "plugins/living-process/skills/ask-owner/scripts/ask_page.py:287"
+    },
+    {
+      "summary": "minor: the one-screen fit holds for the fixture (752 px in Chrome at 390 px wide) but not for each ask that lint allows. An ordinary English ask with long words (Problem 26, Context 28 words, four options, every tile) gave 967 px, about 150 words of 5 letters 902 px and of 7 letters 1049 px. Why and the last options are then below the fold; nothing is lost",
+      "at": "plugins/living-process/skills/ask-owner/scripts/ask_page.py:195"
+    },
+    {
+      "summary": "data loss (low): -o replaces any existing regular file with no warning; only the ask, the picture file and folders are refused. 'html d.md -o notes.txt' replaced an unrelated notes.txt with the page",
+      "at": "plugins/living-process/skills/ask-owner/scripts/ask_page.py:383"
+    },
+    {
+      "summary": "minor: a bare address in Details, such as '- PR: https://example.org/5', is plain text on the page; only the [label](address) form can be pressed",
+      "at": "plugins/living-process/skills/ask-owner/scripts/ask_page.py:260"
+    },
+    {
+      "summary": "minor: lists, tables and paragraphs in Problem and Context become one line: '- a' and '- b' show as '- a - b'",
+      "at": "plugins/living-process/skills/ask-owner/scripts/ask_page.py:232"
+    }
+  ],
+  "reason": ""
+}

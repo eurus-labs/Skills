@@ -1,0 +1,167 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.4",
+  "card_fingerprint": "sha256:a737307df294acde536418b5a935f9c0dda528aa10c0214706d5f6d161cb1968",
+  "commit": "061006d3cbeeb5f87218fa725ea58f61da281844",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). The block's place, a drawing per step with boxes, labels, arrows and states, and the unchanged page are all things a test can read in the page (see the note on the test names)"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Back, Next and step numbers without a script can be read from the inputs, labels and styles; the reduced-motion rule has its own test"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Each refused case is named, with exit 1, one line and no page; seven boxes and six steps hold the other side"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Only 36 choices of seven spots out of nine exist, so the test can try them all with the longest labels; the refused arrow has its own test"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Font size times 390 px less the page's margins over the drawing's width is a number a test can work out"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Label, step title and step text are the three named places"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). When to use a picture, fields and limits against the script, the drawn example, README and changelog are named"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the four named tests against the criterion's text",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "\"What the cards before this one built still works\" is wider than its check: the four tests look at the page without a script, escaping, the changelog entry and tool names. None runs `lint` or `text`, the refusal of a bad ask, the output path rules or the texts of T-58.3. This card edits ask_page.py, so a build that breaks `text` or the handling of a refused ask still passes AC8"
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11 against AC1, AC2, AC3, AC7",
+      "result": "passed",
+      "evidence": "--picture, boxes, arrows and steps: AC1; step by step: AC2; at most 7: AC3; in level 2: AC1 (first closed block); for plans and new designs, never required for a card: AC7; after Part A: the goal"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_skill_says_when_a_picture_helps"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/references/step-picture.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "PictureTests.test_reference_and_script_agree reads it; the file does not exist now"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/scripts/ask_page.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "without the --picture option every page test of PictureTests fails"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/scripts/step_picture.py",
+      "check": "AC1, AC3 to AC6",
+      "result": "passed",
+      "evidence": "the file does not exist now and holds the drawing and the refusals"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_picture_is_named_in_readme_and_changelog"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "the same test"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "the PictureTests class does not exist without the change"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC3",
+      "result": "passed",
+      "evidence": "a misspelled box id in a step: test_each_broken_picture_is_refused has \"a step that names an unknown box\""
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, `files:`",
+      "result": "passed",
+      "evidence": "both filled; no listed file is protected. The new files fall under plugins/living-process/**, which the verification area already owns, so no manifest change is forced"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "size small, equal to the card's size"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "one_run true: 7 files, 8 criteria (limits 20 and 8)"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against AC1 to AC7",
+      "result": "passed",
+      "evidence": "explained step by step: AC1, AC2; drawn by a script from a short data file: AC1, AC3; a spot on a 3 by 3 grid only: AC3, AC4; \"the skill works without it\": AC1, page unchanged"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the .lock",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:a737307df294acde536418b5a935f9c0dda528aa10c0214706d5f6d161cb1968"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "No test name of AC1 mentions the drawing itself. Fix: tell the builder that test_picture_is_the_first_closed_block, or one more test, counts one drawing per step and checks labels, arrows and each state in it",
+      "at": ".livingprocess/cards/T-58.4.md: AC1"
+    },
+    {
+      "summary": "Four limits of the data file stand only in the builder's notes and not in AC3: more than 10 arrows, a second arrow for the same ordered pair, `active` naming an arrow that does not exist, and `active` naming an arrow with a hidden end. Fix: add them to test_each_broken_picture_is_refused",
+      "at": ".livingprocess/cards/T-58.4.md: AC3 and Notes for the builder"
+    },
+    {
+      "summary": "AC4 and AC5 pull against each other. Three spots of the grid lie side by side in an isometric view, which leaves about 119 px for each 14-character label in a page about 358 px wide inside. At 11 px wide capitals need about 145 px. Fix: test \"longest labels\" with the widest letters, and let the builder wrap a label on two lines or fit its width",
+      "at": ".livingprocess/cards/T-58.4.md: AC4 and AC5"
+    },
+    {
+      "summary": "Order of commits: AC8 has no [keeps] and passes on the head of T-58.3. Give the change judge the commit before T-58.1 as base, as for T-58.2",
+      "at": ".livingprocess/cards/T-58.4.md: AC8"
+    }
+  ],
+  "reason": "Passes with one failed item, AC8: name in its check the tests of lint, text and the refused ask too (for example LintTests.test_each_broken_rule_fails, TextTests.test_every_part_is_there_in_order, HtmlTests.test_refused_ask_leaves_the_old_page), or narrow its text."
+}

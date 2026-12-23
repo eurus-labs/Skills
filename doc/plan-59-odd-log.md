@@ -41,3 +41,4 @@ State when the coder finished; the planner and the change judge add what happens
 - Tokens and cost: not reported to the coder by the host. The card estimates 3.00 USD with a cap of 5.00 USD; neither plan-judge verdict records a cost.
 - Added by the planner: subagent tokens were 132k and 124k for the two card judge rounds and 71k for the finishing
   coder run; the first coder run reported none.
+- After the final judge, main moved to plugin 0.6.0, so the plugin became 0.6.1 and only version and release files changed; the card's AC7 (0.5.2 in the plugin manifests) and the change verdict therefore describe the commit before this merge.

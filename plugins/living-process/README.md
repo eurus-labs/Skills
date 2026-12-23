@@ -4,8 +4,8 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.5.2 runs in **shadow mode**: it reports and does not block until the
-owner switches it on.
+valid verdict can take part later. Version 0.6.1 (Clerk 0.5.2) runs in **shadow mode**: it reports and does not
+block until the owner switches it on.
 
 ## Install
 
@@ -44,6 +44,8 @@ Claude Code:
 - **`judge-change`** — independent check of the head commit against the card: one evidence row per item of the grading
   sheet (criteria, decisions, files, scope, obvious security problems), other findings as notes with file and line.
 - **`run-living-process`** — the conductor: order, stops for the person, the Clerk, repository setup.
+- **`ask-owner`** — puts a question to the owner as a short ask that a program checks, sent as a short message or a
+  one-screen page. For a plan or a new design, `html --picture <steps.json>` adds an optional step-by-step picture.
 - **`calibrate-judges`** — measure the judges on samples with planted problems; estimates the cost and asks before
   any real run.
 
