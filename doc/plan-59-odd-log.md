@@ -30,9 +30,10 @@ One line per assumption (A) and per change of approach (C), each with its reason
 State when the coder finished; the planner and the change judge add what happens after.
 
 - Cards needed after the first freeze (target 0): 1 — T-59.1 was held and T-59.1-v2 replaced it.
-- Card judge rounds: 2 (hold, then pass). Coder runs: 1.
+- Card judge rounds: 2 (hold, then pass). Coder runs: 2 — the first was cut off by the account's usage limit after its two commits; the second only finished it.
+- Final code judge: a fresh Claude Opus, not Codex as Decision 5 says — reason: the owner's laptop was off.
 - Times the owner had to step in, not counting plan approval and merge: none during the coder run; before it, not known to the coder.
 - Held-out examples that passed on the first try (target 3 of 3): not run yet; the planner runs them.
 - Changes of approach logged: 3.
-- Went badly, including gaps the judges left as required work: the two "Bad" groups above — the AC7 and AC2 gaps, and the split instruction read.
+- Went badly, including gaps the judges left as required work: the two "Bad" groups above — the AC7 and AC2 gaps, and the split instruction read; also the time lost to the usage limit (cut off about 09:48 UTC or earlier, resumed 10:31 UTC).
 - Tokens and cost: not reported to the coder by the host. The card estimates 3.00 USD with a cap of 5.00 USD; neither plan-judge verdict records a cost.
