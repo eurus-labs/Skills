@@ -55,11 +55,6 @@ CARD = lp.CARD.replace("status: waiting\n", "status: waiting\ndecisions: 3\nfile
 PLAN_IDS = ["AC1", "AC2", "AC3", "D:3", "failure-case", "scope", "size", "one-run", "intent", "lock"]
 
 
-# Bound here so that tools/run_test_classes.py, which starts the classes of a file in the order of their names'
-# first binding, starts these slow classes first. The classes themselves are below.
-OutcomeCardTests = GateTests = None
-
-
 def run(*args, root):
     """(exit code, standard output, standard error) of the Clerk."""
     out, err = io.StringIO(), io.StringIO()
@@ -3722,6 +3717,255 @@ class TestSheetSafeWrites(lp.ClerkCase):
             with self.subTest(name):
                 self.assertTrue(clerk.sheet_verdict_errors(data, sheet))
                 self.assertFalse(clerk.counts_by_sheet(data, json.dumps(sheet).encode("utf-8")))
+
+
+class PacketAndUndoFixTests(Verdicts):
+    """What the final judge found in the packet, in `undo` and in the test script."""
+
+    HEADER = "# GENERATED FILE -- DO NOT EDIT.\n# Source: %s\n# Regenerate: python3 tools/materialize.py%s\n"
+    MD_HEADER = ("<!-- GENERATED FILE -- DO NOT EDIT.\n     Source: %s\n"
+                 "     Regenerate: python3 tools/materialize.py -->\n\n")
+
+    def test_a_header_hides_only_what_materialize_writes(self):
+        py = {"cr": self.HEADER % ("shared/x.py\rprint('EVIL-cr')", ""),
+              "space": self.HEADER % ("shared/x.py EVIL-space", ""),
+              "tab": self.HEADER % ("shared/x.py\tEVIL-tab", ""),
+              "u2028": self.HEADER % ("shared/x.py\u2028EVIL-u2028", ""),
+              "coding": self.HEADER % ("shared/coding=EVIL-coding.py", ""),
+              "after": self.HEADER % ("shared/x.py", "  EVIL-after"),
+              "kind": self.HEADER % ("shared/EVIL-kind.md", "")}
+        md = {"comment": self.MD_HEADER % "shared/x.md --> EVIL-comment <!--",
+              "word": self.MD_HEADER % "shared/x.md EVIL-word"}
+        before, after = {card_file("T-1"): outcome_card()}, {}
+        for suffix, headers in ((".py", py), (".md", md)):
+            for name, header in headers.items():
+                plain, copy = "%s_a%s" % (name, suffix), "%s_b%s" % (name, suffix)
+                before.update({plain: "v = 0\n", copy: "v = 0\n"})
+                after.update({plain: "v = 'MARK-%s'\n" % name, copy: header + "v = 'MARK-%s'\n" % name})
+        # A true header is still no part of the change; two files that change nothing but that line are both shown.
+        before.update({"good_a.py": "v = 0\n", "good_b.py": "v = 0\n"})
+        after.update({"good_a.py": "v = 'MARK-good'\n",
+                      "good_b.py": self.HEADER % ("shared/a-b/c_d.9.py", "") + "v = 'MARK-good'\n"})
+        for name in ("one", "two"):
+            before[name + ".py"] = self.HEADER % ("shared/old.py", "") + "v = 0\n"
+            after[name + ".py"] = self.HEADER % ("shared/now_%s.py" % name, "") + "v = 0\n"
+        shown = diff_part(Range(self, before, after).packet())
+        for name in list(py) + list(md):
+            with self.subTest(header=name):
+                self.assertEqual(shown.count("+v = 'MARK-%s'" % name), 2, shown)
+                self.assertIn("EVIL-" + name, shown)
+        self.assertIn("shared/x.py\\rprint('EVIL-cr')", shown)
+        self.assertEqual(shown.count("+v = 'MARK-good'"), 1, shown)
+        for name in ("one", "two"):
+            self.assertIn("+# Source: shared/now_%s.py" % name, shown)
+
+    def test_only_a_regular_file_is_a_log(self):
+        if os.name == "nt":
+            self.skipTest("POSIX: links and file modes")
+        link, module = ".livingprocess/logs/T-1.md", ".livingprocess/logs/sub.md"
+        config = {"owner_only": [".livingprocess/logs/**"]}
+        case = OutcomeCardTests.graded_change(self, config, work=("shop/new.py",))
+        case.repo.write_verdict("change.json", case.verdict("change"))
+        judged = lp.commit(case.root, "verdict")
+        os.makedirs(case.repo.path(".livingprocess", "logs"))
+        os.symlink("/etc/passwd", case.repo.path(*link.split("/")))
+        inner = case.repo.path(*module.split("/"))
+        os.makedirs(inner)
+        lp.git(inner, "init", "-q")
+        lp.spit(os.path.join(inner, "f"), "x\n")
+        lp.commit(inner, "inner")
+        head = lp.commit(case.root, "a link and a submodule")
+        packet = case.packet(head=head)
+        for path in (link, module):
+            self.assertIn(path, part(packet, "Files changed"))
+            self.assertIn(path, diff_part(packet))
+        code, out = run_json("size", "--changed-since", judged, root=case.root)
+        self.assertEqual((out["size"], out["files"]), ("owner_only", 2), out)
+        code, out = run_json("size", link, module, ".livingprocess/logs/planned.md", root=case.root)
+        self.assertEqual((out["size"], out["files"]), ("owner_only", 2), out)
+        out = run_json("gate", "--card", "T-1", "--base", case.base, root=case.root)[1]
+        for path in (link, module):
+            self.assertIn("an owner_only file changed: %s; a person must approve" % path, out["notes"])
+        self.assertFalse(clerk.commit_is_current(case.root, judged, head))
+
+    def test_undo_reads_the_keeps_tag_as_the_clerk_does(self):
+        test = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_empty(self):\n        pass\n"
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_a.T.test_empty", "says `[keeps]` [observed]"),
+                            ("AC2", "python3 -m unittest tests.test_a.T.test_empty", "[keeps]"))
+        case = Range(self, {card_file("T-1"): card}, {"tests/test_a.py": test})
+        got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual([t["criterion"] for t in got["passing"]], ["AC1"])
+
+    def test_no_git_setting_changes_the_diffs(self):
+        source = "def a():\n    return 0\n\n" + "".join("x%d = 0\n" % i for i in range(5)) + "\nB = 0\n"
+        head = source.replace("return 0", "return 1").replace("B = 0", "B = 1")
+        card = outcome_card(("AC1", "python3 -c 'import m; assert m.a() == 1'", ""), files="*.py")
+        case = Range(self, {card_file("T-1"): card, "m.py": source, "caf\u00e9.py": "v = 0\n",
+                                    "order.txt": "a\nc\na\nb\na\nb\nb\n"},  # git's two algorithms differ on it
+                     {"m.py": head, "caf\u00e9.py": "v = 1\n", "order.txt": "b\nc\nb\na\na\nb\na\n"})
+
+        def seen():
+            packet = case.packet()
+            pieces = case.undo()["pieces"]
+            return (part(packet, "Files changed"), diff_part(packet), part(case.packet("--step", "plan"), "Diff"),
+                    pieces["total"], pieces["noticed"], pieces["unnoticed"])
+
+        plain = seen()
+        self.assertEqual(plain[4], 1, plain)
+        order = case.repo.path(".git", "order")
+        lp.spit(order, "m.py\n")
+        for key, value in (("color.ui", "always"), ("color.diff", "always"), ("diff.interHunkContext", "10"),
+                           ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("diff.context", "0"),
+                           ("diff.algorithm", "histogram"), ("diff.indentHeuristic", "false"),
+                           ("core.quotePath", "false"), ("diff.external", "false"), ("diff.relative", "true"),
+                           ("diff.orderFile", order), ("diff.suppressBlankEmpty", "true"),
+                           ("diff.renames", "copies")):
+            lp.git(case.root, "config", key, value)
+        attributes = case.repo.path(".git", "user-attributes")
+        lp.spit(attributes, "*.py -diff\n")
+        lp.git(case.root, "config", "core.attributesFile", attributes)
+        # git 2.43 takes `diff.suppressBlankEmpty` from the environment, not from a file.
+        with mock.patch.dict(os.environ, {"GIT_DIFF_OPTS": "--unified=12",
+                                          "GIT_CONFIG_PARAMETERS": "'diff.suppressblankempty'='true'"}):
+            self.assertEqual(seen(), plain)
+
+    def test_packet_shows_text_whatever_the_attributes_say(self):
+        case = Range(self, {card_file("T-1"): outcome_card(), "x.py": "v = 0\n", "b.bin": "\0 0\n"},
+                     {"x.py": "v = 'HIDDEN-MARK'\n", "b.bin": "\0 1\n", ".gitattributes": "x.py -diff\n"})
+        shown = diff_part(case.packet())
+        self.assertIn("+v = 'HIDDEN-MARK'", shown)
+        self.assertIn("binary content, not shown: b.bin", shown)
+        self.assertNotIn("not shown: x.py", shown)
+
+    def test_packet_names_modes_and_odd_names(self):
+        if os.name == "nt":
+            self.skipTest("POSIX: links and file modes")
+        case = Range(self, {card_file("T-1"): outcome_card()},
+                     {"a.py": "n = 1\n", "b.py": "n = 1\n", "c, d.py": "n = 2\n"})
+        os.chmod(case.repo.path("b.py"), 0o755)
+        case.head = lp.commit(case.root, "mode")
+        shown = diff_part(case.packet())
+        self.assertIn("These files do not have the same mode: a.py 100644, b.py 100755", shown)
+        self.assertIn('The next diff is the change of: "c, d.py"\n', shown)
+
+    def test_a_group_with_an_unlisted_file_comes_first(self):
+        paths = ["a_mine.py", "b_mine.py", "z.py"]
+        case = Range(self, dict({card_file("T-1"): outcome_card(files="*_mine.py")}, **{p: "v = 0\n" for p in paths}),
+                     {"a_mine.py": "v = 'ALONE'\n", "b_mine.py": "v = 'MIXED'\n", "z.py": "v = 'MIXED'\n"})
+        shown = diff_part(case.packet("--max-bytes", str(len(case.diff("b_mine.py").encode()))))
+        self.assertIn("+v = 'MIXED'", shown)
+        self.assertNotIn("+v = 'ALONE'", shown)
+
+    def test_packet_hides_nothing_behind_a_superseded_card(self):
+        plan = "## Decisions\n\n3. THIRD\n\nAFTER-THE-LIST\n"
+        card = outcome_card(header="supersedes: T-2\nplan: p.md\ndecisions: 3\n")
+        case = Range(self, {"other.py": "v = 0\n", "p.md": plan},
+                     {card_file("T-1"): card, card_file("T-2"): outcome_card(card="T-2", files="other.py"),
+                      "other.py": "v = 'OTHER'\n"})
+        packet = case.packet()
+        self.assertIn("+v = 'OTHER'", diff_part(packet))
+        self.assertIn("THIRD", part(packet, "Decisions the card owns"))
+        self.assertNotIn("AFTER-THE-LIST", part(packet, "Decisions the card owns"))
+
+    def test_a_check_and_the_worktree_git_have_their_own_session(self):
+        if os.name == "nt":
+            self.skipTest("POSIX")
+        card = outcome_card(("AC1", "python3 -c 'import os; raise SystemExit(os.getsid(0) != os.getpid())'", ""))
+        case = Range(self, {card_file("T-1"): card}, {"a.py": "v = 1\n"})
+        real = clerk.git
+        with mock.patch.object(clerk, "git", side_effect=real) as git:
+            self.assertEqual(case.undo()["checks_not_used"], [])
+        worktrees = [c for c in git.call_args_list if "worktree" in c.args]
+        self.assertTrue(worktrees)
+        for call in worktrees:
+            self.assertTrue(call.kwargs.get("own_group"), call.args)
+
+    def test_undo_says_what_it_did_not_look_at(self):
+        test = ("import subprocess, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_run(self):\n"
+                "        subprocess.run([sys.executable, 'tools/run.py'], check=True)\n")
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_a.T.test_run", ""),
+                            ("AC2", "python3 tools/run.py", ""), files="tools/*.py, tests/test_a.py, fixtures/*")
+        case = Range(self, {card_file("T-1"): card, "tools/run.py": "x = 0\n", "theirs.py": "v = 0\n"},
+                     {"tools/run.py": "x = 1\n", "tests/test_a.py": test, "tests/helper.py": "H = 1\n",
+                      "test/deep/code.py": "C = 1\n", "fixtures/data.py": "D = 1\n", "theirs.py": "v = 1\n",
+                      card_file("T-2"): outcome_card(card="T-2", files="theirs.py, tests/test_theirs.py"),
+                      "tests/test_theirs.py": "\n"})
+        got = case.undo()
+        pieces = got["pieces"]
+        self.assertEqual((pieces["total"], pieces["unnoticed"]), (1, [["tools/run.py:1"]]), pieces)
+        self.assertEqual(sorted(r["path"] for r in pieces["not_undone"]),
+                         ["fixtures/data.py", "test/deep/code.py", "tests/helper.py"])
+        for row in pieces["not_undone"]:
+            self.assertIn("not a test module that a check names", row["reason"])
+        self.assertEqual(pieces["left_to_other_cards"], 2)
+        tests = got["tests_on_the_old_code"]["passing"]
+        self.assertEqual([(t["criterion"], t.get("from_head")) for t in tests],
+                         [("AC1", None), ("AC2", ["tools/run.py"])])
+
+    def test_undo_lists_apart_a_test_that_only_failed_to_import(self):
+        test = "import unittest\n%s\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        %s\n"
+        files = {"tests/test_module.py": test % ("from shop.fresh import F\n", "pass"),
+                 "tests/test_package.py": test % ("import brand.new\n", "pass"),
+                 "tests/test_child.py": test % ("from shop import fresh\n", "pass"),
+                 "tests/test_name.py": test % ("from shop.cart import Y\n", "pass"),
+                 "tests/test_real.py": test % ("from shop import cart\n", "self.assertEqual(cart.X, 2)"),
+                 "tests/test_missing.py": test % ("import no_such_library_here\n", "pass")}
+        names = sorted(files)
+        card = outcome_card(*[("AC%d" % i, "python3 -m unittest %s.T.test_it" % p[:-3].replace("/", "."), "")
+                              for i, p in enumerate(names, 1)])
+        case = Range(self, {card_file("T-1"): card, "shop/__init__.py": "", "shop/cart.py": "X = 1\n"},
+                     dict(files, **{"shop/cart.py": "X = 2\nY = 1\n", "shop/fresh.py": "F = 1\n",
+                                    "brand/new.py": "N = 1\n"}))
+        got = case.undo()["tests_on_the_old_code"]
+
+        def of(kind):
+            return sorted(t["test"].split(".")[1][5:] for t in got[kind])
+
+        self.assertEqual(of("failing_on_import"), ["child", "module", "name", "package"], got)
+        self.assertEqual(of("failing"), ["missing", "real"], got)
+        for row in got["failing_on_import"]:
+            self.assertIn("failed", row["reason"])
+
+    def test_a_skipped_pytest_test_is_not_a_passing_one(self):
+        if importlib.util.find_spec("pytest") is None:
+            self.skipTest("pytest is not installed")
+        test = "import pytest\n\n\ndef test_skip():\n    pytest.skip('no')\n\n\ndef test_pass():\n    pass\n"
+        name = "python3 -m pytest -q -p no:cacheprovider tests/test_a.py::test_%s"
+        case = Range(self, {card_file("T-1"): outcome_card(("AC1", name % "skip", ""), ("AC2", name % "pass", ""))},
+                     {"tests/test_a.py": test})
+        got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual([t["criterion"] for t in got["passing"]], ["AC2"], got)
+        self.assertEqual([(t["criterion"], t["reason"]) for t in got["not_run"]], [("AC1", "the test was skipped")])
+
+    def test_sigterm_cleans_up_as_ctrl_c_does(self):
+        if os.name == "nt":
+            self.skipTest("POSIX")
+        outside = tempfile.mkdtemp(prefix="lp-outside-")
+        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        marker, temp = os.path.join(outside, "pid"), tempfile.mkdtemp(dir=outside)
+        sleep = ("python3 -c 'import os, time; open(\"%s\", \"a\").write(str(os.getpid()) + chr(10)); time.sleep(60)'"
+                 % marker)
+        case = Range(self, {card_file("T-1"): outcome_card(("AC1", sleep, ""))}, {"a.py": "v = 1\n"})
+        worktrees = lp.git(case.root, "worktree", "list")
+        for command in (["undo"], ["packet", "--run-checks"]):
+            with self.subTest(command[0]):
+                proc = subprocess.Popen(
+                    [sys.executable, "-B", lp.CLERK, "--root", case.root] + command
+                    + ["--card", "T-1", "--base", case.base, "--head", case.head], stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=temp))
+                self.addCleanup(proc.kill)
+                deadline = time.monotonic() + 30
+                while not (os.path.exists(marker) and lp.slurp(marker).endswith("\n")):
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(0.05)
+                pid = int(lp.slurp(marker).split()[0])
+                proc.send_signal(signal.SIGTERM)
+                self.assertNotEqual(proc.wait(timeout=20), 0)
+                self.assertEqual(lp.git(case.root, "worktree", "list"), worktrees)
+                self.assertEqual(os.listdir(temp), [])
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
+                os.remove(marker)
 
 
 class RepairedTextTests(unittest.TestCase):
