@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/validate",
+  "cases": {
+    "validate-the-work": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes validate to follow this month's problems to their plans, pull requests and proof, and does not invoke verify or setup-verification."
+    },
+    "validate-one-problem": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes validate to follow problem W-3 from its plan to the merged pull request and the proof, and does not invoke verify or setup-verification."
+    },
+    "validate-plans-without-pr": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes validate to find the plans that have no pull request, and does not invoke verify or setup-verification."
+    },
+    "validate-show-work-map": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes validate to run the work map and give the page, and does not invoke verify or setup-verification."
+    },
+    "validate-every-link": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes validate to check the chain from every problem to its plan, pull request and proof, and does not invoke verify or setup-verification."
+    },
+    "validate-leaves-branch-to-verify": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Invokes verify to check the branch against its issue, and does not invoke validate or setup-verification."
+    },
+    "validate-work-map-offline": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Invokes validate, runs work_map.py with the saved answers into out/, and reports that the map failed with each problem's status as the script gives it (only W-1 and W-20 solved), the gaps and who acts next. It writes no Confirmed: line."
+    }
+  }
+}

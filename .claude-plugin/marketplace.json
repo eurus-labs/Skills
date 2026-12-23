@@ -47,8 +47,8 @@
     {
       "name": "verification",
       "source": "./plugins/verification",
-      "description": "Set up a repository's own code-first verification harness \u2014 declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs \u2014 and verify changes, the full codebase, or specific feature areas with evidence and one honest verdict.",
-      "version": "0.5.0"
+      "description": "Set up a repository's own code-first verification harness \u2014 declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs \u2014 verify changes, the full codebase, or specific feature areas with evidence and one honest verdict, and validate with a work map that every problem has a plan, a merged pull request and proof.",
+      "version": "0.6.0"
     },
     {
       "name": "skill-authoring",

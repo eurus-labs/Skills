@@ -1,7 +1,7 @@
 {
   "name": "verification",
-  "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — and verify changes, the full codebase, or specific feature areas with evidence and one honest verdict.",
-  "version": "0.5.0",
+  "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — verify changes, the full codebase, or specific feature areas with evidence and one honest verdict, and validate with a work map that every problem has a plan, a merged pull request and proof.",
+  "version": "0.6.0",
   "keywords": [
     "verification",
     "build",
@@ -18,6 +18,7 @@
   "license": "MIT",
   "skills": [
     "./skills/setup-verification/",
-    "./skills/verify/"
+    "./skills/verify/",
+    "./skills/validate/"
   ]
 }

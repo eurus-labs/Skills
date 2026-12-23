@@ -97,6 +97,105 @@
       ],
       "llm": [],
       "human": []
+    },
+    "none-validate-presentation": {
+      "code": [
+        {
+          "id": "quiet-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "none-run-validate-tool": {
+      "code": [
+        {
+          "id": "quiet-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "none-review-pull-request": {
+      "code": [
+        {
+          "id": "quiet-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
     }
   }
 }

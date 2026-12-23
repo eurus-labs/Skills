@@ -555,7 +555,7 @@
     {
       "name": "plugin-verification",
       "file": "plugin-verification.md",
-      "summary": "setup-verification and verify.",
+      "summary": "setup-verification, verify and validate.",
       "owns": [
         "plugins/verification/**",
         "fixtures/07-*/**",
@@ -566,13 +566,16 @@
         "fixtures/13-*/**",
         "fixtures/14-*/**",
         "fixtures/15-*/**",
-        "tests/test_verification_contract.py"
+        "fixtures/24-*/**",
+        "tests/test_verification_contract.py",
+        "tests/test_work_map.py"
       ],
       "uses": []
     }
   ],
   "intentionally_unmapped": [
     "doc/plan-*.md",
+    "doc/img/plan-*",
     "CHANGELOG.md",
     "LICENSE*"
   ]
