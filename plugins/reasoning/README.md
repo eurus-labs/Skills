@@ -61,8 +61,9 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
   `enforce` mode, including the record in `shadow` mode). With the living process it also follows the lighter
   rules: a small, low-risk change needs no card (never a change to the Clerk, CI, a gate, the judges' rules or
   security); a card held twice goes to the coder with its failed rows as required work; the coder keeps a log
-  in `.livingprocess/logs/`; the final code is judged once, then one fix run; and without a card, after two
-  holds and after such a fix the pull request opens in both modes and waits for your approving review. Only you
+  in `.livingprocess/logs/`; the final code is judged once, then one fix run; and for a part marked as needing no
+  card, a card held twice, a card fixed after the final judge and a passed `big` or `owner_only` card the pull
+  request opens in both modes and waits for your approving review. Only you
   decide plans and their goal, money, security or data-loss risk, and merges. Fires on "approved, hand it to the coder",
   "hand this plan to the coder", "the coder is done, review the branch", "open the PR for plan 6".
 

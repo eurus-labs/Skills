@@ -9,8 +9,9 @@ skills: [judge-plan]
 Reads a frozen task card with fresh eyes and decides `pass` or `hold`. It judges; it never edits the card, writes
 code or sees the author's conversation.
 
-It needs the middle tier for an ordinary card, and the strong tier for a card on the Clerk, CI, a gate or security.
-Whoever starts it picks the model. It must be a different context from the one that wrote the card.
+It needs the middle tier for an ordinary card, and the strong tier for a card on the Clerk, CI, a gate, the judges'
+rules or security. Whoever starts it picks the model. It must be a different context from the one that wrote the
+card.
 
 ## Skills it uses
 

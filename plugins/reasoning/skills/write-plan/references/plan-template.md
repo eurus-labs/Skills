@@ -35,10 +35,10 @@ the builder may leave when it logs the reason. "None" if you have nothing to pro
 
 ## Task cards
 
-*Only where the repository has `.livingprocess/config.json`; otherwise "None". A card holds the result and the
-limits only. Cards of an approved plan carry `[confirmed: spec <plan path>]` on each criterion and are not
-approved one by one. A plan may mark a part as needing no card, with the reason; no card is written for it. A
-change to the Clerk, CI, a gate, the judges' rules or security is never such a part.*
+*Only where the repository has `.livingprocess/config.json`; without it, delete this section, heading and all. A
+card holds the result and the limits only. Cards of an approved plan carry `[confirmed: spec <plan path>]` on each
+criterion and are not approved one by one. A plan may mark a part as needing no card, with the reason; no card is
+written for it. A change to the Clerk, CI, a gate, the judges' rules or security is never such a part.*
 
 - <part> — card | no card, because <reason>
 
