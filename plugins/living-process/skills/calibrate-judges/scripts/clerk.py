@@ -541,7 +541,12 @@ def cmd_card(args):
                 out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
                 return 1
         if in_folder and sheet is None:
-            sheet = sheet_bytes(build_sheet(text, cfg))
+            built = build_sheet(text, cfg)
+            errors = doubled_ids(built)
+            if errors:
+                out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
+                return 1
+            sheet = sheet_bytes(built)
             try:
                 write_sheet(args.root, args.file, sheet)
             except ClerkError as exc:
@@ -655,6 +660,13 @@ def build_sheet(text, cfg):
             "normal_use": list(cfg["normal_use"]), "items": sheet_items(text, cfg)}
 
 
+def doubled_ids(sheet):
+    """Why a built sheet is refused: of two items with one (step, id), only one would be checked and answered."""
+    ids = [(i["step"], i["id"]) for i in sheet["items"]]
+    return ["the %s step has the item %s twice: give each criterion its own label, and list each file and decision "
+            "once" % key for key in dict.fromkeys(ids) if ids.count(key) > 1]
+
+
 def sheet_bytes(sheet):
     return (json.dumps(sheet, indent=2) + "\n").encode("ascii")
 
@@ -708,6 +720,9 @@ def check_sheet(data, text, cfg):
         want = build_sheet(text, cfg)
     except ValueError as exc:
         return ["the card cannot be read: %s" % exc]
+    doubled = doubled_ids(want)
+    if doubled:
+        return doubled
     errors = ["the sheet's `%s` is not what the card and the settings give" % key
               for key in sorted(set(sheet) | set(want)) if key != "items"
               and (key not in sheet or key not in want or canonical(sheet[key]) != canonical(want[key]))]
@@ -780,6 +795,8 @@ def cmd_sheet(args):
     if errors:
         return refuse(errors)
     sheet, warnings = build_sheet(text, cfg), []
+    if doubled_ids(sheet):
+        return refuse(doubled_ids(sheet))
     data = read_sheet(path)
     if data is not None:
         old, why = parse_sheet(data)
@@ -1003,11 +1020,12 @@ def expect_call(argv):
     """(global options, arguments from `expect` on) when argv runs a `clerk.py expect`, else None.
 
     A `--root` of the command is left out: the caller points the helper at the clean copy."""
-    at = next((i for i, a in enumerate(argv) if a.replace("\\", "/").rsplit("/", 1)[-1] == "clerk.py"), None)
+    # Without regard to case: Windows runs `Clerk.py` and `PYTHON.EXE`, and the commit's file must not answer.
+    at = next((i for i, a in enumerate(argv) if a.replace("\\", "/").rsplit("/", 1)[-1].lower() == "clerk.py"), None)
     if at is None:
         return None
     if at:
-        base = argv[0].replace("\\", "/").rsplit("/", 1)[-1]
+        base = argv[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
         if argv[0] != sys.executable and not re.fullmatch(r"(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?", base):
             return None
         i = 1
@@ -1027,6 +1045,14 @@ def expect_call(argv):
     if i < len(argv) and argv[i] == "expect":
         return options, argv[i:]
     return None
+
+
+BACKSLASH_LOST = "the split drops a backslash of this expect call: quote the path or write it with `/`"
+
+
+def loses_backslash(command, argv):
+    """True for an `expect` call whose split lost a backslash: unquoted `src\\a.py` would be judged as `srca.py`."""
+    return expect_call(argv) is not None and command.count("\\") > sum(a.count("\\") for a in argv)
 
 
 def exec_in_copy(argv, root, tree, empty):
@@ -1067,6 +1093,8 @@ def check_code(root, command, commit):
         return None, "cannot parse the command (%s)" % exc
     if not argv:
         return None, "empty command"
+    if loses_backslash(command, argv):
+        return None, BACKSLASH_LOST
     try:
         with clean_copy(root, commit) as (tree, empty):
             return exec_in_copy(argv, root, tree, empty)
@@ -2374,6 +2402,8 @@ def read_command(line):
         errors.append("needs a shell (%s): a check runs without one" % " ".join(operators))
     if is_script(argv):
         errors.append("%s is started without its interpreter" % argv[0])
+    if loses_backslash(command, argv):
+        errors.append(BACKSLASH_LOST)
     program = inline_program(argv)
     if program is not None:
         try:

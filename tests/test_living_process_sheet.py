@@ -115,6 +115,16 @@ class Case:
         return out
 
 
+# Cards whose sheet would hold one id twice: (the card, the ids that are doubled, per step).
+DOUBLED = {
+    "criterion label": (CARD.replace("- AC1 expired", "- AC2 expired").replace("- AC2 old tests", "- old tests"),
+                        (("plan", "AC2"), ("change", "AC2"))),
+    "file": (CARD.replace("shop/coupon.py", "shop/cart.py"), (("plan", "F:shop/cart.py"),
+                                                              ("change", "F:shop/cart.py"))),
+    "decision": (CARD.replace("decisions: 3", "decisions: 3, 3"), (("plan", "D:3"), ("change", "D:3"))),
+}
+
+
 def add_sheet(case):
     """The sheet the Clerk would make, put beside a card without one."""
     case.write(clerk.sheet_bytes(clerk.build_sheet(CARD, clerk.load_config(case.root))).decode("ascii"))
@@ -374,6 +384,24 @@ class FreezeTests(unittest.TestCase):
                 self.assertEqual(code, 0, out)
                 self.assertEqual(lp.slurp(case.sheet), before)
                 self.assertNotEqual(case.gate()["outcome"], "veto")
+
+    def test_freeze_and_sheet_refuse_a_doubled_id(self):
+        for name, (text, doubled) in DOUBLED.items():
+            for command in ("freeze", "sheet", "freeze with a sheet"):
+                with self.subTest(name, command=command):
+                    case = Case(self, text)
+                    if command == "sheet":
+                        code, out = run_json("sheet", "--card", "T-1", root=case.root)
+                    else:
+                        if command == "freeze with a sheet":
+                            built = clerk.build_sheet(text, clerk.load_config(case.root))
+                            case.write(built)
+                        code, out = case.freeze()
+                    self.assertEqual(code, 1, out)
+                    for step, item_id in doubled:
+                        self.assertIn("the %s step has the item %s twice" % (step, item_id), " | ".join(out["errors"]))
+                    self.assertFalse(os.path.exists(case.lock))
+                    self.assertEqual(os.path.exists(case.sheet), command == "freeze with a sheet")
 
     def assert_broken(self, case):
         self.assertIn("lock: DOES NOT MATCH", case.packet())
@@ -1033,6 +1061,16 @@ class GateTests(Verdicts):
                     self.assertTrue(any("ignored invalid verdict" in r for r in record["reasons"]), record)
             self.put(case, step + ".json", good[step])
         self.assert_ready(case)
+
+    def test_gate_vetoes_a_frozen_sheet_with_a_doubled_id(self):
+        for name, (text, doubled) in DOUBLED.items():
+            with self.subTest(name):
+                case = Case(self, text)
+                case.seal(clerk.build_sheet(text, clerk.load_config(case.root)))
+                record = case.gate()
+                self.assertEqual((record["outcome"], record["ready"]), ("veto", False), record)
+                for step, item_id in doubled:
+                    self.assertIn("the %s step has the item %s twice" % (step, item_id), " | ".join(record["reasons"]))
 
     def test_gate_runs_no_card_command(self):
         marker = os.path.join(lp.Repo(self).root, "marker")

@@ -518,6 +518,30 @@ class ExpectTests(Base):
             self.assertIn("fake clerk", self.packet(self.repo, "%s tools/clerk.py gate" % PYTHON)["AC1"])
 
 
+    def test_expect_is_found_without_regard_to_case(self):
+        fake = "print('fake clerk')\n"
+        save(self.repo, {"tools/clerk.py": fake, "shop/cart.py": "X = 1\n"})
+        commands = ("PYTHON.EXE tools/clerk.py expect absent shop", "python3 tools/Clerk.py expect absent shop",
+                    "Python3 -B tools/CLERK.PY expect absent shop")
+        results = self.packet(self.repo, *commands)
+        for label, command in zip(("AC1", "AC2", "AC3"), commands):
+            with self.subTest(command):
+                self.assertIn("exit 1", results[label])
+                self.assertIn('"helper": "absent"', results[label])
+                self.assertNotIn("fake clerk", results[label])
+
+    def test_packet_refuses_an_expect_path_that_loses_its_backslash(self):
+        save(self.repo, {"src/a.py": "X = 1\n"})
+        call = "python3 .livingprocess/bin/clerk.py expect absent "
+        results = self.packet(self.repo, call + "src\\a.py", call + "'src\\a.py'", call + '"src\\a.py"')
+        with self.subTest("unquoted"):
+            self.assertIn("not run", results["AC1"])
+            self.assertIn("quote the path or write it with `/`", results["AC1"])
+        for label in ("AC2", "AC3"):
+            with self.subTest("quoted", label=label):
+                self.assertIn("exit 1", results[label])
+
+
 def py(program):
     """A card command that runs `program` with this interpreter."""
     return "%s -c %s" % (PYTHON, shlex.quote(program))
@@ -696,6 +720,13 @@ class LintTests(unittest.TestCase):
                 self.assert_found(self.lint(clerk + call)["errors"], "usage error of the expect call")
         with self.subTest("a claim that is false is no usage error"):
             self.assertEqual(self.lint(clerk + "absent README.md")["errors"], [])
+
+    def test_expect_path_that_loses_its_backslash(self):
+        call = "python3 .livingprocess/bin/clerk.py expect absent "
+        self.assert_found(self.lint(call + "shop\\cart.py")["errors"], "quote the path or write it with `/`")
+        for path in ("'shop\\cart.py'", '"shop\\cart.py"', "shop/cart.py"):
+            with self.subTest(path):
+                self.assertEqual(self.lint(call + path)["errors"], [])
 
     def test_passing_on_the_base_needs_the_keeps_tag(self):
         with self.subTest("no tag"):
