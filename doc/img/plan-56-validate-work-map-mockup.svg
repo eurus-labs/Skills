@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1411" viewBox="0 0 1800 1411" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#80868b"/></marker></defs>
+<rect width="1800" height="1411" fill="#ffffff"/>
+<text x="20" y="40" font-size="24" font-weight="700" fill="#202124">Work map — eurus-labs (validate)</text>
+<text x="20" y="64" font-size="13" fill="#5f6368">MOCKUP with example data, 2026-12-20 10:40 UTC · source: .github/verification/work-map.md in eurus-labs/Skills · 6 problems, 6 plans, 4 PRs</text>
+<rect x="20" y="78" width="600" height="30" rx="6" fill="#fce8e6" stroke="#d93025"/>
+<text x="32" y="98" font-size="14" font-weight="700" fill="#d93025">Verdict: failed — 1 broken, 1 not proven, 1 in progress, 3 waiting for owner, 0 solved</text>
+<rect x="640" y="80" width="150" height="26" rx="6" fill="#e6f4ea" stroke="#1e8e3e"/><text x="650" y="98" font-size="13" fill="#1e8e3e" font-weight="700">✓ passed</text>
+<rect x="805" y="80" width="150" height="26" rx="6" fill="#fce8e6" stroke="#d93025"/><text x="815" y="98" font-size="13" fill="#d93025" font-weight="700">✗ failed</text>
+<rect x="970" y="80" width="150" height="26" rx="6" fill="#f1f3f4" stroke="#5f6368"/><text x="980" y="98" font-size="13" fill="#5f6368" font-weight="700">○ not run</text>
+<rect x="1135" y="80" width="150" height="26" rx="6" fill="#fef7e0" stroke="#e37400"/><text x="1145" y="98" font-size="13" fill="#e37400" font-weight="700">⏳ waiting (person)</text>
+<text x="20" y="145" font-size="14" font-weight="700" fill="#1a73e8">Problem (what hurts, in the owner&#x27;s words)</text>
+<text x="380" y="145" font-size="14" font-weight="700" fill="#1a73e8">Plan (how we decided to fix it)</text>
+<text x="740" y="145" font-size="14" font-weight="700" fill="#1a73e8">Pull request (the change)</text>
+<text x="1100" y="145" font-size="14" font-weight="700" fill="#1a73e8">Evidence (proof it works)</text>
+<text x="1440" y="145" font-size="14" font-weight="700" fill="#1a73e8">Gaps and next step</text>
+<rect x="10" y="160" width="1780" height="254" rx="10" fill="#fafafa" stroke="#dadce0"/>
+<rect x="10" y="160" width="8" height="254" rx="3" fill="#e37400"/>
+<rect x="20" y="170" width="340" height="129" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="30" y="192" font-size="14" font-weight="700" fill="#202124">W-1  Judges grade badly</text>
+<text x="32" y="214" font-size="12.5" fill="#3c4043">&quot;The plan-judge misses errors and gives a</text>
+<text x="32" y="231" font-size="12.5" fill="#3c4043">different answer each round.&quot; (owner, 19 Dec)</text>
+<text x="32" y="248" font-size="12.5" fill="#3c4043">Repo: eurus-labs/Skills</text>
+<text x="32" y="265" font-size="12.5" fill="#3c4043">Done when: judge lists all findings in one</text>
+<text x="32" y="282" font-size="12.5" fill="#3c4043">pass; 2 holds -&gt; owner decides</text>
+<rect x="20" y="305" width="340" height="22" rx="11" fill="#fef7e0" stroke="#e37400"/>
+<text x="30" y="320" font-size="12" font-weight="700" fill="#e37400">PROVEN — waiting for owner to confirm solved</text>
+<rect x="380" y="170" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="390" y="192" font-size="14" font-weight="700" fill="#202124">✓ Plan 52 — one-run check</text>
+<text x="392" y="214" font-size="12.5" fill="#3c4043">Status: implemented</text>
+<text x="392" y="231" font-size="12.5" fill="#3c4043">Branch: claude/project-thread-pieif8</text>
+<text x="392" y="248" font-size="12.5" fill="#3c4043">Criteria: 8  · Decisions: 7</text>
+<text x="392" y="265" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: passed</text>
+<rect x="380" y="292" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="390" y="314" font-size="14" font-weight="700" fill="#202124">✓ Plan 53 — complete, consistent judge</text>
+<text x="392" y="336" font-size="12.5" fill="#3c4043">Status: implemented</text>
+<text x="392" y="353" font-size="12.5" fill="#3c4043">Branch: claude/project-thread-pieif8</text>
+<text x="392" y="370" font-size="12.5" fill="#3c4043">Criteria: 8  · Decisions: 9</text>
+<text x="392" y="387" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: passed</text>
+<rect x="740" y="170" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="750" y="192" font-size="14" font-weight="700" fill="#202124">✓ PR #136 — merged 19 Dec 23:58</text>
+<text x="752" y="214" font-size="12.5" fill="#3c4043">Carries plan file: yes</text>
+<text x="752" y="231" font-size="12.5" fill="#3c4043">Plan Status at head: implemented</text>
+<text x="752" y="248" font-size="12.5" fill="#3c4043">Files: 14, all inside Target</text>
+<text x="752" y="265" font-size="12.5" fill="#3c4043">Link plan-&gt;PR: passed</text>
+<rect x="740" y="292" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="750" y="314" font-size="14" font-weight="700" fill="#202124">✓ PR #137 — merged 20 Dec 03:54</text>
+<text x="752" y="336" font-size="12.5" fill="#3c4043">Carries plan file: yes</text>
+<text x="752" y="353" font-size="12.5" fill="#3c4043">Plan Status at head: implemented</text>
+<text x="752" y="370" font-size="12.5" fill="#3c4043">Files: 19, all inside Target</text>
+<text x="752" y="387" font-size="12.5" fill="#3c4043">Link plan-&gt;PR: passed</text>
+<rect x="1100" y="170" width="320" height="146" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1110" y="192" font-size="14" font-weight="700" fill="#202124">Evidence</text>
+<text x="1112" y="214" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="214" font-size="12.5" fill="#3c4043" >CI #136: 12/12 checks passed @a9602d0</text>
+<text x="1112" y="231" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="231" font-size="12.5" fill="#3c4043" >verify: verified (PR #136 body)</text>
+<text x="1112" y="248" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="248" font-size="12.5" fill="#3c4043" >CI #137: 12/12 checks passed @4b86a13</text>
+<text x="1112" y="265" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="265" font-size="12.5" fill="#3c4043" >verify: verified (PR #137 body)</text>
+<text x="1112" y="282" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1132" y="282" font-size="12.5" fill="#3c4043" >change-judge: not run (no .livingprocess in</text>
+<text x="1132" y="299" font-size="12.5" fill="#3c4043" >Skills)</text>
+<rect x="1440" y="170" width="340" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1450" y="192" font-size="14" font-weight="700" fill="#202124">Gaps and next step</text>
+<text x="1452" y="214" font-size="13" font-weight="700" fill="#e37400">⏳</text>
+<text x="1472" y="214" font-size="12.5" fill="#3c4043" >Owner has not written &quot;Confirmed:&quot; for W-1</text>
+<text x="1452" y="231" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1472" y="231" font-size="12.5" fill="#3c4043" >Evals plan-planted-8, plan-clean-9 not run</text>
+<text x="1472" y="248" font-size="12.5" fill="#3c4043" >(cost 6-12 USD)</text>
+<text x="1452" y="265" font-size="12.5" fill="#202124" font-style="italic">Next: owner confirms, or asks for the evals</text>
+<path d="M348 200 L368 200" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M708 200 L728 200" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1068 200 L1088 200" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1408 200 L1428 200" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="10" y="430" width="1780" height="177" rx="10" fill="#fafafa" stroke="#dadce0"/>
+<rect x="10" y="430" width="8" height="177" rx="3" fill="#5f6368"/>
+<rect x="20" y="440" width="340" height="129" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="30" y="462" font-size="14" font-weight="700" fill="#202124">W-2  Process gets forgotten</text>
+<text x="32" y="484" font-size="12.5" fill="#3c4043">&quot;Agents skip the card and the judges unless I</text>
+<text x="32" y="501" font-size="12.5" fill="#3c4043">remind them.&quot; (owner, 20 Dec)</text>
+<text x="32" y="518" font-size="12.5" fill="#3c4043">Repos: Skills, LivingOS, livingprocess,</text>
+<text x="32" y="535" font-size="12.5" fill="#3c4043">LivingAgent</text>
+<text x="32" y="552" font-size="12.5" fill="#3c4043">Done when: CI blocks a PR with no card stamp</text>
+<rect x="20" y="575" width="340" height="22" rx="11" fill="#f1f3f4" stroke="#5f6368"/>
+<text x="30" y="590" font-size="12" font-weight="700" fill="#5f6368">IN PROGRESS — plan approved, no PR yet</text>
+<rect x="380" y="440" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="390" y="462" font-size="14" font-weight="700" fill="#202124">✓ Plan 55 — living-process auto gates</text>
+<text x="392" y="484" font-size="12.5" fill="#3c4043">Status: approved (owner 10:10)</text>
+<text x="392" y="501" font-size="12.5" fill="#3c4043">Branch: feat/living-process-auto-gates</text>
+<text x="392" y="518" font-size="12.5" fill="#3c4043">Criteria: 8  · Decisions: 9</text>
+<text x="392" y="535" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: passed</text>
+<rect x="740" y="440" width="340" height="95" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="2"/>
+<text x="750" y="462" font-size="14" font-weight="700" fill="#202124">○ No PR found</text>
+<text x="752" y="484" font-size="12.5" fill="#3c4043">Searched head branch:</text>
+<text x="752" y="501" font-size="12.5" fill="#3c4043">feat/living-process-auto-gates</text>
+<text x="752" y="518" font-size="12.5" fill="#3c4043">Link plan-&gt;PR: not run</text>
+<rect x="1100" y="440" width="320" height="61" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1110" y="462" font-size="14" font-weight="700" fill="#202124">Evidence</text>
+<text x="1112" y="484" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1132" y="484" font-size="12.5" fill="#3c4043" >No evidence yet (no PR)</text>
+<rect x="1440" y="440" width="340" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1450" y="462" font-size="14" font-weight="700" fill="#202124">Gaps and next step</text>
+<text x="1452" y="484" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1472" y="484" font-size="12.5" fill="#3c4043" >Plan approved but not built: queued on</text>
+<text x="1472" y="501" font-size="12.5" fill="#3c4043" >laptop (Antigravity)</text>
+<text x="1452" y="518" font-size="12.5" fill="#202124" font-style="italic">Next: wait for laptop report</text>
+<text x="1472" y="535" font-size="12.5" fill="#3c4043" >plan-55-report.md</text>
+<path d="M348 470 L368 470" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M708 470 L728 470" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1068 470 L1088 470" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1408 470 L1428 470" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="10" y="623" width="1780" height="177" rx="10" fill="#fafafa" stroke="#dadce0"/>
+<rect x="10" y="623" width="8" height="177" rx="3" fill="#d93025"/>
+<rect x="20" y="633" width="340" height="129" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="30" y="655" font-size="14" font-weight="700" fill="#202124">W-3  Evals cannot use Gemini</text>
+<text x="32" y="677" font-size="12.5" fill="#3c4043">&quot;Adding Gemini or another provider to the</text>
+<text x="32" y="694" font-size="12.5" fill="#3c4043">evals is too hard.&quot; (owner, 20 Dec)</text>
+<text x="32" y="711" font-size="12.5" fill="#3c4043">Repo: eurus-labs/Skills</text>
+<text x="32" y="728" font-size="12.5" fill="#3c4043">Done when: run_eval.py --host agy works; one</text>
+<text x="32" y="745" font-size="12.5" fill="#3c4043">file per host</text>
+<rect x="20" y="768" width="340" height="22" rx="11" fill="#fce8e6" stroke="#d93025"/>
+<text x="30" y="783" font-size="12" font-weight="700" fill="#d93025">BROKEN — PR changes a file outside the plan</text>
+<rect x="380" y="633" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="390" y="655" font-size="14" font-weight="700" fill="#202124">✓ Plan 54 — eval host adapters</text>
+<text x="392" y="677" font-size="12.5" fill="#3c4043">Status: implemented</text>
+<text x="392" y="694" font-size="12.5" fill="#3c4043">Branch: refactor/evals-host-adapters</text>
+<text x="392" y="711" font-size="12.5" fill="#3c4043">Criteria: 7  · Decisions: 8</text>
+<text x="392" y="728" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: passed</text>
+<rect x="740" y="633" width="340" height="129" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="2"/>
+<text x="750" y="655" font-size="14" font-weight="700" fill="#202124">✗ PR #138 — open</text>
+<text x="752" y="677" font-size="12.5" fill="#3c4043">Carries plan file: yes</text>
+<text x="752" y="694" font-size="12.5" fill="#3c4043">Plan Status at head: implemented</text>
+<text x="752" y="711" font-size="12.5" fill="#3c4043">Files: 22, 1 outside Target:</text>
+<text x="752" y="728" font-size="12.5" fill="#3c4043">  tools/eval_board.py</text>
+<text x="752" y="745" font-size="12.5" fill="#3c4043">Link plan-&gt;PR: failed (scope)</text>
+<rect x="1100" y="633" width="320" height="95" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1110" y="655" font-size="14" font-weight="700" fill="#202124">Evidence</text>
+<text x="1112" y="677" font-size="13" font-weight="700" fill="#e37400">⏳</text>
+<text x="1132" y="677" font-size="12.5" fill="#3c4043" >CI #138: running (2 of 12 done)</text>
+<text x="1112" y="694" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="694" font-size="12.5" fill="#3c4043" >verify: verified (PR body, 294 tests)</text>
+<text x="1112" y="711" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1132" y="711" font-size="12.5" fill="#3c4043" >change-judge: not run</text>
+<rect x="1440" y="633" width="340" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1450" y="655" font-size="14" font-weight="700" fill="#202124">Gaps and next step</text>
+<text x="1452" y="677" font-size="13" font-weight="700" fill="#e37400">⏳</text>
+<text x="1472" y="677" font-size="12.5" fill="#3c4043" >PR #138 not merged yet</text>
+<text x="1452" y="694" font-size="13" font-weight="700" fill="#d93025">✗</text>
+<text x="1472" y="694" font-size="12.5" fill="#3c4043" >tools/eval_board.py changed but is outside</text>
+<text x="1472" y="711" font-size="12.5" fill="#3c4043" >the plan Target</text>
+<text x="1452" y="728" font-size="12.5" fill="#202124" font-style="italic">Next: CI green, then owner says &quot;merge 138&quot;</text>
+<path d="M348 663 L368 663" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M708 663 L728 663" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1068 663 L1088 663" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1408 663 L1428 663" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="10" y="816" width="1780" height="160" rx="10" fill="#fafafa" stroke="#dadce0"/>
+<rect x="10" y="816" width="8" height="160" rx="3" fill="#e37400"/>
+<rect x="20" y="826" width="340" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="30" y="848" font-size="14" font-weight="700" fill="#202124">W-4  No foreman to hand out work</text>
+<text x="32" y="870" font-size="12.5" fill="#3c4043">&quot;I need lp to give work to agents and grade it</text>
+<text x="32" y="887" font-size="12.5" fill="#3c4043">automatically.&quot; (owner, 19 Dec)</text>
+<text x="32" y="904" font-size="12.5" fill="#3c4043">Repo: eurus-labs/LivingAgent</text>
+<text x="32" y="921" font-size="12.5" fill="#3c4043">Done when: lp runs one card end to end locally</text>
+<rect x="20" y="944" width="340" height="22" rx="11" fill="#fef7e0" stroke="#e37400"/>
+<text x="30" y="959" font-size="12" font-weight="700" fill="#e37400">WAITING — owner decides card C3; 1 of 8 parts built</text>
+<rect x="380" y="826" width="340" height="112" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="390" y="848" font-size="14" font-weight="700" fill="#202124">✓ Plan 1 — local harness core</text>
+<text x="392" y="870" font-size="12.5" fill="#3c4043">Status: approved</text>
+<text x="392" y="887" font-size="12.5" fill="#3c4043">Branch: claude/project-thread-pieif8</text>
+<text x="392" y="904" font-size="12.5" fill="#3c4043">Cards: 8 (A1..C4) · 7 pass, 1 hold</text>
+<text x="392" y="921" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: passed</text>
+<rect x="740" y="826" width="340" height="95" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="2"/>
+<text x="750" y="848" font-size="14" font-weight="700" fill="#202124">○ No PR found</text>
+<text x="752" y="870" font-size="12.5" fill="#3c4043">Searched head branch:</text>
+<text x="752" y="887" font-size="12.5" fill="#3c4043">claude/project-thread-pieif8</text>
+<text x="752" y="904" font-size="12.5" fill="#3c4043">Link plan-&gt;PR: not run</text>
+<rect x="1100" y="826" width="320" height="95" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1110" y="848" font-size="14" font-weight="700" fill="#202124">Evidence</text>
+<text x="1112" y="870" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="870" font-size="12.5" fill="#3c4043" >plan-judge: 7 of 8 cards pass</text>
+<text x="1112" y="887" font-size="13" font-weight="700" fill="#e37400">⏳</text>
+<text x="1132" y="887" font-size="12.5" fill="#3c4043" >plan-judge: C3-v2 hold twice -&gt; owner</text>
+<text x="1112" y="904" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="904" font-size="12.5" fill="#3c4043" >change-judge A1: pass</text>
+<rect x="1440" y="826" width="340" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1450" y="848" font-size="14" font-weight="700" fill="#202124">Gaps and next step</text>
+<text x="1452" y="870" font-size="13" font-weight="700" fill="#e37400">⏳</text>
+<text x="1472" y="870" font-size="12.5" fill="#3c4043" >Card C3-v2 held twice: owner must decide</text>
+<text x="1452" y="887" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1472" y="887" font-size="12.5" fill="#3c4043" >Parts A2..C4 not built</text>
+<text x="1452" y="904" font-size="12.5" fill="#202124" font-style="italic">Next: owner decides on C3; laptop continues</text>
+<text x="1472" y="921" font-size="12.5" fill="#3c4043" >A2</text>
+<path d="M348 856 L368 856" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M708 856 L728 856" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1068 856 L1088 856" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1408 856 L1428 856" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="10" y="992" width="1780" height="177" rx="10" fill="#fafafa" stroke="#dadce0"/>
+<rect x="10" y="992" width="8" height="177" rx="3" fill="#e37400"/>
+<rect x="20" y="1002" width="340" height="129" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="30" y="1024" font-size="14" font-weight="700" fill="#202124">W-5  Cannot see what agents are doing</text>
+<text x="32" y="1046" font-size="12.5" fill="#3c4043">&quot;I do not know what Claude and Antigravity are</text>
+<text x="32" y="1063" font-size="12.5" fill="#3c4043">working on.&quot; (owner, 20 Dec)</text>
+<text x="32" y="1080" font-size="12.5" fill="#3c4043">Repo: eurus-labs/LivingAgent</text>
+<text x="32" y="1097" font-size="12.5" fill="#3c4043">Done when: one board shows every agent&#x27;s</text>
+<text x="32" y="1114" font-size="12.5" fill="#3c4043">current task</text>
+<rect x="20" y="1137" width="340" height="22" rx="11" fill="#fef7e0" stroke="#e37400"/>
+<text x="30" y="1152" font-size="12" font-weight="700" fill="#e37400">WAITING — plan needs owner &quot;ok&quot;</text>
+<rect x="380" y="1002" width="340" height="112" rx="8" fill="#fef7e0" stroke="#e37400" stroke-width="2"/>
+<text x="390" y="1024" font-size="14" font-weight="700" fill="#202124">⏳ Plan 3 — status board</text>
+<text x="392" y="1046" font-size="12.5" fill="#3c4043">Status: draft</text>
+<text x="392" y="1063" font-size="12.5" fill="#3c4043">Branch: claude/project-thread-mmle5e</text>
+<text x="392" y="1080" font-size="12.5" fill="#3c4043">plan-judge: pass (T-3.1-v2)</text>
+<text x="392" y="1097" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: waiting (owner ok)</text>
+<rect x="740" y="1002" width="340" height="61" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="2"/>
+<text x="750" y="1024" font-size="14" font-weight="700" fill="#202124">○ Not expected yet</text>
+<text x="752" y="1046" font-size="12.5" fill="#3c4043">Plan is still draft</text>
+<rect x="1100" y="1002" width="320" height="61" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1110" y="1024" font-size="14" font-weight="700" fill="#202124">Evidence</text>
+<text x="1112" y="1046" font-size="13" font-weight="700" fill="#1e8e3e">✓</text>
+<text x="1132" y="1046" font-size="12.5" fill="#3c4043" >plan-judge: pass</text>
+<rect x="1440" y="1002" width="340" height="78" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1450" y="1024" font-size="14" font-weight="700" fill="#202124">Gaps and next step</text>
+<text x="1452" y="1046" font-size="13" font-weight="700" fill="#e37400">⏳</text>
+<text x="1472" y="1046" font-size="12.5" fill="#3c4043" >Owner has not approved plan 3</text>
+<text x="1452" y="1063" font-size="12.5" fill="#202124" font-style="italic">Next: owner types &quot;ok&quot; on plan 3</text>
+<path d="M348 1032 L368 1032" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M708 1032 L728 1032" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1068 1032 L1088 1032" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1408 1032 L1428 1032" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="10" y="1185" width="1780" height="160" rx="10" fill="#fafafa" stroke="#dadce0"/>
+<rect x="10" y="1185" width="8" height="160" rx="3" fill="#5f6368"/>
+<rect x="20" y="1195" width="340" height="112" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="30" y="1217" font-size="14" font-weight="700" fill="#202124">W-6  Random branches in LivingAgent</text>
+<text x="32" y="1239" font-size="12.5" fill="#3c4043">&quot;Agents create branches everywhere in</text>
+<text x="32" y="1256" font-size="12.5" fill="#3c4043">LivingAgent.&quot; (owner, 20 Dec)</text>
+<text x="32" y="1273" font-size="12.5" fill="#3c4043">Repo: eurus-labs/LivingAgent</text>
+<text x="32" y="1290" font-size="12.5" fill="#3c4043">No plan: small change (AGENTS.md only)</text>
+<rect x="20" y="1313" width="340" height="22" rx="11" fill="#f1f3f4" stroke="#5f6368"/>
+<text x="30" y="1328" font-size="12" font-weight="700" fill="#5f6368">NOT PROVEN — merged without evidence</text>
+<rect x="380" y="1195" width="340" height="78" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="2"/>
+<text x="390" y="1217" font-size="14" font-weight="700" fill="#202124">No plan (allowed)</text>
+<text x="392" y="1239" font-size="12.5" fill="#3c4043">Reason: small change</text>
+<text x="392" y="1256" font-size="12.5" fill="#3c4043">Link problem-&gt;plan: not applicable</text>
+<rect x="740" y="1195" width="340" height="78" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+<text x="750" y="1217" font-size="14" font-weight="700" fill="#202124">✓ PR #1 — merged 20 Dec 10:05</text>
+<text x="752" y="1239" font-size="12.5" fill="#3c4043">Files: 1 (AGENTS.md)</text>
+<text x="752" y="1256" font-size="12.5" fill="#3c4043">Link problem-&gt;PR: passed</text>
+<rect x="1100" y="1195" width="320" height="95" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1110" y="1217" font-size="14" font-weight="700" fill="#202124">Evidence</text>
+<text x="1112" y="1239" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1132" y="1239" font-size="12.5" fill="#3c4043" >CI: no checks on head c883edf</text>
+<text x="1112" y="1256" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1132" y="1256" font-size="12.5" fill="#3c4043" >verify: not run</text>
+<text x="1112" y="1273" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1132" y="1273" font-size="12.5" fill="#3c4043" >change-judge: not run</text>
+<rect x="1440" y="1195" width="340" height="78" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="1450" y="1217" font-size="14" font-weight="700" fill="#202124">Gaps and next step</text>
+<text x="1452" y="1239" font-size="13" font-weight="700" fill="#5f6368">○</text>
+<text x="1472" y="1239" font-size="12.5" fill="#3c4043" >Merged with no evidence at all</text>
+<text x="1452" y="1256" font-size="12.5" fill="#202124" font-style="italic">Next: run verify on main, or confirm by hand</text>
+<path d="M348 1225 L368 1225" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M708 1225 L728 1225" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1068 1225 L1088 1225" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1408 1225 L1428 1225" stroke="#80868b" stroke-width="2" marker-end="url(#a)"/>
+</svg>

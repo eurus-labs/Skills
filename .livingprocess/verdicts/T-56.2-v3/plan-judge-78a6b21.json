@@ -1,0 +1,239 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.2-v3",
+  "card_fingerprint": "sha256:c24fda17ce884b0f0838e0d094495b49c4c4ed48f059cf1dbdf1281d2bb10046",
+  "commit": "78a6b21e30d626205d08f728455b4817bb5d675d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "git rev-parse of the three files",
+      "result": "passed",
+      "evidence": "scratch clone of 78a6b21 with the card's exact text applied: verify/SKILL.md 56e0efb2, both plugin.json copies 9addc7f6, equal to the card. Unchanged files give other ids, so the check fails today."
+    },
+    {
+      "criterion": "AC2",
+      "check": "line 3 through sha256sum",
+      "result": "passed",
+      "evidence": "scratch clone of 78a6b21 with the card's exact text applied: 6c0c2e7c...bd37, equal to the card. The file does not exist on the head, so the check fails today."
+    },
+    {
+      "criterion": "AC3",
+      "check": "TestSkill.test_sentences, test_one_feature",
+      "result": "passed",
+      "evidence": "Eight literal sentences, a one-row table and a command line; a word-for-word test fails when one is missing. (nothing is built yet, so the named test does not exist; judged from the criterion text)"
+    },
+    {
+      "criterion": "AC4",
+      "check": "the git diff --numstat, awk and grep command",
+      "result": "passed",
+      "evidence": "scratch clone of 78a6b21 with the card's exact text applied: prints '1 0' for CHANGELOG.md, '2 2' for each marketplace.json, then 1. With the same line moved under the first released section the last number is 0. The AC4 gap of T-56.2-v2 is settled."
+    },
+    {
+      "criterion": "AC5",
+      "check": "TestSkill.test_readmes",
+      "result": "passed",
+      "evidence": "Each claim is visible and false today: README.md verification row lists only setup-verification and verify; the plugin README says \"One skill sets up ... the other runs\", \"No bundled scripts\", 13 trigger and 7 behavior cases (22 and 8 after this card). (nothing is built yet, so the named test does not exist; judged from the criterion text)"
+    },
+    {
+      "criterion": "AC6",
+      "check": "TestSkill.test_trigger_cases, test_plugin_cases",
+      "result": "passed",
+      "evidence": "The Cases table fixes names, folders, prompts, fires and quiet skills; the nine rows written in the repository's grader shape pass tools/check_eval_definitions.py. (nothing is built yet, so the named test does not exist; judged from the criterion text)"
+    },
+    {
+      "criterion": "AC7",
+      "check": "TestSkill.test_behavior_case, test_graders_accept_real_page, test_graders_reject_changed_status",
+      "result": "passed",
+      "evidence": "Tried with tools/run_eval.py grade_regex on a page with an escaped JSON block of 24 problems: 25 regex graders accept the right page and reject the changed verdict and each of the 24 changed statuses. The prompt now names the saved answers, which settles note (b) of T-56.2-v2. The file name responses.json is a note in reason. (nothing is built yet, so the named test does not exist; judged from the criterion text)"
+    },
+    {
+      "criterion": "AC8",
+      "check": "validate.py, build_catalog.py --check, check_eval_definitions.py and the two test files",
+      "result": "passed",
+      "evidence": "scratch clone of 78a6b21 with the card's exact text applied: 'OK 10 plugin(s), 31 skill(s)', 'catalog.json is up to date', 'verification: migrated, 30 cases', 70 and 146 tests OK. With the old counts the two files fail: (15, 46) != (12, 46) and (19, 23) != (18, 23)."
+    },
+    {
+      "criterion": "D:1",
+      "check": "decision 1 against AC1, AC4, AC8",
+      "result": "passed",
+      "evidence": "AC1 fixes the skill entry and version 0.6.0 by blob id; AC4 and AC8 hold the marketplace entries to the same description and version."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 against AC1, AC2, AC6",
+      "result": "passed",
+      "evidence": "AC1 and AC2 fix both descriptions, which name each other and the difference; AC6 holds none-validate-presentation and none-run-validate-tool."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 against AC3",
+      "result": "passed",
+      "evidence": "AC3 covers the one-row Features table, the feature section, scripts/work_map.py and the sentences for default path, network use, who writes Confirmed:, and a missing answer never called passed."
+    },
+    {
+      "criterion": "D:11b",
+      "check": "decision 11b against AC1 to AC8",
+      "result": "passed",
+      "evidence": "SKILL.md steps in AC3, \"When not to use\" by validate.py in AC8, verify clause and plugin.json in AC1, marketplace entries in AC4 and AC8, both READMEs in AC5, catalog in AC8, changelog in AC4, evals in AC6 and AC7."
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 against AC6, AC7, AC8",
+      "result": "passed",
+      "evidence": "The Cases table holds the five firing requests and the four near-misses in the folders the plan names; AC7 is the one behavior case with code graders for the verdict and 24 statuses, which T-56.1-v3 AC1 and AC8 tie to EXPECTED.md; AC8 checks validity."
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/SKILL.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC2 fixes the description, AC3 the sentences, table, section and command, AC8 the structure."
+    },
+    {
+      "criterion": "F:plugins/verification/skills/verify/SKILL.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC1: blob id of the whole file."
+    },
+    {
+      "criterion": "F:plugins/verification/.github/plugin/plugin.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC1: blob id of the whole file."
+    },
+    {
+      "criterion": "F:plugins/verification/.claude-plugin/plugin.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC1: blob id of the whole file."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC4 allows two changed lines; AC8's validator compares the entry with plugin.json."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC4 allows two changed lines; AC8's validator compares the two copies."
+    },
+    {
+      "criterion": "F:plugins/verification/README.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC5 names the entry, the table row, the gh api note, the removed sentences and the case counts."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC5: the verification row names validate; it does not today."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8: build_catalog.py --check fails when it is not rebuilt."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC4: one added line, none removed, with the plan and version text under Unreleased."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/cases.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC6 and AC7 fix case names and prompts, AC8 the schema."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/graders.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC6 and AC7 fix the graders, AC8 the schema; an unknown grader type made check_eval_definitions.py fail in the scratch clone."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/expected.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8: check_eval_definitions.py requires an entry for each case and known related skills."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/cases.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC6 fixes case names and prompts, AC8 the schema."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/graders.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC6 fixes the quiet graders, AC8 the schema."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/expected.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8: check_eval_definitions.py requires an entry for each case and known related skills."
+    },
+    {
+      "criterion": "F:tests/test_work_map.py",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC3, AC5, AC6 and AC7 run the class TestSkill, with a named test per group of claims."
+    },
+    {
+      "criterion": "F:tests/test_check_eval_definitions.py",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 runs the file; with 12 left in place it fails, (15, 46) != (12, 46)."
+    },
+    {
+      "criterion": "F:tests/test_run_eval.py",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 runs the file; with 18 left in place it fails, (19, 23) != (18, 23)."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples",
+      "result": "passed",
+      "evidence": "\"Verify this branch\" fires validate: AC6. The eval passes with one wrong status: AC7."
+    },
+    {
+      "criterion": "scope",
+      "check": "files, Must not change and Out of scope, and every tests/test_*.py before and after the change",
+      "result": "passed",
+      "evidence": "The scope gap of T-56.2-v2 is settled: both count files are in files:, in plan Scope part B, and may change only in the counts and the test name. scratch clone of 78a6b21 with the card's exact text applied: the only red test files before and after are test_export_internal.py, test_instructions.py and test_verification_kit.py, the three the card names. PR 139 at dae448a changes none of the pinned counts and no file under plugins/verification/."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-56.2-v3",
+      "result": "passed",
+      "evidence": "Clerk: size big (19 files changed, more than big_max_files=10); the card says big."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-56.2-v3",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 19 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: rows",
+      "result": "passed",
+      "evidence": "Every owned decision text and every listed file has a criterion with a check that can fail; none is left without one."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Pass: both failed rows of T-56.2-v2 (AC4, scope) are settled and the fixes brought no contradiction with the plan. Notes, not failed rows: (a) AC7 says the saved answers are in `responses.json`, but neither the plan nor T-56.1-v3 fixes that file name ('a work map and saved responses'), and this card may not change fixtures/. Tell the coder of T-56.1-v3 to name the file fixtures/24-work-map/responses.json and to give the folder a README.md; with another name AC7 fails and cannot be met inside this card. (b) AC1's blob ids, AC6's 'exactly' and the counts 15 and 19 hold only until another change touches those files; recompute them if a rebase brings one (PR 139 does not today). (c) .github/verification/features/plugin-verification.md describes the plugin as two skills; T-56.1-v3 edits that file but does not have to name validate as a third."
+}

@@ -1,0 +1,197 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.1-v3",
+  "card_fingerprint": "sha256:874259f411c9235b88ef87efbc670b6e12560451d857252683537532eec130e5",
+  "commit": "78a6b21e30d626205d08f728455b4817bb5d675d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_work_map.TestRules.test_truth_table",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. All 24 rows were read again against the changed R4, R5 and dropped-PR text: W-5 (implemented, a PR search that finds nothing), W-12 (merged, so `approved` still counts as false), W-14 (only candidate, so not dropped), W-15 and W-22 still follow from the rules"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_work_map.TestPlanAndPr (9 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. The two cases held in v2 are now claims: a listed closed PR beside a merged one, and an open PR of an `approved` plan with and without the plan file; the scope warning names `*`, `**`, a folder path and a path after `Out`"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_work_map.TestEvidence (7 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. One test per claim; test_verdict_currency now also holds a commit that is not behind the PR head"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_work_map.TestVerdict (5 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. Order, exit codes, malformed maps with their line, the four other exit 3 cases (unwritable `--save` file is new) and the unchanged map each have a test"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_work_map.TestFormat (4 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. Example, keys in both directions, default branch and @ref, and unsafe refs each have a test that can fail. That the plan now says something else about unsafe refs is held under D:6"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_work_map.TestGitHub (8 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. Each claim as written has its own test; the result of a refused value, which the claim leaves out, is held under D:6"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_work_map.TestOutput (5 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. One file, three folder cases, symlinks, two stdout lines and the page JSON with its exact keys each have a test"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_work_map.TestPage (8 named tests) and TestRepository (2 named tests)",
+      "result": "passed",
+      "evidence": "code not built: on 78a6b21 the named tests end in error (tests/test_work_map.py does not exist), so they are shown to fail on base. Fields, colours, links, escaping, SVG and overlap each have a test; manifest.json has neither fixture 24 nor doc/img/plan-* today, and plugin-verification.md line 3 still says the plugin has no script"
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "AC5 (keys, refs, default branch), AC4 (malformed maps, map unchanged) and AC2 test_no_plan_without_prs cover the format; the unsafe-ref conflict is in the text of decision 6 and held there"
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "AC1 to AC3 check that the script applies the rules, AC7 that it writes the page, AC6 test_standard_library_only the imports"
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 in doc/plan-56-validate-work-map.md",
+      "result": "failed",
+      "reason": "The sentence added after the v2 verdict, 'Every value that goes into a request (owner, repository, path, ref, and also a plan's `Branch:` and a verdict's `commit`) is checked against a fixed pattern first (...); a value that fails is not requested and its link is `not run`', has two gaps. (1) It contradicts AC5. For an unsafe ref in the map (`..`, leading `-`) the plan says the link is `not run`, so the run goes on and writes a page (exit 1 or 2); AC5 says 'unsafe refs (...) do not parse', which decision 8 makes exit 3 with no page. Decision 8's list of maps that do not parse does not name unsafe refs, so it does not settle it, and a ref with `&`, `?` or `#` is named only in decision 6. (2) 'its link is `not run`' has no check. AC6 says only that a bad `Branch:` or `commit` 'is never requested', and its list of `not run` causes (gh missing, not signed in, slow, refused, absent from the saved file) leaves this one out. A script that skips the request and then says R4 `failed` ('plan `implemented` with a `Branch:`, but no PR') for an implemented plan with a bad `Branch:`, so `broken` instead of `in progress`, meets every criterion. For a bad verdict `commit` the result is also open when CI and `verify` passed: R7 `not run` by decision 6, or `passed` by the R7 cell with that verdict only not current. Fix: in decision 6 write 'A ref in the map that fails does not parse (exit 3, decision 8). A plan's `Branch:` or a verdict's `commit` that fails is not requested; R4 or R7 is then `not run` with the reason, R7 also when `verify` passed, unless another source failed' (or the other choice for R7); add 'a ref that fails the pattern of decision 6' to the not-parse list of decision 8; add `&`, `?` and `#` to the unsafe refs in AC5; and in AC6 write 'a `Branch:` or verdict `commit` that fails the pattern is never requested and its link is `not run` with the reason', checked by test_untrusted_values_not_requested with an `implemented` plan and with a PR whose `verify` passed"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "Both points held in v2 are settled: the R5 cells now say that only `Status: approved` is excused on an open PR and a missing plan file still fails, and 'a dropped PR is not checked at all, listed or not'; AC2 has both cases. The new R4 text (`failed` needs a `Branch:`) agrees with AC2, W-5, W-22 and the Risks table. AC1 to AC3 cover the table, the overlap order, scope paths, CI, change-judge (with `ahead` or `identical`) and `verify`"
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "AC4 covers the order, the four exit codes, each malformed map with its line, the unreadable offline file and the unwritable folder and `--save` file; AC1 covers all five statuses and the map verdict"
+    },
+    {
+      "criterion": "D:9",
+      "check": "decision 9 in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "AC7 covers --out, the harness folder, the temporary folder, symlinks, the one file, stdout and the JSON keys; AC6 the save file; AC8 test_no_script_or_external_resource the page"
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "AC8 names the four parts, every field, colours of marks and statuses, links that must and must not exist, escaping, width and overlap"
+    },
+    {
+      "criterion": "D:11a",
+      "check": "decision 11a in doc/plan-56-validate-work-map.md",
+      "result": "passed",
+      "evidence": "AC1 (fixture and saved responses), AC4 to AC7 (each command option), AC5 (format reference) and AC8 (fixture rows, manifest and feature files) cover the text of 11a"
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/scripts/work_map.py",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "every test of AC1 to AC8 except TestRepository runs this script"
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/references/work-map-format.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC5 test_reference_example_parses and test_reference_lists_every_key read this file"
+    },
+    {
+      "criterion": "F:fixtures/24-work-map/**",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC1 test_truth_table and AC8 test_picture_fields run on this fixture"
+    },
+    {
+      "criterion": "F:fixtures/EXPECTED.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 test_fixture_documents needs section 24 with the 24 statuses; there is none today"
+    },
+    {
+      "criterion": "F:fixtures/README.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 test_fixture_documents needs the row; there is none today"
+    },
+    {
+      "criterion": "F:tests/test_work_map.py",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "every check of the card runs this file; it does not exist on 78a6b21"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 test_manifest_and_features needs the owner of the new files and doc/img/plan-* as intentionally unmapped; both are missing today"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 test_manifest_and_features reads the index and the intentionally unmapped list, which has no doc/img/plan-* today"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-verification.md",
+      "check": "criterion that covers the file",
+      "result": "passed",
+      "evidence": "AC8 test_manifest_and_features fails while line 3 says the plugin has no script"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples",
+      "result": "passed",
+      "evidence": "two examples: gh not signed in shows passed (AC6 test_unreadable_is_not_run) and a script quote as an element (AC8 test_outside_text_escaped)"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope and files, against the test suite at 78a6b21",
+      "result": "passed",
+      "evidence": "The full suite on 78a6b21 is red only in the three files the card names, plus one test that fails on a git-ignored __pycache__ folder of this checkout, not on the branch. With the manifest of PR 139 head dae448a, the entry doc/img/plan-* and the new owners, verify.map_paths leaves only the export files that PR 139 removes, so the point held in v2 is settled"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-56.1-v3",
+      "result": "passed",
+      "evidence": "clerk: size big, equal to the size of the card"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-56.1-v3",
+      "result": "passed",
+      "evidence": "clerk: one_run true, 9 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: rows",
+      "result": "failed",
+      "reason": "Yes, in the case of D:6. Plan line 'a value that fails is not requested and its link is `not run`' has no criterion for its second half, and for map refs it says the opposite of the card line 'unsafe refs (...) do not parse'. Settled by the fix of D:6; nothing else to change here"
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold on D:6 and intent (intent only repeats D:6). The three failed rows of T-56.1-v2 (D:7, scope, intent) and its notes (b) to (f) are settled in text; the one new gap comes from the sentence that settled note (a). Notes, none of them a failed row: (a) A listed closed PR that does not carry the plan file, beside a merged one that does, is dropped by the words of decision 7, but a script that first filters to 'those that count' could check it alone and show `broken`; 'any candidate closed without merge is dropped for that plan when a candidate that counts is open or merged' is safer, and test_closed_beside_merged should let its closed PR not carry the plan. 'For that plan' also makes clear that a second plan on the same branch may still take it. (b) Real plans 52, 53 write text after the branch name (`Branch: `name` — the only branch ...`); say that the value is the first backticked word, or such a line fails the pattern and is `not run`. (c) GitHub's compare returns at most 300 files; a comparison at that limit cannot show that only .livingprocess/ files changed, so count that verdict as not current."
+}

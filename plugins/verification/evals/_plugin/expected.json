@@ -33,6 +33,33 @@
         "verification/verify"
       ],
       "expected": "Writes unit tests for parser.py without invoking setup-verification or verify."
+    },
+    "none-validate-presentation": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/validate",
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Judges the presentation for the finance managers without invoking validate, verify or setup-verification."
+    },
+    "none-run-validate-tool": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/validate",
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Runs tools/validate.py and reports its output without invoking validate, verify or setup-verification."
+    },
+    "none-review-pull-request": {
+      "risk": "standard",
+      "related_skill_ids": [
+        "verification/validate",
+        "verification/verify",
+        "verification/setup-verification"
+      ],
+      "expected": "Reviews the pull request without invoking validate, verify or setup-verification."
     }
   }
 }
