@@ -2,7 +2,7 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.4.1
+# clerk-version: 0.5.0
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -80,7 +80,7 @@ import sys
 import tempfile
 import warnings as python_warnings
 
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}

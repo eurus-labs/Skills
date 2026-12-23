@@ -2017,5 +2017,18 @@ class TestSheetSafeWrites(lp.ClerkCase):
                 self.assertFalse(clerk.counts_by_sheet(data, json.dumps(sheet).encode("utf-8")))
 
 
+class ReleaseTests(unittest.TestCase):
+    def test_changelog_entry_of_0_5_0(self):
+        text = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md"))
+        unreleased = text.split("\n## [Unreleased]\n", 1)[1].split("\n## [", 1)[0]
+        entries = [e for e in re.split(r"\n(?=- |### )", unreleased) if "plan 57" in e]
+        self.assertEqual(len(entries), 1)
+        entry = " ".join(entries[0].split())
+        for needle in ("plan 57", "`living-process` 0.5.0", "grading sheet", "`/1`", "`pass_mark`", "`normal_use`",
+                       "`gates`", "`card lint`", "`expect`", "`agree`", "`setup_repo.py --update`"):
+            with self.subTest(needle):
+                self.assertIn(needle, entry)
+
+
 if __name__ == "__main__":
     unittest.main()
