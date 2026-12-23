@@ -23,3 +23,16 @@ One line per assumption (A) and per change of approach (C), each with its reason
 - A: `.github/verification/features/plugin-living-process.md` is not given the new behavior — reason: it is not in the card's `files:`; left for the owner.
 - Bad: nothing checks that all 0.5.1 pins in the README and the gate setup guide moved (AC7 needs one 0.5.2 per file) — reason: a gap the card judge left as required work; checked by hand with `grep`, no 0.5.1 is left in either.
 - Bad: `AGENTS.md` plus `CONTRIBUTING.md` did not fit in one tool result and had to be read in a second step — reason: size; a small delay only.
+- Bad: the card judge left three gaps as required work, because no card check catches them: the changelog text, every 0.5.1 pin, and the `.hold.json` and `hold.JSON` tests — reason: AC7 looks for a bare `0.5.2` and AC2 tries one name. All three are done; the change judge should still look.
+
+## What the trial records
+
+State when the coder finished; the planner and the change judge add what happens after.
+
+- Cards needed after the first freeze (target 0): 1 — T-59.1 was held and T-59.1-v2 replaced it.
+- Card judge rounds: 2 (hold, then pass). Coder runs: 1.
+- Times the owner had to step in, not counting plan approval and merge: none during the coder run; before it, not known to the coder.
+- Held-out examples that passed on the first try (target 3 of 3): not run yet; the planner runs them.
+- Changes of approach logged: 3.
+- Went badly, including gaps the judges left as required work: the two "Bad" groups above — the AC7 and AC2 gaps, and the split instruction read.
+- Tokens and cost: not reported to the coder by the host. The card estimates 3.00 USD with a cap of 5.00 USD; neither plan-judge verdict records a cost.
