@@ -55,15 +55,17 @@ including names that start with a dot. Other names are ignored as today.
 - The `gate` output keeps its shape, and verdicts and cards that are valid today stay valid.
 - The owner's approving review still opens a blocked gate.
 - Standard library only.
-- `.livingprocess/bin/clerk.py` is not edited by hand. This repository's own gate gets the fix at the next
-  `setup_repo.py --update`, which needs its own pull request.
+- `.livingprocess/bin/clerk.py` is not edited by hand. It is refreshed in the same pull request with
+  `setup_repo.py --update`, because `test_skills_shadow_mode` requires it to equal the plugin's copy.
 
 ## Scope
 
 In:
 
 - `shared/scripts/clerk.py` (`card_verdicts`), its generated copies, the four tests above.
-- `living-process` patch version, marketplace entries, `CHANGELOG.md`, `catalog.json`, the log.
+- The installed copy `.livingprocess/bin/clerk.py`, through `setup_repo.py --update`.
+- `living-process` 0.5.1 (0.5.0 comes with plan 57), the version pins in `tests/test_living_process.py`,
+  marketplace entries, `CHANGELOG.md`, `catalog.json`, the log.
 
 Out:
 
@@ -99,6 +101,7 @@ Written at the end of the log. One task can show that the process runs, not that
 - [ ] The four examples hold — checked by `python3 tests/test_living_process.py GateTests.test_hidden_broken_verdict_blocks GateTests.test_hidden_hold_verdict_holds GateTests.test_other_hidden_file_is_ignored GateTests.test_no_extra_file_stays_ready`
 - [ ] No Clerk regression — checked by `python3 tests/test_living_process.py`
 - [ ] Generated copies are current — checked by `python3 tools/materialize.py --check`
+- [ ] The installed copy is current — checked by `python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root . --check`
 - [ ] The repository is valid — checked by `python3 tools/validate.py`
 - [ ] The three held-out examples pass — run by the planner, outside the repository
 - [ ] The log exists and ends with the recorded numbers — checked by reading `doc/plan-59-odd-log.md`
@@ -111,7 +114,7 @@ Written at the end of the log. One task can show that the process runs, not that
 | The same agent writes the spec and the tests and shares one wrong assumption | Owner-confirmed examples, held-out examples, a different vendor's final judge |
 | Held-out examples are hidden by instruction, not by access control | The coder is told only the repository path; the log is read for signs of it |
 | An existing repository has an old dot-named `.json` in a verdict folder and turns red | It is named in the reason; the gate is in shadow mode |
-| The change touches more than ten files, so the card counts as `big` | The owner's merge is the approval; shadow mode does not block |
+| The change touches `.livingprocess/bin/`, so the card counts as `owner_only` | The owner's merge is the approval; shadow mode does not block |
 
 ## Open questions
 
