@@ -33,7 +33,11 @@ State when the coder finished; the planner and the change judge add what happens
 - Card judge rounds: 2 (hold, then pass). Coder runs: 2 — the first was cut off by the account's usage limit after its two commits; the second only finished it.
 - Final code judge: a fresh Claude Opus, not Codex as Decision 5 says — reason: the owner's laptop was off.
 - Times the owner had to step in, not counting plan approval and merge: none during the coder run; before it, not known to the coder.
-- Held-out examples that passed on the first try (target 3 of 3): not run yet; the planner runs them.
+- Held-out examples that passed on the first try (target 3 of 3): 3 of 3, run by the planner on 29a0d0c; on the
+  Baseline Clerk two of them fail. H1 was only partly held out: the card judge's required work had already told the
+  coder to test an upper-case name without a dot.
 - Changes of approach logged: 3.
 - Went badly, including gaps the judges left as required work: the two "Bad" groups above — the AC7 and AC2 gaps, and the split instruction read; also the time lost to the usage limit (cut off about 09:48 UTC or earlier, resumed 10:31 UTC).
 - Tokens and cost: not reported to the coder by the host. The card estimates 3.00 USD with a cap of 5.00 USD; neither plan-judge verdict records a cost.
+- Added by the planner: subagent tokens were 132k and 124k for the two card judge rounds and 71k for the finishing
+  coder run; the first coder run reported none.
