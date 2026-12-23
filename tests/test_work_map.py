@@ -679,6 +679,36 @@ class TestEvidence(Case):
         self.assertIn("pass on T-2", link["evidence"])
         self.assertNotIn("T-1", link["evidence"] + link["gap"])
         self.assert_quoted_supersedes()
+        self.assert_supersedes_loops_are_kept()
+
+    def assert_supersedes_loops_are_kept(self):
+        def r7(*cards):
+            def change(world, pull):
+                for card, verdict, supersedes in cards:
+                    name = "change-judge-1.json" if verdict else "plan-judge-1.json"
+                    world.judge(pull, card, verdict=verdict or "pass", supersedes=supersedes, name=name)
+            return self.evidence(judged=False, change=change).one("R7")
+
+        for name, cards, held in (
+                ("names itself", [("T-1", "hold", "T-1"), ("T-2", "pass", "")], "T-1"),
+                ("two-card loop", [("T-1", "hold", "T-2"), ("T-2", "pass", "T-1")], "T-1"),
+                ("loop through a second name", [("T-1", "hold", "T-0, T-2"), ("T-2", "pass", "T-1")], "T-1")):
+            with self.subTest(name):
+                link = r7(*cards)
+                self.assertEqual(link["result"], FAILED, link)
+                self.assertIn("hold on %s" % held, link["gap"])
+        with self.subTest("a loop card without a verdict"):
+            link = r7(("T-1", "pass", "T-2"), ("T-2", "", "T-1"))
+            self.assertEqual(link["result"], NOT_RUN, link)
+            self.assertIn("no current pass for T-2", link["gap"])
+        for name, cards, passed in (
+                ("a chain", [("T-1", "hold", ""), ("T-2", "hold", "T-1"), ("T-3", "pass", "T-2")], "pass on T-3"),
+                ("superseded by a loop card", [("T-0", "hold", ""), ("T-1", "pass", "T-2, T-0"),
+                                               ("T-2", "pass", "T-1")], "pass on T-1, T-2")):
+            with self.subTest(name):
+                link = r7(*cards)
+                self.assertEqual(link["result"], PASSED, link)
+                self.assertIn(passed, link["evidence"])
 
     def assert_quoted_supersedes(self):
         for value in ('"T-1"', "'T-1'", "'T-0', \"T-1\"  # old"):

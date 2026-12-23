@@ -950,9 +950,23 @@ def unquoted(value):
     return value[1:-1] if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'" else value
 
 
+def in_loop(card, named):
+    """Whether the `supersedes:` names lead from `card` back to it, through the cards of `named`."""
+    seen, todo = set(), list(named.get(card, ()))
+    while todo:
+        other = todo.pop()
+        if other == card:
+            return True
+        if other not in seen:
+            seen.add(other)
+            todo.extend(named.get(other, ()))
+    return False
+
+
 def card_names(github, pull, files, evidence):
-    """The cards among the PR's files, without one that another of them supersedes."""
-    cards, superseded = [], set()
+    """(cards, superseded): the cards among the PR's files without the superseded ones, and the names whose
+    verdicts do not count. A card of a `supersedes:` loop (one naming itself included) is kept."""
+    cards, named = [], {}
     for entry in files.entries:
         found = CARD_FILE.match(entry.name)
         if not found:
@@ -970,7 +984,9 @@ def card_names(github, pull, files, evidence):
                     break
                 if line.startswith("supersedes:"):
                     value = re.split(r"\s#", line.partition(":")[2])[0]
-                    superseded.update(unquoted(v) for v in value.split(",") if v.strip())
+                    named.setdefault(found.group(1), set()).update(
+                        unquoted(v) for v in value.split(",") if v.strip())
+    superseded = {name for names in named.values() for name in names if not in_loop(name, named)}
     return [c for c in cards if c not in superseded], superseded
 
 
