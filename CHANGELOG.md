@@ -181,6 +181,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **`living-process` reads every verdict file of a card** (plan 59; `living-process` 0.6.1, Clerk 0.5.2): the gate
+  skipped a verdict file whose name starts with a dot or ends in `.JSON`, so a broken file, or a judge's `hold`, left
+  the card `ready: true`. It now reads every entry of a card's verdict folder whose name ends in `.json`, in any letter
+  case; other names are ignored as before. A repository that already holds a broken file or a `hold` under such a name
+  sees it named in the gate's reasons (a valid `pass` is read but not named). The owner of an installed repository runs
+  `setup_repo.py --update` and merges it.
 - **`living-process` repairs its grading sheet** (plan 57, part D; `living-process` 0.5.1, Clerk 0.5.1): the sheet now
   fails a change that breaks what `Must not change` protects or does what `Out of scope` leaves out, and a card that a
   complete and honest build could not pass. One gap costs one item: `intent` asks only about the card's goal. A gate is

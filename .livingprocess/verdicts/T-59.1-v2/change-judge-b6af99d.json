@@ -1,0 +1,208 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-59.1-v2",
+  "card_fingerprint": "sha256:7e5c98cadfa25926ab7fcbf19b01ac2890121182f4b38e8edf4eadcdafa36ae5",
+  "commit": "b6af99d8c1d4297c996c797ca5d2b2e9c1a21128",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest ...test_hidden_broken_verdict_blocks",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d, exit 1 on base (test absent there); the head's test run against the base Clerk also fails, ready is true for .hidden.json and .Hidden.JSON"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest ...test_hidden_hold_verdict_holds",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d, exit 1 on base (test absent there); the head's test run against the base Clerk also fails in all 3 names"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest ...test_other_hidden_file_is_ignored",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d, exit 1 on base (test absent there)"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest ...test_no_extra_file_stays_ready",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d, exit 1 on base (test absent there)"
+    },
+    {
+      "criterion": "AC5",
+      "check": "the three test files, class by class [keeps]",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d (40 classes, 333 tests, none bad), exit 0 on base (329 tests)"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 tools/validate.py [keeps]",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d (all checks passed), exit 0 on base"
+    },
+    {
+      "criterion": "AC7",
+      "check": "version 0.5.2 in the nine places",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d, exit 1 on base"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the log exists and is not empty",
+      "result": "passed",
+      "evidence": "exit 0 on head b6af99d, exit 1 on base"
+    },
+    {
+      "criterion": "D:2",
+      "check": "the change against decision 2",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py:385-429 has one test per example under the four names the card locks; the implementation at shared/scripts/clerk.py:1391-1402 was left open by the card and meets each example"
+    },
+    {
+      "criterion": "D:3",
+      "check": "the change against decision 3",
+      "result": "passed",
+      "evidence": "doc/plan-59-odd-log.md exists on head b6af99d with one entry per assumption (A) and change of approach (C), each with a reason; it was committed before this judge ran"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:1391-1402 lists the folder and reads every name that ends in .json in any letter case. Own probe of old against new Clerk on b6af99d: holds named .json, .Hidden.JSON, ._x.json, ..json, -x.JsOn change from ready true to hold; a broken dot file changes to not ready and is named"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "five copies with one identical sha256; `tools/materialize.py --check` says all copies up to date on b6af99d"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "same sha256 as the five plugin copies; `setup_repo.py --root . --check` says OK on b6af99d; --version gives 0.5.2"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py:385-429: the hidden-broken and hidden-hold tests fail against the base Clerk (5 subtests) and pass on b6af99d; the other two pass on both, as the card's 'stays ready' wants. Other edits are version pins"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "plugins/living-process/.claude-plugin/plugin.json:4 is 0.5.2, the only changed line; matches AC7"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "plugins/living-process/.github/plugin/plugin.json:4 is 0.5.2, the only changed line; matches AC7"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": ".claude-plugin/marketplace.json:69 is 0.5.2, the only changed line; matches AC7"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": ".github/plugin/marketplace.json:69 is 0.5.2, the only changed line; matches AC7"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "catalog.json:3091 is 0.5.2, the only changed line; matches AC7"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "CHANGELOG.md:176-180 states the bug, the new rule and 0.5.2; the rule matches shared/scripts/clerk.py:1399"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "README.md:7,30-31,133 give 0.5.2 and the rule the code has at shared/scripts/clerk.py:1399"
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "lines 11-13 now name Clerk 0.5.2; grep finds no 0.5.1 left in the file"
+    },
+    {
+      "criterion": "F:doc/plan-59-odd-log.md",
+      "check": "file against goal and criteria",
+      "result": "passed",
+      "evidence": "the file is the non-empty log AC8 asks for; nothing in it contradicts the goal"
+    },
+    {
+      "criterion": "scope",
+      "check": "files and behavior against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "[0],[2]: 26 files; under .livingprocess/ the build touched only bin/clerk.py, and the T-59.1 files came in at caa50e1 and 5c7f591, before the build and for the superseded card. No new import. [1]: in 30 probes against the base Clerk the gate's output keys are the same and exit codes keep their meaning (0 ready, 1 not ready with --enforce); no validity, sheet, score, fingerprint or lock code is in the diff; the owner review still opens the gate (tests/test_living_process.py:394-397); existing assertions changed only in version pins"
+    },
+    {
+      "criterion": "security",
+      "check": "diff read for CWE classes and secrets; hostile entries tried on old and new Clerk",
+      "result": "passed",
+      "evidence": "read shared/scripts/clerk.py:1377-1402, 1764-2060, the six copies' diffs, tests and JSON files. Tried symlink (dangling, loop, /dev/zero), folder, fifo, non-UTF-8 name, newline and bracket names, 200000-deep JSON, 10000-digit number, binary, empty, NaN, and the verdict folder as a link, a file, a loop or missing: no crash, and no entry that made the base Clerk refuse makes the new one say ready, except valid passes under dot names, which equal visible passes. No secret in the added lines"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against the change",
+      "result": "passed",
+      "evidence": "'reads every verdict file of a card': shared/scripts/clerk.py:1391-1402 is the only reader the gate uses (called at lines 1726 and 1806), so own and superseded cards are both covered"
+    },
+    {
+      "criterion": "lock",
+      "check": "card and sheet against the lock",
+      "result": "passed",
+      "evidence": "packet: lock matches, sha256:7e5c98cadfa25926ab7fcbf19b01ac2890121182f4b38e8edf4eadcdafa36ae5"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "A valid pass under a dot name now counts, so a card can become ready through files a plain `ls` does not show. This follows from the goal; a visible forged pass worked before too, since verdicts are unsigned (signing is out of scope).",
+      "at": "shared/scripts/clerk.py:1399"
+    },
+    {
+      "summary": "A hold saved without a .json ending (`.hold`, `hold.json ` with a trailing space) or in a subfolder of the verdict folder is still ignored and the card stays ready. The plan says other names are ignored, but the card's 'Must not happen' line, read alone, covers any name that starts with a dot.",
+      "at": "shared/scripts/clerk.py:1399"
+    },
+    {
+      "summary": "A folder that cannot be listed (OSError) is silently read as 'no verdicts'. For the card itself that means not ready; for a superseded card it only lowers the count of plan holds. Same as the old glob.",
+      "at": "shared/scripts/clerk.py:1397"
+    },
+    {
+      "summary": "`calibrate` still lists its folder with glob('*.json') and skips dot names and .JSON. It is not part of the gate.",
+      "at": "shared/scripts/clerk.py:2768"
+    },
+    {
+      "summary": "The changelog says a repository that already holds such a file sees it named in the reasons. That is true for a broken or deciding file; a valid pass under such a name is not named.",
+      "at": "CHANGELOG.md:179"
+    },
+    {
+      "summary": "The base failures of AC3 and AC4 come only from the tests being absent: both tests pass against the base Clerk, so they guard against regressions and do not show the fix.",
+      "at": "tests/test_living_process.py:412"
+    },
+    {
+      "summary": "doc/plan-59-odd-trial-hidden-verdicts.md is in the diff but not in the card's files: list; it is the card's own plan.",
+      "at": "doc/plan-59-odd-trial-hidden-verdicts.md:1"
+    }
+  ],
+  "reason": "The gate now reads every .json entry of a card's verdict folder in any letter case; no probe found a new way to a false ready or a crash."
+}

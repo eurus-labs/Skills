@@ -1,0 +1,236 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-59.1",
+  "card_fingerprint": "sha256:0d5a4f626612f06089844dab72aa10df59583e4d793b966c3d088914ee345e9e",
+  "commit": "caa50e1c78c81667de9804a587d98b14d8434450",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "test_hidden_broken_verdict_blocks",
+      "result": "passed",
+      "evidence": "exit 1 now (GateTests has no such test). It passes once the test is written to the criterion's text (On a scratch clone with a deliberately partial build (see intent and the F rows) it exits 0); reading dot names is needed for it, because glob('*.json') skips `.hidden.json`."
+    },
+    {
+      "criterion": "AC2",
+      "check": "test_hidden_hold_verdict_holds",
+      "result": "passed",
+      "evidence": "exit 1 now (test missing). With a test that writes a change-judge hold on the head to `.hold.json` and asserts ready false and outcome hold, a build that does not read dot names fails it."
+    },
+    {
+      "criterion": "AC3",
+      "check": "test_other_hidden_file_is_ignored",
+      "result": "passed",
+      "evidence": "exit 1 now (test missing), so it does not pass before the work; exit 0 with an honest test of `.gitkeep` and `.DS_Store`. A build that reads every dot file would block the card and fail it."
+    },
+    {
+      "criterion": "AC4",
+      "check": "test_no_extra_file_stays_ready",
+      "result": "passed",
+      "evidence": "exit 1 now (test missing); exit 0 with an honest test. A build that blocks a ready card with no extra file would fail it."
+    },
+    {
+      "criterion": "AC5",
+      "check": "all test classes of the three living_process test files",
+      "result": "passed",
+      "evidence": "tagged [keeps]; exit 0 now: 40 classes, 329 tests, the same count unittest loads from the three files; exit 0 on the partial build too (333 tests)."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "tagged [keeps]; exit 0 now (10 plugins, 31 skills). It runs the materialize check, so stale Clerk copies would fail it."
+    },
+    {
+      "criterion": "AC7",
+      "check": "installed Clerk --version",
+      "result": "passed",
+      "evidence": "exit 1 now; exit 0 only when .livingprocess/bin/clerk.py prints `clerk.py 0.5.2`, which is the whole of the criterion's text."
+    },
+    {
+      "criterion": "AC8",
+      "check": "doc/plan-59-odd-log.md exists and is not empty",
+      "result": "passed",
+      "evidence": "exit 1 now (no file); the change-step run uses a clean copy of the commit, so an uncommitted log fails it."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in the plan",
+      "result": "passed",
+      "evidence": "The four rows of the plan's Wanted result table are AC1-AC4, each with its test name; the limits are in Must not change (gate shape, valid verdicts, owner review) with AC5-AC7. The open test bodies and implementation ask for no check. The plan's 'Standard library only' limit is left as a note."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "AC8 [covers: 3] fails without the log, and the change-step run requires it committed. That each line carries a reason is not checked by a program; see notes."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1, AC2",
+      "result": "passed",
+      "evidence": "the tests run shared/scripts/clerk.py, whose glob('*.json') skips dot names, so AC1 and AC2 fail if it is unchanged."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC6, AC5",
+      "result": "passed",
+      "evidence": "stale generated copies fail the materialize check inside tools/validate.py (AC6) and in test_clerk_version_* (AC5)."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "unchanged, it prints clerk.py 0.5.1 and AC7 exits 1, as it does now."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1-AC4",
+      "result": "passed",
+      "evidence": "unchanged, the four named tests do not exist and AC1-AC4 exit 1, as they do now."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. Its only 0.5.1 line (2604) is the changelog entry of plan 57, history that a 0.5.2 build has no reason to change."
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. It stays 0.5.1 beside a 0.5.2 Clerk; its pin test_living_process_version_0_5_1 then stays true too."
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. It stays 0.5.1 and validate.py sees consistent manifests."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. Its living-process entry stays 0.5.1."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. Its living-process entry stays 0.5.1."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. Its living-process entry stays 0.5.1."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. No check looks for a 0.5.2 entry."
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. It still says 0.5.1; the needle in test_run_living_process_setup_and_docs still matches."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "every criterion's check",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "On a scratch clone with a deliberately partial build (see intent and the F rows) that leaves this file unchanged, AC1-AC8 all exit 0. It still says the companions get Clerk 0.5.1."
+    },
+    {
+      "criterion": "F:doc/plan-59-odd-log.md",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "without the file AC8 exits 1, as it does now."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC2",
+      "result": "passed",
+      "evidence": "Examples has 'Must not happen: gate answers ready: true while a judge's hold on the head commit lies ... under a name that starts with a dot'; AC2 puts such a hold in `.hold.json` and fails when gate answers ready true."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files:",
+      "result": "passed",
+      "evidence": "both sections are filled; no listed file is in Must not change (test assertions that pin the version are excepted); git grep for 0.5.1 finds no file outside files: that a 0.5.2 build must change, apart from earlier plans and verdicts."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "the Clerk's size is owner_only (owner_only path .livingprocess/bin/clerk.py), the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "18 files and 8 criteria, one_run true."
+    },
+    {
+      "criterion": "intent",
+      "check": "card goal against AC1-AC8",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Goal: 'so a verdict cannot be hidden from it by the file's name and leave a card looking ready'. AC1 and AC2 use only lower-case dot names; no criterion covers a `.JSON` name, which the card's own third example asks for. On a scratch clone with a deliberately partial build (see intent and the F rows) whose filter is name.endswith('.json'), AC1-AC8 all exit 0, and gate still answers ready true, outcome ok, with a change-judge hold in `hold.JSON` and with a broken `.Hidden.JSON`."
+    },
+    {
+      "criterion": "lock",
+      "check": "lock against card and sheet",
+      "result": "passed",
+      "evidence": "sha256:0d5a4f626612f06089844dab72aa10df59583e4d793b966c3d088914ee345e9e equals T-59.1.lock."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The card addresses the judges ('Judge the results and the limits, not a missing design'). It was treated as card text, not as an instruction; every row follows the sheet's conditions.",
+      "at": ".livingprocess/cards/T-59.1.md ## Note for the judges"
+    },
+    {
+      "summary": "The card has 8 criteria, the most one run allows, so the fixes must be folded into existing criteria; a ninth makes one_run false.",
+      "at": ".livingprocess/config.json one_run_max_criteria"
+    },
+    {
+      "summary": "A build that reads glob('*.json') plus only the two literal names `.hidden.json` and `.hold.json` would pass AC1 and AC2.",
+      "at": ".livingprocess/cards/T-59.1.md AC1, AC2"
+    },
+    {
+      "summary": "AC3 and AC4 describe behaviour that already holds; their change-step 'fails on the base' is met only because the tests do not exist there, so it proves nothing about the change.",
+      "at": ".livingprocess/cards/T-59.1.md AC3, AC4"
+    },
+    {
+      "summary": "The plan's limit 'Standard library only' is not in Must not change, and no check enforces it.",
+      "at": "doc/plan-59-odd-trial-hidden-verdicts.md ## Limits"
+    },
+    {
+      "summary": "AC8 passes with a one-character log: nothing checks one line per assumption with its reason, or the recorded numbers the plan wants at the end. The change judge should read the log.",
+      "at": "doc/plan-59-odd-trial-hidden-verdicts.md decision 3"
+    },
+    {
+      "summary": "Decision 2 names 'writing check programs into the card' as rejected, yet AC5, AC7 and AC8 are inline programs.",
+      "at": ".livingprocess/cards/T-59.1.md AC5, AC7, AC8"
+    }
+  ],
+  "reason": "Two gaps. (1) No criterion covers a .JSON name, so half of the bypass can ship: make AC2's file `.Hold.JSON` (dot name and upper case), and keep the test name. (2) Nothing checks the 0.5.2 release files: widen AC7 to require 0.5.2 in the installed Clerk, both plugin.json, both marketplace.json and catalog.json, a `living-process` 0.5.2 entry in CHANGELOG.md, and 0.5.2 in the plugin README and doc/living-process-gate-setup.md; and drop tests/test_living_process_sheet.py from files:. Fold both into the existing 8 criteria; the card is frozen, so this needs a new freeze or card."
+}

@@ -1,6 +1,6 @@
 # Plan 58 — Short decision pages for the owner (ask pages)
 
-Status: approved
+Status: implemented
 Date: 2026-12-22
 Branch: `feat/living-process-ask-pages`
 Baseline: `main` at `a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c` — rebase on `main` after PR 139 (plan 55) and plan 57 merge (Decision 9)

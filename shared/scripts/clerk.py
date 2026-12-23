@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# clerk-version: 0.5.1
+# clerk-version: 0.5.2
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -81,7 +81,7 @@ import sys
 import tempfile
 import warnings as python_warnings
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}
@@ -1389,8 +1389,15 @@ def load_verdict(path):
 
 
 def card_verdicts(root, cid):
-    """(name, verdict or None, errors) of every verdict file of a card."""
-    for path in sorted(glob.glob(os.path.join(root, LP_DIR, "verdicts", cid, "*.json"))):
+    """(name, verdict or None, errors) of every verdict file of a card: each entry of its verdict folder whose name
+    ends in `.json`, in any letter case, a name that starts with a dot included."""
+    folder = os.path.join(root, LP_DIR, "verdicts", cid)
+    try:
+        names = os.listdir(folder)
+    except OSError:  # no folder that can be listed: no verdicts
+        return
+    for name in sorted(n for n in names if n.lower().endswith(".json")):
+        path = os.path.join(folder, name)
         data, errs = load_verdict(path)
         yield os.path.relpath(path, root).replace(os.sep, "/"), data, errs
 
