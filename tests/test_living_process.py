@@ -372,6 +372,62 @@ class GateTests(unittest.TestCase):
     def judge_change(self, repo, fp, sha, word="pass"):
         repo.write_verdict("change-judge-%s.json" % sha[:7], verdict("T-1", fp, sha, "change-judge", word))
 
+    def passed_repo(self):
+        """A repo whose card is ready: plan and change passed on the head commit. Returns (repo, fp, sha)."""
+        repo, fp = self.ready_repo()
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        _, rec = repo.record()
+        self.assertTrue(rec["ready"], rec)
+        return repo, fp, sha
+
+    def test_hidden_broken_verdict_blocks(self):
+        for name in (".hidden.json", ".Hidden.JSON"):
+            with self.subTest(name):
+                repo, _, sha = self.passed_repo()
+                spit(repo.path(".livingprocess", "verdicts", "T-1", name), "{ broken")
+                code, out = repo.gate("--enforce")
+                rec = out["records"][0]
+                self.assertEqual((code, out["ready"], rec["ready"], rec["outcome"]), (1, False, False, "person"), rec)
+                self.assertTrue(any(".livingprocess/verdicts/T-1/" + name in r for r in rec["reasons"]),
+                                rec["reasons"])
+                reviews = repo.path("reviews.json")
+                spit(reviews, json.dumps([{"state": "APPROVED", "commit_id": sha, "user": {"login": "alice"}}]))
+                code, out = repo.gate("--enforce", "--reviews", reviews, "--owners", "alice")
+                self.assertEqual((code, out["ready"]), (0, True), out)
+
+    def test_hidden_hold_verdict_holds(self):
+        # A dot name, an upper-case extension, both, and each alone.
+        for name in (".Hold.JSON", ".hold.json", "hold.JSON"):
+            with self.subTest(name):
+                repo, fp, sha = self.passed_repo()
+                repo.write_verdict(name, verdict("T-1", fp, sha, "change-judge", "hold"))
+                code, out = repo.gate("--enforce")
+                rec = out["records"][0]
+                self.assertEqual((code, out["ready"], rec["ready"], rec["outcome"]), (1, False, False, "hold"), rec)
+                self.assertTrue(any(".livingprocess/verdicts/T-1/" + name in r for r in rec["reasons"]),
+                                rec["reasons"])
+
+    def test_other_hidden_file_is_ignored(self):
+        repo, fp, sha = self.passed_repo()
+        hold = json.dumps(verdict("T-1", fp, sha, "change-judge", "hold"))
+        # Names that do not end in `.json` are not read, whatever they hold.
+        for name in (".gitkeep", ".DS_Store", "hold.json.bak", ".json.swp", "holdjson"):
+            with self.subTest(name):
+                path = repo.path(".livingprocess", "verdicts", "T-1", name)
+                spit(path, hold)
+                _, rec = repo.record()
+                self.assertEqual((rec["ready"], rec["outcome"]), (True, "ok"), rec)
+                self.assertFalse(any(name in r for r in rec["reasons"]), rec["reasons"])
+                os.remove(path)
+
+    def test_no_extra_file_stays_ready(self):
+        repo, _, _ = self.passed_repo()
+        code, out = repo.gate("--enforce")
+        rec = out["records"][0]
+        self.assertEqual((code, out["ready"], rec["ready"], rec["outcome"]), (0, True, True, "ok"), rec)
+
     def test_waiting_without_a_plan_verdict(self):
         repo, fp = self.ready_repo()
         code, rec = repo.record()
@@ -1354,22 +1410,22 @@ class TestAutoGate(unittest.TestCase):
         setup_section = skill.split("## Setup", 1)[1].split("## ", 1)[0]
         self.assertIn("scripts/setup_repo.py", setup_section)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        for needle in ("0.5.1", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
+        for needle in ("0.5.2", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
             self.assertIn(needle, readme, needle)
 
-    def test_clerk_version_0_5_1(self):
+    def test_clerk_version_0_5_2(self):
         src = slurp(CLERK)
-        self.assertIn("# clerk-version: 0.5.1", src)
-        self.assertIn('VERSION = "0.5.1"', src)
+        self.assertIn("# clerk-version: 0.5.2", src)
+        self.assertIn('VERSION = "0.5.2"', src)
         proc = clerk("--version")
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout.strip(), "clerk.py 0.5.1")
+        self.assertEqual(proc.stdout.strip(), "clerk.py 0.5.2")
         copies = glob.glob(os.path.join(PLUGIN, "skills", "*", "scripts", "clerk.py"))
         self.assertEqual(len(copies), 5)
         for copy in copies:
             text = slurp(copy)
-            self.assertIn("# clerk-version: 0.5.1", text, copy)
-            self.assertIn('VERSION = "0.5.1"', text, copy)
+            self.assertIn("# clerk-version: 0.5.2", text, copy)
+            self.assertIn('VERSION = "0.5.2"', text, copy)
         proc = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "materialize.py"), "--check"],
                               capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -1377,13 +1433,13 @@ class TestAutoGate(unittest.TestCase):
             with open(MATERIALIZED, "rb") as source:
                 self.assertEqual(installed.read(), source.read())
 
-    def test_living_process_version_0_5_1(self):
+    def test_living_process_version_0_5_2(self):
         for rel in (
             ("plugins", "living-process", ".github", "plugin", "plugin.json"),
             ("plugins", "living-process", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.5.1", rel)
+            self.assertEqual(data["version"], "0.5.2", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
@@ -1391,9 +1447,9 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.5.1", rel)
+            self.assertEqual(entry["version"], "0.5.2", rel)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("0.5.1", readme)
+        self.assertIn("0.5.2", readme)
         self.assertNotIn("0.4.0", readme)
 
     def _reasoning_skill(self, name):
@@ -1538,7 +1594,7 @@ class TestAutoGate(unittest.TestCase):
         cfg = json.loads(slurp(cfg_path))
         self.assertEqual(cfg["mode"], "shadow")
         self.assertEqual(slurp(cfg_path), slurp(src_cfg))
-        self.assertIn("# clerk-version: 0.5.1", slurp(clerk_dst))
+        self.assertIn("# clerk-version: 0.5.2", slurp(clerk_dst))
         self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
         self.assertEqual(slurp(wf_dst), slurp(src_wf))
         proc = subprocess.run([sys.executable, "-B", setup, "--check", "--root", REPO],
