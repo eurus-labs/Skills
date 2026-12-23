@@ -2702,12 +2702,16 @@ class B(unittest.TestCase):
         before = {tool[0]: source, "other/tool.py": source, "other.py": "v = 0\n", "free.py": "v = 0\n",
                   "both.py": "v = 0\n", "old.py": "v = 0\n"}
         before.update({path: generated(tool[0], source) for path in tool[1:]})
-        changed = source.replace("x1 = 1\n", "x1 = 'CHANGE-MARK'\n")
+        # One copy holds the change at other line numbers, apart from the header lines.
+        moved = "# one\n# two\n"
+        before[tool[1]] = generated(tool[0], source).replace("x0 = 0\n", moved + "x0 = 0\n")
+        changed = source.replace("x6 = 6\n", "x6 = 'CHANGE-MARK'\n")
         after = {tool[0]: changed, "other/tool.py": changed.replace("CHANGE-MARK", "ODD-MARK"),
                  "other.py": "v = 'OTHER-MARK'\n", "free.py": "v = '```` FREE-MARK ````'\n",
                  "both.py": "v = 'BOTH-MARK'\n", "old.py": "v = 'OLD-MARK'\n", new[0]: "n = 'NEW-MARK'\n",
                  new[1]: generated(new[0], "\nn = 'NEW-MARK'\n").lstrip("\n")}
         after.update({path: generated(tool[0], changed) for path in tool[1:]})
+        after[tool[1]] = after[tool[1]].replace("x0 = 0\n", moved + "x0 = 0\n")
         cards = {"T-1": outcome_card(files="shared/*.py, both.py", header="supersedes: T-0\n"),
                  "T-2": outcome_card(files="other.py, both.py", card="T-2"),
                  "T-3": outcome_card(files="old.py", card="T-3"),
@@ -2805,9 +2809,9 @@ class T(unittest.TestCase):
         pass
 """
 
-    def undo_total(self, *criteria, files=None):
+    def undo_total(self, *criteria, files=None, before=None):
         card = outcome_card(*criteria)
-        return Range(self, {card_file("T-1"): card, "shop/total.py": self.TOTAL % 0},
+        return Range(self, dict({card_file("T-1"): card, "shop/total.py": self.TOTAL % 0}, **(before or {})),
                      dict({"shop/total.py": self.TOTAL % "sum(xs)", "tests/test_total.py": self.TOTAL_TESTS},
                           **(files or {})))
 
@@ -2840,7 +2844,9 @@ class T(unittest.TestCase):
             ("AC3", name % "keeps", "[keeps]"), ("AC4", name % "skipped", ""), ("AC5", name % "slow", ""),
             ("AC6", "no-such-program x", ""), ("AC7", "python3 check.py", ""), ("AC8", None, ""),
             files={"tests/test_total.py": tests, "tests/helper.py": "WANT = 3\n",
-                   "check.py": "from shop.total import total\nassert total([2]) == 2\n"})
+                   "check.py": "from shop.total import total\nassert total([2]) == 2\n"},
+            # On the base the script passes whatever the code does: it must be the head's that runs on the old code.
+            before={"check.py": "pass\n"})
         with mock.patch.object(clerk, "CHECK_TIMEOUT", 2):
             got = case.undo()["tests_on_the_old_code"]
         self.assertEqual(sorted((t["criterion"], t["test"].split(".")[-1]) for t in got["failing"]),

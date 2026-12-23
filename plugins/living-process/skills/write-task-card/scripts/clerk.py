@@ -1180,7 +1180,7 @@ def open_row_lines(root, cid, fp):
     rows = []
     for name, data, errs in card_verdicts(root, cid):
         if errs or data["card"] != cid or data["card_fingerprint"] != fp or data["verdict"] != "hold" \
-                or data["judge"]["role"] != "plan-judge" or data["judge"]["kind"] != "ai":
+                or data["judge"]["role"] != "plan-judge":  # only an AI judge can write `hold`
             continue
         for row in data["rows"]:
             if row["result"] in ("failed", "not run"):
