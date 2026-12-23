@@ -39,7 +39,8 @@ def child(report, path, name=None):
         found = {value: key for key, value in vars(module).items()
                  if isinstance(value, type) and issubclass(value, unittest.TestCase)
                  and unittest.defaultTestLoader.getTestCaseNames(value)}
-        answer, ok = list(found.values()), True
+        answer, ok = [(key, len(unittest.defaultTestLoader.getTestCaseNames(value)))
+                      for value, key in found.items()], True
     else:
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(getattr(module, name))
         result = unittest.TextTestRunner().run(suite)
@@ -72,7 +73,7 @@ def main(argv):
     sys.stdout.reconfigure(errors="replace")
     failed, ran, broken = [], dict.fromkeys(argv, 0), set()
     with tempfile.TemporaryDirectory(prefix="test-classes-") as folder, \
-            ThreadPoolExecutor(max(4, os.cpu_count() or 1)) as pool:
+            ThreadPoolExecutor(max(4, (os.cpu_count() or 1) * 3 // 2)) as pool:
         listed = {}
         for number, path in enumerate(ran):
             if os.path.isfile(path):
@@ -80,13 +81,16 @@ def main(argv):
             else:
                 failed.append((path, "does not exist"))
                 broken.add(path)
-        jobs = []
+        jobs, sizes = [], {}
         for path, job in listed.items():
             names, output = job.result()
             if names is None:
                 failed.append((path, "cannot be imported\n" + output))
                 broken.add(path)
-            jobs += [(path, name) for name in names or []]
+            for name, size in names or []:
+                jobs.append((path, name))
+                sizes[path, name] = size
+        jobs.sort(key=lambda job: -sizes[job])  # the classes with most tests start first, so none is left for last
         runs = [pool.submit(start, folder, len(ran) + number, os.path.abspath(path), name)
                 for number, (path, name) in enumerate(jobs)]
         for (path, name), job in zip(jobs, runs):

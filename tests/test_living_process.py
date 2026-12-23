@@ -7,11 +7,13 @@ what a caller sees. No network and no model call; nothing writes to this checkou
     python3 tests/test_living_process.py
 """
 
+import atexit
 import contextlib
 import glob
 import importlib.util
 import io
 import json
+import marshal
 import os
 import re
 import shutil
@@ -71,8 +73,33 @@ def spit(path, text):
         fh.write(text)
 
 
+# Python compiles a script again each time it starts it, and the Clerk is long. This runs code compiled once, as
+# `python3 -B clerk.py` would: the same arguments, __file__, sys.path[0] and __main__.
+COMPILED = """import marshal, os, sys
+code_file, sys.argv = sys.argv[1], sys.argv[2:]
+sys.path[0] = os.path.dirname(sys.argv[0])
+with open(code_file, "rb") as fh:
+    code = marshal.load(fh)
+exec(code, {"__name__": "__main__", "__file__": sys.argv[0], "__builtins__": __builtins__})
+"""
+CLERK_CODE = []
+
+
+def clerk_code():
+    """The file that holds the compiled Clerk, written once and removed when the process ends."""
+    if not CLERK_CODE:
+        folder = tempfile.TemporaryDirectory(prefix="lp-code-")
+        atexit.register(folder.cleanup)
+        path = os.path.join(folder.name, "clerk.code")
+        with open(CLERK, "rb") as source, open(path, "wb") as fh:
+            marshal.dump(compile(source.read(), CLERK, "exec", dont_inherit=True), fh)
+        CLERK_CODE.append(path)
+    return CLERK_CODE[0]
+
+
 def clerk(*args, root=None, script=CLERK):
-    cmd = [sys.executable, "-B", script] + (["--root", root] if root else []) + list(args)
+    head = [sys.executable, "-B", "-c", COMPILED, clerk_code()] if script == CLERK else [sys.executable, "-B"]
+    cmd = head + [script] + (["--root", root] if root else []) + list(args)
     env = dict(os.environ, **GIT_ENV)
     proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
     return proc
