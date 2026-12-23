@@ -1850,6 +1850,37 @@ class CalibrateTests(unittest.TestCase):
                 seen("p1", "codex", "no check", "hold", "pass", "failed")]}
         self.assertEqual(json.dumps(out, indent=2), json.dumps(before, indent=2))
 
+    def test_the_sample_report_adds_up(self):
+        skill = lp.slurp(os.path.join(lp.PLUGIN, "skills", "calibrate-judges", "SKILL.md"))
+        report = skill.split("## Output format\n\n```\n", 1)[1].split("```", 1)[0]
+        judges = {}
+        for name, caught, planted, consistency, false_passes, false_holds, good in re.findall(
+                r"^(\S+-judge\S*) +(\d+)/(\d+) +(-|\d+/\d+ samples) +(\d+) +(\d+) of (\d+) ", report, re.M):
+            judges[name] = dict(runs=int(planted) + int(good), consistency=consistency,
+                                failed=int(false_passes) + int(false_holds))
+            self.assertEqual(int(caught) + int(false_passes), int(planted), name)
+        self.assertEqual(sorted(judges), ["change-judge", "plan-judge", "plan-judge-b"])
+        total, passed, failed, not_run = map(int, re.search(
+            r"^Results: (\d+) — (\d+) passed, (\d+) failed .*, (\d+) not run$", report, re.M).groups())
+        with self.subTest("runs per judge against the total"):
+            self.assertEqual(sum(j["runs"] for j in judges.values()), total)
+        with self.subTest("passed, failed and not run against the total"):
+            self.assertEqual(passed + failed + not_run, total)
+            self.assertEqual(sum(j["failed"] for j in judges.values()), failed)
+        samples = {}  # a judge without repeats judged each sample once, so its runs are its samples
+        for name, j in judges.items():
+            with self.subTest("consistency samples against the runs", judge=name):
+                samples[name] = j["runs"]
+                if j["consistency"] != "-":
+                    samples[name] = int(j["consistency"].split("/")[1].split()[0])
+                    self.assertEqual(samples[name] * 3, j["runs"])
+        pair = re.search(r"^Agreement +(\S+) / (\S+): (\d+) samples, same result (\d+)/(\d+),", report, re.M)
+        first, second, shared, same, compared = pair.groups()
+        with self.subTest("shared samples against both judges"):
+            self.assertLessEqual(int(shared), min(samples[first], samples[second]))
+            self.assertEqual(int(compared), int(shared))
+            self.assertLessEqual(int(same), int(compared))
+
 
 def schema(name):
     return json.loads(lp.slurp(os.path.join(lp.REPO, "shared", "references", "livingprocess", name)))
@@ -1928,7 +1959,11 @@ class SchemaTests(Verdicts):
             self.assertEqual(row["properties"]["result"]["enum"], list(clerk.RESULTS))
         with self.subTest("steps and judge kinds"):
             self.assertEqual(sorted(judge["properties"]["role"]["enum"]), sorted(clerk.STEPS))
-            self.assertEqual(judge["properties"]["kind"]["enum"], list(clerk.JUDGE_KINDS))
+            # The Clerk's own rule for /1, not the kinds that any verdict may name.
+            refusal = "`judge.kind` must be ai"
+            taken = [kind for kind in clerk.JUDGE_KINDS if not any(
+                refusal in e for e in clerk.check_sheet_fields(dict(data, judge=dict(data["judge"], kind=kind))))]
+            self.assertEqual(judge["properties"]["kind"]["enum"], taken)
         with self.subTest("allowed fields"):
             self.assertEqual(sorted(data), sorted(k for k in props if k not in forbidden))
             self.assertEqual(sorted(data["judge"]), sorted(judge["properties"]))
@@ -2451,6 +2486,34 @@ class TestSheetSafeWrites(lp.ClerkCase):
             with self.subTest(name):
                 self.assertTrue(clerk.sheet_verdict_errors(data, sheet))
                 self.assertFalse(clerk.counts_by_sheet(data, json.dumps(sheet).encode("utf-8")))
+
+
+class RepairedTextTests(unittest.TestCase):
+    def test_the_repaired_sentences(self):
+        gate = "A gate is never `not applicable`.** A judge who finds nothing answers `passed`"
+        silent = "When the card is not frozen or its sheet is refused, it writes no verdict"
+        for path, phrases in (
+                (("skills", "judge-plan", "SKILL.md"), (gate, "ask only about the card's goal",
+                                                        "the card names no other card that checks it")),
+                (("skills", "judge-change", "SKILL.md"), (gate, "`fail_any[0]`, files",
+                                                          "`fail_any[1]`, protected behavior",
+                                                          "`fail_any[2]`, out of scope work")),
+                (("agents", "plan-judge.agent.md"), (silent,)),
+                (("agents", "change-judge.agent.md"), (silent,)),
+                (("skills", "run-living-process", "SKILL.md"), (
+                    "A freeze after the build needs `--base <commit before the build>`", "Nobody repairs a lock.",
+                    "It names the old one in `supersedes:`")),
+                (("skills", "judge-plan", "references", "livingprocess", "sheet.md"), (
+                    "one more condition on an `ai` item", "condition on a `program` item and warns",
+                    "not frozen yet is deleted and made again")),
+                (("skills", "judge-plan", "references", "livingprocess", "verdict.md"), (
+                    "No gate row is `not applicable`", "blocks the card until the owner approves",
+                    "still counts toward a person's approval of the plan step",
+                    "leave `rows` empty. Check it without `--card`"))):
+            text = " ".join(lp.slurp(os.path.join(lp.PLUGIN, *path)).split())
+            for phrase in phrases:
+                with self.subTest(file=path[-1], phrase=phrase):
+                    self.assertIn(phrase, text)
 
 
 class ReleaseTests(unittest.TestCase):

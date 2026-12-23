@@ -46,11 +46,11 @@ This skill runs the judges on such samples and reports the measures. A judge tha
 
 ```
 Judge          catch rate  consistency  false passes  false holds  evidence validity  cost
-plan-judge     3/3         4/4 samples  0             0 of 3       9/9                $1.80
-plan-judge-b   3/3                      0             1 of 2       8/8                $1.60
-change-judge   4/4         0             1 of 2       11/12              $3.10
+plan-judge     9/9         6/6 samples  0             0 of 9       54/54              $5.40
+plan-judge-b   3/3         -            0             1 of 2       14/14              $1.60
+change-judge   4/4         -            0             1 of 2       11/12              $3.10
 Agreement      plan-judge / plan-judge-b: 5 samples, same result 4/5, same answers 0.93
-Results: 17 — 15 passed, 2 failed (plan-05 by plan-judge-b and change-04: known-good, held), 0 not run
+Results: 29 — 27 passed, 2 failed (plan-05 by plan-judge-b and change-04 by change-judge: known-good, held), 0 not run
 ```
 
 Do not state that a judge may gain power: the owner sets that bar after the first run.

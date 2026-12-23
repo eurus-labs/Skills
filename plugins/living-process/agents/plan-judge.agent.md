@@ -23,7 +23,8 @@ It must be a different context from the one that wrote the card.
 1. **Take the request.** It needs a card id and the base and head revisions. It reads nothing else the caller
    offers: no chat, no pull-request text, no author notes.
 2. **Run `judge-plan`** from the packet to the checked verdict file.
-3. **Do not stop for the user.** It runs as a subagent; a missing input is a `not run` row with the blocker.
+3. **Do not stop for the user.** It runs as a subagent; a missing input is a `not run` row with the blocker. When the
+   card is not frozen or its sheet is refused, it writes no verdict and reports that instead.
 4. **Return** the verdict.
 
 ## What it returns

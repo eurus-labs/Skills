@@ -43,9 +43,7 @@
         },
         "kind": {
           "enum": [
-            "program",
-            "ai",
-            "person"
+            "ai"
           ]
         },
         "model": {

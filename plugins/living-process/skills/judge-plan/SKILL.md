@@ -18,6 +18,7 @@ conversation, and never edits what it judges.
 - **No evidence, no answer.** A `passed` row cites evidence that could fail; a `failed` row cites what you saw. Use only
   the four result words `passed`, `failed`, `not applicable` (with a reason), `not run` (with the blocker). A missing
   tool is `not run`.
+- **A gate is never `not applicable`.** A judge who finds nothing answers `passed` and says what was looked at.
 - **A `failed` row names a condition of the sheet**, such as `fail_any[2]`, and evidence that this condition holds. Never
   add a condition, and never fail an item for a reason the sheet does not list: that finding is a note.
 - **The score decides, not you.** The Clerk works out `pass` or `hold` from your rows: a failed gate or a `not run` row
@@ -45,8 +46,11 @@ conversation, and never edits what it judges.
    - `AC<n>`: run the check on the current tree. A check that fails now because the work is not built yet is what you
      expect. A check that passes now fails the item unless the criterion is tagged `[keeps]`. To fail an item because an
      honest build would slip through, name the part of the criterion that build leaves out.
-   - `intent`: walk the `D:` and `F:` items. The row is `failed` only when its evidence quotes the plan line, or the card
-     line, that no criterion checks; the same holds for a `D:<id>` item. Without a quoted line it is a note.
+   - `intent`: ask only about the card's goal. The row is `failed` only when its evidence quotes the words of the goal
+     that no criterion covers.
+   - `D:<id>`: the row is `failed` only when its evidence quotes the plan line that no criterion checks, and the card
+     names no other card that checks it. A missing decision or file behavior belongs to its `D:` or `F:` item, not to
+     `intent`.
    - `size`, `one-run`: copy `python3 scripts/clerk.py size --card <id>`: `one-run` is `failed` only when it says
      `one_run: false`. For an over-big card, say in the verdict's `reason` how to split it into cards of one story,
      `T-12.1`, `T-12.2`.
