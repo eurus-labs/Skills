@@ -1446,26 +1446,28 @@ def parses(path, data):
 
 def pieces_of(root, base, head, entries):
     """The changed pieces, each {"at": [path:line], "files": {path: (bytes or None, mode)}, "why": None or why it
-    cannot be undone alone}. `files` is what undoing the piece writes. The same piece in several files is one."""
+    cannot be undone alone}. `files` is what undoing the piece writes. The same piece in several files is one only when
+    they are copies of each other here: equal on the base and equal on the head, generated headers apart."""
     blobs, found, seen = contents(root, entries), {}, {}
 
     def add(key, path, line, data, mode, why=None, new=False):
         nth = seen[path, key] = seen.get((path, key), 0) + 1
-        piece = found.setdefault((key, nth), {"at": [], "files": {}, "why": None, "new": new})
+        piece = found.setdefault((copy, key, nth), {"at": [], "files": {}, "why": None, "new": new})
         piece["at"].append("%s:%d" % (printable(path), line))
         piece["files"][path] = (data, mode)
         piece["why"] = piece["why"] or why
 
     for entry in entries:
         path, status, (old_mode, new_mode), (old_id, new_id) = (entry[k] for k in ("path", "status", "modes", "ids"))
+        old, new = blobs.get(old_id), blobs.get(new_id)
+        copy = tuple(unbanner(path, data or b"") for data in (old, new))
         if any(m not in REGULAR + ("000000",) for m in entry["modes"]):
             add(("link", path), path, 1, None, None, "a symlink or a submodule cannot be undone")
             continue
-        old, new = blobs.get(old_id), blobs.get(new_id)
         if status == "A":
-            add(("new", unbanner(path, new)), path, 1, None, None, new=True)
+            add(("new",), path, 1, None, None, new=True)
         elif status == "D":
-            add(("gone", unbanner(path, old)), path, 1, old, old_mode)
+            add(("gone",), path, 1, old, old_mode)
         else:
             if old_mode != new_mode:
                 add(("mode", old_mode, new_mode), path, 1, new, old_mode)
@@ -1475,7 +1477,7 @@ def pieces_of(root, base, head, entries):
                        binary=True).stdout
             hunks = re.findall(rb"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff)
             if b"\0" in old or b"\0" in new or not hunks:
-                add(("whole", old_id, new_id), path, 1, old, new_mode)
+                add(("whole",), path, 1, old, new_mode)
                 continue
             was, now = (io.BytesIO(data).readlines() for data in (old, new))  # split at \n only, as git does
             for hunk in hunks:

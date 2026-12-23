@@ -3480,6 +3480,58 @@ class T(unittest.TestCase):
             pieces = case.undo()["pieces"]
             self.assertEqual((pieces["noticed"], sorted(pieces["new_files"])), (1, [["seen.py:1"], ["unseen.py:1"]]))
 
+    def pieces(self, before, after, check):
+        card = outcome_card(("AC1", "python3 -c '%s'" % check, ""), files="**")
+        return Range(self, dict(before, **{card_file("T-1"): card}), after).undo()["pieces"]
+
+    def test_undo_keeps_equal_hunks_of_unrelated_files_apart(self):
+        body = "def count_%s():\n    return 0\n"
+        head = "import a; assert a.count_orders() == 1"
+        far = "NAME = \"%s\"\n" + "".join("x%d = 0\n" % i for i in range(5)) + "\ndef count():\n    return 0\n"
+        both = "p = 0\n" + "".join("x%d = 0\n" % i for i in range(5)) + "q = %d\n"
+        for name, before, after, check, unnoticed, total in (
+                ("other context", {"a.py": body % "orders", "b.py": body % "users"}, None, head, [["b.py:2"]], 2),
+                ("the same whole diff", {"a.py": far % "a", "b.py": far % "b"}, None,
+                 "import a; assert a.count() == 1", [["b.py:9"]], 2),
+                ("only the base differs", {"a.py": both % 0, "b.py": both % 5},
+                 {"a.py": "p = 1\n" + both[6:] % 9, "b.py": "p = 1\n" + both[6:] % 9},
+                 "import a; assert (a.p, a.q) == (1, 9)", [["b.py:1"], ["b.py:7"]], 4),
+                ("only the head differs", {"a.py": both % 0, "b.py": both % 0},
+                 {"a.py": "p = 1\n" + both[6:] % 8, "b.py": "p = 1\n" + both[6:] % 9},
+                 "import a; assert (a.p, a.q) == (1, 8)", [["b.py:1"], ["b.py:7"]], 4)):
+            with self.subTest(name):
+                after = after or {p: d.replace("return 0", "return 1") for p, d in before.items()}
+                pieces = self.pieces(before, after, check)
+                self.assertEqual((pieces["total"], sorted(pieces["unnoticed"])), (total, unnoticed), pieces)
+
+    def test_undo_keeps_mode_changes_of_unrelated_files_apart(self):
+        card = outcome_card(("AC1", "python3 -c 'import os; assert os.access(\"a.py\", os.X_OK)'", ""), files="*.py")
+        case = Range(self, {card_file("T-1"): card, "a.py": "a = 0\n", "b.py": "b = 0\n"}, {"c.txt": "c\n"})
+        for name in ("a.py", "b.py"):
+            os.chmod(case.repo.path(name), 0o755)
+        case.head = lp.commit(case.root, "modes")
+        pieces = case.undo()["pieces"]
+        self.assertEqual((pieces["total"], sorted(pieces["unnoticed"])), (3, [["b.py:1"], ["c.txt:1"]]), pieces)
+
+    def test_undo_keeps_equal_hunks_of_one_file_apart(self):
+        source = "def a():\n    return 0\n\n" + "".join("x%d = 0\n" % i for i in range(5)) + "\ndef b():\n    return 0\n"
+        pieces = self.pieces({"m.py": source}, {"m.py": source.replace("return 0", "return 1")},
+                             "import m; assert m.a() == 1")
+        self.assertEqual((pieces["total"], pieces["noticed"], pieces["unnoticed"]), (2, 1, [["m.py:11"]]), pieces)
+
+    def test_undo_counts_copies_of_a_file_once(self):
+        copies = ("shared/m.py", "installed/m.py", "plugin/m.py")
+        def files(value):
+            source = "#!/usr/bin/env python3\nV = %d\n" % value
+            return {copies[0]: source, copies[1]: generated(copies[0], source),
+                    copies[2]: generated(copies[0], source)}
+        same = {"one/n.py": "N = 1\n", "two/n.py": "N = 1\n"}
+        pieces = self.pieces(files(0), dict(files(1), **same), "pass")
+        self.assertEqual(sorted(sorted(at) for at in pieces["unnoticed"]),
+                         [["installed/m.py:5", "plugin/m.py:5", "shared/m.py:2"], ["one/n.py:1", "two/n.py:1"]],
+                         pieces)
+        self.assertEqual(pieces["total"], 2)
+
     def state(self, root):
         return [lp.git(root, "status", "--porcelain", "--untracked-files=all"), lp.git(root, "diff", "--cached"),
                 lp.git(root, "diff"), lp.git(root, "worktree", "list", "--porcelain")]
