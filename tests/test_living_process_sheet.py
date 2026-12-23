@@ -2534,11 +2534,18 @@ JUDGE_PLAN_SAYS = (
 )
 
 JUDGE_CHANGE_SAYS = (
-    "Answer it from the two lists of `undo`, under `## Real tests (undo)` in the packet: "
+    "- (a) Answer it from the two lists of `undo`, under `## Real tests (undo)` in the packet: "
     "`tests_on_the_old_code.passing`, the new tests that pass on the old code, and `pieces.unnoticed`",
-    "Break the code by hand, in a copy, only for what `undo` did not try (`pieces.not_tried`, "
-    "`tests_on_the_old_code.not_run`, `checks_not_used`) or cannot show: a new file counts as one piece",
-    "For each such check, write in the evidence what you broke and the check's exit code.",
+    "- (b) `undo` never looks inside a new file. For each file in `pieces.new_files`, and for what `undo` did not try "
+    "(`pieces.not_tried`, `tests_on_the_old_code.not_run`, `checks_not_used`), break the code by hand, in a copy: at "
+    "least once for every part of each criterion's text and for every example of the card, the `Must not happen` one "
+    "included.",
+    "- (c) For each such check, write in the evidence what you broke and the check's exit code.",
+    "- (d) A weak test costs one item: it fails `checks`, not also `F:<test file>`.",
+    "and any other file of the repository at the head commit that the card, the plan or the packet names, except the "
+    "log.",
+    "`commit` the full head commit from the packet",
+    "Name a failed gate beside the score, because gates are not part of the score.",
     "A test that guards old behavior may pass on the old code",
     "a comment is noticed by no test.",
     "A file the packet only names, under `Named, not shown:`, you may open",
@@ -3274,6 +3281,9 @@ class T(unittest.TestCase):
         self.assertEqual([(p["at"], p["reason"]) for p in pieces["not_tried"]],
                          [(["q.py:%d" % line], "it does not parse when undone alone") for line in (1, 3)])
         self.assertEqual([c["criterion"] for c in got["checks_not_used"]], ["AC2"])
+        self.assertEqual(pieces["new_files"], [["new.py:1"]])  # not the new test file
+        self.assertIn("`pieces.new_files` names each new code file, noticed or not: it counts as one piece, so "
+                      "nobody looked inside.", " ".join(clerk.__doc__.split()))
         for seconds, extra in ((0, ()), (1, ("sleep",))):
             with self.subTest(seconds=seconds):
                 if extra:
@@ -3283,6 +3293,7 @@ class T(unittest.TestCase):
                 pieces = case.undo("--max-seconds", str(seconds))["pieces"]
                 self.assertLess(time.monotonic() - started, 20)
                 self.assertEqual((pieces["noticed"], pieces["unnoticed"], len(pieces["not_tried"])), (0, [], 6))
+                self.assertEqual(pieces["new_files"], [["new.py:1"]])  # listed also when not tried
                 limited = [p for p in pieces["not_tried"] if p["reason"] == "the total time limit of %d s" % seconds]
                 self.assertEqual(len(limited), 4, pieces)
         with self.subTest("a check that runs out of time does not count as noticing"):
@@ -3293,6 +3304,13 @@ class T(unittest.TestCase):
             self.assertIn({"at": ["new.py:1"], "reason": "the check of AC1 ran out of time, and no other check noticed"},
                           pieces["not_tried"])
             self.assertEqual(pieces["noticed"], 0)
+        with self.subTest("new code files are listed, noticed or not"):
+            card = outcome_card(("AC1", "python3 -c 'import seen; assert seen.V'", ""))
+            case = Range(self, {card_file("T-1"): card, "old.py": "v = 1\n"},
+                         {"seen.py": "V = 1\n", "unseen.py": "U = 2\n", "old.py": "v = 2\n", "new.md": "a\n",
+                          "new.rst": "b\n", "new.txt": "c\n", "tests/test_new.py": "\n"})
+            pieces = case.undo()["pieces"]
+            self.assertEqual((pieces["noticed"], sorted(pieces["new_files"])), (1, [["seen.py:1"], ["unseen.py:1"]]))
 
     def state(self, root):
         return [lp.git(root, "status", "--porcelain", "--untracked-files=all"), lp.git(root, "diff", "--cached"),

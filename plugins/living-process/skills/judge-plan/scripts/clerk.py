@@ -52,7 +52,8 @@ under `agreement`.
 The packet of the change step shows each different change once, names what it does not show, and lists the open rows
 of the plan judge's holds; with `--run-checks` it also runs the checks on the base and runs `undo`. `undo` shows which
 new tests are real: it runs them on the old code and undoes one changed piece of code at a time. It prints one JSON
-object, decides nothing, and exits 0 whatever it found.
+object, decides nothing, and exits 0 whatever it found. `pieces.new_files` names each new code file, noticed or
+not: it counts as one piece, so nobody looked inside.
 
 Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` writes `<card>.lock` beside the card
 and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
@@ -1322,9 +1323,9 @@ def pieces_of(root, base, head, entries):
     cannot be undone alone}. `files` is what undoing the piece writes. The same piece in several files is one."""
     blobs, found, seen = contents(root, entries), {}, {}
 
-    def add(key, path, line, data, mode, why=None):
+    def add(key, path, line, data, mode, why=None, new=False):
         nth = seen[path, key] = seen.get((path, key), 0) + 1
-        piece = found.setdefault((key, nth), {"at": [], "files": {}, "why": None})
+        piece = found.setdefault((key, nth), {"at": [], "files": {}, "why": None, "new": new})
         piece["at"].append("%s:%d" % (printable(path), line))
         piece["files"][path] = (data, mode)
         piece["why"] = piece["why"] or why
@@ -1336,7 +1337,7 @@ def pieces_of(root, base, head, entries):
             continue
         old, new = blobs.get(old_id), blobs.get(new_id)
         if status == "A":
-            add(("new", unbanner(new)), path, 1, None, None)
+            add(("new", unbanner(new)), path, 1, None, None, new=True)
         elif status == "D":
             add(("gone", unbanner(old)), path, 1, old, old_mode)
         else:
@@ -1469,7 +1470,10 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
     runs = [(label, name, (command if single == argv else None, single))
             for label, command, argv, keeps in checks if not keeps for name, single in single_tests(command, argv)]
     pieces = pieces_of(root, base, head, [e for e in entries if e not in tests])
-    pieces.sort(key=lambda p: all(f.endswith((".md", ".rst", ".txt")) for f in p["files"]))  # code before prose
+    def prose(piece):
+        return all(f.endswith((".md", ".rst", ".txt")) for f in piece["files"])
+
+    pieces.sort(key=prose)  # code before prose
     pool = ThreadPoolExecutor(4)
     try:
         old = list(pool.map(on_old_code, [single for _, _, single in runs]))
@@ -1510,7 +1514,8 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
             "pieces": {"total": len(pieces), "noticed": sum(word == "noticed" for word, _ in tried),
                        "unnoticed": [p["at"] for p, (word, _) in zip(pieces, tried) if word == "unnoticed"],
                        "not_tried": [{"at": p["at"], "reason": why} for p, (word, why) in zip(pieces, tried)
-                                     if word is None]},
+                                     if word is None],
+                       "new_files": [p["at"] for p in pieces if p["new"] and not prose(p)]},
             "checks_not_used": unused}
 
 

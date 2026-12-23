@@ -36,7 +36,8 @@ the maker's conversation, commit messages or pull-request text, and it never edi
 1. **Build the packet** as above. With `--run-checks` it also runs `undo`, within a total limit of `--max-seconds`
    (default 240) that comes on top of the checks on the head and on the base. On a card with slow checks, run the
    command in the background or set a lower limit; what was not tried is listed. A file the packet only names, under
-   `Named, not shown:`, you may open in the repository at the head commit. If it says the lock does not match, the
+   `Named, not shown:`, you may open, and any other file of the repository at the head commit that the card, the plan
+   or the packet names, except the log. If it says the lock does not match, the
    `lock` row is `failed`: the card or its sheet was edited. `lock: absent` means the card is not frozen: stop,
    write no verdict and report it.
 2. **Read the `## Checklist`.** It lists the change step of the card's grading sheet: every item with its question, its
@@ -61,26 +62,32 @@ the maker's conversation, commit messages or pull-request text, and it never edi
    - `security`: read the diff for injection, unsafe deserialization or file paths, disabled checks (name the CWE) and
      secrets. `passed` needs the files you read as evidence.
    - `N:<n>`: is the sentence of the repository's gate true for the change?
-   - `checks` is a gate. Answer it from the two lists of `undo`, under `## Real tests (undo)` in the packet:
-     `tests_on_the_old_code.passing`, the new tests that pass on the old code, and `pieces.unnoticed`, the changed
-     pieces that no test notices. A test that guards old behavior may pass on the old code, and a comment is noticed
-     by no test. Break the code by hand, in a copy, only for what `undo` did not try (`pieces.not_tried`,
-     `tests_on_the_old_code.not_run`, `checks_not_used`) or cannot show: a new file counts as one piece, so look
-     inside it. For each such check, write in the evidence what you broke and the check's exit code. When no check
-     was written or edited, the row is `passed` and says so.
+   - `checks` is a gate: do the checks written or edited for this change really test their criteria?
+     - (a) Answer it from the two lists of `undo`, under `## Real tests (undo)` in the packet:
+       `tests_on_the_old_code.passing`, the new tests that pass on the old code, and `pieces.unnoticed`, the changed
+       pieces that no test notices. A test that guards old behavior may pass on the old code, and a comment is noticed
+       by no test.
+     - (b) `undo` never looks inside a new file. For each file in `pieces.new_files`, and for what `undo` did not try
+       (`pieces.not_tried`, `tests_on_the_old_code.not_run`, `checks_not_used`), break the code by hand, in a copy: at
+       least once for every part of each criterion's text and for every example of the card, the `Must not happen`
+       one included.
+     - (c) For each such check, write in the evidence what you broke and the check's exit code.
+     - (d) A weak test costs one item: it fails `checks`, not also `F:<test file>`.
+
+     When no check was written or edited, the row is `passed` and says so.
    - `## Open rows of the plan judge's holds` lists gaps left on the card. Answer each in `checks` or in the item it
      belongs to, and otherwise in a note. A row with a `card` field was left on a card that this one supersedes.
 5. **Put everything else in `notes`**, each with a `summary` and `at` (file and line). Notes reach the person who
    decides on the merge and never change the result, so leave no finding out and do not inflate one into a `failed` row.
 6. **Write the verdict** to `.livingprocess/verdicts/<id>/change-judge-<short-head>.json` with `judge.role`
-   `change-judge`, `judge.kind` `ai`, `card_fingerprint` the text of `.livingprocess/cards/<id>.lock`, the head commit
-   from the packet, and the cost if known.
+   `change-judge`, `judge.kind` `ai`, `card_fingerprint` the text of `.livingprocess/cards/<id>.lock`, `commit` the
+   full head commit from the packet, and the cost if known.
 7. **Check it.** `python3 scripts/clerk.py verdict check <file> --card <id> --run-checks --base <rev>` must print
    `"ok": true`. It prints the score and the result, and refuses a row that does not fit the sheet, a `program` row that
    differs from its own run and a verdict word that is not the result. Correct the file, never the finding, until it is
    accepted.
-8. **Report** the verdict, the score, the failed and not-run rows, the notes and the file path. Do not suggest the
-   fix in the verdict file.
+8. **Report** the verdict, the score, the failed and not-run rows, the notes and the file path. Name a failed gate
+   beside the score, because gates are not part of the score. Do not suggest the fix in the verdict file.
 
 **A card without a grading sheet** (no `<id>.sheet.json` beside it) takes a `livingprocess.verdict/0` verdict: one row
 per acceptance criterion plus `scope` and `security`, a `failed` row gives its `reason`, behavior that contradicts the card
