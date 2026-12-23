@@ -1,0 +1,262 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.2",
+  "card_fingerprint": "sha256:2608689e9aa251f6daa76296c953d23444ff6c911d090b6007c486bcb75c243a",
+  "commit": "4c26f8c8c69ac9ef8fdb629e9a4738e8b1337718",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_templates_ask_for_results",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). The criterion lists every template change, says all other conditions stay, and decisions 3 and 4 give the exact sentences, so a missing or altered one fails. A trial edit of SHEET_TEMPLATES in a scratch copy shows the result is buildable"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_a_weak_check_holds_the_change",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names both conditions, the word `hold`, the gate result, and the two refusals (row missing, `not applicable`); a `checks` item that is no gate or is left out fails it"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_log_stays_away_from_the_judges",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names packet list and diff, size, owner_only, a log-only commit, any other later commit, and the near misses `run.py` and `sub/a.md`; a plain prefix entry in VERDICT_PATHS fails on the near misses"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_unlisted_protected_file_needs_the_owner",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names the unlisted ordinary file and unlisted owner_only and big files. A build that takes the size from `files:` fails it; evaluate_card already uses the real change"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_an_older_sheet_is_rebuilt",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names new templates, kept weights and own conditions, and the old sentences of `AC<n>` and `scope`; keep_edits maps only `D:` ids to OLD_SENTENCES today, so a build that forgets `AC<n>` keeps the old sentence and fails"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_run_test_classes",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). Exit 0 and each non-zero case (failing test, import error, missing file, no test), the output and the class without tests are listed one by one"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_clerk_version_0_6_0",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). The present test_clerk_version_0_5_2 reads source, five copies, `materialize.py --check` and the installed copy; the README places are named in the criterion and also held by the test of the plugin version"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/run_test_classes.py <the four Clerk test files>",
+      "result": "passed",
+      "evidence": "exit 2 now: tools/run_test_classes.py does not exist. After a trial edit of the templates the existing tests of templates, scores, `agree` and samples fail, so the check sees an unfinished build; with samples sealed again and the graders' row counts corrected, the 19 EvalSampleTests pass, so I found nothing that a complete build must fail; the 120 seconds were not measured"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "`F:` out of the plan step and kept in the change step, conditions 2 and 5 of `AC<n>`, condition 2 of `scope`: all in AC1; old sheets: AC5; the pass mark stays by `Must not change`"
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 in the plan",
+      "result": "passed",
+      "evidence": "item, question, both conditions, evidence, AI judge and gate: AC1; it holds the change: AC2; what the judge does with it is named as T-62.3 and T-62.4"
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 in the plan",
+      "result": "passed",
+      "evidence": "packet, size and a log-only commit: AC3; \"`judge-change` says not to open it\" and the planner listing the changes are named as T-62.4 and T-62.5"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in the plan",
+      "result": "passed",
+      "evidence": "unlisted file allowed, size from the real change, owner_only still needs the owner: AC4; logging it (T-62.4), `Approach (open)` and binding `Decisions` (T-62.5) are named"
+    },
+    {
+      "criterion": "D:9",
+      "check": "decision 9 in the plan",
+      "result": "passed",
+      "evidence": "the script and its exit codes: AC6; a card names the command: AC8 of this card does"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC1 to AC5 and AC7 fail while the templates, the log folder and VERSION are as now"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/scripts/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: each of the five copies must say 0.6.0 and `materialize.py --check` must exit 0"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/scripts/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: each of the five copies must say 0.6.0 and `materialize.py --check` must exit 0"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/scripts/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: each of the five copies must say 0.6.0 and `materialize.py --check` must exit 0"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/scripts/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: each of the five copies must say 0.6.0 and `materialize.py --check` must exit 0"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/scripts/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: each of the five copies must say 0.6.0 and `materialize.py --check` must exit 0"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: the installed copy must be byte-equal to a materialized copy and say 0.6.0"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.sheet.json",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC8: after a trial edit of the templates, EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes and the sealed-sheet tests fail for this sample until its sheet and lock are made again"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.lock",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC8: after a trial edit of the templates, EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes and the sealed-sheet tests fail for this sample until its sheet and lock are made again"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-10/.livingprocess/cards/T-1.sheet.json",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC8: after a trial edit of the templates, EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes and the sealed-sheet tests fail for this sample until its sheet and lock are made again"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-10/.livingprocess/cards/T-1.lock",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC8: after a trial edit of the templates, EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes and the sealed-sheet tests fail for this sample until its sheet and lock are made again"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-11/.livingprocess/cards/T-1.sheet.json",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC8: after a trial edit of the templates, EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes and the sealed-sheet tests fail for this sample until its sheet and lock are made again"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-11/.livingprocess/cards/T-1.lock",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC8: after a trial edit of the templates, EvalSampleTests.test_sample_sheets_are_what_the_clerk_makes and the sealed-sheet tests fail for this sample until its sheet and lock are made again"
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-plan/expected.json",
+      "check": "trial build in a scratch copy",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "With the new templates, the samples sealed again and the row counts corrected in the two graders.json, this file was left unchanged and all 19 EvalSampleTests pass, test_planted_11_costs_one_item_per_gap (the one that reads it) included; tools/check_eval_definitions.py passes too. No other criterion reads it. Its texts name `D:2`, `failure-case` and `intent`, which stay true. The file that has to change is graders.json beside it"
+    },
+    {
+      "criterion": "F:tools/run_test_classes.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC6 and AC8: the script does not exist now (exit 2)"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7 names both places of the README; test_living_process_version_* also compares them with VERSION"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC7: its named test lies there and does not exist yet; AC8: three pins of 0.5.2 there fail with the new version"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "trial build in a scratch copy",
+      "result": "passed",
+      "evidence": "AC1 to AC6: the class OutcomeCardTests lies there and does not exist yet"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "the weak test that is ready to merge although `checks` failed; AC2 fails when it happens"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files; trial build in a scratch copy",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "Two groups of files are left out. (1) plugins/living-process/evals/judge-plan/graders.json and plugins/living-process/evals/judge-change/graders.json: their `row-per-item` graders of the sheet samples hold fixed row counts (count:11, count:12, count:9, count:9). The new templates give 10 rows in each sample, so with the samples sealed again EvalSampleTests still fails 32 subtests (test_plan_graders_* and test_change_graders_*), which AC8 runs; changing the counts in those two files makes all 19 tests pass. (2) .github/verification/manifest.json, which `Must not change` protects (`.github/`): the new tracked file tools/run_test_classes.py belongs to no area, and tests/test_verification_kit.py FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped fails until it is mapped there"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-62.2",
+      "result": "passed",
+      "evidence": "owner_only (.livingprocess/bin/clerk.py); the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-62.2",
+      "result": "passed",
+      "evidence": "18 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal",
+      "result": "passed",
+      "evidence": "not asked about files and unwritten tests: AC1; must answer whether the new checks are real: AC1, AC2; the log stays away: AC3; one script runs the tests: AC6, AC8"
+    },
+    {
+      "criterion": "lock",
+      "check": "clerk packet, step plan",
+      "result": "passed",
+      "evidence": "lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC4 describes what the Clerk already does (the plan's Baseline says keep), so its test is new but would also pass on the old Clerk; the change judge should not read the base failure of a missing test as proof. `[keeps]` would say so",
+      "at": ".livingprocess/cards/T-62.2.md:21"
+    },
+    {
+      "summary": "The new `checks` template has no place in the order given; the order of the items is part of what the gate compares, so T-62.1's text and the Clerk should use one order",
+      "at": ".livingprocess/cards/T-62.2.md:18"
+    },
+    {
+      "summary": "The mapping of tools/run_test_classes.py could go to T-62.5, named under `Out of scope`: with the two graders.json files and the manifest this card would come to 20 files after dropping expected.json, the limit for one build run, and `.github/` under `Must not change` would have to name less",
+      "at": ".livingprocess/cards/T-62.2.md:9"
+    },
+    {
+      "summary": "doc/living-process-gate-setup.md names Clerk 0.5.2 three times and is in the `files:` of no card of the plan; after this card it names an old Clerk",
+      "at": "doc/living-process-gate-setup.md:11"
+    },
+    {
+      "summary": "The README sentence that a change to any `.livingprocess/` file other than verdicts, records and cards needs a person becomes untrue for logs; only the version numbers in the README are checked",
+      "at": "plugins/living-process/README.md:130"
+    }
+  ],
+  "reason": "Pass above the mark with two gaps, both about the file list: add the two graders.json files (their fixed row counts must change) in place of judge-plan/expected.json (it need not change), and map tools/run_test_classes.py in .github/verification/manifest.json here or by name in T-62.5."
+}
