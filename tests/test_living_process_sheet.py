@@ -2554,6 +2554,7 @@ JUDGE_CHANGE_SAYS = (
     "part of each criterion's text and for every example of the card, the `Must not happen` one included.",
     "- (c) For each such check, write in the evidence what you broke and the check's exit code.",
     "- (d) A weak test costs one item: it fails `checks`, not also `F:<test file>`.",
+    "When no check was written, edited, removed or made weaker, the row is `passed` and says so.",
     "and any other file of the repository at the head commit that the card, the plan or the packet names, except the "
     "log.",
     "`commit` the full head commit from the packet",

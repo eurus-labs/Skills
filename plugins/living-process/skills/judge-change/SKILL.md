@@ -80,7 +80,7 @@ the maker's conversation, commit messages or pull-request text, and it never edi
      - (e) A test that covers its criterion's text but misses more of a decision that the criterion `covers:` is a
        note, not a failure.
 
-     When no check was written or edited, the row is `passed` and says so.
+     When no check was written, edited, removed or made weaker, the row is `passed` and says so.
    - `## Open rows of the plan judge's holds` lists gaps left on the card. Answer each in `checks` or in the item it
      belongs to, and otherwise in a note. A row with a `card` field was left on a card that this one supersedes.
 5. **Put everything else in `notes`**, each with a `summary` and `at` (file and line). Notes reach the person who
