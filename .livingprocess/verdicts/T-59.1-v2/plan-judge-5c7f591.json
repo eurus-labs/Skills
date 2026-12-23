@@ -1,0 +1,214 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-59.1-v2",
+  "card_fingerprint": "sha256:7e5c98cadfa25926ab7fcbf19b01ac2890121182f4b38e8edf4eadcdafa36ae5",
+  "commit": "5c7f591ec6709e67fce443c7e4da66456a79a520",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "GateTests.test_hidden_broken_verdict_blocks",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist); exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log), asserting not ready and '.hidden.json' in a reason. The test name ties to a broken hidden verdict."
+    },
+    {
+      "criterion": "AC2",
+      "check": "GateTests.test_hidden_hold_verdict_holds",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist); exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log), asserting ready false and outcome hold for .Hold.JSON. glob('*.json') on the current tree skips that name."
+    },
+    {
+      "criterion": "AC3",
+      "check": "GateTests.test_other_hidden_file_is_ignored",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist); exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log) with .gitkeep and .DS_Store present. A build that reads either file would mark it invalid and block, which such a test sees."
+    },
+    {
+      "criterion": "AC4",
+      "check": "GateTests.test_no_extra_file_stays_ready",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist); exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log). The criterion is one observable answer: ready with no extra file."
+    },
+    {
+      "criterion": "AC5",
+      "check": "the three living-process test files, class by class",
+      "result": "passed",
+      "evidence": "exit 0 now, '40 329 []'; the unittest loader also finds 161+49+119 = 329 tests, so no class is left out. Exit 0 ('40 333 []') In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log) with only version-pin assertions changed."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "exit 0 now ('OK 10 plugin(s), 31 skill(s)') and exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log)."
+    },
+    {
+      "criterion": "AC7",
+      "check": "0.5.2 in the installed Clerk, manifests, marketplaces, catalog, CHANGELOG.md, README, gate setup guide",
+      "result": "failed",
+      "evidence": "exit 1 now, but exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log): CHANGELOG.md was left unchanged. The check only looks for '0.5.2' in CHANGELOG.md, and CHANGELOG.md:354 already holds it for `development` 0.5.2, so a build that leaves out 'and so do ... the changelog' passes.",
+      "condition": "fail_any[2]"
+    },
+    {
+      "criterion": "AC8",
+      "check": "doc/plan-59-odd-log.md is a non-empty file",
+      "result": "passed",
+      "evidence": "exit 1 now (no file), exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log); the check is exactly 'in the change and is not empty', and at the change step it runs on a clean copy of the commit."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 of the plan",
+      "result": "passed",
+      "evidence": "The four table rows are AC1-AC4 with the plan's test names. The limits are in 'Must not change' and 'Out of scope', and AC5 runs the existing tests of gate output and owner approval (tests/test_living_process.py:1132). The last sentence asks for nothing to be checked."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 of the plan",
+      "result": "passed",
+      "evidence": "AC8 checks that doc/plan-59-odd-log.md is written and not empty, and its check runs on a clean copy of the commit at the change step, so the log must be committed by then."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1 and AC2: tests/test_living_process.py:26 runs shared/scripts/clerk.py, whose card_verdicts uses glob('*.json') and skips .hidden.json and .Hold.JSON."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC5: test_clerk_version_0_5_1 (re-pinned) runs materialize.py --check and asserts the version in all five copies, and the installed copy that AC7 needs at 0.5.2 must equal the plugin's copy."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: the installed Clerk must print 'clerk.py 0.5.2'; it prints 0.5.1 now."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1-AC4 name tests in this file; each exits 1 while the file is unchanged."
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts version 0.5.2 in this file; it says 0.5.1 now."
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts version 0.5.2 in this file; it says 0.5.1 now."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts the living-process entry is 0.5.2; it says 0.5.1 now."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts the living-process entry is 0.5.2; it says 0.5.1 now."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts the living-process entry is 0.5.2; it says 0.5.1 now."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "a criterion that fails without the change",
+      "result": "failed",
+      "evidence": "All eight checks exit 0 In a scratch clone with an honest build (listdir + lower().endswith('.json'), 0.5.2 everywhere but CHANGELOG.md, four tests, log) with CHANGELOG.md unchanged: AC7's '0.5.2' is already met by line 354 (`development` 0.5.2), and no test or validator asks for a 0.5.2 entry.",
+      "condition": "fail_any[0]"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts '0.5.2' is in the README; it is not there now."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7 asserts '0.5.2' is in the guide; it is not there now."
+    },
+    {
+      "criterion": "F:doc/plan-59-odd-log.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC8 exits 1 while the file is absent."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "'gate answers ready: true while a judge's hold on the head commit lies in the card's verdict folder under a name that starts with a dot'; AC2 asserts not ready and hold for .Hold.JSON."
+    },
+    {
+      "criterion": "scope",
+      "check": "files, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "Both sections are filled; no file in files: is protected ('Assertions of existing tests' excepts version pins). The honest build in the scratch clone passed all checks touching only files listed in files:."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "17 files, 8 criteria, one_run true."
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal",
+      "result": "passed",
+      "evidence": "Goal: every verdict file is read, none hidden by its name. AC1 and AC2 cover the two ways a name hides one now (leading dot, upper-case extension); AC3 and AC4 keep a ready card ready."
+    },
+    {
+      "criterion": "lock",
+      "check": "the card and sheet against the lock",
+      "result": "passed",
+      "evidence": "packet: lock matches, sha256:7e5c98cadfa25926ab7fcbf19b01ac2890121182f4b38e8edf4eadcdafa36ae5"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC7 and F:CHANGELOG.md fix: the check should look for '`living-process` 0.5.2' (not yet in CHANGELOG.md), not a bare '0.5.2'; until then the builder must still write the entry and the change judge should look for it",
+      "at": ".livingprocess/cards/T-59.1-v2.md AC7; CHANGELOG.md:354"
+    },
+    {
+      "summary": "AC7 needs only one '0.5.2' per document, so a build that re-pins one of the README's two or the gate setup guide's three 0.5.1 mentions passes",
+      "at": "plugins/living-process/README.md:7,132; doc/living-process-gate-setup.md:11-13"
+    },
+    {
+      "summary": "no criterion tries an upper-case extension without a leading dot (hold.JSON); a build that ignores case only for dot names would pass, so add that case to a test",
+      "at": ".livingprocess/cards/T-59.1-v2.md AC2 and Examples"
+    },
+    {
+      "summary": "the plan's table adds .hold.json, the card tries .Hold.JSON; a lower-case dot-named hold has no test of its own",
+      "at": "doc/plan-59-odd-trial-hidden-verdicts.md Wanted result, row 2"
+    },
+    {
+      "summary": "AC8 does not check decision 3's form: one line per assumption and change of approach, each with its reason; the change judge has to read the log",
+      "at": "doc/plan-59-odd-trial-hidden-verdicts.md decision 3"
+    }
+  ],
+  "reason": "Pass above the mark with two gaps, both about CHANGELOG.md: AC7's check is already met there by another plugin's 0.5.2."
+}
