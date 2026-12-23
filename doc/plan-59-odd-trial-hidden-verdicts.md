@@ -1,6 +1,6 @@
 # Plan 59 — Outcome-driven trial on one Clerk bug: hidden verdict files
 
-Status: approved
+Status: implemented
 Date: 2026-12-23
 Branch: `fix/living-process-hidden-verdicts`
 Baseline: `main` at `c9b47a5b72fa734ad96360b7d2b97e180c02df2e` (merged in after plan 57; first written on `4318405`)
