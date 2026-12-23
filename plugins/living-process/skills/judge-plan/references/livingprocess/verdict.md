@@ -116,7 +116,7 @@ A JSON Schema file for this format comes with the first implementation.
 - `card_fingerprint` is `sha256:` plus 64 hex digits, as `clerk.py card freeze` writes it: of the card alone, or of the
   card and its sheet.
 - A verdict file is `.livingprocess/verdicts/<card>/<role>-<short-commit>.json`. A verdict is current while only
-  verdict and record files changed after its `commit`; any other change voids it.
+  verdict, record and log files changed after its `commit`; any other change voids it.
 - Roles the Clerk counts: `plan-judge` (on the card) and `change-judge` (on the head commit).
 - Of a person's verdicts the Clerk counts only an `approve` of the plan step. It ignores `reject` and `veto`: a person
   who objects does so in the review of the pull request.
