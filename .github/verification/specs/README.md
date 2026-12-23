@@ -43,8 +43,8 @@ downloads: `check tlc` is `not run` unless `java` exists and `TLA2TOOLS_JAR` nam
 ## Where the model and the text differ
 
 - In a repository with `.livingprocess/config.json`, `coder-handoff` rule 6 lets the planner push the
-  `judge-change` verdicts, and nothing else, after the review passes and before the pull request opens. The model
-  leaves this push out: `PlannerNeverPushesAfterApproval` and `ImplementedOnlyByStatusOnlyCommit` hold for every
+  `judge-change` verdicts, and nothing else, after the review passes: before the pull request opens, or when the
+  final judge's finding stops it. The model leaves this push out: `PlannerNeverPushesAfterApproval` and `ImplementedOnlyByStatusOnlyCommit` hold for every
   other push of the planner.
 - In a repository with `.livingprocess/config.json`, `coder-handoff` step 7 also sends one fix run after the
   final judge, from a branch whose review passed, and hands over a card held twice or a part without a card. The

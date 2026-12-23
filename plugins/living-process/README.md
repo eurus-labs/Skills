@@ -58,27 +58,37 @@ lists is always shown in full; a file that does not fit is named.
 
 - A small, low-risk change needs no card: only tests, and one review by someone who did not write it. A change to
   the Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py size` says. An approved
-  plan may mark a part as needing no card, with the reason.
+  plan may mark a part as needing no card, with the reason; a part on one of those can never be marked, and a part
+  with no card and no mark stops.
 - There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain)
   the card goes to the builder without a pass, and the failed and not-run rows are its required work, with a test
   for each gap. A failed `program` row (`size`, `one-run`, `lock`) is fixed first.
-- The final code is judged once, then one fix run, whose fixes the planner checks. Only a security problem,
-  possible data loss or a wrong result still stops the pull request; a failed check of the card or a broken lock
-  is a wrong result. The rest is listed there, with the reason why the gate is not ready.
-- Without a card, after two holds and after a fix behind the final judge, the pull request opens in both modes
-  (`shadow` and `enforce`): it says why the gate is not ready and waits for the owner's approving review, which
-  is what clears the gate.
+- The final code is judged once. A `hold` gets the fix run. Read the `failed` and `not run` rows and the notes of
+  the verdict, a `pass` too: a security problem, possible data loss or a wrong result among them goes into the fix
+  run like a `hold`, and the rest is listed in the pull request. After the final judge there is exactly one fix run,
+  whatever failed before it, and it counts in no ladder. The planner checks its fixes. Only a security problem,
+  possible data loss or a wrong result still stops the pull request; a failed check of the card or a broken lock is
+  a wrong result. When one of these is still open after it, start no other run and open no pull request: commit the
+  verdicts all the same, so that nobody judges the same commit again, and tell the owner what is open and the
+  choices: a new run on their word, a changed plan, or dropping it. Anything else still open is listed in the pull
+  request as a known limit, with the reason why the gate is not ready.
+- Four cases wait only for the owner's review: a part that the approved plan marks as needing no card, with the
+  reason; a card held twice; a card fixed after the final judge; and a card that both judges passed and that is
+  `big` or `owner_only` (stage `person`). A pull request for them opens in both modes (`shadow` and `enforce`): it
+  says why the gate is not ready and waits for the owner's approving review, which is what clears the gate. In
+  `enforce` mode, open nothing while the gate is not ready, also when asked, unless every card and part of the pull
+  request is ready or in one of these cases; an ordinary `hold` that nobody fixed opens nothing.
 - The owner decides four things: plans and their goal, money, security or data-loss risk, and merges. A card of
   an approved plan needs no approval of its own. An agent that is stuck (a missing tool or login, a coder that
   failed twice) says so.
 
 ## Tiers
 
-Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for judging a card
-on the Clerk, CI, a gate or security, and for judging the final code (from another model family than the coder's
-where there is one); the middle tier for writing code and for judging an ordinary card; the small tier only for a
-large mechanical plan; and a script for the packet, real tests (`undo`), size, lock, exit codes and sheet.
-Whoever runs the process picks the model that fills a tier.
+Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for judging a card on
+the Clerk, CI, a gate, the judges' rules or security, and for judging the final code (from another model family than
+the coder's where there is one); the middle tier for writing code and for judging an ordinary card; the small tier
+only for a large mechanical plan; and a script for the packet, real tests (`undo`), size, lock, exit codes and
+sheet. Whoever runs the process picks the model that fills a tier.
 
 ## Updating a repository
 
@@ -106,8 +116,8 @@ and run `setup_repo.py --update` to install this Clerk.
 
 ## Agents
 
-- **`plan-judge`** (middle tier for an ordinary card, strong tier for one on the Clerk, CI, a gate or
-  security) — runs `judge-plan` in its own context.
+- **`plan-judge`** (middle tier for an ordinary card, strong tier for one on the Clerk, CI, a gate, the judges'
+  rules or security) — runs `judge-plan` in its own context.
 - **`change-judge`** (strong tier) — runs `judge-change` in its own context.
 - **`card-coder`** (middle tier) — runs `build-card`.
 

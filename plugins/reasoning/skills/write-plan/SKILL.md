@@ -58,8 +58,9 @@ a coder, and reviewing the result belong to `coder-handoff`.
 
 ## Output format
 
-The plan follows `references/plan-template.md` — read it before writing. Fill every section; a section that
-does not apply says "None". The header carries the hand-off facts:
+The plan follows `references/plan-template.md` — read it before writing. Fill every section; a section that does not
+apply says "None", except `Task cards`, which is left out without `.livingprocess/config.json`. The header carries
+the hand-off facts:
 
 ```markdown
 # Plan 7 — Add a --dry-run flag to sync
@@ -96,37 +97,38 @@ plan-judge verdict beside the plan. When the user approves it, name `coder-hando
 6. **Create the branch** from the latest default branch: fetch first, then branch from the remote default
    (rule 4 for the name). Record the default branch's current full sha as `Baseline`.
 7. **Commit the plan alone**, with the repository's commit format and identity. Show the user the file path.
-8. **Write and freeze task cards (when `.livingprocess/config.json` exists).** Without
-   `.livingprocess/config.json`, skip this step and step 9; nothing changes. When it exists, check that the
-   `living-process` plugin is installed; if it is not, stop and tell the user to install the `living-process`
-   plugin — never skip silently. Write one task card per plan part with the `write-task-card` skill
-   (`living-process` plugin), setting header keys `plan: <plan path>`, `decisions:`, and `files:`. A card holds
-   the result and the limits only: goal, criteria with named checks and examples; `Must not change`,
-   `Out of scope`, size and cap. It holds no patch or exact edit, unless that exact text is itself the wanted
-   result. Each criterion of a card of an approved plan carries `[confirmed: spec <plan path>]`, and these cards
-   are not approved one by one. A criterion that no Decision supports is a change of the plan.
-   A plan may mark a part as needing no card, with the reason; write no card for that part. A small, low-risk
-   change needs no card: only tests, and one review by someone who did not write it. A change to the Clerk, CI, a
-   gate, the judges' rules or security is never small, whatever `clerk.py size` says. Check and
-   freeze each card with `python3 .livingprocess/bin/clerk.py` from the repository (never a path inside another
-   plugin), and commit the cards and their `.lock` files on the plan's branch.
-9. **Judge each card (when `.livingprocess/config.json` exists).** Run the `judge-plan` skill
-   (`living-process` plugin) on each frozen card in a fresh context (the `plan-judge` agent where the host has
-   it), using `python3 .livingprocess/bin/clerk.py` from the repository. If the `living-process` plugin is not
-   installed, stop and name the `living-process` plugin to install — never skip silently. Commit the verdicts
-   under `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan. An ordinary
-   card needs a judge of the middle tier; a card on the Clerk, CI, a gate or security needs the strong tier.
+8. **Write and freeze task cards (when `.livingprocess/config.json` exists).** Without `.livingprocess/config.json`,
+   skip this step and step 9; nothing changes. When it exists, check that the `living-process` plugin is installed;
+   if it is not, stop and tell the user to install the `living-process` plugin — never skip silently. Write one task
+   card per plan part with the `write-task-card` skill (`living-process` plugin), setting header keys `plan: <plan
+   path>`, `decisions:`, and `files:`. A card holds the result and the limits only: goal, criteria with named checks
+   and examples; `Must not change`, `Out of scope`, size and cap. It holds no patch or exact edit, unless that exact
+   text is itself the wanted result. Each criterion of a card of an approved plan carries `[confirmed: spec <plan
+   path>]`, and these cards are not approved one by one. The cards are frozen while the plan is a `draft`: the tag
+   becomes true with the plan's approval, and building starts only then. A criterion that no Decision supports is a
+   change of the plan. A plan may mark a part as needing no card, with the reason; write no card for that part. A
+   small, low-risk change needs no card: only tests, and one review by someone who did not write it. A change to the
+   Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py size` says. Check and freeze
+   each card with `python3 .livingprocess/bin/clerk.py` from the repository (never a path inside another plugin),
+   and commit the cards and their `.lock` files on the plan's branch.
+9. **Judge each card (when `.livingprocess/config.json` exists).** Run the `judge-plan` skill (`living-process`
+   plugin) on each frozen card in a fresh context (the `plan-judge` agent where the host has it), using `python3
+   .livingprocess/bin/clerk.py` from the repository. If the `living-process` plugin is not installed, stop and name
+   the `living-process` plugin to install — never skip silently. Commit the verdicts under
+   `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan. An ordinary card needs a
+   judge of the middle tier; a card on the Clerk, CI, a gate, the judges' rules or security needs the strong tier.
    There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain),
    write no third version; `coder-handoff` hands that card over with its failed rows as required work. A failed
-   `program` row (`size`, `one-run`, `lock`) is fixed first: write the card again with only that fixed, and do
-   not have it judged.
+   `program` row (`size`, `one-run`, `lock`) is always fixed first. After the second round, write the card again
+   with only that fixed and do not have it judged.
 10. **Confirm, then push** (rule 5). Report the push result as it was, including a refusal.
 11. **Revise on request**, as new commits on the same branch, until the user approves. When
-    `.livingprocess/config.json` exists and the revision changes what a card says or covers, never edit the
-    frozen card: write a new card that names it in `supersedes:`, then repeat steps 8 and 9 for the new card
-    (the two judging rounds of step 9 count along the `supersedes:` chain).
-    Report each card's plan-judge verdict beside the plan. On approval,
-    leave `Status` at `draft`, tell the user the next step is `coder-handoff`, and stop.
+    `.livingprocess/config.json` exists and the revision changes what a card says or covers, never edit the frozen
+    card: write a new card that names it in `supersedes:`, then repeat steps 8 and 9 for the new card (the two
+    judging rounds of step 9 count along the `supersedes:` chain). After a change of the goal or of a Decision the
+    new card is judged like a first one: the holds before it do not count. Report each card's plan-judge verdict
+    beside the plan. On approval, leave `Status` at `draft`, tell the user the next step is `coder-handoff`, and
+    stop.
 
 ## Bundled resources
 

@@ -87,8 +87,9 @@ card, write a new version and approve it again.
 
 ## How this plugin applies it
 
-- The maker's log is `.livingprocess/logs/<card>.md`. The Clerk leaves that folder out of the judge's packet and of the
-  size, and a commit that changes only logs does not void a verdict.
+- The maker's log is `.livingprocess/logs/<card>.md`. Only `.md` files directly in that folder are logs: the Clerk
+  leaves them out of the judge's packet and of the size, and a commit that changes only logs does not void a
+  verdict.
 - `files:` is the expected area. The size and `gate` use the files the change really touches, and the judge's packet
   shows in full a changed file that no card lists.
 - A card lives at `.livingprocess/cards/<id>.md`; freezing writes `.livingprocess/cards/<id>.lock` with the fingerprint,
@@ -102,10 +103,10 @@ card, write a new version and approve it again.
   (default 8) criteria, `clerk.py size` says `one_run: false` above `one_run_max_files` (default 20) files, and the
   plan judge holds such a card; a bigger goal becomes several cards of one story (`T-12.1`, `T-12.2`).
 - Optional header keys for a card that comes from a plan document: `plan: <path>` (the plan), `decisions: <comma
-  list>` (the plan's decision or requirement ids the card owns, for example `3, 4a, 6`), `files: <comma list of paths
-  or globs>` (what the card may change) and `supersedes: <card id>` (the held card this one replaces). A criterion may
-  end with `[covers: <ids>]`. With `decisions:`, `card check` errors on an id no criterion covers and on a `[covers:]`
-  id the header does not list. Without `plan:` none of these is required.
+  list>` (the plan's decision or requirement ids the card owns, for example `3, 4a, 6`), `files: <comma list of
+  paths or globs>` (where the change is expected) and `supersedes: <card id>` (the held card this one replaces). A
+  criterion may end with `[covers: <ids>]`. With `decisions:`, `card check` errors on an id no criterion covers and
+  on a `[covers:]` id the header does not list. Without `plan:` none of these is required.
 - On a card with `plan:`, a criterion's check that is a Python test runner (`python -m unittest`, `pytest`) must name a
   test (`mod.Class.test_x` or `path::test_x`), not a module or class, and a criterion that lists N cases with `;` names
   at least N tests. Config `check_granularity: "any"` turns this off.

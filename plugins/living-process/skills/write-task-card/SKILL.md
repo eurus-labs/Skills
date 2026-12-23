@@ -20,8 +20,10 @@ Every other step (judging, building, the Clerk) trusts the frozen card, so a vag
   criterion.
 - **Only the person confirms a criterion**, in the card or by approving a plan. A card of an approved plan carries
   `[confirmed: spec <plan path>]` on each criterion and needs no approval of its own. A criterion that no decision
-  of the plan supports is a change of the plan: the person decides it. A card without a plan is still approved by the
-  person: tag `[confirmed: owner, <date>]` after they say yes. Use `[observed]` for what the code merely does today.
+  of the plan supports is a change of the plan: the person decides it. Cards are frozen while the plan is a `draft`:
+  the tag becomes true with the plan's approval, and building starts only then. A card without a plan is still
+  approved by the person: tag `[confirmed: owner, <date>]` after they say yes. Use `[observed]` for what the code
+  merely does today.
 - **No third version follows a second hold.** What failed goes to the builder as required work; only a failed
   `program` row still has to be fixed in the card (`run-living-process` says how).
 - **Every check fails before the work and passes after it.** Tag a criterion `[keeps]` when it protects something that

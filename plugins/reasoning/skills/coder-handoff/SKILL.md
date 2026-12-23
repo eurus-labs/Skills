@@ -53,10 +53,10 @@ The subagent's final report returns to the planner directly, so nothing else wak
    If any criterion is not met, open nothing: step 6 gives the next step. Merge only when the user asks.
    While a required check or criterion is `not run` or `failed`, open nothing either, unless the user has seen it
    and said what to do (rule 12).
-6. **The planner never pushes to the branch after the approval push**, and while a subagent runs it does not
-   touch the branch at all. Review changes nothing on the branch. One exception, only when
-   `.livingprocess/config.json` exists: after the review passes and before the pull request opens, the planner
-   commits and pushes the `judge-change` verdicts, and that push changes nothing outside
+6. **The planner never pushes to the branch after the approval push**, and while a subagent runs it does not touch
+   the branch at all. Review changes nothing on the branch. One exception, only when `.livingprocess/config.json`
+   exists: after the review passes, the planner commits and pushes the `judge-change` verdicts, before the pull
+   request opens or when the final judge's finding stops it, and that push changes nothing outside
    `.livingprocess/verdicts/` (step 7).
 7. **The repository's own rules win over this skill's defaults.** Branch naming, commit identity, commit
    format, pull request title and body, and the default branch come from the repository's instructions
@@ -134,21 +134,23 @@ These rules hold in a repository with `.livingprocess/config.json`; without it, 
   the rest yourself and list it in the pull request. An agent that is stuck (a missing tool or login, a coder
   that failed twice) says so. A card of an approved plan needs no approval of its own.
 - **Tiers.** Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for
-  judging a card on the Clerk, CI, a gate or security, and for judging the final code (from another model family
-  than the coder's where there is one); the middle tier for writing code and for judging an ordinary card; the
-  small tier only for a large mechanical plan; and a script for the packet, real tests (`undo`), size, lock,
-  exit codes and sheet. When the preferred model is not available, a fresh session of another model of that
-  tier judges instead of waiting.
-- **What needs no card.** A small, low-risk change needs no card: only tests, and one review by someone who did
-  not write it. A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever
-  `clerk.py size` says. An approved plan may mark a part as needing no card, with the reason: hand that part to
-  the coder without one, and review it yourself. If the plan marks a change that is never small, stop and tell
-  the user.
-- **A card held twice** (two `plan-judge` holds on cards of one goal, the `supersedes:` chain) goes to the coder
-  without a pass: the failed and not-run rows of the second hold are its required work, with a test for each. A
-  card held twice goes to the builder only after a failed `program` row (size, one-run, lock) is fixed. Such a
-  fix is a new card with only that changed, and it is not judged again; when it is missing, stop and send the
-  plan back to `write-plan`.
+  judging a card on the Clerk, CI, a gate, the judges' rules or security, and for judging the final code (from
+  another model family than the coder's where there is one); the middle tier for writing code and for judging an
+  ordinary card; the small tier only for a large mechanical plan; and a script for the packet, real tests (`undo`),
+  size, lock, exit codes and sheet. When the preferred model is not available, a fresh session of another model of
+  that tier judges instead of waiting.
+- **What needs no card.** A small, low-risk change needs no card: only tests, and one review by someone who did not
+  write it. A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py
+  size` says. A part goes without a card only when the approved plan marks it as needing none, with the reason: hand
+  it to the coder without one, and review it yourself. A part on the Clerk, CI, a gate, the judges' rules or
+  security can never be marked: stop and tell the user. A part with no card and no such mark stops, also when other
+  parts have cards and also at `Status: implemented`: tell the user that the plan needs a frozen, judged card. Check
+  every part before dispatch (step 2a) and again before the pull request (step 7).
+- **A card held twice** (two `plan-judge` holds on cards of one goal, the `supersedes:` chain; a change of the goal
+  or of a Decision starts anew) goes to the coder without a pass: the failed and not-run rows of the second hold are
+  its required work, with a test for each. A card held twice goes to the builder only after a failed `program` row
+  (size, one-run, lock) is fixed. Such a fix is a new card with only that changed, and it is not judged again; when
+  it is missing, stop and send the plan back to `write-plan`.
 
 ## Output format
 
@@ -244,19 +246,18 @@ follow.
    - Anything else, or `draft` without the user's approval: report to the user and stop.
 2. **Approve.** On the user's word, set `Status: approved`, commit with the repository's format and identity,
    and push (rule 8). That is your last push to the branch, except the verdict push of step 7.
-2a. **Gate the plan step (when `.livingprocess/config.json` exists).** Without `.livingprocess/config.json`,
-   skip this step and go to step 3; nothing changes. When it exists, for every card under
-   `.livingprocess/cards/` whose `plan:` header names this plan, run
-   `python3 .livingprocess/bin/clerk.py gate --card <id> --base <Baseline>` from the repository (never a path
-   inside another plugin) and read the record's `stage`. Leave out a card that another card of this plan names
-   in its `supersedes:` header, unless those headers form a loop: the newer card replaces it. If any card's
-   `stage` is `card` or `plan` (no plan-step pass and no person approve), stop the dispatch and report the
-   reasons to the user; the one exception is a card held twice (With the living process) whose stage is
-   `plan`: go on, with its open rows as required work. Stop the same way when the Clerk is missing or prints no record for a card: no record is
-   never a pass. In `enforce` mode exit 1 with a record is normal here, because nothing is built yet; only
-   `stage` decides. A part that the approved plan marks as needing no card goes on without a card. If no card
-   names this plan and the plan does not mark every part that way, stop and tell the user the plan needs a
-   frozen, judged card before dispatch.
+2a. **Gate the plan step (when `.livingprocess/config.json` exists).** Without `.livingprocess/config.json`, skip
+    this step and go to step 3; nothing changes. When it exists, for every card under `.livingprocess/cards/` whose
+    `plan:` header names this plan, run `python3 .livingprocess/bin/clerk.py gate --card <id> --base <Baseline>`
+    from the repository (never a path inside another plugin) and read the record's `stage`. Leave out a card that
+    another card of this plan names in its `supersedes:` header, unless those headers form a loop: the newer card
+    replaces it. If any card's `stage` is `card` or `plan` (no plan-step pass and no person approve), stop the
+    dispatch and report the reasons to the user; the one exception is a card held twice (With the living process)
+    whose stage is `plan`: go on, with its open rows as required work. Stop the same way when the Clerk is missing
+    or prints no record for a card: no record is never a pass. In `enforce` mode exit 1 with a record is normal
+    here, because nothing is built yet; only `stage` decides. A part that the approved plan marks as needing no card
+    goes on without a card. If any part has neither a card nor that mark, or a marked part is one that can never be
+    marked (What needs no card), stop before dispatch and tell the user.
 3. **Dispatch.** Read the plan's `Coder:` line if it has one, choose the coder tier by rule 11 (the line, or
    the default without it), pick a model of that tier and pass it to the subagent tool, for example the Agent
    tool with `model: <the model picked>` and `isolation: worktree` in Claude Code, with the prompt from the
@@ -284,8 +285,9 @@ follow.
    pushed with the wrong identity, tell the user that it is public, that GitHub may keep it reachable by its
    sha, and that GitHub's "Block command line pushes that expose my email" setting prevents this at the
    server. Then ask whether to rewrite it; do not dispatch a rewrite before the user answers.
-6. **If the verdict is not `verified` or the run is unfinished,** open no pull request. Set the cause (rule 11)
-   and take the next step from this table; the counters are per tier and include the run just failed:
+6. **If the verdict is not `verified` or the run is unfinished,** open no pull request. This step is over once the
+   final judge has written a verdict: the fix run of step 7 never comes here. Set the cause (rule 11) and take the
+   next step from this table; the counters are per tier and include the run just failed:
 
    | Verdict and cause | Tier of the run | Failures on this tier so far | Next step |
    | --- | --- | --- | --- |
@@ -316,30 +318,39 @@ follow.
    user confirmed the rewrite (step 5), and its prompt says so: it may recommit that commit and use
    `git push --force-with-lease` on this unmerged branch only.
 7. **If the verdict is `verified`,** and no required check or criterion is `not run` or `failed` unless the user
-   accepted it by name (rule 12), check the repository gate first when `.livingprocess/config.json` exists:
-   run the `judge-change` skill (`living-process` plugin) in a fresh context on the head commit for each card
-   whose `plan:` header names this plan and that step 2a does not leave out (if the `living-process` plugin is
-   not installed, stop and name it to install). The final code is judged once. A `hold` gets one fix run: send
-   its `failed` and `not run` rows, and on a card without a grading sheet its suspected bugs, to a new coder run
-   on the branch (`Status` goes back to `approved` first, as in step 6). This fix run is its own step: it does
-   not count among the failures of the table in step 6. Then check the fixes yourself and run all checks again;
-   no judge is asked twice. Only a security problem, possible data loss or a wrong result still stops the pull
-   request; a failed check of the card or a broken lock is a wrong result. Findings still open after the fix run
-   are listed in the pull request, with the reason why the gate is not ready. Then commit the verdicts under
-   `.livingprocess/verdicts/`, and run
-   `python3 .livingprocess/bin/clerk.py gate --changed-since <Baseline>` from the repository (never a path
-   inside another plugin). If the Clerk is missing or prints no result, stop and report it. In `enforce` mode, open nothing while the gate is not ready and report the record
-   and reasons, except in three cases. Without a card, after two holds and after a fix behind the final judge,
-   open the pull request in both modes (`shadow` and `enforce`): it says why the gate is not ready and waits for
-   the owner's approving review, which is what clears the gate. In every other case `enforce` still opens
-   nothing while the gate is not ready. In `shadow` mode, open the pull request and include the gate record in
-   the pull request body under `## Verification`. Read `.livingprocess/logs/<card>.md` after the verdict, not
-   before, and list in the body the changes of approach and what the agents decided alone. Before opening it, push the verdict commit (rule 6) and check that the branch head on
-   the remote is the commit the gate printed as `head`; if it is not, open nothing and report both commits. Do
-   not commit the files the gate writes under `.livingprocess/records/`.
-   Without `.livingprocess/config.json`, skip these steps. Open the pull request from
-   the plan's branch to the default branch, with the repository's title and body rules (rule 7) and no session
-   ids (rule 9). Put the verification under a `## Verification` heading in the body:
+   accepted it by name (rule 12), check the repository gate first when `.livingprocess/config.json` exists. Check
+   every part again as What needs no card says. Then run the `judge-change` skill (`living-process` plugin) in a
+   fresh context on the head commit for each card whose `plan:` header names this plan and that step 2a does not
+   leave out (if the `living-process` plugin is not installed, stop and name it to install). The final code is
+   judged once: a card that has a `change-judge` verdict on the branch is not judged again, and code commits after
+   the commit it judged were its fix run. A `hold` gets the fix run. Read the `failed` and `not run` rows and the
+   notes of the verdict, a `pass` too: a security problem, possible data loss or a wrong result among them goes into
+   the fix run like a `hold`, and the rest is listed in the pull request. The fix run gets those rows and notes, and
+   on a card without a grading sheet its suspected bugs: send them to a new coder run on the branch (`Status` goes
+   back to `approved` first, as in step 6), and take its return through steps 4 and 5. After the final judge there
+   is exactly one fix run, whatever failed before it, and it counts in no ladder. Then check the fixes yourself and
+   run all checks again; no judge is asked twice. Only a security problem, possible data loss or a wrong result
+   still stops the pull request; a failed check of the card or a broken lock is a wrong result. When one of these is
+   still open after it, start no other run and open no pull request: commit the verdicts all the same, so that
+   nobody judges the same commit again, and tell the owner what is open and the choices: a new run on their word, a
+   changed plan, or dropping it. Anything else still open is listed in the pull request as a known limit, with the
+   reason why the gate is not ready. Then commit the verdicts under `.livingprocess/verdicts/`, and run `python3
+   .livingprocess/bin/clerk.py gate --changed-since <Baseline>` from the repository (never a path inside another
+   plugin). If the Clerk is missing or prints no result, stop and report it. Report the record and reasons of a gate
+   that is not ready. Four cases wait only for the owner's review: a part that the approved plan marks as needing no
+   card, with the reason; a card held twice; a card fixed after the final judge; and a card that both judges passed
+   and that is `big` or `owner_only` (stage `person`). A pull request for them opens in both modes (`shadow` and
+   `enforce`): it says why the gate is not ready and waits for the owner's approving review, which is what clears
+   the gate. In `enforce` mode, open nothing while the gate is not ready, also when asked, unless every card and
+   part of the pull request is ready or in one of these cases; an ordinary `hold` that nobody fixed opens nothing.
+   In `shadow` mode, open the pull request and include the gate record in the pull request body under `##
+   Verification`. Read `.livingprocess/logs/<card>.md` after the verdict, not before, and list in the body the
+   changes of approach and what the agents decided alone. Before opening it, push the verdict commit (rule 6) and
+   check that the branch head on the remote is the commit the gate printed as `head`; if it is not, open nothing and
+   report both commits. Do not commit the files the gate writes under `.livingprocess/records/`. Without
+   `.livingprocess/config.json`, skip these steps. Open the pull request from the plan's branch to the default
+   branch, with the repository's title and body rules (rule 7) and no session ids (rule 9). Put the verification
+   under a `## Verification` heading in the body:
    - The last `verify` report, JSON block included: the verdict, the checks table, the criteria table
      and the `## Evidence` section, so a reviewer sees the state diagrams without reading the diff.
    - If the body would pass GitHub's 65,536-character limit, keep the summary, the checks table, the criteria
