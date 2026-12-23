@@ -452,7 +452,7 @@
     {
       "name": "plugin-living-process",
       "file": "plugin-living-process.md",
-      "summary": "write-task-card, judge-plan, build-card, judge-change, calibrate-judges, run-living-process and ask-owner.",
+      "summary": "write-task-card, judge-plan, build-card, judge-change, calibrate-judges, run-living-process and ask-owner; ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
       "owns": [
         "plugins/living-process/**",
         "fixtures/living-process/**",

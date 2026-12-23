@@ -746,11 +746,91 @@ class SkillTextTests(unittest.TestCase):
         probe = probe.split("def probe_plugin_living_process", 1)[1].split("\ndef ", 1)[0]
         self.assertIn('"%s"' % name, probe)
 
+    def test_asks_stay_outside_the_repository(self):
+        rules = " ".join(read(SKILL, "SKILL.md").split("## Hard rules", 1)[1].split("\n## ", 1)[0].split())
+        self.assertIn("Keep ask files and pages outside the repository, in a temporary folder unless the person "
+                      "names another, and never commit them.", rules)
+
+    def test_board_line_has_every_required_option(self):
+        steps = " ".join(read(SKILL, "SKILL.md").split("## Steps", 1)[1].split("\n## ", 1)[0].split())
+        self.assertIn("Only where the status board is installed", steps)
+        lines = re.findall(r"`(board\.py set [^`]*)`", " ".join(read(SKILL, "SKILL.md").split()))
+        self.assertEqual(len(lines), 2, lines)
+        found = [dict(re.findall(r"(--\w+) (<[^>]*>|\"<[^>]*>\"|\w+)", line)) for line in lines]
+        asked, answered = found
+        for options in found:
+            for name in ("--source", "--id", "--title", "--state"):
+                self.assertIn(name, options, lines)
+            self.assertEqual(options["--source"], "<one of the sources that board.py set --help lists>")
+        self.assertEqual((asked["--state"], asked["--link"]), ("needs_you", "<page.html>"))
+        self.assertEqual(answered["--state"], "done")
+        self.assertEqual((answered["--source"], answered["--id"]), (asked["--source"], asked["--id"]))
+        self.assertIn("When the person has answered", steps)
+
+    def conductor(self):
+        return read(PLUGIN, "skills", "run-living-process", "SKILL.md")
+
+    def conductor_rule(self, start):
+        rules = self.conductor().split("## Hard rules", 1)[1].split("\n## ", 1)[0]
+        found = [" ".join(rule.split()) for rule in rules.split("\n- ") if rule.startswith(start)]
+        self.assertEqual(len(found), 1, start)
+        return found[0]
+
+    def test_script_question_comes_before_each_step(self):
+        rule = self.conductor_rule("**Could a script do this?**")
+        for needle in ("Before each step", "the same action was done three or more times in this work",
+                       "or is mechanical with a clear input and output", "propose a script",
+                       "or a skill if it cannot be a script", "to the owner as an ask of kind `other`",
+                       "create nothing until the owner agrees"):
+            self.assertIn(needle, rule)
+        self.assertEqual(self.conductor().count("Could a script do this?"), 1)
+
+    def test_the_conductor_asks_through_ask_owner(self):
+        rule = self.conductor_rule("**Ask with `ask-owner`.**")
+        self.assertIn("Wherever this skill asks the person to approve or decide", rule)
+        for place in ("steps 2, 3 and 7", "setup"):
+            self.assertIn(place, rule)
+
     def test_new_files_are_english_only(self):
         for path in (SCRIPT, os.path.join(SKILL, "SKILL.md"), os.path.join(SKILL, "references", "ask-format.md"),
                      os.path.abspath(__file__)):
             other = {c for c in read(path) if ord(c) > 127} - {DASH}
             self.assertEqual(other, set(), path)
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_every_list_names_the_new_skill(self):
+        does = "a short message or a one-screen page"
+        texts = {}
+        for folder in (".claude-plugin", os.path.join(".github", "plugin")):
+            texts[folder + " plugin.json"] = json.loads(read(PLUGIN, folder, "plugin.json"))["description"]
+            plugins = json.loads(read(REPO, folder, "marketplace.json"))["plugins"]
+            texts[folder + " marketplace.json"] = next(p for p in plugins if p["name"] == "living-process")["description"]
+        readme = read(PLUGIN, "README.md")
+        texts["plugin README"] = next(ln for ln in readme.split("\n\n## Skills\n", 1)[1].split("\n- ")
+                                      if ln.startswith("**`ask-owner`**"))
+        row = next(ln for ln in read(REPO, "README.md").split("\n") if ln.startswith("| [`living-process`]"))
+        self.assertIn("`ask-owner`", row.split("|")[2])
+        texts["root README row"] = row.split("|")[3]
+        verification = os.path.join(REPO, ".github", "verification")
+        areas = json.loads(read(verification, "manifest.json"))["areas"]
+        texts["area summary"] = next(a for a in areas if a["name"] == "plugin-living-process")["summary"]
+        page = read(verification, "features", "plugin-living-process.md")
+        texts["area page intro"] = page.split("## Sub-features", 1)[0]
+        texts["area page skill list"] = next(ln for ln in page.split("\n") if ln.startswith("- ask-owner:"))
+        for name, text in texts.items():
+            with self.subTest(name):
+                self.assertIn("ask-owner", text)
+                self.assertIn(does, " ".join(text.split()))
+
+    def test_changelog_entry_of_0_6_0(self):
+        text = read(REPO, "CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## ", 1)[0]
+        entries = [" ".join(e.split()) for e in re.split(r"\n(?=- |### )", text) if "plan 58" in e]
+        self.assertEqual(len(entries), 1)
+        for needle in ("plan 58", "`living-process` 0.6.0", "`ask-owner`", "`lint`", "`text`", "`html`",
+                       "Could a script do this?"):
+            with self.subTest(needle):
+                self.assertIn(needle, entries[0])
 
 
 if __name__ == "__main__":

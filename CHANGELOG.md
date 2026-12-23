@@ -16,6 +16,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`ask-owner`: short questions to the owner** (plan 58; `living-process` 0.6.0, the Clerk stays 0.5.1): the new
+  `ask-owner` skill puts a question to the owner as one ask file with a problem, a context and the decision, within
+  word limits. Its script has three commands: `lint` refuses an ask that is too long or incomplete, `text` makes a chat
+  message of at most 15 lines and `html` writes one page without JavaScript. Ask files and pages stay outside the
+  repository, and where the status board is installed the question shows there. `run-living-process` asks through
+  `ask-owner` and asks "Could a script do this?" before each step, proposing a script or skill that is created only
+  after the owner agrees.
 - **`living-process` grades cards and changes by a sheet fixed beforehand** (plan 57; `living-process` 0.5.0, Clerk 0.5.0):
   `clerk.py sheet --card <id>` writes the grading sheet (questions, the conditions that fail them and their points) and
   `card freeze` seals it with the card; on such a card a judge writes verdict format `/1` and the Clerk works out the

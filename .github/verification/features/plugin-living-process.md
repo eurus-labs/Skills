@@ -1,6 +1,6 @@
 # Plugin: living-process
 
-The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges`, `run-living-process` and `ask-owner`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, makes a card's grading sheet, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here. `ask-owner` puts a question to the owner as a short ask, checked by `skills/ask-owner/scripts/ask_page.py`.
+The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges`, `run-living-process` and `ask-owner`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, makes a card's grading sheet, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here. `ask-owner` puts a question to the owner as a short ask, checked by `skills/ask-owner/scripts/ask_page.py` and sent as a short message or a one-screen page.
 
 ## Sub-features
 - write-task-card: writes a card with a goal and acceptance criteria; the Clerk refuses a card with open questions and freezes it with a fingerprint in `<card>.lock`.
@@ -9,7 +9,7 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - judge-change: a judge verdicts the diff on the head commit.
 - calibrate-judges: computes metrics from graded sample results.
 - run-living-process: drives the whole flow and the `clerk.py gate` check, in shadow mode by default.
-- ask-owner: `ask_page.py lint` refuses an ask that is too long or incomplete; `ask_page.py text` turns a good one into a chat message of at most 15 lines.
+- ask-owner: puts a question to the owner as a short ask, sent as a short message or a one-screen page: `ask_page.py lint` refuses an ask that is too long or incomplete, `ask_page.py text` turns a good one into a chat message of at most 15 lines, and `ask_page.py html` writes a page with what is needed to decide on the first screen and the details closed below it.
 
 ## How to get to it (user POV)
 - Install with `<host> plugin install living-process@<marketplace>`, then ask to write a task card, or to run the living process on a card.

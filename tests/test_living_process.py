@@ -1377,13 +1377,13 @@ class TestAutoGate(unittest.TestCase):
             with open(MATERIALIZED, "rb") as source:
                 self.assertEqual(installed.read(), source.read())
 
-    def test_living_process_version_0_5_1(self):
+    def test_living_process_version_0_6_0(self):
         for rel in (
             ("plugins", "living-process", ".github", "plugin", "plugin.json"),
             ("plugins", "living-process", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.5.1", rel)
+            self.assertEqual(data["version"], "0.6.0", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
@@ -1391,10 +1391,14 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.5.1", rel)
+            self.assertEqual(entry["version"], "0.6.0", rel)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("0.5.1", readme)
+        self.assertIn("0.6.0", readme)
         self.assertNotIn("0.4.0", readme)
+        # The Clerk keeps its own number, and the README names it beside the plugin's.
+        clerk_version = re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1)
+        self.assertIn("Version 0.6.0 (Clerk %s)" % clerk_version, readme)
+        self.assertIn("`clerk.py` (%s)" % clerk_version, readme)
 
     def _reasoning_skill(self, name):
         return slurp(os.path.join(REPO, "plugins", "reasoning", "skills", name, "SKILL.md"))

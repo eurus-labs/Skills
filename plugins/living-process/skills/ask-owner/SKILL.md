@@ -40,10 +40,17 @@ This skill does not decide which questions go to the owner.
    link in it is followed from the folder of the page, not of the ask, so prefer `https://` links.
 6. **Send the output** of `text` to the person instead of free prose, with the page or its path when you made
    one, and wait for the answer. The page has no script and no buttons: the person answers in the chat.
+7. **Only where the status board is installed,** show the question there too, as soon as it is sent.
+   Make the page (step 5) if there is none, then write one line:
+   `board.py set --source <one of the sources that board.py set --help lists> --id <ask id> --title "<title>" --state needs_you --link <page.html>`.
+   When the person has answered, set that line to done, with the same source and id:
+   `board.py set --source <one of the sources that board.py set --help lists> --id <ask id> --title "<title>" --state done`.
 
 ## Hard rules
 
 - Run `lint` before sending. An ask that `lint` refuses is not sent.
+- Keep ask files and pages outside the repository, in a temporary folder unless the person names another, and never
+  commit them.
 - Send the output of `text` as it is. Do not add a longer explanation around it.
 - Do not hide bad news: a known failure, a cost that is only a guess, a step that cannot be undone, or a medium or
   high risk is said in level 1, not only in `## Details`.
