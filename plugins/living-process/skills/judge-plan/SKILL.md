@@ -69,7 +69,8 @@ conversation, and never edits what it judges.
 **A card without a grading sheet** (no `<id>.sheet.json` beside it) takes a `livingprocess.verdict/0` verdict: the
 packet lists questions without conditions, a `failed` row gives its `reason`, other findings go into the verdict's
 `reason`, and any `failed` or `not run` row means `hold`. A lock that does not match has no row there: hold and name it
-in the `reason`. Check it with `verdict check <file> --card <id>`.
+in the `reason`. Check it with `verdict check <file> --card <id>`. There, answer `intent` as the packet asks it, not as
+step 3 says.
 
 ## Output format
 

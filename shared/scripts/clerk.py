@@ -131,6 +131,14 @@ SHEET_TEMPLATES = [
     {"id": "intent", "step": "change", "how": "ai", "question": "Is everything the card's goal asks for in the change?", "pass_all": [], "fail_any": ["something the card's goal asks for is missing from the change"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
     {"id": "lock", "step": "change", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
 ]
+# The `fail_any` sentences that the templates of Clerk 0.5.0 had and today's do not, per (step, template id).
+# `sheet` does not take them for conditions that an author added.
+OLD_SENTENCES = {
+    ("plan", "D:<id>"): ("a sentence of the decision that asks for something is checked by no criterion",),
+    ("plan", "intent"): ("a decision text or a file behavior the card owns has no criterion",),
+    ("change", "scope"): ("the change touches a file named in `Must not change` or `Out of scope`",),
+    ("change", "intent"): ("a decision text or a file behavior the card owns is missing from the change",),
+}
 # Paths the judges' packet leaves out, and paths that do not count toward a change's size.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
@@ -740,7 +748,7 @@ def check_sheet(data, text, cfg):
         return errors
     for got, item in zip(sheet["items"], want["items"]):
         name = "item %s of the %s step" % (item["id"], item["step"])
-        expected = dict(item)
+        expected, added = dict(item), []
         if "weight" in got:
             expected["weight"] = got["weight"]
             if not is_weight(got["weight"]):
@@ -752,14 +760,19 @@ def check_sheet(data, text, cfg):
                     and (item["how"] == "ai" or len(value) == len(own)) \
                     and all(is_condition(c) for c in value[len(own):]):
                 expected[key] = value
-        errors += ["%s: `%s` is not what the template gives" % (name, key)
+            elif item["how"] == "program" and isinstance(value, list) and len(value) > len(own) \
+                    and canonical(value[:len(own)]) == canonical(own) and all(is_condition(c) for c in value[len(own):]):
+                added.append(key)
+        errors += ["%s: `%s` is not what the template gives%s"
+                   % (name, key, "; a program item takes no added condition" if key in added else "")
                    for key in sorted(set(got) | set(expected))
                    if key not in got or key not in expected or canonical(got[key]) != canonical(expected[key])]
     return errors
 
 
 def keep_edits(sheet, old):
-    """Carry the weights and added conditions of the sheet `old` into `sheet`, per (step, id). Returns warnings."""
+    """Carry the weights and added conditions of the sheet `old` into `sheet`, per (step, id). A sentence of an older
+    template is not an added condition. Returns warnings."""
     before = {}
     for item in old["items"]:
         if isinstance(item.get("step"), str) and isinstance(item.get("id"), str):
@@ -770,6 +783,7 @@ def keep_edits(sheet, old):
         if kept is None:
             continue
         name = "item %s of the %s step" % (item["id"], item["step"])
+        replaced = OLD_SENTENCES.get((item["step"], "D:<id>" if item["id"].startswith("D:") else item["id"]), ())
         if is_weight(kept.get("weight")):
             item["weight"] = kept["weight"]
         else:
@@ -778,6 +792,8 @@ def keep_edits(sheet, old):
             for condition in kept.get(key) if isinstance(kept.get(key), list) else []:
                 if not is_condition(condition):
                     warnings.append("%s: a condition of `%s` that is not a sentence is left out" % (name, key))
+                elif key == "fail_any" and condition in replaced:
+                    warnings.append("%s: a sentence of an older template is left out of `%s`" % (name, key))
                 elif condition not in item[key]:
                     if item["how"] == "program":
                         warnings.append("%s: a program item takes no added condition, one of `%s` is left out"
@@ -1801,7 +1817,9 @@ def evaluate_card(root, cid, cfg, head, base):
             if data["judge"]["role"] == "plan-judge" and data["verdict"] == "hold":
                 old_holds.append((name, data))  # it decides nothing, but a person's approve still counts it
             elif (data["judge"]["role"] == "change-judge" and data["verdict"] == "hold"
-                  and data["card_fingerprint"] == fp and commit_is_current(root, data["commit"], head)):
+                  # A judge who computes the fingerprint without the sheet names the card's text alone.
+                  and data["card_fingerprint"] in (fp, fingerprint(text))
+                  and commit_is_current(root, data["commit"], head)):
                 unusable.append(name)  # a current hold must not be lost beside a pass, as for a refused /1 verdict
             continue
         if data["format"] == SHEET_VERDICT_FORMAT:

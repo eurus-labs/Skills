@@ -115,6 +115,15 @@ class Case:
         return out
 
 
+# The `fail_any` lists of a 0.5.0 sheet of `CARD` that hold a sentence which today's templates do not.
+SHEET_0_5_0 = {
+    ("plan", "D:3"): ["a sentence of the decision that asks for something is checked by no criterion"],
+    ("plan", "intent"): ["a decision text or a file behavior the card owns has no criterion"],
+    ("change", "scope"): ["the change touches a file named in `Must not change` or `Out of scope`"],
+    ("change", "intent"): ["a decision text or a file behavior the card owns is missing from the change"],
+}
+
+
 # Cards whose sheet would hold one id twice: (the card, the ids that are doubled, per step).
 DOUBLED = {
     "criterion label": (CARD.replace("- AC1 expired", "- AC2 expired").replace("- AC2 old tests", "- old tests"),
@@ -342,6 +351,39 @@ class SheetTests(unittest.TestCase):
             self.assertEqual(run_json("sheet", "--card", "T-1", root=case.root)[0], 1)
             self.assertEqual(lp.slurp(case.sheet), "{")
 
+    def test_sheet_leaves_out_the_sentences_of_older_templates(self):
+        case = Case(self)
+        current = case.make()
+        old = json.loads(json.dumps(current))
+        for (step, item_id), fail_any in SHEET_0_5_0.items():
+            item(old, step, item_id)["fail_any"] = list(fail_any)
+        intent = item(old, "plan", "intent")
+        intent["fail_any"].append("an own condition")
+        intent["weight"] = 3
+        # The same sentence on another item is the author's own.
+        item(old, "plan", "failure-case")["fail_any"].append(SHEET_0_5_0["plan", "intent"][0])
+        case.write(old)
+        code, out = run_json("sheet", "--card", "T-1", root=case.root)
+        self.assertEqual(code, 0, out)
+        item(current, "plan", "intent")["fail_any"].append("an own condition")
+        item(current, "plan", "intent")["weight"] = 3
+        item(current, "plan", "failure-case")["fail_any"].append(SHEET_0_5_0["plan", "intent"][0])
+        self.assertEqual(case.read(), current)
+        self.assertEqual(sorted(out["warnings"]), sorted(
+            "item %s of the %s step: a sentence of an older template is left out of `fail_any`" % (item_id, step)
+            for step, item_id in (("plan", "D:3"), ("plan", "intent"), ("change", "scope"), ("change", "intent"))))
+        case.frozen()
+
+    def test_no_older_sentence_is_in_todays_templates(self):
+        self.assertEqual(set(clerk.OLD_SENTENCES), {("plan", "D:<id>"), ("plan", "intent"), ("change", "scope"),
+                                                    ("change", "intent")})
+        templates = {(t["step"], t["id"]): t for t in clerk.SHEET_TEMPLATES}
+        for key, sentences in clerk.OLD_SENTENCES.items():
+            self.assertTrue(sentences)
+            for sentence in sentences:
+                with self.subTest(item=key, sentence=sentence):
+                    self.assertNotIn(sentence, templates[key]["fail_any"] + templates[key]["pass_all"])
+
     def test_running_again_follows_a_changed_card(self):
         case = Case(self)
         sheet = case.make()
@@ -503,6 +545,25 @@ class FreezeTests(unittest.TestCase):
             lp.spit(config, json.dumps({"gates": ["Any dependency."]}))
             case.write(sheet)
             self.refused(case, "`question`")
+
+    def test_the_refusal_names_a_condition_on_a_program_item(self):
+        note = "a program item takes no added condition"
+        for name, step, item_id, value, said in (
+                ("a condition added to a program item", "plan", "size", lambda own: own + ["mine"], True),
+                ("a program item's sentence replaced", "plan", "size", lambda own: ["mine"], False),
+                ("an ai item's sentence replaced", "plan", "scope", lambda own: ["mine"], False)):
+            with self.subTest(name):
+                case = Case(self)
+                sheet = case.make()
+                target = item(sheet, step, item_id)
+                target["fail_any"] = value(target["fail_any"])
+                case.write(sheet)
+                code, out = case.freeze()
+                self.assertEqual(code, 1, out)
+                errors = " ".join(out["errors"])
+                self.assertIn("item %s of the %s step: `fail_any` is not what the template gives" % (item_id, step),
+                              errors)
+                self.assertEqual(note in errors, said, errors)
 
     def test_freeze_accepts_a_raised_weight_and_an_added_condition(self):
         # A program item takes a weight and no condition (decision 28).
@@ -1448,6 +1509,11 @@ class GateTests(Verdicts):
         with self.subTest("the verdicts committed after the judged commit"):
             self.assertNotEqual(lp.commit(case.root, "verdicts"), case.head)
             self.assert_blocked(case)
+        with self.subTest("the fingerprint of the card's text alone"):
+            alone = clerk.fingerprint(lp.slurp(case.card))
+            self.assertNotEqual(alone, case.fp)
+            self.put(case, "old.json", old("hold", fp=alone))
+            self.assert_blocked(case)
 
     def test_the_owners_approval_clears_an_old_format_change_hold(self):
         case, old = self.passed_with_old()
@@ -1461,7 +1527,9 @@ class GateTests(Verdicts):
     def test_other_old_format_change_verdicts_change_nothing(self):
         case, old = self.passed_with_old()
         for name, data in (("a pass", old("pass")),
-                           ("a hold on another card version", old("hold", fp="sha256:" + "0" * 64))):
+                           ("a hold on another card version", old("hold", fp="sha256:" + "0" * 64)),
+                           ("a hold on another version of the card's text alone",
+                            old("hold", fp=clerk.fingerprint(lp.slurp(case.card) + "one line more\n")))):
             with self.subTest(name):
                 self.put(case, "old.json", data)
                 self.assert_ready(case)
@@ -2505,7 +2573,7 @@ class RepairedTextTests(unittest.TestCase):
                     "It names the old one in `supersedes:`")),
                 (("skills", "judge-plan", "references", "livingprocess", "sheet.md"), (
                     "one more condition on an `ai` item", "condition on a `program` item and warns",
-                    "not frozen yet is deleted and made again")),
+                    "on a sheet that an older Clerk made and that is not frozen")),
                 (("skills", "judge-plan", "references", "livingprocess", "verdict.md"), (
                     "No gate row is `not applicable`", "blocks the card until the owner approves",
                     "still counts toward a person's approval of the plan step",
@@ -2536,7 +2604,7 @@ class ReleaseTests(unittest.TestCase):
         entry = self.entry("0.5.1")
         for needle in ("part D", "`Must not change`", "`Out of scope`", "complete and honest build", "`not applicable`",
                        "`program` item takes no added condition", "`hold` in the old format", "`agree` refuses",
-                       "sealed with a sheet by", "sheet is deleted and made again", "`setup_repo.py --update`"):
+                       "sealed with a sheet by", "run `sheet` again", "`setup_repo.py --update`"):
             with self.subTest(needle):
                 self.assertIn(needle, entry)
 

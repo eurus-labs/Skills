@@ -39,7 +39,8 @@ This skill runs the judges on such samples and reports the measures. A judge tha
 6. **Two judges.** To compare two verdicts on the same card, sheet and commit, run
    `python3 scripts/clerk.py agree <verdict> <verdict>`: it lists each item with different answers. A condition two
    judges read differently is unclear: propose a clearer wording to the owner, then judge the sample again. Agreement
-   does not replace the catch rate: two judges that always say `pass` agree on everything.
+   does not replace the catch rate: two judges that always say `pass` agree on everything. `agree` reads the two verdict
+   files, their card, its sheet and its lock, and needs their commit in the repository.
 7. **In shadow mode**, add every case where the owner rejected work a judge passed as a new sample.
 
 ## Output format
@@ -59,7 +60,7 @@ Do not state that a judge may gain power: the owner sets that bar after the firs
 
 | Path | Load when |
 | ---- | --------- |
-| `scripts/clerk.py` | Steps 5 and 6. Run it; do not read it. `calibrate` only reads the results folder and `agree` the two verdict files, their card and its sheet. |
+| `scripts/clerk.py` | Steps 5 and 6. Run it; do not read it. `calibrate` only reads the results folder. `agree` reads the two verdict files, their card, its sheet and its lock, and needs their commit in the repository. |
 | `references/results-format.md` | Step 4: the shape of a sample result file. |
 | `references/livingprocess/calibration.md` | Step 1: the kinds of planted problems and the rules for gaining power. |
 | `references/livingprocess/verdict.md`, `verdict-1.schema.json` and `verdict.schema.json` | You need the verdict rules the judges follow. |

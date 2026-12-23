@@ -47,8 +47,9 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
    `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, the reasons and the notes. Tell the person every
    failed item of a verdict that passed and every note a judge left, each with its place. When a pull request is opened
    for the card, list them in its body under "Judge notes (not deciding)".
-7. **Person.** When the stage is `person`, tell them the card is `big` or `owner_only` and needs their review on the
-   pull request. Open no pull request and merge nothing unless they ask.
+7. **Person.** When the stage is `person`, the record's reasons say why: a `big` or `owner_only` card or a verdict file
+   that blocks. Tell the owner those reasons and that it needs their review on the pull request. Open no pull request and
+   merge nothing unless they ask.
 
 ## Person approve
 

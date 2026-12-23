@@ -114,6 +114,8 @@ A JSON Schema file for this format comes with the first implementation.
 - A verdict file is `.livingprocess/verdicts/<card>/<role>-<short-commit>.json`. A verdict is current while only
   verdict and record files changed after its `commit`; any other change voids it.
 - Roles the Clerk counts: `plan-judge` (on the card) and `change-judge` (on the head commit).
+- Of a person's verdicts the Clerk counts only an `approve` of the plan step. It ignores `reject` and `veto`: a person
+  who objects does so in the review of the pull request.
 - **Version 1.** `clerk.py verdict check <file> --card <id>` compares the rows with the sheet, prints the score, the
   pass mark, the failed gates and the result, and refuses a file whose `verdict` says otherwise. With `--run-checks`
   (and `--base <rev>` for the change step) it also runs the `program` items and refuses a row that differs from its own

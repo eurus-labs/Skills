@@ -141,8 +141,8 @@ Failed items of a `pass`, and all notes, are recorded and shown to the person wh
 - An author who wants another weight, or one more condition on an `ai` item, runs `sheet`, edits the file and freezes.
   `card freeze` refuses any other difference from the templates and the settings. Running `sheet` again before the freeze
   keeps the edits. It leaves out a condition on a `program` item and warns.
-- A sheet that an older Clerk made and that is not frozen yet is deleted and made again. Otherwise `sheet` keeps the
-  replaced template sentences as the author's own conditions.
+- Run `sheet` again on a sheet that an older Clerk made and that is not frozen; the sentences of the old template are
+  left out with a warning.
 - The settings are `pass_mark` (0.9 when it is not set), `normal_use` and `gates` in `.livingprocess/config.json`.
 - `clerk.py packet --card <id> --base <rev> --head <rev>` prints the items of one step: `plan` when base and head are
   the same commit, else `change`; `--step` says it outright.
