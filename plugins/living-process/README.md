@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.5.0 runs in **shadow mode**: it reports and does not block until the
+valid verdict can take part later. Version 0.5.1 runs in **shadow mode**: it reports and does not block until the
 owner switches it on.
 
 ## Install
@@ -129,7 +129,7 @@ must approve.
 
 ## Notes
 
-- `clerk.py` (0.5.0) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+- `clerk.py` (0.5.1) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.sheet.json`, `<card>.lock`, `.livingprocess/records/` and no other file of the repository. It uses the
   network in one place: a check that calls `expect ci` reads GitHub through `gh api`. `card lint`, `card freeze` on a
   card with `plan:`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,

@@ -2517,14 +2517,26 @@ class RepairedTextTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
-    def test_changelog_entry_of_0_5_0(self):
+    def entry(self, version):
+        """The changelog entry of plan 57 for `version`, under any heading, released or not."""
         text = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md"))
-        unreleased = text.split("\n## [Unreleased]\n", 1)[1].split("\n## [", 1)[0]
-        entries = [e for e in re.split(r"\n(?=- |### )", unreleased) if "plan 57" in e]
+        entries = [e for e in re.split(r"\n(?=- |### |## )", text)
+                   if "plan 57" in e and "`living-process` " + version in e]
         self.assertEqual(len(entries), 1)
-        entry = " ".join(entries[0].split())
+        return " ".join(entries[0].split())
+
+    def test_changelog_entry_of_0_5_0(self):
+        entry = self.entry("0.5.0")
         for needle in ("plan 57", "`living-process` 0.5.0", "grading sheet", "`/1`", "`pass_mark`", "`normal_use`",
                        "`gates`", "`card lint`", "`expect`", "`agree`", "`setup_repo.py --update`"):
+            with self.subTest(needle):
+                self.assertIn(needle, entry)
+
+    def test_changelog_entry_of_0_5_1(self):
+        entry = self.entry("0.5.1")
+        for needle in ("part D", "`Must not change`", "`Out of scope`", "complete and honest build", "`not applicable`",
+                       "`program` item takes no added condition", "`hold` in the old format", "`agree` refuses",
+                       "sealed with a sheet by", "sheet is deleted and made again", "`setup_repo.py --update`"):
             with self.subTest(needle):
                 self.assertIn(needle, entry)
 
