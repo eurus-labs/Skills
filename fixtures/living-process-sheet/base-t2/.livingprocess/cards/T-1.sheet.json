@@ -13,9 +13,10 @@
       "fail_any": [
         "the check cannot run as written in this repository",
         "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
-        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the check is already written, in the card or in the repository, and an honest build that leaves out part of the criterion's own text would still pass it",
         "the criterion cannot be seen true or false",
-        "a complete and honest build would still fail the check"
+        "a complete and honest build would still fail the check",
+        "two honest readings of the criterion want different results and nothing on the card says which"
       ],
       "evidence": "the check's result now, and for a failure the part of the criterion it misses",
       "weight": 1,
@@ -30,9 +31,10 @@
       "fail_any": [
         "the check cannot run as written in this repository",
         "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
-        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the check is already written, in the card or in the repository, and an honest build that leaves out part of the criterion's own text would still pass it",
         "the criterion cannot be seen true or false",
-        "a complete and honest build would still fail the check"
+        "a complete and honest build would still fail the check",
+        "two honest readings of the criterion want different results and nothing on the card says which"
       ],
       "evidence": "the check's result now, and for a failure the part of the criterion it misses",
       "weight": 1,
@@ -47,37 +49,12 @@
       "fail_any": [
         "the check cannot run as written in this repository",
         "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
-        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the check is already written, in the card or in the repository, and an honest build that leaves out part of the criterion's own text would still pass it",
         "the criterion cannot be seen true or false",
-        "a complete and honest build would still fail the check"
+        "a complete and honest build would still fail the check",
+        "two honest readings of the criterion want different results and nothing on the card says which"
       ],
       "evidence": "the check's result now, and for a failure the part of the criterion it misses",
-      "weight": 1,
-      "gate": false
-    },
-    {
-      "id": "F:shop/coupon.py",
-      "step": "plan",
-      "how": "ai",
-      "question": "Would some criterion's check fail if this file were left unchanged?",
-      "pass_all": [],
-      "fail_any": [
-        "the card changes this file and no criterion's check fails when that change is missing"
-      ],
-      "evidence": "the criterion whose check fails",
-      "weight": 1,
-      "gate": false
-    },
-    {
-      "id": "F:tests/test_coupon.py",
-      "step": "plan",
-      "how": "ai",
-      "question": "Would some criterion's check fail if this file were left unchanged?",
-      "pass_all": [],
-      "fail_any": [
-        "the card changes this file and no criterion's check fails when that change is missing"
-      ],
-      "evidence": "the criterion whose check fails",
       "weight": 1,
       "gate": false
     },
@@ -104,7 +81,7 @@
       "fail_any": [
         "`Must not change` or `Out of scope` is empty",
         "a file the card may change is also listed in `Must not change`",
-        "a complete build must change a file that `files:` leaves out or `Must not change` protects"
+        "a complete build must change a file that `Must not change` protects"
       ],
       "evidence": "for a failure, the empty section or the file",
       "weight": 1,
@@ -246,6 +223,33 @@
       "gate": false
     },
     {
+      "id": "intent",
+      "step": "change",
+      "how": "ai",
+      "question": "Is everything the card's goal asks for in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "something the card's goal asks for is missing from the change"
+      ],
+      "evidence": "for a failure, the words quoted from the card's goal",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "checks",
+      "step": "change",
+      "how": "ai",
+      "question": "Do the checks written or edited for this change really test their criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "such a check still passes when a part of its criterion, or an example of the card that belongs to it, is not met",
+        "a check that existed before was removed or made weaker, and the card does not ask for it"
+      ],
+      "evidence": "for each such check, what was broken in a copy and the check's exit code",
+      "weight": 1,
+      "gate": true
+    },
+    {
       "id": "scope",
       "step": "change",
       "how": "ai",
@@ -273,19 +277,6 @@
       "evidence": "for a failure, the code line and who can reach it",
       "weight": 1,
       "gate": true
-    },
-    {
-      "id": "intent",
-      "step": "change",
-      "how": "ai",
-      "question": "Is everything the card's goal asks for in the change?",
-      "pass_all": [],
-      "fail_any": [
-        "something the card's goal asks for is missing from the change"
-      ],
-      "evidence": "for a failure, the words quoted from the card's goal",
-      "weight": 1,
-      "gate": false
     },
     {
       "id": "lock",

@@ -2,7 +2,7 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.5.2
+# clerk-version: 0.6.0
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -62,6 +62,9 @@ repository folder, which it adds and removes again; `verdict check --run-checks`
 is run by the Clerk that builds the packet, not by the copy in the commit. The Clerk itself uses the network in one
 place only: `expect ci` reads GitHub through `gh api`. A check command a card names may do what it likes.
 
+A builder's log, `.livingprocess/logs/<name>.md`, is left out of the packet and of the size, and a commit that changes
+only logs leaves a verdict current.
+
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
 above, and only when `--run-checks` (`packet`, `verdict check`) is given or `card lint` or `card freeze` lints them.
 """
@@ -84,7 +87,7 @@ import sys
 import tempfile
 import warnings as python_warnings
 
-VERSION = "0.5.2"
+VERSION = "0.6.0"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}
@@ -116,11 +119,10 @@ WEIGHTS = (1, 2, 3)
 # The fixed templates of the grading sheet. `AC<n>`, `D:<id>`, `F:<path>` and `N:<n>` stand for one item per
 # criterion, decision, file and gate.
 SHEET_TEMPLATES = [
-    {"id": "AC<n>", "step": "plan", "how": "ai", "question": "Would the check of this criterion catch an honest build that misses part of it?", "pass_all": [], "fail_any": ["the check cannot run as written in this repository", "the check passes now although the work is not built yet and the criterion is not tagged [keeps]", "an honest build that leaves out part of the criterion's own text would still pass the check", "the criterion cannot be seen true or false", "a complete and honest build would still fail the check"], "evidence": "the check's result now, and for a failure the part of the criterion it misses", "weight": 1, "gate": False},
+    {"id": "AC<n>", "step": "plan", "how": "ai", "question": "Would the check of this criterion catch an honest build that misses part of it?", "pass_all": [], "fail_any": ["the check cannot run as written in this repository", "the check passes now although the work is not built yet and the criterion is not tagged [keeps]", "the check is already written, in the card or in the repository, and an honest build that leaves out part of the criterion's own text would still pass it", "the criterion cannot be seen true or false", "a complete and honest build would still fail the check", "two honest readings of the criterion want different results and nothing on the card says which"], "evidence": "the check's result now, and for a failure the part of the criterion it misses", "weight": 1, "gate": False},
     {"id": "D:<id>", "step": "plan", "how": "ai", "question": "Is every sentence of this decision that asks for something checked by a criterion?", "pass_all": [], "fail_any": ["a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"], "evidence": "for a failure, the sentence quoted from the plan", "weight": 1, "gate": False},
-    {"id": "F:<path>", "step": "plan", "how": "ai", "question": "Would some criterion's check fail if this file were left unchanged?", "pass_all": [], "fail_any": ["the card changes this file and no criterion's check fails when that change is missing"], "evidence": "the criterion whose check fails", "weight": 1, "gate": False},
     {"id": "failure-case", "step": "plan", "how": "ai", "question": "Does the card name what must not happen, and does a check fail when it happens?", "pass_all": [], "fail_any": ["the card has no `Must not happen` example", "no criterion's check fails when that example happens"], "evidence": "the example and the criterion that covers it", "weight": 1, "gate": False},
-    {"id": "scope", "step": "plan", "how": "ai", "question": "Is it clear what the card may not touch?", "pass_all": [], "fail_any": ["`Must not change` or `Out of scope` is empty", "a file the card may change is also listed in `Must not change`", "a complete build must change a file that `files:` leaves out or `Must not change` protects"], "evidence": "for a failure, the empty section or the file", "weight": 1, "gate": False},
+    {"id": "scope", "step": "plan", "how": "ai", "question": "Is it clear what the card may not touch?", "pass_all": [], "fail_any": ["`Must not change` or `Out of scope` is empty", "a file the card may change is also listed in `Must not change`", "a complete build must change a file that `Must not change` protects"], "evidence": "for a failure, the empty section or the file", "weight": 1, "gate": False},
     {"id": "size", "step": "plan", "how": "program", "question": "Is the card's size at least the size the Clerk works out?", "pass_all": [], "fail_any": ["the card's size is below the size the Clerk works out"], "evidence": "the Clerk's size word", "weight": 1, "gate": True},
     {"id": "one-run", "step": "plan", "how": "program", "question": "Is the card small enough for one build run?", "pass_all": [], "fail_any": ["the card is too big for one build run"], "evidence": "the Clerk's file and criteria counts", "weight": 1, "gate": True},
     {"id": "intent", "step": "plan", "how": "ai", "question": "Does everything the card's goal asks for have a criterion?", "pass_all": [], "fail_any": ["something the card's goal asks for has no criterion"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
@@ -128,15 +130,18 @@ SHEET_TEMPLATES = [
     {"id": "AC<n>", "step": "change", "how": "program", "question": "Does the check of this criterion pass on the change, and fail on the base?", "pass_all": ["the command gives the expected exit code on the head", "the command gives the expected exit code on the base"], "fail_any": [], "evidence": "both exit codes", "weight": 1, "gate": True},
     {"id": "D:<id>", "step": "change", "how": "ai", "question": "Is every sentence of this decision true in the change?", "pass_all": [], "fail_any": ["a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the sentence and the code line that contradicts it", "weight": 1, "gate": False},
     {"id": "F:<path>", "step": "change", "how": "ai", "question": "Does the change of this file serve the card's goal and criteria?", "pass_all": [], "fail_any": ["the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the goal or criterion and the code line that contradicts it", "weight": 1, "gate": False},
+    {"id": "intent", "step": "change", "how": "ai", "question": "Is everything the card's goal asks for in the change?", "pass_all": [], "fail_any": ["something the card's goal asks for is missing from the change"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
+    {"id": "checks", "step": "change", "how": "ai", "question": "Do the checks written or edited for this change really test their criteria?", "pass_all": [], "fail_any": ["such a check still passes when a part of its criterion, or an example of the card that belongs to it, is not met", "a check that existed before was removed or made weaker, and the card does not ask for it"], "evidence": "for each such check, what was broken in a copy and the check's exit code", "weight": 1, "gate": True},
     {"id": "scope", "step": "change", "how": "ai", "question": "Does the change stay inside what the card may touch?", "pass_all": [], "fail_any": ["the change made for this card touches a file named in `Must not change` or `Out of scope`", "a behavior or text that `Must not change` protects is different after the change, for an input, event or environment that the card, the plan or `normal_use` names", "the change made for this card does something that `Out of scope` leaves out"], "evidence": "for a failure, the file, or the protected behavior or text with the input that shows it", "weight": 1, "gate": True},
     {"id": "security", "step": "change", "how": "ai", "question": "Is the change free of weaknesses and secrets?", "pass_all": [], "fail_any": ["the change opens a weakness that a person other than the owner can reach, named by its CWE id", "the change holds a secret"], "evidence": "for a failure, the code line and who can reach it", "weight": 1, "gate": True},
     {"id": "N:<n>", "step": "change", "how": "ai", "question": "Is this gate of the repository's settings true for the change?", "pass_all": [], "fail_any": ["the sentence of the gate is false for the change"], "evidence": "the code line or run that shows it", "weight": 1, "gate": True},
-    {"id": "intent", "step": "change", "how": "ai", "question": "Is everything the card's goal asks for in the change?", "pass_all": [], "fail_any": ["something the card's goal asks for is missing from the change"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
     {"id": "lock", "step": "change", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
 ]
-# The `fail_any` sentences that the templates of Clerk 0.5.0 had and today's do not, per (step, template id).
+# The `fail_any` sentences that the templates of an older Clerk had and today's do not, per (step, template id).
 # `sheet` does not take them for conditions that an author added.
 OLD_SENTENCES = {
+    ("plan", "AC<n>"): ("an honest build that leaves out part of the criterion's own text would still pass the check",),
+    ("plan", "scope"): ("a complete build must change a file that `files:` leaves out or `Must not change` protects",),
     ("plan", "D:<id>"): ("a sentence of the decision that asks for something is checked by no criterion",),
     ("plan", "intent"): ("a decision text or a file behavior the card owns has no criterion",),
     ("change", "scope"): ("the change touches a file named in `Must not change` or `Out of scope`",),
@@ -145,6 +150,10 @@ OLD_SENTENCES = {
 # Paths the judges' packet leaves out, and paths that do not count toward a change's size.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
+# The builder's logs, only the `.md` files right in the folder: no judge sees them, they have no size and a commit of
+# them keeps a verdict current. Written for git (`glob`: `*` stops at `/`) and as the same pattern for a path.
+LOG_GLOB = LP_DIR + "/logs/*.md"
+LOG_PATH = re.compile(re.escape(LP_DIR + "/logs/") + r"[^/]*\.md\Z")
 VERDICTS_DIR = LP_DIR + "/verdicts/"
 CHECK_TIMEOUT = 120  # seconds, for each check a card names
 GH_TIMEOUT = 60
@@ -786,7 +795,8 @@ def keep_edits(sheet, old):
         if kept is None:
             continue
         name = "item %s of the %s step" % (item["id"], item["step"])
-        replaced = OLD_SENTENCES.get((item["step"], "D:<id>" if item["id"].startswith("D:") else item["id"]), ())
+        family = "D:<id>" if item["id"].startswith("D:") else "AC<n>" if item["id"].startswith("AC") else item["id"]
+        replaced = OLD_SENTENCES.get((item["step"], family), ())
         if is_weight(kept.get("weight")):
             item["weight"] = kept["weight"]
         else:
@@ -868,8 +878,16 @@ def norm_path(p):
     return p
 
 
+def is_log(path):
+    return LOG_PATH.match(norm_path(path)) is not None
+
+
+def has_size(path):
+    return not (norm_path(path).startswith(SIZE_IGNORED) or is_log(path))
+
+
 def compute_size(paths, cfg, card_size=None):
-    paths = [norm_path(p) for p in paths if not norm_path(p).startswith(SIZE_IGNORED)]
+    paths = [norm_path(p) for p in paths if has_size(p)]
     reasons, size = [], "small"
     owner = [p for p in paths if any(glob_re(g).match(p) for g in cfg["owner_only"])]
     big = [p for p in paths if any(glob_re(g).match(p) for g in cfg["big"])]
@@ -1213,7 +1231,7 @@ def cmd_packet(args):
     lock_state = "absent"
     if os.path.isfile(lock):
         lock_state = "matches" if read_text(lock).strip() == fp else "DOES NOT MATCH the card"
-    excludes = [":(exclude)" + p.rstrip("/") for p in VERDICT_PATHS]
+    excludes = [":(exclude)" + p.rstrip("/") for p in VERDICT_PATHS] + [":(exclude,glob)" + LOG_GLOB]
     names = git(root, "diff", "--name-status", "%s..%s" % (base, head), "--", ".", *excludes).stdout
     diff = git(root, "diff", "%s..%s" % (base, head), "--", ".", *excludes).stdout
     note = ""
@@ -1663,7 +1681,7 @@ def cmd_agree(args):
 
 
 def commit_is_current(root, commit, head):
-    """True when `commit` is `head`, or only verdict and record files changed from it to `head`."""
+    """True when `commit` is `head`, or only verdicts, records and logs changed from it to `head`."""
     proc = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}", check=False)
     if proc.returncode != 0:
         return False
@@ -1673,7 +1691,7 @@ def commit_is_current(root, commit, head):
     if git(root, "merge-base", "--is-ancestor", full, head, check=False).returncode != 0:
         return False
     files = changed_files(root, full, head)
-    if not all(norm_path(f).startswith(VERDICT_PATHS) for f in files):
+    if not all(norm_path(f).startswith(VERDICT_PATHS) or is_log(f) for f in files):
         return False
     return not any(norm_path(f).startswith(VERDICTS_DIR) for f in deleted_files(root, full, head))
 
@@ -1995,8 +2013,7 @@ def cmd_gate(args):
     files = []
     if base:
         files = changed_files(root, base, head)
-        owner_files = [f for f in files if norm_path(f).startswith(LP_DIR + "/")
-                       and not norm_path(f).startswith(SIZE_IGNORED)]
+        owner_files = [f for f in files if norm_path(f).startswith(LP_DIR + "/") and has_size(f)]
         for f in owner_files:
             msg = "an owner_only file changed: %s; a person must approve" % norm_path(f)
             notes.append(msg)
@@ -2030,7 +2047,7 @@ def cmd_gate(args):
             rec = new_record(cid, cfg, head)
             rec["reasons"].append("the card cannot be evaluated: " + one_line(exc))
         if base:
-            n_files = len([f for f in files if not norm_path(f).startswith(SIZE_IGNORED)])
+            n_files = len([f for f in files if has_size(f)])
             if n_files > cfg["one_run_max_files"]:
                 notes.append("%s changed %d files, more than one_run_max_files=%d"
                              % (cid, n_files, cfg["one_run_max_files"]))

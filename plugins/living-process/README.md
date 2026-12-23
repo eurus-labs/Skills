@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.6.1 (Clerk 0.5.2) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.6.1 (Clerk 0.6.0) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -127,12 +127,12 @@ check; the `--config` option of `clerk.py` reads the config from that trusted co
 the Clerk, the base has none yet and the job prints that and passes. A `pull_request` workflow file itself comes
 from the pull request, so the owner should also add a CODEOWNERS entry, with required code-owner review, for
 `.github/workflows/**`, `.livingprocess/config.json` and `.livingprocess/bin/**`. The Clerk adds a second layer: a
-change to any `.livingprocess/` file other than verdicts, records and cards makes the gate report that a person
-must approve.
+change to any `.livingprocess/` file other than verdicts, records, cards and the logs `.livingprocess/logs/<name>.md`
+makes the gate report that a person must approve.
 
 ## Notes
 
-- `clerk.py` (0.5.2) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+- `clerk.py` (0.6.0) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.sheet.json`, `<card>.lock`, `.livingprocess/records/` and no other file of the repository. It uses the
   network in one place: a check that calls `expect ci` reads GitHub through `gh api`. `card lint`, `card freeze` on a
   card with `plan:`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,
