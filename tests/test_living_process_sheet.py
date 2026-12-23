@@ -3848,7 +3848,7 @@ class PacketAndUndoFixTests(Verdicts):
         self.assertIn("These files do not have the same mode: a.py 100644, b.py 100755", shown)
         self.assertIn('The next diff is the change of: "c, d.py"\n', shown)
         # A mode that both files had before is no part of the change.
-        case = Range(self, {card_file("T-1"): outcome_card(), "a.py": "n = 1\n", "b.py": "n = 1\n"}, {})
+        case = Range(self, {card_file("T-1"): outcome_card(), "a.py": "n = 1\n", "b.py": "n = 1\n"}, {"c.py": "\n"})
         os.chmod(case.repo.path("b.py"), 0o755)
         case.base = lp.commit(case.root, "mode")
         lp.spit(case.repo.path("a.py"), "n = 2\n")
