@@ -1,0 +1,220 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.3",
+  "card_fingerprint": "sha256:ac5f822bcd8dd54ba85caa5d21498f2ff0c54f0a0c96b054244b01563eb4a11c",
+  "commit": "061006d3cbeeb5f87218fa725ea58f61da281844",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). It asks for three statements in SKILL.md: outside the repository, temporary folder unless another is named, never committed"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). Read at LivingAgent 40a3285: `set` requires --source, --id, --title and --state, --link is optional, and needs_you and done are valid states, so the criterion and the note agree with the program"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). The rule's parts (before each step, three or more times, mechanical, script or skill, kind `other`, nothing before the owner agrees) are all in the criterion and none is in run-living-process now"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). run-living-process names no ask-owner now and asks the person in steps 2, 3 and 7 and in the setup; \"wherever\" makes a build that changes only one place fail"
+    },
+    {
+      "criterion": "AC5",
+      "check": "test_living_process_version_0_6_0 with the present assertions, on a clone",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "the part \"while the Clerk keeps its own number\" is left out: the card says the test keeps \"the same assertions\", and those read only the manifests, the marketplaces, catalog.json and the README (tests/test_living_process.py:1380). Tried: a clone where the Clerk, its copies and the plugin all became 0.6.0 passes this check, the AC7 tests and tools/validate.py; only test_clerk_version_0_5_1, which no criterion names, fails. Earlier releases raised both numbers together, so an honest build can do this"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named tests do not exist yet (not built, expected). README, description, root row and area summary, and seven named things in one changelog entry; none names ask-owner now"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the three named tests",
+      "result": "passed",
+      "evidence": "exit 0 now, as [keeps] allows; the catalog test fails after a version or description change without a rebuild"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "exit 0 now, as [keeps] allows; it compares version and description of the manifests and the marketplaces"
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 against AC1",
+      "result": "passed",
+      "evidence": "outside the repository, a temporary folder unless another is named, not committed: AC1. The script's own default folder and --out are AC1 of T-58.2"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 against AC2",
+      "result": "passed",
+      "evidence": "the board line with --state needs_you and --link: AC2; \"No code change in LivingAgent\": Must not change, another repository"
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 against AC3, AC4",
+      "result": "passed",
+      "evidence": "every condition of the rule and the wait for the owner are in AC3"
+    },
+    {
+      "criterion": "D:9",
+      "check": "decision 9 against AC5; git history",
+      "result": "passed",
+      "evidence": "0.6.0: AC5. The order of landing is already met: origin/main c9b47a5, with plans 55 and 57 merged, is an ancestor of the judged commit"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "AC1, AC2",
+      "result": "passed",
+      "evidence": "both tests read the new text"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "AC3, AC4",
+      "result": "passed",
+      "evidence": "both tests read the new text"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "AC5, AC6",
+      "result": "passed",
+      "evidence": "version and description"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "AC5, AC6",
+      "result": "passed",
+      "evidence": "version and description"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "the test reads the entry's version"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "the test reads the entry's version"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC5, AC7",
+      "result": "passed",
+      "evidence": "the entry's version, and test_the_committed_catalog_is_current"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "AC5, AC6",
+      "result": "passed",
+      "evidence": "0.6.0 and ask-owner"
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "\"the root README's row\""
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "test_changelog_entry_of_0_6_0"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "the area's `summary` key is in this file and lists six skills now"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "AC5, AC6 and the other criteria",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "no criterion of this card asks for a change of the page. AC6 names \"the verification area's summary\", which is the `summary` key of manifest.json; the page's own list of skills (line 3 and Sub-features) can stay at six skills and every check of the card still passes. T-58.1 adds the test file to this page, not the skill"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC5",
+      "result": "passed",
+      "evidence": "the test name test_living_process_version_0_6_0 does not exist without the change"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "AC1 to AC4, AC6",
+      "result": "passed",
+      "evidence": "the named tests do not exist without the change"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC2",
+      "result": "passed",
+      "evidence": "a board line without a required option: test_board_line_has_every_required_option fails when it happens"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, version strings in the repository",
+      "result": "passed",
+      "evidence": "both filled; the one protected thing in a listed file, test assertions, has its exception. test_living_process.py:1357 still finds 0.5.1 in the README because it names both numbers. See the note on the index"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "size big, equal to the card's size (14 files, more than big_max_files=10)"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "one_run true: 14 files, 8 criteria (limits 20 and 8)"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against AC2 to AC6",
+      "result": "passed",
+      "evidence": "asks through ask-owner: AC4; \"thinks of a script before it repeats work by hand\": AC3; released as 0.6.0: AC5, AC6"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the .lock",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:ac5f822bcd8dd54ba85caa5d21498f2ff0c54f0a0c96b054244b01563eb4a11c"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The index line of the area ends with a copy of the manifest's summary (equal in 16 of the 17 areas), but the index is not in `files:`, so it will still list six skills after AC6. No test compares them. Fix: add .github/verification/features/README.md to `files:`, or let T-58.1, which may edit that line, name ask-owner there",
+      "at": ".github/verification/features/README.md:22"
+    },
+    {
+      "summary": "A `done` line only closes the question when it carries the same --source and --id as the first line, and `set` also requires --title again. Fix: let the text and test_board_line_has_every_required_option cover both lines",
+      "at": ".livingprocess/cards/T-58.3.md: AC2"
+    }
+  ],
+  "reason": "Passes with two failed items (27 of 29). AC5: also name a check of the Clerk's own number, for example TestAutoGate.test_clerk_version_0_5_1 or a comparison with the base. features/plugin-living-process.md: say in AC6 that the area's page names ask-owner too."
+}
