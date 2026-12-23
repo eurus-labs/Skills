@@ -1,0 +1,299 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.5",
+  "card_fingerprint": "sha256:7ef2b64870b4a307313568469be757a31995f194aea0ab0fb1ba4c0afb84d79e",
+  "commit": "4c26f8c8c69ac9ef8fdb629e9a4738e8b1337718",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_write_plan_leaves_the_approach_open",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. Neither write-plan nor the template has `Approach (open)`, the spec tag or a part without a card today, so each sentence can be seen missing. The needles of test_write_plan_opt_in_steps can stay beside them."
+    },
+    {
+      "criterion": "AC2",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_handoff_uses_tiers",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. The ladder, its conditions (rule 11), its counts (small 3, middle 2, strong 1 failures) and its questions are in coder-handoff today by model name, so the test has a fixed text to compare with."
+    },
+    {
+      "criterion": "AC3",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_plan_and_handoff_name_no_model",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. All four files name models today, the `description` of coder-handoff included. The names can be removed without breaking a test: tests/test_handoff_spec.py reads only the `Status` rules."
+    },
+    {
+      "criterion": "AC4",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_handoff_follows_the_lighter_rules",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. Step 7 today says \"In `enforce` mode, open nothing while the gate is not ready\" without exception and step 2a stops without a pass, so the three cases, the one fix run and \"in every other case\" are each visible."
+    },
+    {
+      "criterion": "AC5",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_handoff_lists_the_changes_of_approach",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. The builder's prompt in Output format names no log and no open approach today, and step 7 lists no change of approach, so a part left out can be seen."
+    },
+    {
+      "criterion": "AC6",
+      "check": "tests.test_living_process.TestAutoGate.test_living_process_version_0_7_0 and tests.test_living_process.TestAutoGate.test_reasoning_version_0_9_0",
+      "result": "passed",
+      "evidence": "exit 1 now for both: the tests are still the ones that pin 0.6.1 and 0.8.0. Those assert both manifests, both marketplace files, catalog.json and the living-process README, and the criterion keeps their other assertions."
+    },
+    {
+      "criterion": "AC7",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_every_list_names_the_new_rules and tests.test_living_process_sheet.OutcomeCardTests.test_texts_say_the_same",
+      "result": "passed",
+      "evidence": "exit 1 now for both. The criterion names the five texts, the items each has to name and the four lists that must agree between three files, so an item left out can be seen."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/run_test_classes.py on six test files",
+      "result": "passed",
+      "evidence": "exit 2 now: the script comes with T-62.2, which is built first. test_build_catalog (15 s) and test_handoff_spec (under 1 s, 3 skipped without the TLC jar) pass today and need no change after an honest build that rebuilds the catalog."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in the plan",
+      "result": "passed",
+      "evidence": "AC1: a card holds the result and the limits only. The details for the writer of a card are named as write-task-card, T-62.4, in Out of scope."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in the plan",
+      "result": "passed",
+      "evidence": "AC5: the prompt names the log and the line for a change of approach or an unlisted file. What the builder writes and never does is build-card, named as T-62.4 in Out of scope."
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 in the plan",
+      "result": "passed",
+      "evidence": "AC5: the planner reads the log after the verdict and lists the changes of approach in the pull request. The packet and the gate are named as T-62.2 and T-62.3, judge-change as T-62.4."
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in the plan",
+      "result": "passed",
+      "evidence": "AC1: `Approach (open)` is a proposal and `Decisions` stays binding. AC5: an unprotected file outside `files:` with a line in the log. The size rule belongs to the gate, T-62.2."
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 in the plan",
+      "result": "failed",
+      "evidence": "Plan line: \"The shipped texts of `living-process` and of the plan and hand-off skills hold no model name\". No criterion checks this for plugins/living-process/README.md, which has `opus` and `sonnet` in lines 54 to 56 and explains \"The `model` line in an agent file\" in line 59. AC3 names only write-plan, the template, coder-handoff and the README of `reasoning`; AC7 asks the README to describe tiers, which a build can do while the old lines stay. T-62.4 AC6 covers skills, agents and references and leaves both READMEs to this card.",
+      "condition": "fail_any[0]"
+    },
+    {
+      "criterion": "D:13",
+      "check": "decision 13 in the plan",
+      "result": "passed",
+      "evidence": "AC1: a plan may mark a part as needing no card, with the reason, and step 8 writes none. AC4: coder-handoff goes on without one. AC7: the changes that are never small are named the same in three texts."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in the plan",
+      "result": "passed",
+      "evidence": "AC4: a card held twice is handed over with its failed rows as required work and a test for each. The limit of two rounds and the program row are in the living-process skills, named as T-62.4; the packet is T-62.3."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in the plan",
+      "result": "failed",
+      "evidence": "Plan line: \"The rest is listed there, with the reason why the gate is not ready.\" AC4 has the reason for the gate and AC5 lists the changes of approach and the agents' own decisions. No criterion asks coder-handoff, which opens the pull request, to list the findings that are still open after the one fix run. T-62.4, the card named for the other skills, does not ask for it either. A build that drops them silently passes every check.",
+      "condition": "fail_any[0]"
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in the plan",
+      "result": "passed",
+      "evidence": "AC1: spec tag and no approval one by one. AC5: own decisions listed, a stuck agent says so. AC7: the four things in three texts. An unsupported criterion is write-task-card, T-62.4."
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1 and AC3: it has no `Approach (open)` and names three models in step 5"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/references/plan-template.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1 and AC3: the template has no such section and its `Coder:` line names models"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC2 to AC5: the ladder is by model name and step 7 has no exception"
+    },
+    {
+      "criterion": "F:plugins/reasoning/README.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC3: lines 8, 34, 43 to 48 and 74 name models"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: the version test asserts \"Version 0.7.0 (Clerk ...)\" in it; it says 0.6.1"
+    },
+    {
+      "criterion": "F:plugins/reasoning/.claude-plugin/plugin.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: it says 0.8.0 and the test asserts 0.9.0"
+    },
+    {
+      "criterion": "F:plugins/reasoning/.github/plugin/plugin.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: it says 0.8.0 and the test asserts 0.9.0"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: it says 0.6.1 and the test asserts 0.7.0"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: it says 0.6.1 and the test asserts 0.7.0"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: the entries of both plugins are asserted at the new versions"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: the entries of both plugins are asserted at the new versions"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6 and AC8: both versions are asserted, and test_the_committed_catalog_is_current fails on a stale file"
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "a criterion that fails without the change",
+      "result": "failed",
+      "evidence": "No criterion names the root README. AC7 lists \"both plugin READMEs, the two verification feature files and one entry\" of the changelog; AC6 lists manifests, marketplaces, catalog.json and the living-process README. The two rows (lines 66 and 70) hold no version, tools/validate.py:627 asks only that a row exists, and tests/test_living_process_ask.py looks there only for ask-owner.",
+      "condition": "fail_any[0]"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: no entry under [Unreleased] names plan 62 today"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: the page names no `undo`, `checks`, log or tier today"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-reasoning.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: the page says \"a subagent on a lower-tier model\" and nothing of the new rules"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: both named tests are missing from it and exit 1"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1 to AC5 and AC7: each names a test that is not in the file and exits 1"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "The example is an ordinary `hold` whose pull request opens in `enforce` mode. AC4 covers it: \"In every other case `enforce` still opens nothing while the gate is not ready\", which step 7 says today and a build that opens too much would lose."
+    },
+    {
+      "criterion": "scope",
+      "check": "files: against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both sections are filled. `design-solution` is protected and not in `files:`; no listed file is protected. Looked for files a complete build must change and found none missing: the index line in features/README.md repeats the manifest summary, not the page, and the TLA+ model and AGENTS.md hold no rule that AC4 breaks."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-62.5",
+      "result": "passed",
+      "evidence": "owner_only on the card and by the Clerk (18 files, more than big_max_files=10)"
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-62.5",
+      "result": "passed",
+      "evidence": "18 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against AC1 to AC8",
+      "result": "passed",
+      "evidence": "\"follow the same rules as `living-process`\": AC1, AC4, AC5 and the comparison in AC7; \"name tiers and no model\": AC2 and AC3 for the two skills the sentence is about; \"both plugins are released\": AC6 and AC7"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint of card and sheet against the lock",
+      "result": "passed",
+      "evidence": "the Clerk's packet and verdict check accept .livingprocess/cards/T-62.5.lock"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC8 is not tagged [keeps]. On the result of T-62.4, where this card starts, the script exists and the six files pass, so the Clerk expects 'not 0' on the base and gets 0. Judge the change with the plan's Baseline or the head before T-62.2 as base.",
+      "at": ".livingprocess/cards/T-62.5.md:25"
+    },
+    {
+      "summary": "Decision 14 says a failed `program` row is always fixed first. AC4 hands over a card held twice 'with its failed rows as required work' and does not say that a failed size, one-run or lock row must be fixed before. coder-handoff is the way a card of a plan goes to the builder, so it should say it too.",
+      "at": ".livingprocess/cards/T-62.5.md:21"
+    },
+    {
+      "summary": "The prompt in coder-handoff sends the builder to the `implement` skill, not to `build-card`, so it learns the content of the log only from this prompt. AC5 asks for the path and for a line on a change of approach or an unlisted file; the prompt should also name the state before the work, assumptions, and the stop when two readings lead to two results.",
+      "at": ".livingprocess/cards/T-62.5.md:22"
+    },
+    {
+      "summary": "How the one fix run after the final judge counts in the ladder is open: rule 11 and step 6 count failures per tier and ask the user after two on the middle tier. Say that the fix run is outside that count, or that it is one of the two.",
+      "at": ".livingprocess/cards/T-62.5.md:19"
+    },
+    {
+      "summary": "'The same questions to the user as today' and 'a model named in an approved plan needs no second question' meet at `Coder: strong tier` without a model: today a line naming the strongest coder needs a second yes. Say whether the approved plan is that yes.",
+      "at": ".livingprocess/cards/T-62.5.md:19"
+    },
+    {
+      "summary": "AC7 can be read as asking all five texts to name every item, so that the reasoning README would have to name Clerk 0.6.0 and `undo`. Name for each text only what belongs there.",
+      "at": ".livingprocess/cards/T-62.5.md:24"
+    },
+    {
+      "summary": "The README of the hand-off model still says '3 Haiku and 2 Sonnet runs'. It is outside `files:` and no shipped text, but it describes the ladder this card renames.",
+      "at": ".github/verification/specs/README.md:9"
+    },
+    {
+      "summary": "The README says that after two plan-judge holds the conductor stops and asks the person. That is no longer true after T-62.4; AC7 covers it only under 'the lighter rules'.",
+      "at": "plugins/living-process/README.md:97"
+    }
+  ],
+  "reason": "Passes with three gaps. (1) Decision 12: name plugins/living-process/README.md in AC3, it holds `opus` and `sonnet` today. (2) Decision 15: AC4 or AC5 must ask that the findings left open after the fix run are listed in the pull request. (3) The root README.md is in `files:` but no criterion says what changes there: add it to AC7 or take it out."
+}

@@ -1,0 +1,310 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.4",
+  "card_fingerprint": "sha256:66659c864730a6122ec245a92a9e00531c3e76510650721af7197b75ee087fe9",
+  "commit": "4c26f8c8c69ac9ef8fdb629e9a4738e8b1337718",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_write_task_card_asks_for_results",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. The criterion lists seven separate sentences; the skill holds none of them today (\"Only the person confirms a criterion\" says the opposite of the spec tag), so a test of the text fails for each one left out."
+    },
+    {
+      "criterion": "AC2",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_judge_plan_leaves_the_build_open",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. judge-plan step 3 names `F:<path>` and says nothing of unwritten checks, condition 5 or a second round, so each of the five sentences can be seen missing. The words the existing tests need (`D:`, \"quotes the plan line\", \"One verdict holds every gap\") can stay."
+    },
+    {
+      "criterion": "AC3",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_judge_change_looks_at_the_checks",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. judge-change today has no `checks`, `undo`, log or open-row text. The criterion names each sentence, and the two lists of `undo` are what T-62.3 AC4 and AC5 print, so the wording has a fixed meaning."
+    },
+    {
+      "criterion": "AC4",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_builder_keeps_a_log",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. build-card today refuses a card without a pass and says \"A needed change outside the scope is reported, not made\", so the start rule, the log and the unlisted file are each visible in the text of the skill and the agent."
+    },
+    {
+      "criterion": "AC5",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_conductor_follows_the_lighter_rules",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. Every rule is one sentence of the skill that is absent today (step 5 judges again without end, step 7 opens no pull request), so a test of the text sees a rule that is left out."
+    },
+    {
+      "criterion": "AC6",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_texts_name_tiers_and_no_model",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. Searched the plugin: the only model names in skills, agents and references are the `model:` line and one sentence in each of the three agent files. tools/validate.py:249 accepts an agent without a model line, so a complete build can pass."
+    },
+    {
+      "criterion": "AC7",
+      "check": "tests.test_living_process_sheet.OutcomeCardTests.test_spec_copies_hold_the_new_text",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet, which is the expected unbuilt state. Applied the patch of T-62.1 to 9a1bb3d: spec/sheet.md is 5af39504 and spec/task-card.md with its one link as plain text is ffc77638, as the card says. The same cut of the current sheet.md copy gives its source blob 09bc12df, so the check can be met."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/run_test_classes.py on the four test files",
+      "result": "passed",
+      "evidence": "exit 2 now: tools/run_test_classes.py comes with T-62.2, which is built first. The criterion is one exit code. Read the text assertions of the four files: none forces a text that AC1 to AC7 forbid."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in the plan",
+      "result": "passed",
+      "evidence": "AC1 has the result and limits, the name of an unwritten test and the ban on programs, patches and exact edits; AC7 holds the full specification text by blob."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "The item, both conditions and `scope` are in the text AC7 pins; what the judge does with them is AC2; the templates are named as T-62.2 in Out of scope."
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 in the plan",
+      "result": "passed",
+      "evidence": "AC3 has the use of `checks` and the evidence (what was broken, exit code); question, conditions and gate are in the text AC7 pins and in T-62.2."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in the plan",
+      "result": "passed",
+      "evidence": "AC4 asks for \"what decision 5 asks of the builder\" and lists the log path, its content, the search for the fault, the two bans and the stop."
+    },
+    {
+      "criterion": "D:6",
+      "check": "decision 6 in the plan",
+      "result": "passed",
+      "evidence": "AC3: judge-change does not open the log. AC5: the planner reads it after the verdict and lists the changes of approach. Packet, size and void rule: T-62.2 and T-62.3, named in Out of scope."
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in the plan",
+      "result": "passed",
+      "evidence": "AC1 (expected area), AC2 (no gap for the judge) and AC4 (builder may change and logs). `Approach (open)` is named as T-62.5 and the size rule as T-62.2."
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in the plan",
+      "result": "passed",
+      "evidence": "The one sentence for a skill, that the judge may open what the packet only names, is in AC3; the packet itself is T-62.3, named in Out of scope."
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11 in the plan",
+      "result": "passed",
+      "evidence": "AC3: answer `checks` from the two lists, old-behavior tests and comments are no gap, new files by hand. The command is T-62.3, named in Out of scope."
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 in the plan",
+      "result": "passed",
+      "evidence": "AC6: the table of steps, the rule for choosing, the unavailable judge, no `model:` line, no model name in skills, agents and references. Ladder, `Coder:` line and both READMEs are named as T-62.5 (whose own D:12 row has the gap about the README)."
+    },
+    {
+      "criterion": "D:13",
+      "check": "decision 13 in the plan",
+      "result": "passed",
+      "evidence": "AC5 has the no-card rule and the never-small list \"whatever size says\"; the plan mark, write-plan and coder-handoff are named as T-62.5."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in the plan",
+      "result": "passed",
+      "evidence": "AC5: two rounds, program row first. AC2 and AC4: failed rows become required work with a test each and the builder accepts such a card. The packet part is T-62.3."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in the plan",
+      "result": "failed",
+      "evidence": "Plan line: \"The rest is listed there, with the reason why the gate is not ready.\" AC5 says what stops the pull request, that it \"says why the gate is not ready\", and that the changes of approach and the agents' own decisions are listed. It never says that the findings left open after the one fix run are listed in the pull request. The skill today lists only failed items of a verdict that passed and notes (run-living-process step 6), not the open rows of a hold. T-62.1 pins such a sentence only in PRINCIPLES.md, not in the skill the planner follows.",
+      "condition": "fail_any[0]"
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in the plan",
+      "result": "passed",
+      "evidence": "AC1: spec tag, no own approval, unsupported criterion is a change of the plan, no plan needs the person. AC5: the four things, the list of own decisions, a stuck agent says so. Principle 6 is T-62.1."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1: none of its sentences is in the file today"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC2: the file still asks for `F:` rows and knows no second round"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC3: the file has no word of `checks`, `undo` or the log"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC4: the file has no log and forbids a change outside the scope"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC5 and AC6: the lighter rules and the tier table are absent"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/plan-judge.agent.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: line 4 is `model: opus` and line 13 names a model"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/change-judge.agent.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6: line 4 is `model: opus` and line 13 names a model"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/card-coder.agent.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC6 and AC4: line 4 is `model: sonnet`, and the agent has no log rule"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/task-card.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: the current text has another blob id than ffc77638"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/sheet.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: the current text is blob 09bc12df, not 5af39504"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/references/livingprocess/sheet.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/references/livingprocess/sheet.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/references/livingprocess/sheet.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/references/livingprocess/sheet.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/references/livingprocess/sheet.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/references/livingprocess/task-card.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/references/livingprocess/task-card.md",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC7: \"the materialized copies are current\"; an unchanged copy differs from the new shared/references source"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "a criterion that fails without the change",
+      "result": "passed",
+      "evidence": "AC1 to AC7: each names a test that is not in the file and exits 1"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "The example names a judge that passes an empty test on exit codes alone (AC3 fails when judge-change does not ask for the break) and a skill that sends to one vendor's model (AC6 fails on a model name)."
+    },
+    {
+      "criterion": "scope",
+      "check": "files: against Must not change and Out of scope",
+      "result": "failed",
+      "evidence": "`files:` lists plugins/living-process/skills/calibrate-judges/references/livingprocess/sheet.md, and AC7 needs it changed (\"the materialized copies are current\"), while `Must not change` begins with \"`ask-owner` and `calibrate-judges`\" without an exception. The same file is both to be changed and protected.",
+      "condition": "fail_any[1]"
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-62.4",
+      "result": "passed",
+      "evidence": "owner_only on the card and by the Clerk (18 files, more than big_max_files=10)"
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-62.4",
+      "result": "passed",
+      "evidence": "18 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against AC1 to AC8",
+      "result": "passed",
+      "evidence": "what a card holds AC1; what each judge looks at AC2 and AC3; what the builder may change and must log AC4; when judging ends and what the person decides AC5; the tier of a step AC6; the text of T-62.1 AC7"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint of card and sheet against the lock",
+      "result": "passed",
+      "evidence": "the Clerk's packet and verdict check accept .livingprocess/cards/T-62.4.lock"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The change judge's `scope` is a gate that fails when the change touches a file named in `Must not change`. With `calibrate-judges` protected as a whole, the regenerated sheet.md copy could hold the finished code. The planner should tell that judge that only the skill's own text and scripts are meant, or freeze the card with that exception.",
+      "at": ".livingprocess/cards/T-62.4.md:34"
+    },
+    {
+      "summary": "AC8 is not tagged [keeps]. On the result of T-62.3, where this card starts, the script exists and the four files pass, so the Clerk expects 'not 0' on the base and gets 0. It holds only if the change is judged with the plan's Baseline or the head before T-62.2 as base, where the script is missing. Use that base for the change judge.",
+      "at": ".livingprocess/cards/T-62.4.md:25"
+    },
+    {
+      "summary": "AC4 lists the search for the fault but not 'fixes that and measures again', which decision 5 also asks for. The words 'what decision 5 asks of the builder' cover it; the builder should write it out in build-card.",
+      "at": ".livingprocess/cards/T-62.4.md:21"
+    },
+    {
+      "summary": "If a `description:` in a skill's front matter is changed here, catalog.json goes stale until T-62.5 rebuilds it. AC8 does not run tests/test_build_catalog.py and catalog.json is not in `files:`. Leave the descriptions, or rebuild the catalog in the same card.",
+      "at": ".livingprocess/cards/T-62.4.md:9"
+    },
+    {
+      "summary": "AC1 to AC7 each check many sentences of one text in one test. A test that looks for loose key words would pass a text that says the opposite. The judge of the change should break a sentence of each rule in a copy.",
+      "at": ".livingprocess/cards/T-62.4.md:16"
+    }
+  ],
+  "reason": "Passes with two gaps, both one line to fix. (1) `Must not change` protects `calibrate-judges` while `files:` and AC7 change its sheet.md copy: except the generated copy. (2) No criterion asks that the findings left open after the fix run are listed in the pull request (decision 15): add it to AC5."
+}

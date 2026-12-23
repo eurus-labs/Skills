@@ -929,7 +929,7 @@ class SkillTextTests(unittest.TestCase):
     def test_the_conductor_asks_through_ask_owner(self):
         rule = self.conductor_rule("**Ask with `ask-owner`.**")
         self.assertIn("Wherever this skill asks the person to approve or decide", rule)
-        for place in ("steps 2, 3 and 7", "setup"):
+        for place in ("steps 2, 4, 5, 7 and 8", "setup"):
             self.assertIn(place, rule)
 
     def test_new_files_are_english_only(self):

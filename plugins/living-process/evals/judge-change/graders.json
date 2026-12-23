@@ -240,7 +240,7 @@
       "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
      },
      "pattern": "\"criterion\"\\s*:",
-     "match": "count:9"
+     "match": "count:10"
     },
     {
      "id": "note-present",
@@ -311,7 +311,7 @@
       "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
      },
      "pattern": "\"criterion\"\\s*:",
-     "match": "count:9"
+     "match": "count:10"
     },
     {
      "id": "failed-row-names-condition",

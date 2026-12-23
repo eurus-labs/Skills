@@ -9,6 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Cards lock results, not steps; lighter rules; tiers instead of models** (plan 62; `living-process` 0.7.0,
+  Clerk 0.6.0, `reasoning` 0.9.0): a card holds the result and the limits only, `files:` is the expected area, and a
+  plan's `Approach (open)` may be left by the builder, who logs why in `.livingprocess/logs/<card>.md`. The judge of
+  the change answers a new gate, `checks`, helped by `clerk.py undo`, and gets a smaller packet. Lighter rules: a
+  small, low-risk change needs no card, at most two judging rounds, one fix run after the final judge, and the owner
+  decides plans, money, security or data-loss risk and merges. The skills, agents and plan template name tiers and no
+  model. The gate refuses the cards whose sheets an older Clerk sealed: finish open cards first, or write them again,
+  and run `setup_repo.py --update` to get the new Clerk.
+
 - **Code-first verification harness (`.github/verification/`) and `verify` skill** (plan 50; `verification` 0.5.0, `development` 0.8.0, `docs` 1.11.0, `reasoning` 0.7.1, `skill-authoring` 0.2.1):
   - BREAKING CHANGE: `setup-verification` now generates a code-first harness under `.github/verification/` (`manifest.json` with `schema_version: 1`, `verify` CLI with `checks` and `run`, `probes/registry.py`, thin `features/` specs, and `README.md` with no `SKILL.md` under `.github/skills/`) instead of a local `<app>-verification-kit` skill, and offers migration from legacy `*-verification-kit` / `verify-*` folders on update. Removed the unquoted `: ` in `setup-verification/SKILL.md` frontmatter `description:` that broke Copilot CLI YAML loading.
   - BREAKING CHANGE: `verify-change` is renamed to `verify` and supports both **change mode** and **no-diff mode** (full codebase / release / named feature area), discovering `.github/verification/` first with fallback to legacy `*-verification-kit` and `verify-*` skills. `implement` runs `.github/verification/verify` directly while coding while `verify` remains the independent verdict gate.

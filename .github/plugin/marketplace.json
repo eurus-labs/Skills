@@ -41,8 +41,8 @@
     {
       "name": "reasoning",
       "source": "./plugins/reasoning",
-      "description": "Plan a change for review and hand-off, without touching code: design-solution answers advice and comparison questions in the conversation, write-plan saves a plan on its own branch, and coder-handoff dispatches the approved plan to a coder subagent, reviews the branch, and opens the pull request. Requirement analysis, software requirements and epics are in the planning plugin. Meant for sessions on a high-tier model.",
-      "version": "0.8.0"
+      "description": "Plan a change for review and hand-off, without touching code: design-solution answers advice and comparison questions in the conversation, write-plan saves a plan on its own branch, and coder-handoff dispatches the approved plan to a coder subagent, reviews the branch, and opens the pull request. Requirement analysis, software requirements and epics are in the planning plugin. Meant for sessions on a strong-tier model.",
+      "version": "0.9.0"
     },
     {
       "name": "verification",
@@ -66,7 +66,7 @@
       "name": "living-process",
       "source": "./plugins/living-process",
       "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
-      "version": "0.6.1"
+      "version": "0.7.0"
     }
   ]
 }

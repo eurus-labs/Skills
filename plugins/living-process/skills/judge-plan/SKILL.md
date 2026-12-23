@@ -45,18 +45,22 @@ conversation, and never edits what it judges.
    `passed`, with what you checked. Points that are easy to get wrong:
    - `AC<n>`: run the check on the current tree. A check that fails now because the work is not built yet is what you
      expect. A check that passes now fails the item unless the criterion is tagged `[keeps]`. To fail an item because an
-     honest build would slip through, name the part of the criterion that build leaves out.
+     honest build would slip through, name the part of the criterion that build leaves out. A check that is only named
+     and not written yet is no gap: that condition is about a check already written, in the card or the repository.
+     For `fail_any[5]`, two readings, write both readings out in the evidence, with the different result each wants.
+   - A file that `files:` does not list is no gap: it is the expected area, and the builder may change another.
    - `intent`: ask only about the card's goal. The row is `failed` only when its evidence quotes the words of the goal
      that no criterion covers.
    - `D:<id>`: the row is `failed` only when its evidence quotes the plan line that no criterion checks, and the card
-     names no other card that checks it. A missing decision or file behavior belongs to its `D:` or `F:` item, not to
-     `intent`.
+     names no other card that checks it. A missing decision belongs to its `D:` item, not to `intent`.
    - `size`, `one-run`: copy `python3 scripts/clerk.py size --card <id>`: `one-run` is `failed` only when it says
      `one_run: false`. For an over-big card, say in the verdict's `reason` how to split it into cards of one story,
      `T-12.1`, `T-12.2`.
 4. **Put everything else in `notes`**: a builder who would write deliberately wrong content, a failure that needs a
    working folder different from the commit, wording you would improve. Each note has a `summary` and `at`, a place in
    the card or a file and line. Notes reach the person and never change the result.
+   A card is judged at most twice. In the second round the rows that fail become the builder's required work, with a
+   test for each gap, so word each one so that a test can be written for it.
 5. **Write the verdict** to `.livingprocess/verdicts/<id>/plan-judge-<short-head>.json` with `judge.role`
    `plan-judge`, `judge.kind` `ai`, `card_fingerprint` the text of `.livingprocess/cards/<id>.lock`, `commit` the head
    commit, and `tokens`/`estimated_usd` if known.

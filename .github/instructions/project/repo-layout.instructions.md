@@ -63,6 +63,7 @@ tools/
   check_eval_definitions.py   checks the JSON eval definitions of every plugin
   archive_eval_results.py     copies an eval run into plugins/*/evals/archive/, local paths scrubbed
   run_eval.py                 runs a plugin's eval cases on a host (starts a model; costs money)
+  run_test_classes.py         runs the test classes of the given files at the same time, for a card's check
   skill_manager.py            local page to browse, install and evaluate plugins
 plugins/
   _template/                  scaffolding; not a real plugin

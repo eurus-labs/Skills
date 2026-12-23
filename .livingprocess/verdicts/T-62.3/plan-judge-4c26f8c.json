@@ -1,0 +1,209 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.3",
+  "card_fingerprint": "sha256:a274b6f70d3a4b6d6dfe1e12d7bd6c256c02cb504f50badb2defa75cf97227df",
+  "commit": "4c26f8c8c69ac9ef8fdb629e9a4738e8b1337718",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_holds_what_the_judge_needs",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names one diff for files with the same change, all names listed, cards/sheets/locks and other cards' files named only, this card's and unlisted files in full, and the superseded card; today's packet prints every diff, so an unbuilt part fails"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_names_what_does_not_fit",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). Whole files, the order, the name and size of what is left out can each be seen; today cmd_packet cuts the diff at --max-bytes and names nothing"
+    },
+    {
+      "criterion": "AC3",
+      "check": "the two named tests of the packet's decisions, results and real tests",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). Decision text, missing plan or decision, head and base results, the two `undo` lists and the text without the flag are each named; two tests share them"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_finds_an_empty_test",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names the old code with new tests, the `[keeps]` exception, one test at a time, both words and the empty test; no `undo` command exists today"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_names_the_unnoticed_pieces",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). One piece at a time, same piece together, new file, excluded files, file and line, and the pieces not tried with both reasons are all listed"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_undo_leaves_the_repository_alone",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). JSON, exit 0 and 2, folder, index and worktrees, the Ctrl+C case and `gate` running no command are named and can be seen"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_packet_lists_the_open_rows_of_a_held_card",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). It names failed and not-run rows, item, condition and evidence, this version of the card, and the card without a hold"
+    },
+    {
+      "criterion": "AC8",
+      "check": "test_owner_review_clears_the_light_cases and test_clerk_version_0_6_0",
+      "result": "passed",
+      "evidence": "exit 1 now: the named test does not exist yet (not built, expected). The three cases in both modes, without and with the review, and the equality of the copies are named. Tried today's gate on two of the cases in scratch repositories (no card; fixed after the change verdict): `ready` false, then true with the review, in both modes, so an honest build can pass without a change of the gate"
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in the plan",
+      "result": "passed",
+      "evidence": "each diff once and names, other cards and their files by name, unlisted files in full: AC1; what does not fit is named, nothing cut: AC2; decision texts, results on change and base: AC3"
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11 in the plan",
+      "result": "passed",
+      "evidence": "new tests on the old code: AC4; one piece at a time, a new file as one piece: AC5; shown in the packet: AC3; decides nothing: AC6; how the judge answers `checks` from it is named as T-62.4"
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in the plan",
+      "result": "passed",
+      "evidence": "the open rows of the last hold in the packet: AC7. The two-round limit (T-62.4, T-62.5) and handing over the failed rows (T-62.5) are named; T-62.4 AC5 and T-62.5 AC4 do check the rest, \"A failed `program` row is always fixed first\" included (see notes)"
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in the plan",
+      "result": "passed",
+      "evidence": "the three cases and the owner's review that clears the gate: AC8. Opening the pull request is named as T-62.5, whose AC4 checks \"The final code is judged once, then one fix run\", the planner's second run and what still stops the pull request (see notes)"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC1 to AC7 fail while cmd_packet is as now and `undo` is missing"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/scripts/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC8: `materialize.py --check` fails when one of the five copies is old"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/scripts/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC8: `materialize.py --check` fails when one of the five copies is old"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/scripts/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC8: `materialize.py --check` fails when one of the five copies is old"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/scripts/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC8: `materialize.py --check` fails when one of the five copies is old"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/scripts/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC8: `materialize.py --check` fails when one of the five copies is old"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC8: the installed copy must equal a materialized copy"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1 to AC8 and T-62.2 AC7",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "The only check here that uses this file is test_clerk_version_0_6_0 in AC8, and T-62.2 AC7 already writes that test; this card is built on that result and keeps 0.6.0. With the file left as T-62.2 leaves it, every check of this card gives the same result. Its packet tests are run by no criterion, only by a note for the builder"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "read AC8 and T-62.2 AC7",
+      "result": "passed",
+      "evidence": "AC1 to AC8: their OutcomeCardTests tests lie there and do not exist yet"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "a file missing from the packet without a word; the example itself names AC1 and AC2, which fail when it happens"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files",
+      "result": "passed",
+      "evidence": "both sections are filled and no listed file is in `Must not change`. Read the tests that build a packet: those in tests/test_living_process_checks.py read results by label under `## Checks named by the card`, which can stay, so no file outside `files:` has to change; the README's `undo` text is named as T-62.5"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-62.3",
+      "result": "passed",
+      "evidence": "owner_only (.livingprocess/bin/clerk.py); the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-62.3",
+      "result": "passed",
+      "evidence": "9 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal",
+      "result": "passed",
+      "evidence": "\"holds what it needs and nothing else\": AC1, AC2, AC3, AC7; \"a program shows which new tests are real\": AC4, AC5"
+    },
+    {
+      "criterion": "lock",
+      "check": "clerk packet, step plan",
+      "result": "passed",
+      "evidence": "lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "\"The process's own files are not pieces\" (AC5) and \"the same piece in several files is undone together\" leave .livingprocess/bin/clerk.py open. If it is not undone with its source, the test that the installed copy equals the source fails for every piece of clerk.py, so on a Clerk card `undo` would report every piece as noticed. Say that a file equal to a changed copy is undone too",
+      "at": ".livingprocess/cards/T-62.3.md:22"
+    },
+    {
+      "summary": "No criterion runs the existing tests after the packet is rebuilt; only a note asks for it. T-62.2 AC8, T-62.4 AC8 and T-62.5 AC8 do. The same command as a check, tagged [keeps], would also give tests/test_living_process.py a check, but the card already has the 8 criteria allowed, so it has to join AC8",
+      "at": ".livingprocess/cards/T-62.3.md:47"
+    },
+    {
+      "summary": "\"each is ready\" with the owner's review is true of the gate's result only: in a scratch run the record of a card fixed after its verdict stays `void`, `ready: false`. A test that reads the record would need a change of the gate, which `Must not change` forbids",
+      "at": ".livingprocess/cards/T-62.3.md:25"
+    },
+    {
+      "summary": "`Out of scope` does not name the card for three sentences of decisions 14 and 15 in so many words: the failed `program` row fixed first, the one fix run, and the planner running all checks again. T-62.4 AC5 and T-62.5 AC4 check them",
+      "at": ".livingprocess/cards/T-62.3.md:40"
+    },
+    {
+      "summary": "AC7 wants condition and evidence for each row, but a `not run` row holds a `reason` and neither of the two; show the reason there",
+      "at": ".livingprocess/cards/T-62.3.md:24"
+    },
+    {
+      "summary": "AC4 does not say how a test is listed that cannot run on the old code or runs out of time; \"passing or failing\" has no word for it",
+      "at": ".livingprocess/cards/T-62.3.md:21"
+    },
+    {
+      "summary": "\"cards without a sheet\" under `Must not change` can mean their packet stays as it is or only their checklist and verdict rules; say which",
+      "at": ".livingprocess/cards/T-62.3.md:35"
+    }
+  ],
+  "reason": "Pass above the mark with one gap: no check of this card needs a change of tests/test_living_process.py, because T-62.2 already writes the version test. Take it off `files:` or let AC8 run the existing Clerk tests."
+}

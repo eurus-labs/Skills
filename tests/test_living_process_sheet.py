@@ -10,15 +10,19 @@ so exit codes and output are what a caller sees. No network and no model call; n
 
 import ast
 import contextlib
+import glob
+import hashlib
 import importlib.util
 import io
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -28,6 +32,7 @@ sys.dont_write_bytecode = True
 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
 
+import materialize  # noqa: E402
 import run_eval  # noqa: E402
 import test_living_process as lp  # noqa: E402  (the module, so that its tests are not collected twice)
 
@@ -47,8 +52,7 @@ CARD = lp.CARD.replace("status: waiting\n", "status: waiting\ndecisions: 3\nfile
     "- AC2 old tests stay - check: `python3 -m unittest tests.test_a` [keeps] [observed]\n"
     "- AC3 a person looks at it [observed]\n")
 
-PLAN_IDS = ["AC1", "AC2", "AC3", "D:3", "F:shop/cart.py", "F:shop/coupon.py", "failure-case", "scope", "size",
-            "one-run", "intent", "lock"]
+PLAN_IDS = ["AC1", "AC2", "AC3", "D:3", "failure-case", "scope", "size", "one-run", "intent", "lock"]
 
 
 def run(*args, root):
@@ -128,8 +132,7 @@ SHEET_0_5_0 = {
 DOUBLED = {
     "criterion label": (CARD.replace("- AC1 expired", "- AC2 expired").replace("- AC2 old tests", "- old tests"),
                         (("plan", "AC2"), ("change", "AC2"))),
-    "file": (CARD.replace("shop/coupon.py", "shop/cart.py"), (("plan", "F:shop/cart.py"),
-                                                              ("change", "F:shop/cart.py"))),
+    "file": (CARD.replace("shop/coupon.py", "shop/cart.py"), (("change", "F:shop/cart.py"),)),
     "decision": (CARD.replace("decisions: 3", "decisions: 3, 3"), (("plan", "D:3"), ("change", "D:3"))),
 }
 
@@ -153,16 +156,18 @@ DECIDED = {
     ("plan", "AC<n>"): {"fail_any": [
         "the check cannot run as written in this repository",
         "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
-        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the check is already written, in the card or in the repository, and an honest build that leaves out part of "
+        "the criterion's own text would still pass it",
         "the criterion cannot be seen true or false",
-        "a complete and honest build would still fail the check"]},
+        "a complete and honest build would still fail the check",
+        "two honest readings of the criterion want different results and nothing on the card says which"]},
     ("plan", "D:<id>"): {"fail_any": [
         "a sentence of the decision that asks for something is checked by no criterion, and the card does not name "
         "the other card that checks it"]},
     ("plan", "scope"): {"fail_any": [
         "`Must not change` or `Out of scope` is empty",
         "a file the card may change is also listed in `Must not change`",
-        "a complete build must change a file that `files:` leaves out or `Must not change` protects"]},
+        "a complete build must change a file that `Must not change` protects"]},
     ("plan", "intent"): {
         "question": "Does everything the card's goal asks for have a criterion?",
         "fail_any": ["something the card's goal asks for has no criterion"], "evidence": CARD_GOAL_EVIDENCE},
@@ -173,6 +178,13 @@ DECIDED = {
             "or environment that the card, the plan or `normal_use` names",
             "the change made for this card does something that `Out of scope` leaves out"],
         "evidence": "for a failure, the file, or the protected behavior or text with the input that shows it"},
+    ("change", "checks"): {
+        "question": "Do the checks written or edited for this change really test their criteria?",
+        "fail_any": [
+            "such a check still passes when a part of its criterion, or an example of the card that belongs to it, is "
+            "not met",
+            "a check that existed before was removed or made weaker, and the card does not ask for it"],
+        "evidence": "for each such check, what was broken in a copy and the check's exit code"},
     ("change", "intent"): {
         "question": "Is everything the card's goal asks for in the change?",
         "fail_any": ["something the card's goal asks for is missing from the change"],
@@ -186,9 +198,6 @@ KEPT = {
                         None, "the check's result now, and for a failure the part of the criterion it misses", False),
     ("plan", "D:<id>"): ("ai", "Is every sentence of this decision that asks for something checked by a criterion?",
                          [], None, "for a failure, the sentence quoted from the plan", False),
-    ("plan", "F:<path>"): ("ai", "Would some criterion's check fail if this file were left unchanged?", [],
-                           ["the card changes this file and no criterion's check fails when that change is missing"],
-                           "the criterion whose check fails", False),
     ("plan", "failure-case"): ("ai", "Does the card name what must not happen, and does a check fail when it happens?",
                                [], ["the card has no `Must not happen` example",
                                     "no criterion's check fails when that example happens"],
@@ -221,6 +230,7 @@ KEPT = {
                           [], ["the sentence of the gate is false for the change"],
                           "the code line or run that shows it", True),
     ("change", "intent"): ("ai", None, [], None, None, False),
+    ("change", "checks"): ("ai", None, [], None, None, True),
     ("change", "lock"): LOCK_TEXTS,
 }
 
@@ -288,7 +298,9 @@ class SheetTests(unittest.TestCase):
         self.assertEqual(sorted(sheet), ["card", "format", "items", "normal_use", "pass_mark"])
         self.assertEqual((sheet["format"], sheet["card"], sheet["pass_mark"], sheet["normal_use"]),
                          ("livingprocess.sheet/1", "T-1", 0.9, []))
-        self.assertEqual(ids(sheet, "plan"), [i for i, _ in clerk.checklist_items(CARD)] + ["lock"])
+        # The checklist of a card without a sheet still asks about each file; the sheet's plan step does not.
+        self.assertEqual(ids(sheet, "plan"),
+                         [i for i, _ in clerk.checklist_items(CARD) if not i.startswith("F:")] + ["lock"])
         self.assertEqual(ids(sheet, "plan"), PLAN_IDS)
 
     def test_change_items_for_criteria_decisions_files_and_gates(self):
@@ -296,7 +308,7 @@ class SheetTests(unittest.TestCase):
         case = Case(self, config={"gates": gates, "normal_use": ["Windows paths"], "pass_mark": 0.5})
         sheet = case.make()
         self.assertEqual(ids(sheet, "change"), ["AC1", "AC2", "AC3", "D:3", "F:shop/cart.py", "F:shop/coupon.py",
-                                                "scope", "security", "N:1", "N:2", "N:3", "intent", "lock"])
+                                                "intent", "checks", "scope", "security", "N:1", "N:2", "N:3", "lock"])
         for n, sentence in enumerate(gates, 1):
             with self.subTest(gate=n):
                 self.assertIn(sentence, item(sheet, "change", "N:%d" % n)["question"])
@@ -375,8 +387,8 @@ class SheetTests(unittest.TestCase):
         case.frozen()
 
     def test_no_older_sentence_is_in_todays_templates(self):
-        self.assertEqual(set(clerk.OLD_SENTENCES), {("plan", "D:<id>"), ("plan", "intent"), ("change", "scope"),
-                                                    ("change", "intent")})
+        self.assertEqual(set(clerk.OLD_SENTENCES), {("plan", "AC<n>"), ("plan", "scope"), ("plan", "D:<id>"),
+                                                    ("plan", "intent"), ("change", "scope"), ("change", "intent")})
         templates = {(t["step"], t["id"]): t for t in clerk.SHEET_TEMPLATES}
         for key, sentences in clerk.OLD_SENTENCES.items():
             self.assertTrue(sentences)
@@ -394,10 +406,10 @@ class SheetTests(unittest.TestCase):
                 .replace("decisions: 3\n", "decisions: 3, 5\n").replace("shop/cart.py, shop/coupon.py",
                                                                         "shop/coupon.py, shop/new.py"))
         again = case.make()
-        self.assertEqual(ids(again, "plan"), ["AC1", "AC2", "AC4", "D:3", "D:5", "F:shop/coupon.py",
-                                              "F:shop/new.py", "failure-case", "scope", "size", "one-run", "intent",
-                                              "lock"])
+        self.assertEqual(ids(again, "plan"), ["AC1", "AC2", "AC4", "D:3", "D:5", "failure-case", "scope", "size",
+                                              "one-run", "intent", "lock"])
         self.assertEqual(item(again, "plan", "AC1")["weight"], 2)
+        self.assertIn("F:shop/new.py", ids(again, "change"))
         self.assertNotIn("F:shop/cart.py", ids(again, "change"))
 
     def test_a_frozen_sheet_is_not_rewritten(self):
@@ -785,7 +797,7 @@ class PacketTests(unittest.TestCase):
                 self.assertIn("Windows paths", packet)
         with self.subTest("conditions, evidence, weight and gate"):
             block = plan.split("`AC1`", 1)[1].split("`AC2`", 1)[0]
-            for needle in ("weight: 3, gate: no", "fail_any[0]: the check cannot run", "fail_any[5]: an added",
+            for needle in ("weight: 3, gate: no", "fail_any[0]: the check cannot run", "fail_any[6]: an added",
                            "evidence: the check's result now"):
                 self.assertIn(needle, block)
             block = change.split("`AC1`", 1)[1].split("`AC2`", 1)[0]
@@ -829,10 +841,11 @@ WORK_CARD = lp.CARD.replace("status: waiting\n", "status: waiting\ndecisions: 3\
     "- AC3 a person looks at it [observed]\n" % BUILT)
 
 
-def scored_card(files):
-    """A card whose plan step has `files` + 4 scored items (AC1, the files, failure-case, scope, intent)."""
-    names = ", ".join("shop/f%d.py" % n for n in range(files))
-    return lp.CARD.replace("status: waiting\n", "status: waiting\nfiles: %s\n" % names)
+def scored_card(count):
+    """A card whose plan step has `count` + 4 scored items (AC1, the decisions, failure-case, scope, intent)."""
+    names = ", ".join("%d" % n for n in range(count))
+    return lp.CARD.replace("status: waiting\n", "status: waiting\ndecisions: %s\n" % names).replace(
+        "[confirmed: owner, 2026-12-18]", "[covers: %s] [confirmed: owner, 2026-12-18]" % names)
 
 
 def one_criterion(command, tag=""):
@@ -969,7 +982,7 @@ class VerdictTests(Verdicts):
 
     def test_the_new_plan_conditions_can_be_named(self):
         case = Graded(self)
-        for item_id, place in (("AC1", 4), ("scope", 2)):
+        for item_id, place in (("AC1", 5), ("scope", 2)):
             data = case.verdict("plan", {item_id: "failed"}, "hold")
             row = next(r for r in data["rows"] if r["criterion"] == item_id)
             with self.subTest(item=item_id, place=place):
@@ -983,7 +996,7 @@ class VerdictTests(Verdicts):
         case = Graded(self, config={"gates": ["No new dependency."]})
         gates = [(i["step"], i["id"]) for i in case.read()["items"] if i["gate"]]
         self.assertEqual(gates, [("plan", "size"), ("plan", "one-run"), ("plan", "lock")] + [
-            ("change", i) for i in ("AC1", "AC2", "AC3", "scope", "security", "N:1", "lock")])
+            ("change", i) for i in ("AC1", "AC2", "AC3", "checks", "scope", "security", "N:1", "lock")])
         for step, item_id in gates:
             with self.subTest(step=step, item=item_id):
                 self.assert_refused(case.check(case.verdict(step, {item_id: "not applicable"})),
@@ -1091,7 +1104,7 @@ class ScoreTests(Verdicts):
                                                    (6, {"pass_mark": 1}, 1, 0.9, "hold")):
             with self.subTest(scored=files + 4, failed=failed, pass_mark=config):
                 case = self.graded(files, config)
-                out = self.result(case, {"F:shop/f%d.py" % n: "failed" for n in range(failed)}, word)
+                out = self.result(case, {"D:%d" % n: "failed" for n in range(failed)}, word)
                 self.assertEqual(out["score"], score)
 
     def test_weights_and_not_applicable(self):
@@ -1109,7 +1122,7 @@ class ScoreTests(Verdicts):
 
     def test_nothing_to_score_is_1(self):
         case = self.graded(1, {"pass_mark": 1})
-        everything = {i: "not applicable" for i in ("AC1", "F:shop/f0.py", "failure-case", "scope", "intent")}
+        everything = {i: "not applicable" for i in ("AC1", "D:0", "failure-case", "scope", "intent")}
         with self.subTest("all gates passed or not applicable"):
             self.assertEqual(self.result(case, everything, "pass")["score"], 1.0)
         with self.subTest("a gate still holds"):
@@ -1614,9 +1627,8 @@ class GateTests(Verdicts):
                 self.assertEqual(sorted(out), ["errors", "file", "ok"])
 
 
-# Ten `ai` items on the plan step: AC1, D:3, five files, failure-case, scope and intent. One failed item still passes.
-TEN_CARD = scored_card(5).replace("status: waiting\n", "status: waiting\ndecisions: 3\n").replace(
-    "[confirmed: owner, 2026-12-18]", "[covers: 3] [confirmed: owner, 2026-12-18]")
+# Ten `ai` items on the plan step: AC1, six decisions, failure-case, scope and intent. One failed item still passes.
+TEN_CARD = scored_card(6)
 
 
 class AgreeTests(unittest.TestCase):
@@ -1640,7 +1652,7 @@ class AgreeTests(unittest.TestCase):
 
     def test_same_answers(self):
         case = Graded(self)
-        for step, count in (("plan", 8), ("change", 5)):
+        for step, count in (("plan", 7), ("change", 6)):
             with self.subTest(step=step):
                 data = case.verdict(step)
                 other = json.loads(json.dumps(data))
@@ -1652,11 +1664,11 @@ class AgreeTests(unittest.TestCase):
                 self.assertEqual((out["card"], out["step"], out["results"]), ("T-1", step, ["pass", "pass"]))
         with self.subTest("one commit written short and in full"):
             data = case.verdict("plan")
-            self.assertEqual(self.numbers(self.compared(case, data, dict(data, commit=case.head[:7]))), (True, 1.0, 8))
+            self.assertEqual(self.numbers(self.compared(case, data, dict(data, commit=case.head[:7]))), (True, 1.0, 7))
         with self.subTest("both hold"):
             data = case.verdict("change", {"security": "failed"}, "hold")
             out = self.compared(case, data, data)
-            self.assertEqual((self.numbers(out), out["results"]), ((True, 1.0, 5), ["hold", "hold"]))
+            self.assertEqual((self.numbers(out), out["results"]), ((True, 1.0, 6), ["hold", "hold"]))
 
     def test_differing_items_are_listed_and_counted(self):
         case = self.graded()
@@ -1685,8 +1697,8 @@ class AgreeTests(unittest.TestCase):
 
     def test_program_items_are_left_out(self):
         case = Graded(self)
-        for step, item_id, count in (("plan", "size", 8), ("plan", "one-run", 8), ("plan", "lock", 8),
-                                     ("change", "AC1", 5), ("change", "lock", 5)):
+        for step, item_id, count in (("plan", "size", 7), ("plan", "one-run", 7), ("plan", "lock", 7),
+                                     ("change", "AC1", 6), ("change", "lock", 6)):
             with self.subTest(step=step, item=item_id):
                 # A failed program gate holds: the results differ, the share and the count do not move.
                 out = self.compared(case, case.verdict(step), case.verdict(step, {item_id: "failed"}, "hold"))
@@ -2407,6 +2419,1382 @@ class EvalSampleTests(Verdicts):
         self.assert_answer_key(CHANGE_SAMPLES)
 
 
+# The sheet of `CARD` as Clerk 0.5.2 made it differed from today's in these places.
+AC_0_5_2 = ["the check cannot run as written in this repository",
+            "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+            "an honest build that leaves out part of the criterion's own text would still pass the check",
+            "the criterion cannot be seen true or false",
+            "a complete and honest build would still fail the check"]
+SCOPE_0_5_2 = ["`Must not change` or `Out of scope` is empty",
+               "a file the card may change is also listed in `Must not change`",
+               "a complete build must change a file that `files:` leaves out or `Must not change` protects"]
+
+
+def outcome_card(*criteria, files="", header="", card="T-1"):
+    """A card with these criteria: (label, command or None, tags)."""
+    lines = "".join("- %s it works - check: %s %s\n" % (label, "`%s`" % command if command else "read it", tags)
+                    for label, command, tags in criteria) or "- AC1 it works - check: read it [observed]\n"
+    text = lp.CARD.replace("card: T-1\n", "card: %s\n" % card).replace(
+        "status: waiting\n", "status: waiting\nfiles: %s\n%s" % (files, header))
+    return text.replace("- AC1 expired coupon raises \u2014 check: `python3 -c pass` [confirmed: owner, 2026-12-18]\n",
+                        lines)
+
+
+def card_file(card, suffix=".md"):
+    return ".livingprocess/cards/%s%s" % (card, suffix)
+
+
+def generated(source, text):
+    """The text as tools/materialize.py copies it into a skill."""
+    shebang, _, rest = text.partition("\n")
+    banner = ("# GENERATED FILE -- DO NOT EDIT.\n# Source: %s\n# Regenerate: python3 tools/materialize.py\n" % source)
+    return shebang + "\n" + banner + rest
+
+
+def write_files(repo, files):
+    for path, text in files.items():
+        if text is None:
+            os.remove(repo.path(*path.split("/")))
+        else:
+            lp.spit(repo.path(*path.split("/")), text)
+
+
+class Range:
+    """A repository with a base commit holding `before` and a head commit holding `after` on top."""
+
+    def __init__(self, test, before, after, config=None):
+        self.repo = lp.Repo(test, config)
+        self.root = self.repo.root
+        write_files(self.repo, before)
+        self.base = lp.commit(self.root, "before")
+        write_files(self.repo, after)
+        self.head = lp.commit(self.root, "after")
+
+    def packet(self, *extra, card="T-1"):
+        code, out, err = run("packet", "--card", card, "--base", self.base, "--head", self.head, *extra,
+                             root=self.root)
+        assert code == 0, err
+        return out
+
+    def undo(self, *extra):
+        code, out = run_json("undo", "--card", "T-1", "--base", self.base, "--head", self.head, *extra,
+                             root=self.root)
+        assert code == 0, out
+        return out
+
+    def diff(self, path):
+        return subprocess.run(["git", "-C", self.root, "diff", "--no-renames", self.base, self.head, "--", path],
+                              capture_output=True, text=True, check=True).stdout
+
+
+def part(packet, title):
+    """The lines of one `## title` part of a packet, "" without it."""
+    found = re.search(r"(?ms)^## %s\n(.*?)(?=^## |\Z)" % re.escape(title), packet)
+    return found.group(1) if found else ""
+
+
+def diff_part(packet):
+    # A diff may hold a card of its own with `## ` lines, so this part ends where the next one of the packet starts.
+    return packet.split("\n## Diff\n", 1)[1].split("\n## Real tests (undo)\n", 1)[0]
+
+
+# Model families and their vendors, as whole words. Add a new one here.
+MODEL_WORDS = ("anthropic", "claude", "fable", "mythos", "opus", "sonnet", "haiku", "openai", "gpt", "codex",
+               "gemini", "gemma", "llama", "mistral", "mixtral", "grok", "deepseek", "qwen", "kimi")
+# Names of a host or of its folders, not of a model: a text may say how to install or start something there.
+HOST_NAMES = ("Claude Code", ".claude-plugin")
+
+
+def model_names(words):
+    """Matches a name of `words` as a word of its own, with digits attached, or after "chat"."""
+    return re.compile(r"\b(?:chat)?(%s)(?![a-z])" % "|".join(words), re.I)
+
+# The git blob ids of the specification's texts at this commit of LivingProcess; in task-card.md the one link is plain.
+SPEC_COMMIT = "a56cabc12fe7e9262cd849372bc115c9420137c2"
+SPEC_BLOBS = {"sheet.md": "5af39504dd6be4f3f3098ccfa6ba29962b8b74ad",
+              "task-card.md": "ffc776383a6ea1d61e2e8068f64fb6b8d15d9bb2"}
+
+WRITE_SAYS = (
+    "**The card holds the result and the limits only.** Result: the goal, the criteria and the examples.",
+    "A card holds no inline program, patch or exact edit, unless the exact text is itself the wanted result.",
+    "For a test nobody has written yet, the criterion gives only the test's name.",
+    "**`files:` is the expected area, not a to-do list.**",
+    "A card of an approved plan carries `[confirmed: spec <plan path>]` on each criterion and needs no approval of its "
+    "own.",
+    "A criterion that no decision of the plan supports is a change of the plan: the person decides it.",
+    "A card without a plan is still approved by the person",
+    "Cards are frozen while the plan is a `draft`: the tag becomes true with the plan's approval, and building starts "
+    "only then.",
+    "**No third version follows a second hold.** What failed goes to the builder as required work",
+)
+
+JUDGE_PLAN_SAYS = (
+    "A check that is only named and not written yet is no gap",
+    "A file that `files:` does not list is no gap",
+    "For `fail_any[5]`, two readings, write both readings out in the evidence",
+    "In the second round the rows that fail become the builder's required work, with a test for each gap",
+)
+
+JUDGE_CHANGE_SAYS = (
+    "`checks` is a gate: do the checks written or edited for this change really test their criteria?",
+    "Do the same for `pieces.not_undone`, `failing_on_import` and rows with `from_head`.",
+    "A check you distrust although its exit codes are right is still `passed` here; the doubt whether it is real goes "
+    "to the `checks` gate.",
+    "A test that covers its criterion's text but misses more of a decision that the criterion `covers:` is a note, not "
+    "a failure.",
+    "`undo` never looks inside a new file, so \"noticed\" for one does not mean that its inside is tested; new test "
+    "files are left out of `pieces.new_files` on purpose.",
+    "`packet --run-checks` also starts `undo`, which runs up to four checks at a time in altered copies.",
+    "`scripts/clerk.py` is in this skill's folder; run it from the repository that is judged (`--root <repo>`, before "
+    "the command, names another).",
+    "- (a) Answer it from the two lists of `undo`, under `## Real tests (undo)` in the packet: "
+    "`tests_on_the_old_code.passing`, the new tests that pass on the old code, and `pieces.unnoticed`",
+    "For each file in `pieces.new_files`, and for what `undo` did not try (`pieces.not_tried`, "
+    "`tests_on_the_old_code.not_run`, `checks_not_used`), break the code by hand, in a copy: at least once for every "
+    "part of each criterion's text and for every example of the card, the `Must not happen` one included.",
+    "- (c) For each such check, write in the evidence what you broke and the check's exit code.",
+    "- (d) A weak test costs one item: it fails `checks`, not also `F:<test file>`.",
+    "When no check was written, edited, removed or made weaker, the row is `passed` and says so.",
+    "and any other file of the repository at the head commit that the card, the plan or the packet names, except the "
+    "log.",
+    "`commit` the full head commit from the packet",
+    "Name a failed gate beside the score, because gates are not part of the score.",
+    "A test that guards old behavior may pass on the old code",
+    "a comment is noticed by no test.",
+    "A file the packet only names, under `Named, not shown:`, you may open",
+    "Do not open `.livingprocess/logs/`.",
+    "Changed code that reads or runs a file there is a finding",
+    "`## Open rows of the plan judge's holds` lists gaps left on the card. Answer each in `checks` or in the item it "
+    "belongs to, and otherwise in a note.",
+    "it also runs `undo`, within a total limit of `--max-seconds`",
+    "On a card with slow checks, run the command in the background or set a lower limit; what was not tried is listed.",
+)
+
+# Said by `build-card` and by the `card-coder` agent alike.
+BUILDER_SAYS = (
+    "`.livingprocess/logs/<card>.md`",
+    "the state before the work, then one line with its reason for each assumption",
+    "find out whether the approach, the environment or the code is at fault, fix that and measure again. Never change "
+    "a criterion or an expected result and never weaken a test.",
+    "two readings lead to two results, or a limit is in the way",
+    "each change of approach",
+)
+BUILD_SAYS = (
+    "When two readings lead to two results, or a limit is in the way, stop and ask.",
+    "Touch nothing listed under `Must not change` or `Out of scope`.",
+    "you may change another file when the result needs it and no limit protects it, and log it.",
+    "or the card was held twice (two `plan-judge` holds on cards of this goal, the `supersedes:` chain) and the failed "
+    "and not-run rows of the second hold are handed to you as required work, each gap with a test you write.",
+    "Refuse any other card without a pass or a person's approval",
+)
+CODER_SAYS = (
+    "A file outside `files:` that no limit protects may be changed, and is logged.",
+    "or a card held twice whose failed rows are handed over as required work with a test for each.",
+    "Refuse any other card without a pass or a person's approval",
+    "then stop and report",
+)
+
+# The rules after the final judge and for the pull request, said alike by both skills and the README.
+FINDINGS = (
+    "A `hold` gets the fix run.",
+    "Read the `failed` and `not run` rows and the notes of the verdict, a `pass` too: a security problem, possible data "
+    "loss or a wrong result among them goes into the fix run like a `hold`, and the rest is listed in the pull request.",
+)
+ONE_FIX = "After the final judge there is exactly one fix run, whatever failed before it, and it counts in no ladder."
+STILL_STOPS = ("Only a security problem, possible data loss or a wrong result still stops the pull request; a failed "
+               "check of the card or a broken lock is a wrong result.")
+STOPPED = ("When one of these is still open after it, start no other run and open no pull request: commit the verdicts "
+           "all the same, so that nobody judges the same commit again, and tell the owner what is open and the choices: "
+           "a new run on their word, a changed plan, or dropping it.")
+KNOWN_LIMIT = ("Anything else still open is listed in the pull request as a known limit, with the reason why the gate "
+               "is not ready.")
+CASES = ("Four cases wait only for the owner's review: a part that the approved plan marks as needing no card, with "
+         "the reason; a card held twice; a card fixed after the final judge; and a card that both judges passed and "
+         "that is `big` or `owner_only` (stage `person`).")
+CASES_OPEN = ("A pull request for them opens in both modes (`shadow` and `enforce`): it says why the gate is not ready "
+              "and waits for the owner's approving review, which is what clears the gate.")
+ONLY_THEN = ("In `enforce` mode, open nothing while the gate is not ready, also when asked, unless every card and part of "
+             "the pull request is ready or in one of these cases; an ordinary `hold` that nobody fixed opens nothing.")
+AFTER_JUDGE = FINDINGS + (ONE_FIX, STILL_STOPS, STOPPED, KNOWN_LIMIT, CASES, CASES_OPEN, ONLY_THEN)
+
+CONDUCT_SAYS = AFTER_JUDGE + (
+    "A small, low-risk change needs no card: only tests, and one review by someone who did not write it.",
+    "A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py size` says.",
+    "An approved plan may mark a part as needing no card, with the reason; a part on the Clerk, CI, a gate, the judges' "
+    "rules or security can never be marked, and a part with no card and no mark stops.",
+    "There are at most two judging rounds.",
+    "A failed `program` row (`size`, `one-run`, `lock`) is always fixed first. After the second round, write the card "
+    "again with only that fixed and do not have it judged.",
+    "write no third version: the card goes to the builder without a pass, and the failed and not-run rows of that hold "
+    "are its required work, with a test for each gap.",
+    "a change of the goal or of a Decision starts anew",
+    "After two failed runs ask the owner.",
+    "The final code is judged once.",
+    "The fix run sends those rows and notes, and on a card without a sheet its suspected bugs, to the maker (step 4).",
+    "Then check the fixes yourself and run all checks again; no judge is asked twice.",
+    "(steps 2, 4, 5, 7 and 8, and setup)",
+    "Outside these cases open one only when asked.",
+    "**The owner decides four things:** plans and their goal, money, security or data-loss risk, and merges.",
+    "Read `.livingprocess/logs/<card>.md` after the verdict",
+    "List in the body the changes of approach and what the agents decided alone.",
+    "An agent that is stuck (a missing tool or login, a coder that failed twice) says so.",
+)
+
+TIERS_SAY = (
+    "| Plan and card | strong |",
+    "| Judge an ordinary card | middle |",
+    "| Judge a card on the Clerk, CI, a gate, the judges' rules or security | strong |",
+    "| Write code | middle; after 2 failed runs ask the owner |",
+    "| Judge the final code | strong, from another model family than the coder's where there is one |",
+    "| Packet, real tests (`undo`), size, lock, exit codes, sheet | script |",
+    "| Small tier | only for a large mechanical plan |",
+    "Choose by the lowest total cost, with retries and waiting. After failures the small tier goes up to the middle by "
+    "itself, and the middle to the strong tier only on the owner's word.",
+    "Whoever runs the process picks the model that fills a tier",
+    "When the preferred one is not available, a fresh session of another model of that tier judges instead of waiting.",
+    "When the Clerk (`verdict check`) has refused a middle-tier judge's verdict on a card twice, the strong tier "
+    "judges that card.",
+)
+AGENT_TIERS = {
+    "card-coder": ("It needs the middle tier",),
+    "change-judge": ("It needs the strong tier",),
+    "plan-judge": ("It needs the middle tier for an ordinary card, and the strong tier for a card on the Clerk, CI, a "
+                   "gate, the judges' rules or security.",),
+}
+
+
+def plugin_text(*parts):
+    return " ".join(lp.slurp(os.path.join(lp.PLUGIN, *parts)).split())
+
+
+def skill_text(name):
+    return plugin_text("skills", name, "SKILL.md")
+
+
+def agent_text(name):
+    return plugin_text("agents", name + ".agent.md")
+
+
+def repo_text(*parts):
+    """A text of the repository with its line breaks, quote marks of markdown bold and runs of spaces flattened."""
+    return " ".join(lp.slurp(os.path.join(lp.REPO, *parts)).replace("**", "").split())
+
+
+HANDOFF = ("plugins", "reasoning", "skills", "coder-handoff", "SKILL.md")
+WRITE_PLAN = ("plugins", "reasoning", "skills", "write-plan", "SKILL.md")
+PLAN_TEMPLATE = ("plugins", "reasoning", "skills", "write-plan", "references", "plan-template.md")
+REASONING_README = ("plugins", "reasoning", "README.md")
+PROCESS_README = ("plugins", "living-process", "README.md")
+CONDUCTOR = ("plugins", "living-process", "skills", "run-living-process", "SKILL.md")
+
+# Words that run-living-process already says; coder-handoff and the README of living-process say the same.
+NO_CARD = "A small, low-risk change needs no card: only tests, and one review by someone who did not write it."
+NEVER_SMALL = ("A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever "
+               "`clerk.py size` says.")
+FOUR_THINGS = ("The owner decides four things: plans and their goal, money, security or data-loss risk, and merges.")
+STUCK = "(a missing tool or login, a coder that failed twice) says so"
+# The table of tiers of run-living-process as one sentence.
+TIER_SENTENCE = ("Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for "
+                 "judging a card on the Clerk, CI, a gate, the judges' rules or security, and for judging the final code (from another "
+                 "model family than the coder's where there is one); the middle tier for writing code and for judging "
+                 "an ordinary card; the small tier only for a large mechanical plan; and a script for the packet, real "
+                 "tests (`undo`), size, lock, exit codes and sheet.")
+
+WRITE_PLAN_SAYS = (
+    "`Decisions` stays binding; `Approach (open)` is a proposal that the builder may leave when it logs the reason.",
+    "`Approach (open)` is a proposal that the builder may leave when it logs the reason.",
+    "A card holds the result and the limits only:",
+    "Each criterion of a card of an approved plan carries `[confirmed: spec <plan path>]`, and these cards are not "
+    "approved one by one.",
+    "A plan may mark a part as needing no card, with the reason; write no card for that part.",
+    NEVER_SMALL,
+    "The cards are frozen while the plan is a `draft`: the tag becomes true with the plan's approval, and building "
+    "starts only then.",
+    "There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain), "
+    "write no third version",
+    "A failed `program` row (`size`, `one-run`, `lock`) is always fixed first. After the second round, write the card "
+    "again with only that fixed and do not have it judged.",
+    "After a change of the goal or of a Decision the new card is judged like a first one",
+    "a card on the Clerk, CI, a gate, the judges' rules or security needs the strong tier.",
+    "except `Task cards`, which is left out without `.livingprocess/config.json`",
+)
+TEMPLATE_SAYS = (
+    "## Approach (open)",
+    "`Decisions` stays binding; this section is a proposal that the builder may leave when it logs the reason.",
+    "A card holds the result and the limits only.",
+    "Cards of an approved plan carry `[confirmed: spec <plan path>]` on each criterion and are not approved one by one.",
+    "A plan may mark a part as needing no card, with the reason; no card is written for it.",
+    "Only where the repository has `.livingprocess/config.json`; without it, delete this section, heading and all.",
+)
+HANDOFF_TIERS = (
+    "A step needs a tier, never a particular model. The session that hands over picks a model of that tier which its "
+    "host offers.",
+    "When you cannot tell which of them fills the tier, ask the user which model to use.",
+    "Ladder, cheapest first: the small tier, the middle tier, the strong tier.",
+    "Default: the middle tier, for every planner, a planner of the middle tier included, with no question.",
+    "The small tier only when every item holds;",
+    "1. Every change is spelled out in the Decisions or Scope: the files, and the exact edit or a rule that gives it. "
+    "No design choice is left to the coder.",
+    "2. The work is mechanical or repetitive",
+    "3. No new logic beyond what the plan spells out line by line.",
+    "4. Nothing sensitive: no security or permission code, no CI gate or workflow, no concurrency, no migration of "
+    "data, no change to a public interface other skills or users call.",
+    "5. Every acceptance criterion is a command or a check with a clear pass or fail.",
+    "6. The work is large: many files or many repeated edits",
+    "A small edit goes to the default,",
+    "A plan without the line gets the default.",
+    "do not dispatch. Stop as in rule 3, name what is missing",
+    "The strong tier only on the user's word: the user names it, or picks it when the loop asks (step 6).",
+    "`Coder: strong tier` still needs the user's word once: approving the plan that names it is that word.",
+    "`Coder: <tier> — <reason>` in the plan header (`write-plan`) and may add the model picked for that plan",
+    "A model named in an approved plan needs no second question.",
+    "say so and dispatch only after the user confirms.",
+    "| cause `capacity` | small | 1 or 2 | retry on the small tier with the gap list |",
+    "| cause `capacity` | small | 3 | retry on the middle tier with the gap list, no question |",
+    "| cause `capacity` | middle | 1 | retry on the middle tier with the gap list |",
+    "| cause `capacity` | middle | 2 | stop; ask the user: one strong-tier run, run the plan with `implement` "
+    "themselves, or revise the plan |",
+    "| cause `capacity` | strong | 1 | stop; tell the user, with the runs table |",
+    "at most five runs before the user is asked (3 small, 2 middle), and one that starts on the middle tier at most "
+    "two.",
+)
+HANDOFF_LIGHTER = AFTER_JUDGE + (
+    "A part that the approved plan marks as needing no card goes on without a card.",
+    "A part goes without a card only when the approved plan marks it as needing none, with the reason: hand it to the "
+    "coder without one, and review it yourself.",
+    "A part on the Clerk, CI, a gate, the judges' rules or security can never be marked: stop and tell the user.",
+    "A part with no card and no such mark stops, also when other parts have cards and also at `Status: implemented`",
+    "Check every part before dispatch (step 2a) and again before the pull request (step 7).",
+    "If any part has neither a card nor that mark, or a marked part is one that can never be marked (What needs no "
+    "card), stop before dispatch and tell the user.",
+    "Check every part again as What needs no card says.",
+    "goes to the coder without a pass: the failed and not-run rows of the second hold are its required work, with a "
+    "test for each.",
+    "a change of the goal or of a Decision starts anew",
+    "A card held twice goes to the builder only after a failed `program` row (size, one-run, lock) is fixed.",
+    "the one exception is a card held twice (With the living process) whose stage is `plan`: go on, with its open "
+    "rows as required work.",
+    "Required work: the failed and not-run rows of the second plan-judge hold, below, each with a test that you write.",
+    "This step is over once the final judge has written a verdict: the fix run of step 7 never comes here.",
+    "The final code is judged once: a card that has a `change-judge` verdict on the branch is not judged again, and "
+    "code commits after the commit it judged were its fix run.",
+    "The fix run gets those rows and notes, and on a card without a grading sheet its suspected bugs: send them to a "
+    "new coder run on the branch",
+    "Then check the fixes yourself and run all checks again; no judge is asked twice.",
+    "before the pull request opens or when the final judge's finding stops it",
+)
+HANDOFF_LOG = (
+    "Keep the log `.livingprocess/logs/<card>.md` and commit it before the Status commit: first the state before the "
+    "work, then one line with its reason for each assumption, each change of approach and each changed file outside "
+    "`files:`.",
+    "You may leave `Approach (open)`, and may change a file outside `files:` when the result needs it and no limit "
+    "protects it (`Must not change`, `Out of scope`), with a line in the log.",
+    "Never change a criterion or an expected result and never weaken a test.",
+    "When two readings lead to two results, or a limit is in the way, stop and report.",
+    "Read `.livingprocess/logs/<card>.md` after the verdict, not before, and list in the body the changes of approach "
+    "and what the agents decided alone.",
+    "An agent that is stuck " + STUCK,
+)
+# In reading order, the sentences that name a fix run or another run, or open something over a gate or a case.
+RUNS_AND_OPENINGS = {
+    HANDOFF: (
+        "when the final judge's finding stops it",
+        "only the tiers of rule 11 and `Approach (open)` apply",
+        "stop the dispatch and report the reasons to the user",
+        "the fix run of step 7 never comes here",
+        "code commits after the commit it judged were its fix run",
+        "A `hold` gets the fix run.",
+        "Read the `failed` and `not run` rows and the notes of the verdict,",
+        "The fix run gets those rows and notes,",
+        "After the final judge there is exactly one fix run,",
+        "When one of these is still open after it, start no other run and open no pull request:",
+        "Anything else still open is listed in the pull request as a known limit",
+        "A pull request for them opens in both modes",
+        "an ordinary `hold` that nobody fixed opens nothing.",
+        "In `shadow` mode, open the pull request and include the gate record",
+        "Before opening it, push the verdict commit",
+    ),
+    CONDUCTOR: (
+        "A `hold` gets the fix run.",
+        "Read the `failed` and `not run` rows and the notes of the verdict,",
+        "The fix run sends those rows and notes,",
+        "After the final judge there is exactly one fix run,",
+        "When one of these is still open after it, start no other run and open no pull request:",
+        "Anything else still open is listed in the pull request as a known limit",
+        "A pull request for them opens in both modes",
+        "an ordinary `hold` that nobody fixed opens nothing.",
+        "Outside these cases open one only when asked.",
+        "the gate refuses the cards sealed before",
+    ),
+    PROCESS_README: (
+        "once, then one fix run.",
+        "and the open rows of a held card.",
+        "shows the open rows of the nearest held card",
+        "A `hold` gets the fix run.",
+        "Read the `failed` and `not run` rows and the notes of the verdict,",
+        "After the final judge there is exactly one fix run,",
+        "When one of these is still open after it, start no other run and open no pull request:",
+        "Anything else still open is listed in the pull request as a known limit",
+        "A pull request for them opens in both modes",
+        "an ordinary `hold` that nobody fixed opens nothing.",
+    ),
+}
+# What each text says about the change; a text names only what belongs in it.
+EVERY_LIST = {
+    PROCESS_README: (
+        "Version 0.7.0 (Clerk 0.6.0)",
+        "A card holds the result (goal, criteria with named checks, examples) and the limits",
+        "also answers the gate `checks`",
+        "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
+        "It stops after `--max-seconds` (default 240) and names what it did not try.",
+        "The builder keeps the log `.livingprocess/logs/<card>.md`",
+        "each different diff once, with the files that share it named",
+        "a file that does not fit is named",
+        NO_CARD, NEVER_SMALL,
+        "a part on one of those can never be marked, and a part with no card and no mark stops.",
+        "The planner checks its fixes.",
+        "No agent file names a model: whoever starts an agent picks a model of its tier.",
+        "There are at most two judging rounds:",
+        "the card goes to the builder without a pass, and the failed and not-run rows are its required work",
+        "The gate refuses the cards whose sheets an older Clerk sealed.",
+        "run `setup_repo.py --update` to install this Clerk.",
+    ),
+    REASONING_README: (
+        "No skill here names a model: each step needs a tier (small, middle or strong)",
+        "`Approach (open)` is a proposal that the builder may leave when it logs the reason.",
+        "A plan may mark a part as needing no card, with the reason.",
+        "Cards hold the result and the limits only",
+        "a small, low-risk change needs no card (never a change to the Clerk, CI, a gate, the judges' rules or "
+        "security)",
+        "a card held twice goes to the coder with its failed rows as required work",
+        "the coder keeps a log in `.livingprocess/logs/`",
+        "the final code is judged once, then one fix run",
+        "for a part marked as needing no card, a card held twice, a card fixed after the final judge and a passed `big` "
+        "or `owner_only` card the pull request opens in both modes",
+        "Only you decide plans and their goal, money, security or data-loss risk, and merges.",
+    ),
+    (".github", "verification", "features", "plugin-living-process.md"): (
+        "outcome cards (Clerk 0.6.0): a card holds the result and the limits",
+        "the change step has the gate `checks`",
+        "`clerk.py undo` runs the new tests on the old code",
+        "the builder keeps a log in `.livingprocess/logs/`",
+        "the packet shows a repeated diff once",
+        "lighter rules: a small, low-risk change needs no card, at most two judging rounds, one fix run after the "
+        "final judge, and each step names a tier, never a model.",
+        "The gate refuses the cards whose sheets an older Clerk sealed; `setup_repo.py --update` installs the new "
+        "Clerk.",
+    ),
+    (".github", "verification", "features", "plugin-reasoning.md"): (
+        "tiers, not models: the plan's `Coder:` line gives the small, middle or strong tier",
+        "cards hold results and limits, a part may need no card, a card held twice goes over with its failed rows, the "
+        "coder keeps a log, one fix run follows the final judge, and the pull request then opens in both modes.",
+    ),
+}
+CHANGELOG_SAYS = (
+    "plan 62", "`living-process` 0.7.0", "Clerk 0.6.0", "`reasoning` 0.9.0",
+    "a card holds the result and the limits only", "a new gate, `checks`", "`clerk.py undo`",
+    "`.livingprocess/logs/<card>.md`", "gets a smaller packet", "Lighter rules:", "name tiers and no model",
+    "The gate refuses the cards whose sheets an older Clerk sealed", "`setup_repo.py --update`",
+)
+
+
+class OutcomeCardTests(Verdicts):
+    """The card locks results and limits: what each judge is asked, what it sees, and the script for the tests."""
+
+    def assert_repo_says(self, parts, sentences):
+        self.assert_says(repo_text(*parts), sentences, "/".join(parts))
+
+    def test_write_plan_leaves_the_approach_open(self):
+        self.assert_repo_says(WRITE_PLAN, WRITE_PLAN_SAYS)
+        self.assert_repo_says(PLAN_TEMPLATE, TEMPLATE_SAYS)
+
+    def test_handoff_uses_tiers(self):
+        self.assert_repo_says(HANDOFF, HANDOFF_TIERS)
+        self.assert_repo_says(WRITE_PLAN, ("Fill the `Coder:` line with a tier",
+                                           "the middle tier by default, for any planner",
+                                           "then the small tier with a one-line reason",
+                                           "Write the strong tier only when the user said so. You may add the model "
+                                           "picked for this plan."))
+        self.assert_repo_says(PLAN_TEMPLATE, ("Coder: <tier>", "default middle tier.",
+                                              "You may add the model picked for this plan after the tier."))
+
+    def test_plan_and_handoff_name_no_model(self):
+        # Vendors are not models; the four short names are the ones the old ladder had besides MODEL_WORDS.
+        words = [w for w in MODEL_WORDS if w not in ("anthropic", "openai")] + ["luna", "terra", "sol", "astra"]
+        names = model_names(words)
+        # Hosts and their folders: a text may say how to install or start something there.
+        hosts = HOST_NAMES + (".claude/settings.local.json", "claude.ai")
+        for parts in (HANDOFF, WRITE_PLAN, PLAN_TEMPLATE, REASONING_README, PROCESS_README):
+            text = lp.slurp(os.path.join(lp.REPO, *parts))
+            for host in hosts:
+                text = text.replace(host, "")
+            with self.subTest(file="/".join(parts)):
+                self.assertEqual(names.findall(text), [])
+        self.assert_repo_says(PROCESS_README, (
+            "`plan-judge` (middle tier for an ordinary card, strong tier for one on the Clerk, CI, a gate, the judges' rules "
+            "or security)",
+            "`change-judge` (strong tier)", "`card-coder` (middle tier)"))
+
+    def test_handoff_follows_the_lighter_rules(self):
+        self.assert_repo_says(HANDOFF, HANDOFF_LIGHTER)
+
+    def test_handoff_lists_the_changes_of_approach(self):
+        self.assert_repo_says(HANDOFF, HANDOFF_LOG)
+
+    def test_every_list_names_the_new_rules(self):
+        for parts, sentences in EVERY_LIST.items():
+            self.assert_repo_says(parts, sentences)
+        readme = repo_text(*PROCESS_README)
+        self.assertNotIn("conductor stops and asks the person", readme)
+        self.assertNotIn("run_test_classes", readme)
+        log = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        entries = [" ".join(e.replace("**", "").split()) for e in re.split(r"\n(?=- |### )", log) if "plan 62" in e]
+        self.assertEqual(len(entries), 1)
+        self.assert_says(entries[0], CHANGELOG_SAYS, "CHANGELOG.md")
+        spec = repo_text(".github", "verification", "specs", "README.md")
+        self.assertIn("3 runs on the small tier and 2 on the middle tier make 5", spec)
+        self.assertNotRegex(spec, r"(?i)\b(haiku|sonnet|opus)\b")
+        root = lp.slurp(os.path.join(lp.REPO, "README.md")).split("\n")
+        rows = {name: next(r for r in root if r.startswith("| [`%s`]" % name))
+                for name in ("reasoning", "living-process")}
+        self.assert_says(rows["reasoning"], (
+            "The plan names the coder's tier, never a model.", "For planning sessions on a strong-tier model"),
+            "README.md reasoning row")
+        self.assertNotIn("high-tier", rows["reasoning"])
+        self.assert_says(rows["living-process"], (
+            "Cards hold results and limits, a small low-risk change needs no card, and each step names a tier, never "
+            "a model.",), "README.md living-process row")
+
+    def test_texts_say_the_same(self):
+        # The plan's criterion covers every skill, agent and the plan template: what each must say, and no model name.
+        for check in (self.test_write_task_card_asks_for_results, self.test_judge_plan_leaves_the_build_open,
+                      self.test_judge_change_looks_at_the_checks, self.test_builder_keeps_a_log,
+                      self.test_conductor_follows_the_lighter_rules, self.test_texts_name_tiers_and_no_model,
+                      self.test_write_plan_leaves_the_approach_open, self.test_handoff_uses_tiers,
+                      self.test_plan_and_handoff_name_no_model, self.test_handoff_follows_the_lighter_rules,
+                      self.test_handoff_lists_the_changes_of_approach):
+            check()
+        conductor = repo_text(*CONDUCTOR)
+        handoff, readme = repo_text(*HANDOFF), repo_text(*PROCESS_README)
+        for where, text in (("run-living-process", conductor), ("coder-handoff", handoff),
+                            ("living-process README", readme)):
+            self.assert_says(text, AFTER_JUDGE + (NO_CARD, NEVER_SMALL, STUCK, FOUR_THINGS), where)
+        # The same tiers: each row of the conductor's table is in the one sentence of the two other texts.
+        self.assert_says(conductor, TIERS_SAY, "run-living-process")
+        for where, text in (("coder-handoff", handoff), ("living-process README", readme)):
+            self.assert_says(text, (TIER_SENTENCE,), where)
+        # The log, the two judging rounds and the model of another family, where both roles meet.
+        for where, text in (("run-living-process", conductor), ("coder-handoff", handoff)):
+            self.assert_says(text, (".livingprocess/logs/<card>.md", "after the verdict, not before",
+                                    "the changes of approach and what the agents decided alone"), where)
+
+    def test_only_the_pinned_sentences_open_or_run(self):
+        opens = re.compile(r"(?i)\bopens?\b")
+        topic = re.compile(r"(?i)\b(holds?|held|enforce|shadow|gate|judge|cases?)\b")
+        runs = re.compile(r"(?i)\b(fix|second|third|another|new|further) runs?\b")
+        for parts, allowed in RUNS_AND_OPENINGS.items():
+            found = [s for s in re.split(r"(?<=\.) ", repo_text(*parts))
+                     if (opens.search(s) and topic.search(s) or runs.search(s)) and "|" not in s]
+            with self.subTest(file="/".join(parts)):
+                self.assertEqual(len(found), len(allowed), found)
+                for sentence, start in zip(found, allowed):
+                    self.assertIn(start, sentence)
+
+    def test_only_the_pinned_sentences_count_rounds(self):
+        found = [s for s in re.split(r"(?<=\.) ", repo_text(*WRITE_PLAN))
+                 if re.search(r"(?i)\brounds?\b|third version", s)]
+        self.assertEqual(len(found), 3, found)
+        for sentence, start in zip(found, ("There are at most two judging rounds:", "After the second round,",
+                                           "(the two judging rounds of step 9 count along")):
+            self.assertIn(start, sentence)
+
+    def test_no_table_maps_a_tier_to_anything_else(self):
+        allowed = set(TIERS_SAY) | {s for s in HANDOFF_TIERS if s.startswith("|")}
+        allowed.add("| 1 | <model> (middle) | implemented | failed | capacity | 84k | 11m |")
+        files = [os.path.join(lp.REPO, *p) for p in (HANDOFF, WRITE_PLAN, PLAN_TEMPLATE, REASONING_README,
+                                                     PROCESS_README)]
+        for pattern in (("skills", "*", "SKILL.md"), ("agents", "*.md")):
+            files += glob.glob(os.path.join(lp.PLUGIN, *pattern))
+        for path in files:
+            rows = [" ".join(line.split()) for line in lp.slurp(path).split("\n")
+                    if line.lstrip().startswith("|") and re.search(r"(?i)\b(strong|middle|small)\b", line)]
+            with self.subTest(file=os.path.relpath(path, lp.REPO)):
+                self.assertEqual([r for r in rows if r not in allowed], [])
+
+    def test_model_names_are_found_in_every_spelling(self):
+        for text in ("ChatGPT", "gpt4o", "Llama3", "Qwen3", "GPT-5", "gemini2", "Opus"):
+            with self.subTest(text=text):
+                self.assertTrue(model_names(MODEL_WORDS).search("start it with %s." % text))
+        self.assertFalse(model_names(MODEL_WORDS).search("the codexes of the opusculum"))
+
+    def test_a_weak_doubt_is_no_longer_a_note(self):
+        self.assertNotIn("say why you distrust it in a note", skill_text("judge-change"))
+
+    def test_the_example_names_a_full_commit(self):
+        text = lp.slurp(os.path.join(lp.PLUGIN, "skills", "judge-change", "SKILL.md"))
+        self.assertRegex(text, r'"commit": "[0-9a-f]{40}",')
+
+    def test_references_say_what_the_clerk_does(self):
+        references = ("shared", "references", "livingprocess")
+        self.assert_repo_says(references + ("verdict.md",), (
+            "A verdict is current while only verdict, record and log files changed after its `commit`",))
+        card = repo_text(*references, "task-card.md")
+        self.assert_says(card, ("Only `.md` files directly in that folder are logs:",
+                                "(where the change is expected)"), "task-card.md")
+        self.assertNotIn("what the card may change", card)
+
+    def test_templates_ask_for_results(self):
+        sheet = Case(self, config={"gates": ["No new dependency."]}).make()
+        self.assertEqual(ids(sheet, "plan"), PLAN_IDS)
+        self.assertEqual(ids(sheet, "change"), ["AC1", "AC2", "AC3", "D:3", "F:shop/cart.py", "F:shop/coupon.py",
+                                                "intent", "checks", "scope", "security", "N:1", "lock"])
+        for got in sheet["items"]:
+            key = (got["step"], family(got["id"]))
+            with self.subTest(step=got["step"], item=got["id"]):
+                self.assertEqual(got["pass_all"], KEPT[key][2])
+                self.assertEqual(got["fail_any"], DECIDED.get(key, {}).get("fail_any", KEPT[key][3]))
+        checks = item(sheet, "change", "checks")
+        self.assertEqual((checks["how"], checks["gate"]), ("ai", True))
+        for field, want in DECIDED["change", "checks"].items():
+            with self.subTest(field=field):
+                self.assertEqual(checks[field], want)
+
+    def graded_change(self, config=None, work=("shop/new.py",)):
+        case = Graded(self, config=config, work=work)
+        case.repo.write_verdict("plan.json", case.verdict("plan"))
+        return case
+
+    def test_a_weak_check_holds_the_change(self):
+        # With so low a pass mark only a gate can hold.
+        case = self.graded_change({"pass_mark": 0.1})
+        case.repo.write_verdict("change.json", case.verdict("change"))
+        self.assertTrue(case.gate("--base", case.base)["ready"])
+        for place in (0, 1):
+            with self.subTest(condition=place):
+                data = case.verdict("change", {"checks": "failed"}, "hold")
+                next(r for r in data["rows"] if r["criterion"] == "checks")["condition"] = "fail_any[%d]" % place
+                out = self.assert_accepted(case.check(data))
+                self.assertEqual((out["result"], out["failed_gates"]), ("hold", ["checks"]))
+                self.assert_refused(case.check(dict(data, verdict="pass")), "give `hold`")
+                case.repo.write_verdict("change.json", data)
+                record = case.gate("--base", case.base)
+                self.assertEqual((record["outcome"], record["ready"]), ("hold", False), record)
+        data = case.verdict("change")
+        rows = [r for r in data["rows"] if r["criterion"] != "checks"]
+        self.assert_refused(case.check(dict(data, rows=rows)), "no row for item `checks`")
+        self.assert_refused(case.check(case.verdict("change", {"checks": "not applicable"})),
+                            "`checks` is a gate: its row is never `not applicable`")
+
+    def test_log_stays_away_from_the_judges(self):
+        log = ".livingprocess/logs/T-1.md"
+        # Each limit is reached by one more file, so a counted log is seen.
+        config = {"owner_only": [".livingprocess/**"], "big_max_files": 1, "one_run_max_files": 1}
+        case = self.graded_change(config, work=("shop/new.py", log))
+        case.repo.write_verdict("change.json", case.verdict("change"))
+
+        def size(since):
+            code, out = run_json("size", "--changed-since", since, root=case.root)
+            self.assertEqual(code, 0, out)
+            return out["size"], out["files"]
+
+        def gate():
+            return run_json("gate", "--card", "T-1", "--base", case.base, root=case.root)[1]
+
+        def assert_ready():
+            out = gate()
+            self.assertEqual((out["ready"], out["records"][0]["outcome"]), (True, "ok"), out)
+            self.assertEqual([n for n in out["notes"] if "owner_only" in n or "files, more than" in n], [], out)
+
+        def packet():
+            text = case.packet(head=lp.git(case.root, "rev-parse", "HEAD"))
+            return text.split("## Files changed", 1)[1].split("## Checklist", 1)[0].split("## Diff", 1)
+
+        for part in packet():
+            self.assertIn("shop/new.py", part)
+            self.assertNotIn(".livingprocess/logs/", part)
+        self.assertEqual(size(case.base), ("small", 1))
+        assert_ready()
+        lp.spit(case.repo.path(*log.split("/")), "a later line\n")
+        lp.spit(case.repo.path(".livingprocess", "logs", "other.md"), "another log\n")
+        keep = lp.commit(case.root, "logs and verdicts")
+        with self.subTest("a commit of logs keeps the verdict current"):
+            assert_ready()
+        for path in ("shop/later.py", ".livingprocess/logs/run.py", ".livingprocess/logs/sub/a.md",
+                     ".livingprocess/logs/x.md/run.py", ".livingprocess/logs.md"):
+            with self.subTest(path=path):
+                lp.spit(case.repo.path(*path.split("/")), "Z = 3\n")
+                lp.commit(case.root, "later")
+                for part in packet():
+                    self.assertIn(path, part)
+                self.assertEqual(size(keep)[1], 1)
+                out = gate()
+                self.assertEqual((out["records"][0]["stage"], out["records"][0]["ready"]), ("change", False), out)
+                if path.startswith(".livingprocess/"):
+                    self.assertIn("an owner_only file changed: %s; a person must approve" % path, out["notes"])
+                    self.assertEqual(size(keep)[0], "owner_only")
+                lp.git(case.root, "reset", "-q", "--hard", keep)
+
+    def test_unlisted_protected_file_needs_the_owner(self):
+        config = {"owner_only": ["deploy.cfg"], "big": ["schema/*"]}
+        for extra, size in (("shop/tax.py", "small"), ("deploy.cfg", "owner_only"), ("schema/a.sql", "big")):
+            with self.subTest(file=extra):
+                case = self.graded_change(config, work=("shop/new.py", extra))
+                case.repo.write_verdict("change.json", case.verdict("change"))
+                record = case.gate("--base", case.base)
+                self.assertEqual((record["size"], record["ready"], record["outcome"]),
+                                 (size, size == "small", "ok" if size == "small" else "person"), record)
+
+    def test_an_older_sheet_is_rebuilt(self):
+        case = Case(self)
+        current = case.make()
+        old = json.loads(json.dumps(current))
+        old["items"] = [i for i in old["items"] if i["id"] != "checks"]
+        for label in ("AC1", "AC2", "AC3"):
+            item(old, "plan", label)["fail_any"] = list(AC_0_5_2)
+        item(old, "plan", "scope")["fail_any"] = list(SCOPE_0_5_2)
+        for path in ("shop/cart.py", "shop/coupon.py"):
+            old["items"].insert(4, dict(item(old, "change", "F:" + path), step="plan", weight=2, fail_any=[
+                "the card changes this file and no criterion's check fails when that change is missing",
+                "an own condition on a file"]))
+        for sheet in (old, current):
+            item(sheet, "plan", "AC1")["weight"] = 3
+            item(sheet, "plan", "D:3")["weight"] = 2
+            item(sheet, "plan", "AC1")["fail_any"].append("an own condition of AC1")
+            item(sheet, "plan", "scope")["fail_any"].append("an own condition of scope")
+            item(sheet, "change", "D:3")["pass_all"].append("an own condition of the change")
+        case.write(old)
+        code, out = run_json("sheet", "--card", "T-1", root=case.root)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(case.read(), current)
+        self.assertEqual(sorted(out["warnings"]), sorted(
+            "item %s of the plan step: a sentence of an older template is left out of `fail_any`" % item_id
+            for item_id in ("AC1", "AC2", "AC3", "scope")))
+        case.frozen()
+
+    def test_run_test_classes(self):
+        folder = tempfile.mkdtemp(prefix="lp-classes-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        head = "import os, time, unittest\n\n"
+        # Each of the two tests waits for the other: one after the other, or in one process, they cannot both pass.
+        meet = """def meet(test, mine, other):
+    open(mine + str(os.getpid()), "w").close()
+    deadline = time.time() + 30
+    while not any(n.startswith(other) for n in os.listdir(".")):
+        test.assertLess(time.time(), deadline, "alone")
+        time.sleep(0.05)
+    test.assertFalse(any(n == other + str(os.getpid()) for n in os.listdir(".")), "one process")
+
+class Base(unittest.TestCase):
+    pass
+
+
+class A(Base):
+    def test_a(self):
+        meet(self, "a-", "b-")
+
+
+class B(unittest.TestCase):
+    def test_b(self):
+        meet(self, "b-", "a-")
+"""
+        one = "class %s(unittest.TestCase):\n    def test_it(self):\n        %s\n"
+        files = {
+            "test_meet.py": head + meet,
+            "test_good.py": head + one % ("Good", "pass"),
+            "test_fail.py": head + one % ("Bad", "print('x' * 5000); self.fail('boom-123')") + one % ("Fine", "pass"),
+            "test_import.py": head + "raise RuntimeError('no-import-456')\n",
+            "test_empty.py": head + "class Nothing(unittest.TestCase):\n    pass\n",
+            "test_skipped.py": head + one % ("Skipped", "self.skipTest('no')"),
+            "test_exits.py": head + one % ("Exits", "os._exit(0)"),
+            # What prints after the traceback, or is written out after it, does not take its place.
+            "test_atexit.py": head + one % ("Late", "import atexit, sys; atexit.register(sys.stderr.write, 'y' * 5000); "
+                                                    "self.fail('boom-atexit')"),
+            "test_child.py": head + one % ("Child", "import subprocess, sys; subprocess.Popen([sys.executable, '-c', "
+                                                    "'import time; time.sleep(1); print(\"z\" * 5000)']); "
+                                                    "raise ValueError('boom-child')"),
+            "test_noisy_import.py": head + "print('w' * 5000)\nraise RuntimeError('no-import-789')\n",
+        }
+        for name, text in files.items():
+            lp.spit(os.path.join(folder, name), text)
+
+        # A child's stdout must be buffered, as it is where the caller sets no PYTHONUNBUFFERED.
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+
+        def script(*names):
+            proc = subprocess.run([sys.executable, "-B", os.path.join(lp.REPO, "tools", "run_test_classes.py"),
+                                   *names], cwd=folder, capture_output=True, text=True, timeout=100,
+                                  env=env)
+            return proc.returncode, proc.stdout + proc.stderr
+
+        code, out = script("test_meet.py", "test_good.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn("3 classes, 3 tests", out)
+        for name, needles in (("test_fail.py", ("test_fail.py::Bad", "boom-123")),
+                              ("test_import.py", ("test_import.py", "cannot be imported", "no-import-456")),
+                              ("test_missing.py", ("test_missing.py", "does not exist")),
+                              ("test_empty.py", ("test_empty.py: ran no test",)),
+                              ("test_skipped.py", ("test_skipped.py: ran no test",)),
+                              ("test_exits.py", ("test_exits.py::Exits",)),
+                              ("test_atexit.py", ("test_atexit.py::Late", "boom-atexit")),
+                              ("test_child.py", ("test_child.py::Child", "boom-child")),
+                              ("test_noisy_import.py", ("cannot be imported", "no-import-789"))):
+            with self.subTest(file=name):
+                # A good file beside it does not hide the failure.
+                code, out = script("test_good.py", name)
+                self.assertNotEqual(code, 0, out)
+                for needle in needles:
+                    self.assertIn(needle, out)
+                self.assertNotIn("test_good.py", out)
+                self.assertNotIn("x" * 3000, out)
+
+    def test_packet_holds_what_the_judge_needs(self):
+        source = "#!/usr/bin/env python3\n" + "".join("x%d = %d\n" % (i, i) for i in range(12))
+        tool = ["shared/tool.py", ".livingprocess/bin/tool.py", "plugins/a/tool.py", "plugins/b/tool.py"]
+        new = ["shared/new.py", "plugins/a/new.py"]
+        before = {tool[0]: source, "other/tool.py": source, "other.py": "v = 0\n", "free.py": "v = 0\n",
+                  "both.py": "v = 0\n", "old.py": "v = 0\n"}
+        before.update({path: generated(tool[0], source) for path in tool[1:]})
+        # One copy holds the change at other line numbers, apart from the header lines.
+        moved = "# one\n# two\n"
+        before[tool[1]] = generated(tool[0], source).replace("x0 = 0\n", moved + "x0 = 0\n")
+        changed = source.replace("x6 = 6\n", "x6 = 'CHANGE-MARK'\n")
+        after = {tool[0]: changed, "other/tool.py": changed.replace("CHANGE-MARK", "ODD-MARK"),
+                 "other.py": "v = 'OTHER-MARK'\n", "free.py": "v = '```` FREE-MARK ````'\n",
+                 "both.py": "v = 'BOTH-MARK'\n", "old.py": "v = 'OLD-MARK'\n", new[0]: "n = 'NEW-MARK'\n",
+                 new[1]: generated(new[0], "\nn = 'NEW-MARK'\n").lstrip("\n")}
+        after.update({path: generated(tool[0], changed) for path in tool[1:]})
+        after[tool[1]] = after[tool[1]].replace("x0 = 0\n", moved + "x0 = 0\n")
+        cards = {"T-1": outcome_card(files="shared/*.py, both.py", header="supersedes: T-0\n"),
+                 "T-2": outcome_card(files="other.py, both.py", card="T-2"),
+                 "T-3": outcome_card(files="old.py", card="T-3"),
+                 "T-4": outcome_card(files="nothing.py", card="T-4", header="supersedes: T-3\n")}
+        after.update({card_file(c): text.replace("## Goal", "## Goal\nCARD-MARK-" + c) for c, text in cards.items()})
+        after[card_file("T-2", ".lock")] = "LOCK-MARK\n"
+        after[card_file("T-2", ".sheet.json")] = '{"SHEET-MARK": 1}\n'
+        # A new script and its copy: the copy differs by the header lines and the mode alone.
+        after[new[1]] = "# GENERATED FILE -- DO NOT EDIT.\n# Source: shared/new.py\n" \
+                        "# Regenerate: python3 tools/materialize.py\n" + after[new[0]]
+        case = Range(self, before, after)
+        os.chmod(case.repo.path(*new[0].split("/")), 0o755)
+        case.head = lp.commit(case.root, "mode")
+        packet = case.packet()
+        shown = diff_part(packet)
+        for mark, count in (("CHANGE-MARK", 1), ("NEW-MARK", 1), ("ODD-MARK", 1), ("FREE-MARK", 1),
+                            ("BOTH-MARK", 1), ("OLD-MARK", 1), ("OTHER-MARK", 0), ("CARD-MARK", 0),
+                            ("LOCK-MARK", 0), ("SHEET-MARK", 0)):
+            with self.subTest(mark=mark):
+                self.assertEqual(shown.count(mark), count, shown)
+        names = [ln for ln in shown.split("\n") if ln.startswith("The next diff is the change of: ")]
+        for group in (tool, new):
+            with self.subTest(group=group):
+                line = next(ln for ln in names if group[0] in ln)
+                self.assertEqual(sorted(line.split(": ", 1)[1].split(", ")), sorted(group))
+        self.assertIn("listed only by another card (T-2): other.py", shown)
+        for name in ("T-1.md", "T-2.md", "T-2.lock", "T-2.sheet.json", "T-3.md", "T-4.md"):
+            with self.subTest(named=name):
+                self.assertIn("a card, sheet or lock of the change: .livingprocess/cards/" + name, shown)
+        # The file's four backticks do not close its fence.
+        self.assertIn("\n`````diff\n", shown)
+
+    def test_packet_names_what_does_not_fit(self):
+        paths = ["a_mine.py", "b_huge.py", "z_free.py"]
+        card = {card_file("T-1"): outcome_card(files="a_mine.py")}
+        case = Range(self, dict(card, **{p: "v = 0\n" for p in paths}),
+                     {paths[0]: "v = 'MINE'\n", paths[1]: "v = 'HUGE'\n" * 500, paths[2]: "v = 'FREE'\n"})
+        diffs = {p: case.diff(p) for p in paths}
+        size = {p: len(diffs[p].encode()) for p in paths}
+        for name, limit, shown in (("one fits", size["z_free.py"] + size["a_mine.py"] - 1, ["z_free.py"]),
+                                   ("both fit", size["z_free.py"] + size["a_mine.py"], ["z_free.py", "a_mine.py"]),
+                                   ("all", sum(size.values()), paths), ("none", 0, [])):
+            with self.subTest(name):
+                got = diff_part(case.packet("--max-bytes", str(limit)))
+                for path in paths:
+                    left_out = "left out, over --max-bytes: %s (a diff of %d bytes)" % (path, size[path])
+                    self.assertEqual(diffs[path].rstrip("\n") in got, path in shown, got[:2000])
+                    self.assertEqual(left_out in got, path not in shown, got[:2000])
+                self.assertEqual("HUGE" in got, "b_huge.py" in shown)
+                if name == "both fit":  # what no card lists comes first
+                    self.assertLess(got.index("FREE"), got.index("MINE"))
+
+    PLAN = ("# Plan\n\n## What we know\n\n3. NOT-A-DECISION\n\n## Decisions\n\n### Part A\n\n"
+            "3. **Third.** THIRD-FIRST\n   ```\n# in a block\n   ```\n\n   THIRD-LAST\n4. FOURTH-TEXT\n"
+            "5. FIFTH-TEXT\n\nAFTER-THE-LIST\n\n## Scope\n\n4. NOT-A-DECISION\n")
+
+    def test_packet_shows_decisions_and_both_results(self):
+        show = "python3 -c 'print(open(\"v\").read())'"
+        card = outcome_card(("AC1", show, "[observed]"), header="plan: doc/p.md\ndecisions: 3, 4, 7\n")
+        case = Range(self, {card_file("T-1"): card, "doc/p.md": "old plan\n", "v": "ON-BASE\n"},
+                     {"doc/p.md": self.PLAN, "v": "ON-HEAD\n"})
+        lp.spit(case.repo.path("doc", "p.md"), self.PLAN.replace("FOURTH-TEXT", "NOT-COMMITTED"))
+        for step, extra in (("change", ()), ("plan", ("--step", "plan"))):
+            with self.subTest(step=step):
+                got = part(case.packet(*extra), "Decisions the card owns")
+                for needle in ("THIRD-FIRST", "THIRD-LAST", "FOURTH-TEXT", "decision 7: not found in the plan"):
+                    self.assertIn(needle, got)
+                for needle in ("FIFTH-TEXT", "NOT-A-DECISION", "AFTER-THE-LIST", "NOT-COMMITTED"):
+                    self.assertNotIn(needle, got)
+        packet = case.packet("--run-checks")
+        head, base = part(packet, "Checks named by the card"), part(packet, "The same checks on the base")
+        self.assertIn("ON-HEAD", head)
+        self.assertNotIn("ON-BASE", head)
+        self.assertIn("ON-BASE", base)
+        self.assertNotIn("ON-HEAD", base)
+        packet = case.packet()
+        for title in ("Checks named by the card", "The same checks on the base", "Real tests (undo)"):
+            with self.subTest(without=title):
+                self.assertIn("not run: packet built without --run-checks", part(packet, title))
+        lp.git(case.root, "rm", "-qf", "doc/p.md")
+        case.head = lp.commit(case.root, "no plan")
+        self.assertIn("plan file not found in the head commit: doc/p.md",
+                      part(case.packet(), "Decisions the card owns"))
+
+    TOTAL = "def total(xs):\n    return %s\n"
+    TOTAL_TESTS = """import unittest
+from shop.total import total
+
+
+class T(unittest.TestCase):
+    def test_sum(self):
+        self.assertEqual(total([1, 2]), 3)
+
+    def test_empty(self):
+        pass
+"""
+
+    def undo_total(self, *criteria, files=None, before=None):
+        card = outcome_card(*criteria)
+        return Range(self, dict({card_file("T-1"): card, "shop/total.py": self.TOTAL % 0}, **(before or {})),
+                     dict({"shop/total.py": self.TOTAL % "sum(xs)", "tests/test_total.py": self.TOTAL_TESTS},
+                          **(files or {})))
+
+    def test_packet_shows_the_real_tests(self):
+        case = self.undo_total(("AC1", "python3 -m unittest tests.test_total.T.test_sum", ""),
+                               ("AC2", "python3 -m unittest tests.test_total.T.test_empty", ""))
+        got = json.loads(part(case.packet("--run-checks"), "Real tests (undo)").strip().strip("`").split("\n", 1)[1])
+        tests = got["tests_on_the_old_code"]
+        self.assertEqual([t["criterion"] for t in tests["failing"]], ["AC1"])
+        self.assertEqual([t["criterion"] for t in tests["passing"]], ["AC2"])
+        self.assertEqual(got["pieces"]["noticed"], 1)
+        self.assertEqual(part(case.packet("--step", "plan", "--run-checks"), "Real tests (undo)"), "")
+
+    def test_undo_finds_an_empty_test(self):
+        tests = self.TOTAL_TESTS.replace("import unittest\n", "import unittest\nfrom tests.helper import WANT\n"
+                                         ).replace("total([1, 2]), 3", "total([1, 2]), WANT")
+        tests += """
+    def test_keeps(self):
+        pass
+
+    def test_skipped(self):
+        self.skipTest("no")
+
+    def test_slow(self):
+        total([1]) or __import__("time").sleep(30)
+"""
+        name = "python3 -m unittest tests.test_total.T.test_%s"
+        case = self.undo_total(
+            ("AC1", name % "sum", ""), ("AC2", name % "empty tests.test_total.T.test_sum", ""),
+            ("AC3", name % "keeps", "[keeps]"), ("AC4", name % "skipped", ""), ("AC5", name % "slow", ""),
+            ("AC6", "no-such-program x", ""), ("AC7", "python3 check.py", ""), ("AC8", None, ""),
+            files={"tests/test_total.py": tests, "tests/helper.py": "WANT = 3\n",
+                   "check.py": "from shop.total import total\nassert total([2]) == 2\n"},
+            # On the base the script passes whatever the code does: it must be the head's that runs on the old code.
+            before={"check.py": "pass\n"})
+        with mock.patch.object(clerk, "CHECK_TIMEOUT", 2):
+            got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual(sorted((t["criterion"], t["test"].split(".")[-1]) for t in got["failing"]),
+                         [("AC1", "test_sum"), ("AC2", "test_sum"), ("AC7", "py")])
+        self.assertEqual([(t["criterion"], t["test"].split(".")[-1]) for t in got["passing"]],
+                         [("AC2", "test_empty")])
+        reasons = {t["criterion"]: t["reason"] for t in got["not_run"]}
+        self.assertEqual(sorted(reasons), ["AC4", "AC5", "AC6"])
+        self.assertIn("skipped", reasons["AC4"])
+        self.assertIn("timed out", reasons["AC5"])
+        self.assertIn("not installed", reasons["AC6"])
+
+    def test_undo_names_the_unnoticed_pieces(self):
+        source = ("#!/usr/bin/env python3\ndef total(xs):\n    return 0\n" + "\n" * 8
+                  + "def label():\n    return 'a'\n" + "\n" * 8)
+        head = source.replace("return 0", "return sum(xs)").replace("return 'a'", "return 'b'")
+        quoted = "v = '1'\nmid = 0\nw = '3'\n"
+        copies = [".livingprocess/bin/tool.py", "plugins/p/tool.py"]
+        test = """import unittest
+from shared.tool import total
+
+
+class T(unittest.TestCase):
+    def test_total_and_copies(self):
+        self.assertEqual(total([1, 2]), 3)
+        def body(path):
+            return [ln for ln in open(path).read().split("\\n") if not ln.startswith("# ")]
+        for path in %r:
+            self.assertEqual(body(path), body("shared/tool.py"), path)
+""" % copies
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_tool.T.test_total_and_copies", ""),
+                            ("AC2", "python3 -c 'raise SystemExit(1)'", ""))
+        own = [card_file("T-1", ".lock"), card_file("T-1", ".sheet.json"), ".livingprocess/logs/T-1.md",
+               ".livingprocess/records/T-1.json", ".livingprocess/verdicts/T-1/a.json"]
+        before = {"shared/tool.py": source, "q.py": quoted, "gone.py": "g = 1\n", card_file("T-1"): card}
+        before.update({path: generated("shared/tool.py", source) for path in copies})
+        after = {"shared/tool.py": head, "q.py": "v = \'\'\'1\nmid = 0\n3\'\'\'\n", "gone.py": None,
+                 "new.py": "def one():\n    pass\n\n\ndef two():\n    pass\n", "tests/test_tool.py": test,
+                 card_file("T-1"): card + "\n"}
+        after.update({path: generated("shared/tool.py", head) for path in copies})
+        after.update({path: "{}\n" for path in own})
+        case = Range(self, before, after)
+        label = [".livingprocess/bin/tool.py:16", "plugins/p/tool.py:16", "shared/tool.py:13"]
+        got = case.undo()
+        pieces = got["pieces"]
+        self.assertEqual(sorted(sorted(at) for at in pieces["unnoticed"]), [label, ["gone.py:1"], ["new.py:1"]])
+        self.assertEqual((pieces["total"], pieces["noticed"]), (6, 1), pieces)
+        self.assertEqual([(p["at"], p["reason"]) for p in pieces["not_tried"]],
+                         [(["q.py:%d" % line], "it does not parse when undone alone") for line in (1, 3)])
+        self.assertEqual([c["criterion"] for c in got["checks_not_used"]], ["AC2"])
+        self.assertEqual(pieces["new_files"], [["new.py:1"]])  # not the new test file
+        self.assertIn("`pieces.new_files` names each new code file, noticed or not: it counts as one piece, so "
+                      "nobody looked inside.", " ".join(clerk.__doc__.split()))
+        for seconds, extra in ((0, ()), (1, ("sleep",))):
+            with self.subTest(seconds=seconds):
+                if extra:
+                    lp.spit(case.repo.path(".livingprocess", "cards", "T-1.md"), outcome_card(
+                        ("AC1", "python3 -c 'import time; time.sleep(40)'", "")))
+                started = time.monotonic()
+                pieces = case.undo("--max-seconds", str(seconds))["pieces"]
+                self.assertLess(time.monotonic() - started, 20)
+                self.assertEqual((pieces["noticed"], pieces["unnoticed"], len(pieces["not_tried"])), (0, [], 6))
+                self.assertEqual(pieces["new_files"], [["new.py:1"]])  # listed also when not tried
+                limited = [p for p in pieces["not_tried"] if p["reason"] == "the total time limit of %d s" % seconds]
+                self.assertEqual(len(limited), 4, pieces)
+        with self.subTest("a check that runs out of time does not count as noticing"):
+            lp.spit(case.repo.path(".livingprocess", "cards", "T-1.md"), outcome_card(
+                ("AC1", "python3 -c 'import os, time; os.path.exists(\"new.py\") or time.sleep(40)'", "")))
+            with mock.patch.object(clerk, "CHECK_TIMEOUT", 1):
+                pieces = case.undo()["pieces"]
+            self.assertIn({"at": ["new.py:1"], "reason": "the check of AC1 ran out of time, and no other check noticed"},
+                          pieces["not_tried"])
+            self.assertEqual(pieces["noticed"], 0)
+        with self.subTest("new code files are listed, noticed or not"):
+            card = outcome_card(("AC1", "python3 -c 'import seen; assert seen.V'", ""))
+            case = Range(self, {card_file("T-1"): card, "old.py": "v = 1\n"},
+                         {"seen.py": "V = 1\n", "unseen.py": "U = 2\n", "old.py": "v = 2\n", "new.md": "a\n",
+                          "new.rst": "b\n", "new.txt": "c\n", "tests/test_new.py": "\n"})
+            pieces = case.undo()["pieces"]
+            self.assertEqual((pieces["noticed"], sorted(pieces["new_files"])), (1, [["seen.py:1"], ["unseen.py:1"]]))
+
+    def pieces(self, before, after, check):
+        card = outcome_card(("AC1", "python3 -c '%s'" % check, ""), files="**")
+        return Range(self, dict(before, **{card_file("T-1"): card}), after).undo()["pieces"]
+
+    def test_undo_keeps_equal_hunks_of_unrelated_files_apart(self):
+        body = "def count_%s():\n    return 0\n"
+        head = "import a; assert a.count_orders() == 1"
+        far = "NAME = \"%s\"\n" + "".join("x%d = 0\n" % i for i in range(5)) + "\ndef count():\n    return 0\n"
+        both = "p = 0\n" + "".join("x%d = 0\n" % i for i in range(5)) + "q = %d\n"
+        for name, before, after, check, unnoticed, total in (
+                ("other context", {"a.py": body % "orders", "b.py": body % "users"}, None, head, [["b.py:2"]], 2),
+                ("the same whole diff", {"a.py": far % "a", "b.py": far % "b"}, None,
+                 "import a; assert a.count() == 1", [["b.py:9"]], 2),
+                ("only the base differs", {"a.py": both % 0, "b.py": both % 5},
+                 {"a.py": "p = 1\n" + both[6:] % 9, "b.py": "p = 1\n" + both[6:] % 9},
+                 "import a; assert (a.p, a.q) == (1, 9)", [["b.py:1"], ["b.py:7"]], 4),
+                ("only the head differs", {"a.py": both % 0, "b.py": both % 0},
+                 {"a.py": "p = 1\n" + both[6:] % 8, "b.py": "p = 1\n" + both[6:] % 9},
+                 "import a; assert (a.p, a.q) == (1, 8)", [["b.py:1"], ["b.py:7"]], 4)):
+            with self.subTest(name):
+                after = after or {p: d.replace("return 0", "return 1") for p, d in before.items()}
+                pieces = self.pieces(before, after, check)
+                self.assertEqual((pieces["total"], sorted(pieces["unnoticed"])), (total, unnoticed), pieces)
+
+    def test_undo_keeps_mode_changes_of_unrelated_files_apart(self):
+        card = outcome_card(("AC1", "python3 -c 'import os; assert os.access(\"a.py\", os.X_OK)'", ""), files="*.py")
+        case = Range(self, {card_file("T-1"): card, "a.py": "a = 0\n", "b.py": "b = 0\n"}, {"c.txt": "c\n"})
+        for name in ("a.py", "b.py"):
+            os.chmod(case.repo.path(name), 0o755)
+        case.head = lp.commit(case.root, "modes")
+        pieces = case.undo()["pieces"]
+        self.assertEqual((pieces["total"], sorted(pieces["unnoticed"])), (3, [["b.py:1"], ["c.txt:1"]]), pieces)
+
+    def test_undo_keeps_equal_hunks_of_one_file_apart(self):
+        source = "def a():\n    return 0\n\n" + "".join("x%d = 0\n" % i for i in range(5)) + "\ndef b():\n    return 0\n"
+        pieces = self.pieces({"m.py": source}, {"m.py": source.replace("return 0", "return 1")},
+                             "import m; assert m.a() == 1")
+        self.assertEqual((pieces["total"], pieces["noticed"], pieces["unnoticed"]), (2, 1, [["m.py:11"]]), pieces)
+
+    def test_undo_counts_copies_of_a_file_once(self):
+        copies = ("shared/m.py", "installed/m.py", "plugin/m.py")
+        def files(value):
+            source = "#!/usr/bin/env python3\nV = %d\n" % value
+            return {copies[0]: source, copies[1]: generated(copies[0], source),
+                    copies[2]: generated(copies[0], source)}
+        same = {"one/n.py": "N = 1\n", "two/n.py": "N = 1\n"}
+        pieces = self.pieces(files(0), dict(files(1), **same), "pass")
+        self.assertEqual(sorted(sorted(at) for at in pieces["unnoticed"]),
+                         [["installed/m.py:5", "plugin/m.py:5", "shared/m.py:2"], ["one/n.py:1", "two/n.py:1"]],
+                         pieces)
+        self.assertEqual(pieces["total"], 2)
+
+    def state(self, root):
+        return [lp.git(root, "status", "--porcelain", "--untracked-files=all"), lp.git(root, "diff", "--cached"),
+                lp.git(root, "diff"), lp.git(root, "worktree", "list", "--porcelain")]
+
+    def test_undo_leaves_the_repository_alone(self):
+        case = self.undo_total(("AC1", "python3 -m unittest tests.test_total.T.test_empty", ""))
+        lp.spit(case.repo.path("shop", "cart.py"), "staged\n")
+        lp.git(case.root, "add", "shop/cart.py")
+        lp.spit(case.repo.path("shop", "total.py"), "not staged\n")
+        lp.spit(case.repo.path("untracked"), "x\n")
+        before = self.state(case.root)
+        got = case.undo()
+        self.assertEqual((len(got["tests_on_the_old_code"]["passing"]), len(got["pieces"]["unnoticed"])), (1, 1))
+        self.assertEqual(self.state(case.root), before)
+        args = ["undo", "--card", "T-1", "--base", case.base, "--head", case.head]
+        for name, bad in (("no card", args[:2] + ["T-9"] + args[3:]), ("no base", args[:4] + ["nope"] + args[5:]),
+                          ("no head", args[:-1] + ["nope"])):
+            with self.subTest(name):
+                self.assertEqual(run(*bad, root=case.root)[0], 2)
+        with self.subTest("a card that cannot be read"):
+            lp.spit(case.repo.path(".livingprocess", "cards", "T-2.md"), "no front matter\n")
+            self.assertEqual(run(*(args[:2] + ["T-2"] + args[3:]), root=case.root)[0], 2)
+        with self.subTest("no repository"):
+            folder = tempfile.mkdtemp(prefix="lp-bare-")
+            self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+            lp.spit(os.path.join(folder, ".livingprocess", "cards", "T-1.md"), outcome_card())
+            self.assertEqual(run(*args, root=folder)[0], 2)
+
+        outside = tempfile.mkdtemp(prefix="lp-outside-")
+        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        marker = os.path.join(outside, "pid")
+        sleep = ("python3 -c 'import os, time; open(\"%s\", \"a\").write(str(os.getpid()) + chr(10)); time.sleep(60)'"
+                 % marker)
+        lp.spit(case.repo.path(".livingprocess", "cards", "T-1.md"), outcome_card(("AC1", sleep, "")))
+        with self.subTest("gate runs no command of a card"):
+            with mock.patch.object(clerk, "CHECK_TIMEOUT", 1):
+                run("gate", "--card", "T-1", "--base", case.base, root=case.root)
+            self.assertFalse(os.path.exists(marker))
+        if os.name == "nt":
+            return
+        before = self.state(case.root)
+        for name, send in (("Ctrl+C in a terminal", os.killpg), ("one signal to the Clerk", os.kill)):
+            with self.subTest(name):
+                temp = tempfile.mkdtemp(dir=outside)
+                proc = subprocess.Popen([sys.executable, "-B", lp.CLERK, "--root", case.root] + args,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                        env=dict(os.environ, TMPDIR=temp))
+                self.addCleanup(proc.kill)
+                deadline = time.monotonic() + 30
+                while not os.path.exists(marker) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                pid = int(lp.slurp(marker).split()[0])
+                send(proc.pid, signal.SIGINT)
+                self.assertNotEqual(proc.wait(timeout=20), 0)
+                self.assertEqual(self.state(case.root), before)
+                self.assertEqual(os.listdir(temp), [])
+                with self.assertRaises(ProcessLookupError):  # the check was stopped too
+                    os.kill(pid, 0)
+                os.remove(marker)
+
+    def test_packet_lists_the_open_rows_of_a_held_card(self):
+        case = Graded(self)
+        hold = case.verdict("plan", {"AC1": "failed", "AC2": "not run"}, "hold")
+        rows = {r["criterion"]: r for r in hold["rows"]}
+        rows["AC1"]["evidence"] = "EVIDENCE ```` of the hold"
+        rows["AC2"]["reason"] = "REASON-NOT-RUN"
+        self.assertEqual(part(case.packet(head=case.head, base=case.base), "Open rows of the plan judge's holds"), "")
+        case.repo.write_verdict("hold.json", hold)
+        second = case.verdict("plan", {"scope": "failed"}, "hold")
+        case.repo.write_verdict("second.json", second)
+
+        def other(name, word="hold", role="plan", kind="ai", **more):
+            data = case.verdict(role, {"intent": "failed"}, word, **more)
+            data["judge"]["kind"] = kind
+            next(r for r in data["rows"] if r["criterion"] == "intent")["evidence"] = "NOT-SHOWN-" + name
+            case.repo.write_verdict(name + ".json", data)
+
+        other("another-version", card_fingerprint="sha256:" + "0" * 64)
+        other("a-change-hold", role="change")
+        other("a-person", kind="person")
+        other("a-pass", word="pass")
+        got = part(case.packet(head=case.head, base=case.base), "Open rows of the plan judge's holds")
+        listed = [json.loads(ln) for ln in got.split("\n") if ln.startswith("{")]
+        self.assertEqual([(r["item"], r["result"]) for r in listed],
+                         [("AC1", "failed"), ("AC2", "not run"), ("scope", "failed")])
+        self.assertEqual((listed[0]["condition"], listed[0]["evidence"]),
+                         ("fail_any[0]", "EVIDENCE ```` of the hold"))
+        self.assertEqual(listed[1]["reason"], "REASON-NOT-RUN")
+        self.assertNotIn("NOT-SHOWN", got)
+        self.assertIn("\n`````json\n", got)
+        self.assertEqual(part(case.packet("--step", "plan"), "Open rows of the plan judge's holds"), "")
+
+    def test_packet_takes_the_open_rows_from_a_superseded_card(self):
+        repo = lp.Repo(self)
+        texts = {}
+
+        def card(cid, prev=None):
+            head = "card: %s\nsupersedes: %s" % (cid, prev) if prev else "card: " + cid
+            texts[cid] = lp.CARD.replace("card: T-1", head)
+            lp.spit(repo.path(".livingprocess", "cards", cid + ".md"), texts[cid])
+
+        def judge(cid, name, word="hold", kind="ai", fp=None):
+            rows = [{"criterion": "AC1", "check": "x", "result": "failed" if word == "hold" else "passed",
+                     "evidence": "ROW-" + name}]
+            data = lp.verdict(cid, fp or lp.fingerprint(texts[cid]), repo.base, "plan-judge", word, rows=rows)
+            data["judge"]["kind"] = kind
+            repo.write_verdict(name + ".json", data, cid)
+
+        def shown():
+            code, out, err = run("packet", "--card", "T-3", "--base", repo.base, "--head", repo.base, "--step",
+                                 "change", root=repo.root)
+            self.assertEqual(code, 0, err)
+            got = part(out, "Open rows of the plan judge's holds")
+            listed = [json.loads(ln) for ln in got.split("\n") if ln.startswith("{")]
+            return [(r.get("card"), r["evidence"]) for r in listed]
+
+        card("T-1")
+        card("T-2", "T-1")
+        card("T-3", "T-2")
+        self.assertEqual(shown(), [])
+        judge("T-1", "first")
+        judge("T-2", "another-version", fp="sha256:" + "0" * 64)
+        judge("T-2", "a-person", kind="person")
+        self.assertEqual(shown(), [("T-1", "ROW-first")])
+        judge("T-2", "second")
+        self.assertEqual(shown(), [("T-2", "ROW-second")])
+        # Neither of these is an AI plan verdict of the card on this version.
+        judge("T-3", "old-version", word="pass", fp="sha256:" + "0" * 64)
+        judge("T-3", "owner", word="approve", kind="person")
+        self.assertEqual(shown(), [("T-2", "ROW-second")])
+        judge("T-3", "own")
+        self.assertEqual(shown(), [(None, "ROW-own")])
+        os.remove(repo.path(".livingprocess", "verdicts", "T-3", "own.json"))
+        judge("T-3", "own-pass", word="pass")
+        self.assertEqual(shown(), [])
+        # A loop ends: every card is read once.
+        shutil.rmtree(repo.path(".livingprocess", "verdicts"))
+        card("T-1", "T-3")
+        self.assertEqual(shown(), [])
+        judge("T-1", "in-the-loop")
+        self.assertEqual(shown(), [("T-1", "ROW-in-the-loop")])
+
+    def test_undo_has_the_same_default_limit_alone_and_in_the_packet(self):
+        case = Graded(self)
+        with mock.patch.object(clerk, "undo", return_value={}) as undo:
+            run_json("undo", "--card", "T-1", "--base", case.base, "--head", case.head, root=case.root)
+            case.packet("--run-checks", base=case.base, head=case.head)
+        self.assertEqual([call.args[4] for call in undo.call_args_list], [240, 240])
+
+    def test_owner_review_clears_the_light_cases(self):
+        def no_card(repo):
+            lp.spit(repo.path("shop", "coupon.py"), "Y = 1\n")
+            lp.commit(repo.root, "work")
+
+        def held_twice(repo):
+            repo.add_card()
+            fp = lp.fingerprint(lp.CARD)
+            head = lp.commit(repo.root, "card")
+            for name in ("one.json", "two.json"):
+                repo.write_verdict(name, lp.verdict("T-1", fp, head, "plan-judge", "hold"))
+            lp.commit(repo.root, "verdicts")
+
+        def fixed_after(repo):
+            repo.add_card()
+            fp = lp.fingerprint(lp.CARD)
+            head = lp.commit(repo.root, "card")
+            repo.write_verdict("plan.json", lp.verdict("T-1", fp, head, "plan-judge", "pass"))
+            repo.write_verdict("change.json", lp.verdict("T-1", fp, head, "change-judge", "pass"))
+            lp.commit(repo.root, "verdicts")
+            lp.spit(repo.path("shop", "coupon.py"), "Y = 1\n")
+            lp.commit(repo.root, "fix")
+
+        for make in (no_card, held_twice, fixed_after):
+            repo = lp.Repo(self)
+            make(repo)
+            head = lp.git(repo.root, "rev-parse", "HEAD")
+            reviews = repo.path("reviews.json")
+
+            def gate(*review):
+                lp.spit(reviews, json.dumps([{"state": "APPROVED", "commit_id": c, "user": {"login": who}}
+                                             for c, who in review]))
+                code, out = run_json("gate", "--changed-since", repo.base, "--reviews", reviews, "--owners", "boss",
+                                     root=repo.root)
+                return code, out["ready"]
+
+            for mode in ("shadow", "enforce"):
+                with self.subTest(mode=mode, case=make.__name__):
+                    lp.spit(repo.path(".livingprocess", "config.json"), json.dumps({"mode": mode}))
+                    refused = (1 if mode == "enforce" else 0, False)
+                    self.assertEqual(gate(), refused)
+                    self.assertEqual(gate((repo.base, "boss"), (head, "someone")), refused)
+                    self.assertEqual(gate((head, "boss")), (0, True))
+        source = os.path.join(lp.REPO, "shared", "scripts", "clerk.py")
+        want = materialize.render(lp.REPO, "scripts/clerk.py")
+        copies = glob.glob(os.path.join(lp.PLUGIN, "skills", "*", "scripts", "clerk.py"))
+        self.assertEqual(len(copies), 5)
+        for path in copies + [os.path.join(lp.REPO, ".livingprocess", "bin", "clerk.py")]:
+            with self.subTest(copy=path):
+                self.assertEqual(lp.slurp(path).replace("\r\n", "\n"), want, source)
+
+
+    def assert_says(self, text, sentences, where):
+        for sentence in sentences:
+            with self.subTest(file=where, sentence=sentence):
+                self.assertIn(sentence, text)
+
+    def test_write_task_card_asks_for_results(self):
+        self.assert_says(skill_text("write-task-card"), WRITE_SAYS, "write-task-card")
+
+    def test_judge_plan_leaves_the_build_open(self):
+        text = skill_text("judge-plan")
+        self.assert_says(text, JUDGE_PLAN_SAYS, "judge-plan")
+        self.assertNotIn("`F:", text)
+
+    def test_judge_change_looks_at_the_checks(self):
+        self.assert_says(skill_text("judge-change"), JUDGE_CHANGE_SAYS, "judge-change")
+
+    def test_builder_keeps_a_log(self):
+        for where, text, own in (("build-card", skill_text("build-card"), BUILD_SAYS),
+                                 ("card-coder", agent_text("card-coder"), CODER_SAYS)):
+            self.assert_says(text, BUILDER_SAYS + own, where)
+
+    def test_conductor_follows_the_lighter_rules(self):
+        self.assert_says(skill_text("run-living-process"), CONDUCT_SAYS, "run-living-process")
+
+    def test_texts_name_tiers_and_no_model(self):
+        self.assert_says(skill_text("run-living-process"), TIERS_SAY, "run-living-process")
+        for name, sentences in AGENT_TIERS.items():
+            self.assert_says(agent_text(name), sentences, name)
+            head = lp.slurp(os.path.join(lp.PLUGIN, "agents", name + ".agent.md")).split("\n---", 1)[0]
+            with self.subTest(agent=name):
+                self.assertNotRegex(head, r"(?m)^model\s*:")
+        names = model_names(MODEL_WORDS)
+        files = [f for pattern in (("skills", "*", "SKILL.md"), ("agents", "*.md"),
+                                   ("skills", "*", "references", "**", "*"))
+                 for f in glob.glob(os.path.join(lp.PLUGIN, *pattern), recursive=True) if os.path.isfile(f)]
+        self.assertGreater(len(files), 20)
+        for path in files:
+            text = lp.slurp(path)
+            for host in HOST_NAMES:
+                text = text.replace(host, "")
+            with self.subTest(file=os.path.relpath(path, lp.PLUGIN)):
+                self.assertEqual(names.findall(text), [])
+
+    def test_spec_copies_hold_the_new_text(self):
+        applies = "\n## How this plugin applies it\n"
+        for name, blob in SPEC_BLOBS.items():
+            path = os.path.join(lp.REPO, "shared", "references", "livingprocess", name)
+            text = lp.slurp(path)
+            note, rest = text.split("\n\n", 1)
+            body, added = rest.split(applies, 1)
+            data = body.encode("utf-8")
+            with self.subTest(file=name):
+                self.assertIn("at commit `%s`" % SPEC_COMMIT, note)
+                self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), blob)
+                added = " ".join(added.split())
+                self.assertIn("The maker's log is `.livingprocess/logs/<card>.md`", added)
+                self.assertIn("`files:` is the expected area", added)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = materialize.main(["--check"])
+        self.assertEqual(code, 0, out.getvalue())
+
+
 class TestSheetSafeWrites(lp.ClerkCase):
     """The sheet is written and read with the protection of the lock, and a refused /1 verdict blocks a card."""
 
@@ -2554,6 +3942,288 @@ class TestSheetSafeWrites(lp.ClerkCase):
             with self.subTest(name):
                 self.assertTrue(clerk.sheet_verdict_errors(data, sheet))
                 self.assertFalse(clerk.counts_by_sheet(data, json.dumps(sheet).encode("utf-8")))
+
+
+class PacketAndUndoFixTests(Verdicts):
+    """What the final judge found in the packet, in `undo` and in the test script."""
+
+    HEADER = "# GENERATED FILE -- DO NOT EDIT.\n# Source: %s\n# Regenerate: python3 tools/materialize.py%s\n"
+    MD_HEADER = ("<!-- GENERATED FILE -- DO NOT EDIT.\n     Source: %s\n"
+                 "     Regenerate: python3 tools/materialize.py -->\n\n")
+
+    def test_a_header_hides_only_what_materialize_writes(self):
+        py = {"cr": self.HEADER % ("shared/x.py\rprint('EVIL-cr')", ""),
+              "space": self.HEADER % ("shared/x.py EVIL-space", ""),
+              "tab": self.HEADER % ("shared/x.py\tEVIL-tab", ""),
+              "u2028": self.HEADER % ("shared/x.py\u2028EVIL-u2028", ""),
+              "coding": self.HEADER % ("shared/coding=EVIL-coding.py", ""),
+              "after": self.HEADER % ("shared/x.py", "  EVIL-after"),
+              "kind": self.HEADER % ("shared/EVIL-kind.md", "")}
+        md = {"comment": self.MD_HEADER % "shared/x.md --> EVIL-comment <!--",
+              "word": self.MD_HEADER % "shared/x.md EVIL-word"}
+        before, after = {card_file("T-1"): outcome_card()}, {}
+        for suffix, headers in ((".py", py), (".md", md)):
+            for name, header in headers.items():
+                plain, copy = "%s_a%s" % (name, suffix), "%s_b%s" % (name, suffix)
+                before.update({plain: "v = 0\n", copy: "v = 0\n"})
+                after.update({plain: "v = 'MARK-%s'\n" % name, copy: header + "v = 'MARK-%s'\n" % name})
+        # A true header is still no part of the change; two files that change nothing but that line are both shown.
+        before.update({"good_a.py": "v = 0\n", "good_b.py": "v = 0\n"})
+        after.update({"good_a.py": "v = 'MARK-good'\n",
+                      "good_b.py": self.HEADER % ("shared/a-b/c_d.9.py", "") + "v = 'MARK-good'\n"})
+        for name in ("one", "two"):
+            before[name + ".py"] = self.HEADER % ("shared/old.py", "") + "v = 0\n"
+            after[name + ".py"] = self.HEADER % ("shared/now_%s.py" % name, "") + "v = 0\n"
+        shown = diff_part(Range(self, before, after).packet())
+        for name in list(py) + list(md):
+            with self.subTest(header=name):
+                self.assertEqual(shown.count("+v = 'MARK-%s'" % name), 2, shown)
+                self.assertIn("EVIL-" + name, shown)
+        self.assertIn("shared/x.py\\rprint('EVIL-cr')", shown)
+        self.assertEqual(shown.count("+v = 'MARK-good'"), 1, shown)
+        for name in ("one", "two"):
+            self.assertIn("+# Source: shared/now_%s.py" % name, shown)
+
+    def test_only_a_regular_file_is_a_log(self):
+        if os.name == "nt":
+            self.skipTest("POSIX: links and file modes")
+        link, module = ".livingprocess/logs/T-1.md", ".livingprocess/logs/sub.md"
+        config = {"owner_only": [".livingprocess/logs/**"]}
+        case = OutcomeCardTests.graded_change(self, config, work=("shop/new.py",))
+        case.repo.write_verdict("change.json", case.verdict("change"))
+        judged = lp.commit(case.root, "verdict")
+        os.makedirs(case.repo.path(".livingprocess", "logs"))
+        os.symlink("/etc/passwd", case.repo.path(*link.split("/")))
+        inner = case.repo.path(*module.split("/"))
+        os.makedirs(inner)
+        lp.git(inner, "init", "-q")
+        lp.spit(os.path.join(inner, "f"), "x\n")
+        lp.commit(inner, "inner")
+        head = lp.commit(case.root, "a link and a submodule")
+        packet = case.packet(head=head)
+        for path in (link, module):
+            self.assertIn(path, part(packet, "Files changed"))
+            self.assertIn(path, diff_part(packet))
+        code, out = run_json("size", "--changed-since", judged, root=case.root)
+        self.assertEqual((out["size"], out["files"]), ("owner_only", 2), out)
+        code, out = run_json("size", link, module, ".livingprocess/logs/planned.md", root=case.root)
+        self.assertEqual((out["size"], out["files"]), ("owner_only", 2), out)
+        out = run_json("gate", "--card", "T-1", "--base", case.base, root=case.root)[1]
+        for path in (link, module):
+            self.assertIn("an owner_only file changed: %s; a person must approve" % path, out["notes"])
+        self.assertFalse(clerk.commit_is_current(case.root, judged, head))
+
+    def test_undo_reads_the_keeps_tag_as_the_clerk_does(self):
+        test = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_empty(self):\n        pass\n"
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_a.T.test_empty", "says `[keeps]` [observed]"),
+                            ("AC2", "python3 -m unittest tests.test_a.T.test_empty", "[keeps]"))
+        case = Range(self, {card_file("T-1"): card}, {"tests/test_a.py": test})
+        got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual([t["criterion"] for t in got["passing"]], ["AC1"])
+
+    def test_no_git_setting_changes_the_diffs(self):
+        source = "def a():\n    return 0\n\n" + "".join("x%d = 0\n" % i for i in range(5)) + "\nB = 0\n"
+        head = source.replace("return 0", "return 1").replace("B = 0", "B = 1")
+        card = outcome_card(("AC1", "python3 -c 'import m; assert m.a() == 1'", ""), files="*.py")
+        case = Range(self, {card_file("T-1"): card, "m.py": source, "caf\u00e9.py": "v = 0\n",
+                                    "order.txt": "a\nc\na\nb\na\nb\nb\n"},  # git's two algorithms differ on it
+                     {"m.py": head, "caf\u00e9.py": "v = 1\n", "order.txt": "b\nc\nb\na\na\nb\na\n"})
+
+        def seen():
+            packet = case.packet()
+            pieces = case.undo()["pieces"]
+            return (part(packet, "Files changed"), diff_part(packet), part(case.packet("--step", "plan"), "Diff"),
+                    pieces["total"], pieces["noticed"], pieces["unnoticed"])
+
+        plain = seen()
+        self.assertEqual(plain[4], 1, plain)
+        order = case.repo.path(".git", "order")
+        lp.spit(order, "m.py\n")
+        for key, value in (("color.ui", "always"), ("color.diff", "always"), ("diff.interHunkContext", "10"),
+                           ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("diff.context", "0"),
+                           ("diff.algorithm", "histogram"), ("diff.indentHeuristic", "false"),
+                           ("core.quotePath", "false"), ("diff.external", "false"), ("diff.relative", "true"),
+                           ("diff.orderFile", order), ("diff.suppressBlankEmpty", "true"),
+                           ("diff.renames", "copies")):
+            lp.git(case.root, "config", key, value)
+        attributes = case.repo.path(".git", "user-attributes")
+        lp.spit(attributes, "*.py -diff\n")
+        lp.git(case.root, "config", "core.attributesFile", attributes)
+        # git 2.43 takes `diff.suppressBlankEmpty` from the environment, not from a file.
+        with mock.patch.dict(os.environ, {"GIT_DIFF_OPTS": "--unified=12",
+                                          "GIT_CONFIG_PARAMETERS": "'diff.suppressblankempty'='true'"}):
+            self.assertEqual(seen(), plain)
+
+    def test_packet_shows_text_whatever_the_attributes_say(self):
+        case = Range(self, {card_file("T-1"): outcome_card(), "x.py": "v = 0\n", "b.bin": "\0 0\n"},
+                     {"x.py": "v = 'HIDDEN-MARK'\n", "b.bin": "\0 1\n", ".gitattributes": "x.py -diff\n"})
+        shown = diff_part(case.packet())
+        self.assertIn("+v = 'HIDDEN-MARK'", shown)
+        self.assertIn("binary content, not shown: b.bin", shown)
+        self.assertNotIn("not shown: x.py", shown)
+
+    def test_packet_names_modes_and_odd_names(self):
+        if os.name == "nt":
+            self.skipTest("POSIX: links and file modes")
+        case = Range(self, {card_file("T-1"): outcome_card()},
+                     {"a.py": "n = 1\n", "b.py": "n = 1\n", "c, d.py": "n = 2\n"})
+        os.chmod(case.repo.path("b.py"), 0o755)
+        case.head = lp.commit(case.root, "mode")
+        shown = diff_part(case.packet())
+        self.assertIn("These files do not have the same mode: a.py 100644, b.py 100755", shown)
+        self.assertIn('The next diff is the change of: "c, d.py"\n', shown)
+        # A mode that both files had before is no part of the change.
+        case = Range(self, {card_file("T-1"): outcome_card(), "a.py": "n = 1\n", "b.py": "n = 1\n"}, {"c.py": "\n"})
+        os.chmod(case.repo.path("b.py"), 0o755)
+        case.base = lp.commit(case.root, "mode")
+        lp.spit(case.repo.path("a.py"), "n = 2\n")
+        lp.spit(case.repo.path("b.py"), "n = 2\n")
+        case.head = lp.commit(case.root, "change")
+        self.assertNotIn("same mode", diff_part(case.packet()))
+
+    def test_a_group_with_an_unlisted_file_comes_first(self):
+        paths = ["a_mine.py", "b_mine.py", "z.py"]
+        case = Range(self, dict({card_file("T-1"): outcome_card(files="*_mine.py")}, **{p: "v = 0\n" for p in paths}),
+                     {"a_mine.py": "v = 'ALONE'\n", "b_mine.py": "v = 'MIXED'\n", "z.py": "v = 'MIXED'\n"})
+        shown = diff_part(case.packet("--max-bytes", str(len(case.diff("b_mine.py").encode()))))
+        self.assertIn("+v = 'MIXED'", shown)
+        self.assertNotIn("+v = 'ALONE'", shown)
+
+    def test_packet_hides_nothing_behind_a_superseded_card(self):
+        plan = "## Decisions\n\n3. THIRD\n\nAFTER-THE-LIST\n"
+        card = outcome_card(header="supersedes: T-2\nplan: p.md\ndecisions: 3\n")
+        case = Range(self, {"other.py": "v = 0\n", "p.md": plan},
+                     {card_file("T-1"): card, card_file("T-2"): outcome_card(card="T-2", files="other.py"),
+                      "other.py": "v = 'OTHER'\n"})
+        packet = case.packet()
+        self.assertIn("+v = 'OTHER'", diff_part(packet))
+        self.assertIn("THIRD", part(packet, "Decisions the card owns"))
+        self.assertNotIn("AFTER-THE-LIST", part(packet, "Decisions the card owns"))
+
+    def test_a_check_and_the_worktree_git_have_their_own_session(self):
+        if os.name == "nt":
+            self.skipTest("POSIX")
+        card = outcome_card(("AC1", "python3 -c 'import os; raise SystemExit(os.getsid(0) != os.getpid())'", ""))
+        case = Range(self, {card_file("T-1"): card}, {"a.py": "v = 1\n"})
+        real = clerk.git
+        with mock.patch.object(clerk, "git", side_effect=real) as git:
+            self.assertEqual(case.undo()["checks_not_used"], [])
+        worktrees = [c for c in git.call_args_list if "worktree" in c.args]
+        self.assertTrue(worktrees)
+        for call in worktrees:
+            self.assertTrue(call.kwargs.get("own_group"), call.args)
+
+    def test_undo_says_what_it_did_not_look_at(self):
+        test = ("import subprocess, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_run(self):\n"
+                "        subprocess.run([sys.executable, 'tools/run.py'], check=True)\n")
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_a.T.test_run", ""),
+                            ("AC2", "python3 tools/run.py", ""), files="tools/*.py, tests/test_a.py, fixtures/*")
+        case = Range(self, {card_file("T-1"): card, "tools/run.py": "x = 0\n", "theirs.py": "v = 0\n"},
+                     {"tools/run.py": "x = 1\n", "tests/test_a.py": test, "tests/helper.py": "H = 1\n",
+                      "test/deep/code.py": "C = 1\n", "fixtures/data.py": "D = 1\n", "theirs.py": "v = 1\n",
+                      card_file("T-2"): outcome_card(card="T-2", files="theirs.py, tests/test_theirs.py"),
+                      "tests/test_theirs.py": "\n"})
+        got = case.undo()
+        pieces = got["pieces"]
+        self.assertEqual((pieces["total"], pieces["unnoticed"]), (1, [["tools/run.py:1"]]), pieces)
+        self.assertEqual(sorted(r["path"] for r in pieces["not_undone"]),
+                         ["fixtures/data.py", "test/deep/code.py", "tests/helper.py"])
+        for row in pieces["not_undone"]:
+            self.assertIn("not a test module that a check names", row["reason"])
+        self.assertEqual(pieces["left_to_other_cards"], 2)
+        tests = got["tests_on_the_old_code"]["passing"]
+        self.assertEqual([(t["criterion"], t.get("from_head")) for t in tests],
+                         [("AC1", None), ("AC2", ["tools/run.py"])])
+
+    def test_undo_lists_apart_a_test_that_only_failed_to_import(self):
+        test = "import unittest\n%s\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        %s\n"
+        files = {"tests/test_module.py": test % ("from shop.fresh import F\n", "pass"),
+                 "tests/test_package.py": test % ("import brand.new\n", "pass"),
+                 "tests/test_child.py": test % ("from shop import fresh\n", "pass"),
+                 "tests/test_name.py": test % ("from shop.cart import Y\n", "pass"),
+                 "tests/test_real.py": test % ("from shop import cart\n", "self.assertEqual(cart.X, 2)"),
+                 "tests/test_missing.py": test % ("import no_such_library_here\n", "pass")}
+        names = sorted(files)
+        card = outcome_card(*[("AC%d" % i, "python3 -m unittest %s.T.test_it" % p[:-3].replace("/", "."), "")
+                              for i, p in enumerate(names, 1)])
+        case = Range(self, {card_file("T-1"): card, "shop/__init__.py": "", "shop/cart.py": "X = 1\n"},
+                     dict(files, **{"shop/cart.py": "X = 2\nY = 1\n", "shop/fresh.py": "F = 1\n",
+                                    "brand/new.py": "N = 1\n"}))
+        got = case.undo()["tests_on_the_old_code"]
+
+        def of(kind):
+            return sorted(t["test"].split(".")[1][5:] for t in got[kind])
+
+        self.assertEqual(of("failing_on_import"), ["child", "module", "name", "package"], got)
+        self.assertEqual(of("failing"), ["missing", "real"], got)
+        for row in got["failing_on_import"]:
+            self.assertIn("failed", row["reason"])
+
+    def test_a_skipped_pytest_test_is_not_a_passing_one(self):
+        if importlib.util.find_spec("pytest") is None:
+            self.skipTest("pytest is not installed")
+        test = "import pytest\n\n\ndef test_skip():\n    pytest.skip('no')\n\n\ndef test_pass():\n    pass\n"
+        name = "python3 -m pytest -q -p no:cacheprovider tests/test_a.py::test_%s"
+        case = Range(self, {card_file("T-1"): outcome_card(("AC1", name % "skip", ""), ("AC2", name % "pass", ""))},
+                     {"tests/test_a.py": test})
+        got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual([t["criterion"] for t in got["passing"]], ["AC2"], got)
+        self.assertEqual([(t["criterion"], t["reason"]) for t in got["not_run"]], [("AC1", "the test was skipped")])
+
+    def test_sigterm_cleans_up_as_ctrl_c_does(self):
+        if os.name == "nt":
+            self.skipTest("POSIX")
+        outside = tempfile.mkdtemp(prefix="lp-outside-")
+        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        marker, temp = os.path.join(outside, "pid"), tempfile.mkdtemp(dir=outside)
+        sleep = ("python3 -c 'import os, time; open(\"%s\", \"a\").write(str(os.getpid()) + chr(10)); time.sleep(60)'"
+                 % marker)
+        case = Range(self, {card_file("T-1"): outcome_card(("AC1", sleep, ""))}, {"a.py": "v = 1\n"})
+        worktrees = lp.git(case.root, "worktree", "list")
+        for command in (["undo"], ["packet", "--run-checks"]):
+            with self.subTest(command[0]):
+                proc = subprocess.Popen(
+                    [sys.executable, "-B", lp.CLERK, "--root", case.root] + command
+                    + ["--card", "T-1", "--base", case.base, "--head", case.head], stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, env=dict(os.environ, TMPDIR=temp))
+                self.addCleanup(proc.kill)
+                deadline = time.monotonic() + 30
+                while not (os.path.exists(marker) and lp.slurp(marker).endswith("\n")):
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(0.05)
+                pid = int(lp.slurp(marker).split()[0])
+                proc.send_signal(signal.SIGTERM)
+                self.assertNotEqual(proc.wait(timeout=20), 0)
+                self.assertEqual(lp.git(case.root, "worktree", "list"), worktrees)
+                self.assertEqual(os.listdir(temp), [])
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
+                os.remove(marker)
+
+    def test_the_test_script_counts_only_tests_that_ran(self):
+        folder = tempfile.mkdtemp(prefix="lp-classes-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        head = "import unittest\n\n\n"
+        whole = ("class Skipped(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
+                 "        raise unittest.SkipTest('no')\n\n    def test_it(self):\n        pass\n\n\n")
+        good = "class Good(unittest.TestCase):\n    def test_it(self):\n        pass\n"
+        subtests = ("class Sub(unittest.TestCase):\n    def test_it(self):\n        for n in range(3):\n"
+                    "            with self.subTest(n):\n                %s\n")
+        files = {"test_class.py": head + whole,
+                 "test_module.py": head + "def setUpModule():\n    raise unittest.SkipTest('no')\n\n\n" + good,
+                 "test_subtests.py": head + subtests % "self.skipTest('no')",
+                 "test_beside.py": head + whole + good,
+                 "test_some.py": head + subtests % "self.skipTest('no') if n else None"}
+        for name, text in files.items():
+            lp.spit(os.path.join(folder, name), text)
+        for name, code, ran in (("test_class.py", 1, 0), ("test_module.py", 1, 0), ("test_subtests.py", 1, 0),
+                                ("test_beside.py", 0, 1), ("test_some.py", 0, 1)):
+            with self.subTest(file=name):
+                proc = subprocess.run([sys.executable, "-B", os.path.join(lp.REPO, "tools", "run_test_classes.py"),
+                                       name], cwd=folder, capture_output=True, text=True, timeout=60)
+                self.assertEqual(proc.returncode, code, proc.stdout)
+                self.assertIn(", %d tests ran" % ran, proc.stdout)
+                self.assertEqual("ran no test" in proc.stdout, not ran, proc.stdout)
 
 
 class RepairedTextTests(unittest.TestCase):

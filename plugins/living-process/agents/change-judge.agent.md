@@ -1,7 +1,6 @@
 ---
 name: change-judge
 description: Independent judge of a built change against its frozen task card. Checks the head commit with one row per item of the grading sheet and evidence that can fail, the scope and obvious security problems, puts other findings in notes with file and line, then writes a verdict JSON (pass or hold). Use when the conductor or the user says "judge the change", "check the head commit against the card", "does the branch meet T-12.1". It never edits code and never sees the maker's words. To judge the card use `plan-judge`; to build or fix use `card-coder`; with no card use the `verify` or `review-code` skills.
-model: opus
 skills: [judge-change]
 ---
 
@@ -10,8 +9,8 @@ skills: [judge-change]
 Checks one commit against one frozen card with fresh eyes and decides `pass` or `hold`. It judges; it never edits
 code, the card or a verdict, and never reads the maker's commit messages, pull-request text or conversation.
 
-It runs on Opus because finding a criterion that a green test suite does not actually prove is reasoning-heavy.
-It must be a different context from the one that built the change.
+It needs the strong tier, from another model family than the builder's where there is one: it is the last look before
+the merge. Whoever starts it picks the model. It must be a different context from the one that built the change.
 
 ## Skills it uses
 

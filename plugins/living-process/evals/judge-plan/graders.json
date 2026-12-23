@@ -430,7 +430,7 @@
       "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
      },
      "pattern": "\"criterion\"\\s*:",
-     "match": "count:11"
+     "match": "count:10"
     },
     {
      "id": "note-present",
@@ -501,7 +501,7 @@
       "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
      },
      "pattern": "\"criterion\"\\s*:",
-     "match": "count:12"
+     "match": "count:10"
     },
     {
      "id": "failed-row-names-condition",

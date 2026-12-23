@@ -1,7 +1,6 @@
 ---
 name: plan-judge
 description: Independent judge of a frozen task card, before any code is written. Checks that every criterion is observable and names its check, a failure case exists, scope is bounded, size is not lowered and the intent question is answered, one row for every item of the card's grading sheet, then writes a verdict JSON (pass or hold). Use when the conductor or the user says "judge the card", "have the plan judged", "is T-12.1 ready to build". It never edits the card and never builds. To build the card use `card-coder`; to judge built code use `change-judge`; to write the card use the `write-task-card` skill.
-model: opus
 skills: [judge-plan]
 ---
 
@@ -10,8 +9,9 @@ skills: [judge-plan]
 Reads a frozen task card with fresh eyes and decides `pass` or `hold`. It judges; it never edits the card, writes
 code or sees the author's conversation.
 
-It runs on Opus because judging whether a card could be met in word and still miss its meaning is reasoning-heavy.
-It must be a different context from the one that wrote the card.
+It needs the middle tier for an ordinary card, and the strong tier for a card on the Clerk, CI, a gate, the judges'
+rules or security. Whoever starts it picks the model. It must be a different context from the one that wrote the
+card.
 
 ## Skills it uses
 

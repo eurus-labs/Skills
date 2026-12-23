@@ -1,0 +1,324 @@
+{
+ "format": "livingprocess.verdict/1",
+ "card": "T-62.4",
+ "card_fingerprint": "sha256:66659c864730a6122ec245a92a9e00531c3e76510650721af7197b75ee087fe9",
+ "commit": "bf19f3253597ce8bab8e0e1b1d4ba05ce49f49bb",
+ "judge": {
+  "role": "change-judge",
+  "kind": "ai",
+  "model": "claude-opus-5-6",
+  "tool": "claude-code subagent"
+ },
+ "verdict": "pass",
+ "rows": [
+  {
+   "criterion": "AC1",
+   "check": "OutcomeCardTests.test_write_task_card_asks_for_results",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (8 failures), so it is the text that turns it green. Broken in a copy: another tag instead of `[confirmed: spec <plan path>]` gives exit 1; each sentence that carries a part of AC1, taken out alone, gives exit 1."
+  },
+  {
+   "criterion": "AC2",
+   "check": "OutcomeCardTests.test_judge_plan_leaves_the_build_open",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (5 failures), so it is the text that turns it green. Broken in a copy: an `F:<path>` row written back into judge-plan gives exit 1; each of the four rules taken out alone gives exit 1."
+  },
+  {
+   "criterion": "AC3",
+   "check": "OutcomeCardTests.test_judge_change_looks_at_the_checks",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (15 failures), so it is the text that turns it green. Broken in a copy: each rule of AC3 taken out alone gives exit 1. The line that names `checks` as a gate is the one that may go unnoticed, see the notes."
+  },
+  {
+   "criterion": "AC4",
+   "check": "OutcomeCardTests.test_builder_keeps_a_log",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (17 failures), so it is the text that turns it green. Broken in a copy: 'Rarely change a criterion' in build-card gives exit 1; each rule of AC4 taken out of build-card or card-coder gives exit 1."
+  },
+  {
+   "criterion": "AC5",
+   "check": "OutcomeCardTests.test_conductor_follows_the_lighter_rules",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (15 failures), so it is the text that turns it green. Broken in a copy: 'at most three judging rounds' gives exit 1; each rule of AC5 taken out alone gives exit 1."
+  },
+  {
+   "criterion": "AC6",
+   "check": "OutcomeCardTests.test_texts_name_tiers_and_no_model",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (20 failures), so it is the text that turns it green. Broken in a copy: a `model:` line in an agent and a model name in build-card each give exit 1. Some spellings slip through, see the notes; none of them is in the plugin."
+  },
+  {
+   "criterion": "AC7",
+   "check": "OutcomeCardTests.test_spec_copies_hold_the_new_text",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32, exit 1 on the base 64221c7. The new test on the old texts also fails (3 failures), so it is the text that turns it green. Broken in a copy: one word changed in the specification text with fresh copies, and one stale copy, each give exit 1."
+  },
+  {
+   "criterion": "AC8",
+   "check": "tools/run_test_classes.py on the four test files",
+   "result": "passed",
+   "evidence": "exit 0 at bf19f32 (49 classes, 431 tests, none failed), exit 2 on the base 64221c7, where the script does not exist"
+  },
+  {
+   "criterion": "D:2",
+   "check": "decision 2 against write-task-card",
+   "result": "passed",
+   "evidence": "write-task-card/SKILL.md:12-14 (result and limits only, no inline program, patch or exact edit unless the text is the result) and 17-20 (every criterion names its check, only the name for a test not written yet)"
+  },
+  {
+   "criterion": "D:3",
+   "check": "decision 3 against judge-plan and sheet.md",
+   "result": "passed",
+   "evidence": "judge-plan/SKILL.md step 3: a named check is no gap, a file missing from `files:` is none, both readings for `fail_any[5]`, no F: row for a card with a sheet; the copied sheet.md has the four new conditions and equals the specification by blob id"
+  },
+  {
+   "criterion": "D:4",
+   "check": "decision 4 against judge-change",
+   "result": "passed",
+   "evidence": "judge-change/SKILL.md:65-77: `checks` is a gate, answered from `undo` and by breaking the code in a copy, evidence is what was broken and the exit code. Step 3's older sentence about a distrusted check is a note."
+  },
+  {
+   "criterion": "D:5",
+   "check": "decision 5 against build-card and card-coder",
+   "result": "passed",
+   "evidence": "build-card/SKILL.md:24-30 and card-coder.agent.md steps 4 and 5: log place, state before the work, a line with its reason, find the fault, fix it and measure again, never change a criterion or weaken a test, stop and ask"
+  },
+  {
+   "criterion": "D:6",
+   "check": "decision 6 against judge-change and run-living-process",
+   "result": "passed",
+   "evidence": "judge-change/SKILL.md:16 (do not open the log), run-living-process/SKILL.md step 8 (read after the verdict, changes of approach in the pull request), task-card.md:86-87 (out of packet and size, voids no verdict; the Clerk's `is_log` does so for a log file)"
+  },
+  {
+   "criterion": "D:7",
+   "check": "decision 7 against the texts",
+   "result": "passed",
+   "evidence": "build-card/SKILL.md:21-23, card-coder rules, write-task-card/SKILL.md:15, task-card.md:88-89: expected area, another unprotected file may change and is logged, the size comes from the real change. `Approach (open)` is T-62.5's."
+  },
+  {
+   "criterion": "D:10",
+   "check": "decision 10 against judge-change",
+   "result": "passed",
+   "evidence": "judge-change/SKILL.md steps 1 and 3 name the packet's parts as the Clerk prints them ('Named, not shown:', '## Checks named by the card', '## The same checks on the base', '## Open rows of the plan judge's holds'; clerk.py:1122, 1209, 1819) and let the judge open a named file"
+  },
+  {
+   "criterion": "D:11",
+   "check": "decision 11 against judge-change",
+   "result": "passed",
+   "evidence": "judge-change/SKILL.md:66-73: the field names equal those clerk.py:1508-1516 prints; the script does not decide, a test for old behavior may pass on the old code, a comment is noticed by no test, a new file is still looked at by hand; the limit of 240 s equals clerk.py:3460"
+  },
+  {
+   "criterion": "D:12",
+   "check": "decision 12 against run-living-process and the agents",
+   "result": "passed",
+   "evidence": "run-living-process/SKILL.md 'Tiers' holds the plan's table, the rule for choosing and the fallback judge; the three agents have no `model:` line and name a tier; a search without word borders for vendor and model names in skills/ and agents/ found none"
+  },
+  {
+   "criterion": "D:13",
+   "check": "decision 13 against run-living-process",
+   "result": "passed",
+   "evidence": "run-living-process/SKILL.md:37-41 holds the rule, the never-small list and that a plan may mark a part as needing no card; write-plan and coder-handoff are T-62.5's"
+  },
+  {
+   "criterion": "D:14",
+   "check": "decision 14 against run-living-process, build-card, judge-plan",
+   "result": "passed",
+   "evidence": "run-living-process/SKILL.md:50-54 (two rounds, no third version, required work with a test per gap, a `program` row first), build-card/SKILL.md:13-19 (accepts such a card, refuses others), judge-change step 4 (open rows answered)"
+  },
+  {
+   "criterion": "D:15",
+   "check": "decision 15 against run-living-process",
+   "result": "passed",
+   "evidence": "run-living-process/SKILL.md:60-65 and step 8: judged once, one fix run, own check and all checks again, the three reasons, a failed check or broken lock is a wrong result, open findings listed with the reason, the three cases open in both modes and wait for the owner's review. The gap the plan judge named (open findings listed) is closed and pinned by the test of AC5."
+  },
+  {
+   "criterion": "D:16",
+   "check": "decision 16 against run-living-process and write-task-card",
+   "result": "passed",
+   "evidence": "run-living-process/SKILL.md:24-25 (four things, a stuck agent says so), step 8 (what the agents decided alone is listed); write-task-card/SKILL.md 'Only the person confirms a criterion' (spec tag, change of the plan, a card without a plan)"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "serves AC1; the rest of the file (steps 4, 5 and 8) follows the same rule"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "serves AC2; the paragraph for cards without a sheet is unchanged"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "serves AC3; the paragraph for cards without a sheet is unchanged"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "serves AC4; hard rules and steps agree"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "serves AC5 and AC6; order of the steps, setup and Person approve are kept"
+  },
+  {
+   "criterion": "F:plugins/living-process/agents/plan-judge.agent.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "no `model:` line; middle tier, strong for the Clerk, CI, a gate or security"
+  },
+  {
+   "criterion": "F:plugins/living-process/agents/change-judge.agent.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "no `model:` line; strong tier from another model family where there is one"
+  },
+  {
+   "criterion": "F:plugins/living-process/agents/card-coder.agent.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "no `model:` line; middle tier, the log and the two ways to start as in build-card"
+  },
+  {
+   "criterion": "F:shared/references/livingprocess/task-card.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "specification text with the wanted blob id; the plugin section says where the log lies and what `files:` means"
+  },
+  {
+   "criterion": "F:shared/references/livingprocess/sheet.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "specification text with the wanted blob id; the plugin section names the log and the F: items of the change step"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/calibrate-judges/references/livingprocess/sheet.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/sheet.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-change/references/livingprocess/sheet.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/sheet.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-plan/references/livingprocess/sheet.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/sheet.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/run-living-process/references/livingprocess/sheet.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/sheet.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/write-task-card/references/livingprocess/sheet.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/sheet.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/judge-plan/references/livingprocess/task-card.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/task-card.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:plugins/living-process/skills/write-task-card/references/livingprocess/task-card.md",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "equal to shared/references/livingprocess/task-card.md except the generated header (diff); materialize.py --check passes inside AC7's test"
+  },
+  {
+   "criterion": "F:tests/test_living_process_sheet.py",
+   "check": "the diff of the file against the goal and the criteria",
+   "result": "passed",
+   "evidence": "the seven new tests pin whole sentences of the texts and fail on the old texts; no existing assertion was removed for this card (the changed ones belong to the Clerk's templates, T-62.2)"
+  },
+  {
+   "criterion": "scope",
+   "check": "changed files and texts against Must not change and Out of scope",
+   "result": "passed",
+   "evidence": "ask-owner and the calibrate-judges skill text and own scripts do not differ from the base; its sheet.md is the generated copy that `files:` and AC7 name, and the copies of clerk.py come from T-62.2 and T-62.3. In run-living-process the order line, the setup section, Person approve and 'Only the owner changes the mode' are unchanged; the paragraphs for cards without a sheet in judge-plan and judge-change are unchanged. No table from tiers to models. README, changelog, versions, write-plan and coder-handoff are T-62.5's."
+  },
+  {
+   "criterion": "security",
+   "check": "read: the diff of the five skills, three agents, two references and the new tests",
+   "result": "passed",
+   "evidence": "texts and tests only, no secret. The card's text stays data in every role; a file in the log folder that code reads or runs is a finding (judge-change/SKILL.md:16-17); the owner alone changes the mode and merges; build-card refuses a card without a pass, a person's approval or two holds; the three light cases wait for the owner's review. The words tell a judge to run and break code only in copies."
+  },
+  {
+   "criterion": "intent",
+   "check": "each part of the goal against the texts",
+   "result": "passed",
+   "evidence": "what a card holds: write-task-card; what each judge looks at: judge-plan, judge-change; what the builder may change and must log: build-card, card-coder; when judging ends and what the person decides: run-living-process; the tier of each step: its table; the text of T-62.1: blob ids of the copies"
+  },
+  {
+   "criterion": "lock",
+   "check": "the Clerk's packet",
+   "result": "passed",
+   "evidence": "fingerprint sha256:66659c864730a6122ec245a92a9e00531c3e76510650721af7197b75ee087fe9, lock matches"
+  }
+ ],
+ "notes": [
+  {
+   "summary": "Smaller (texts contradict). Step 3 says about a check the judge distrusts although its exit codes are right: 'say why you distrust it in a note'. Since this change such a doubt belongs to the gate `checks` ((d): 'A weak test ... fails `checks`'). A judge who follows step 3 alone writes only a note, which never holds; that is the case the card's `Must not happen` example names.",
+   "at": "plugins/living-process/skills/judge-change/SKILL.md:50"
+  },
+  {
+   "summary": "Smaller (text contradicts code and text). The plugin section of verdict.md still says 'A verdict is current while only verdict and record files changed after its `commit`; any other change voids it.' The Clerk and task-card.md now say that a commit of logs alone voids no verdict. All skill copies of verdict.md carry the old sentence.",
+   "at": "shared/references/livingprocess/verdict.md:114"
+  },
+  {
+   "summary": "Smaller (text contradicts itself). The plugin section says in one bullet that `files:` is the expected area and in the bullet on the header keys still that it is 'what the card may change'.",
+   "at": "shared/references/livingprocess/task-card.md:102"
+  },
+  {
+   "summary": "Smaller (text against code). 'The Clerk leaves that folder out of the judge's packet and of the size' is true only for `*.md` files directly in `.livingprocess/logs/`; a file of another type or in a subfolder is shown and counted (LOG_PATH). The code's way is the safe one. judge-change says 'Do not open `.livingprocess/logs/`' and 'no judge sees that file' for the whole folder in the same way.",
+   "at": "shared/references/livingprocess/task-card.md:86"
+  },
+  {
+   "summary": "Smaller (weak test). The list of model names matches whole words only, so 'ChatGPT', 'gpt4o', 'Llama3', 'Qwen3' and names of families not on the list pass: 'Always start it with ChatGPT or Llama3.' in the card-coder agent leaves the test of AC6 green (exit 0). None of these is in the plugin today.",
+   "at": "tests/test_living_process_sheet.py:2507"
+  },
+  {
+   "summary": "Smaller (weak test). The line '`checks` is a gate: do the checks written or edited for this change really test their criteria?' can be deleted from judge-change and the test of AC3 stays green (exit 0); (a) to (d) then have no subject.",
+   "at": "tests/test_living_process_sheet.py:2536"
+  },
+  {
+   "summary": "Smaller (weak test). Rules that stand in the texts but no test pins: a plan may mark a part as needing no card (decision 13); 'no judge is asked twice', and 'write the card again with only that fixed and do not have it judged' in run-living-process; 'Touch nothing listed under `Must not change`' in build-card. Deleting each leaves all tests of this card green.",
+   "at": "plugins/living-process/skills/run-living-process/SKILL.md:41"
+  },
+  {
+   "summary": "Smaller (gap). Step 5 names what still stops the pull request after the one fix run, but not what happens then: no second fix run and no question to the owner is named. The hard rule 'An agent that is stuck ... says so' covers it only by analogy.",
+   "at": "plugins/living-process/skills/run-living-process/SKILL.md:63"
+  },
+  {
+   "summary": "Smaller (texts contradict). 'go one tier up after failures' stands above a table that says for the coder 'after 2 failed runs ask the owner'. Both come from the plan; the text does not say which comes first.",
+   "at": "plugins/living-process/skills/run-living-process/SKILL.md:80"
+  },
+  {
+   "summary": "Smaller (gap). The list of what is never small has 'the judges' rules'; the tier table and the plan-judge agent give the strong tier only for 'the Clerk, CI, a gate or security'. A card that changes only a judge's skill would go to the middle tier. The plan has the same table, but says of its own cards on the judges' rules that the strong tier judges them.",
+   "at": "plugins/living-process/skills/run-living-process/SKILL.md:88"
+  },
+  {
+   "summary": "Smaller (stale). 'Wherever this skill asks the person to approve or decide (steps 2, 3 and 7, and setup)': step 3 no longer asks the person, and the new step 8 does (the merge).",
+   "at": "plugins/living-process/skills/run-living-process/SKILL.md:31"
+  },
+  {
+   "summary": "Smaller (gap). 'Side effects' names the runs in clean copies of the commit, but not `undo`, which `packet --run-checks` now also starts: up to four runs at a time, in copies whose files were changed.",
+   "at": "plugins/living-process/skills/judge-change/SKILL.md:134"
+  }
+ ],
+ "reason": ""
+}

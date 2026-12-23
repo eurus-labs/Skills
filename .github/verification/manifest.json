@@ -463,6 +463,7 @@
         "tests/test_living_process_checks.py",
         "tests/test_living_process_sheet.py",
         ".livingprocess/**",
+        "tools/run_test_classes.py",
         "doc/living-process-gate-setup.md"
       ],
       "uses": [
