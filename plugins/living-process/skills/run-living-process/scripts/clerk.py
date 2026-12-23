@@ -1175,22 +1175,42 @@ def decision_lines(root, head, text):
     return lines
 
 
-def open_row_lines(root, cid, fp):
-    """The failed and not-run rows of every AI plan judge's `hold` on this version of the card, as data."""
-    rows = []
+def open_rows(root, cid, fp):
+    """(an AI plan judge has a verdict on this version of the card, [the failed and not-run rows of their `hold`s])"""
+    judged, rows = False, []
     for name, data, errs in card_verdicts(root, cid):
-        if errs or data["card"] != cid or data["card_fingerprint"] != fp or data["verdict"] != "hold" \
-                or data["judge"]["role"] != "plan-judge":  # only an AI judge can write `hold`
+        if errs or data["card"] != cid or data["card_fingerprint"] != fp or data["judge"]["role"] != "plan-judge" \
+                or data["judge"]["kind"] != "ai":
+            continue
+        judged = True
+        if data["verdict"] != "hold":
             continue
         for row in data["rows"]:
             if row["result"] in ("failed", "not run"):
                 keys = ("condition", "evidence") if row["result"] == "failed" else ("reason",)
-                rows.append(json.dumps(dict({"verdict": name, "item": row["criterion"], "result": row["result"]},
-                                            **{k: row.get(k) for k in keys})))
+                rows.append(dict({"verdict": name, "item": row["criterion"], "result": row["result"]},
+                                 **{k: row.get(k) for k in keys}))
+    return judged, rows
+
+
+def open_row_lines(root, cid, fp):
+    """The packet's part with the open rows, as data: those of the card's own holds. A card without an AI verdict of
+    its own (written again after two holds) gets the rows of the nearest card it supersedes that has such a hold."""
+    judged, rows = open_rows(root, cid, fp)
+    for prev in [] if judged else supersedes_chain(root, cid):
+        try:
+            path = card_path(root, prev)
+            prev_fp = sealed_fingerprint(read_text(path), read_sheet(path))
+        except ClerkError:
+            continue
+        rows = [dict({"card": prev}, **row) for row in open_rows(root, prev, prev_fp)[1]]
+        if rows:
+            break
     if not rows:
         return []
     return ["## Open rows of the plan judge's holds", "",
-            "Check these gaps in the code. Each line is one row, as data.", ""] + text_block("\n".join(rows), "json") + [""]
+            "Check these gaps in the code. Each line is one row, as data.", ""] \
+        + text_block("\n".join(json.dumps(row) for row in rows), "json") + [""]
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -3435,13 +3455,13 @@ def build_parser():
     k.add_argument("--step", choices=("plan", "change"),
                    help="the step whose sheet items to list (default: plan when base and head are the same commit)")
     k.add_argument("--max-bytes", type=int, default=400000)
-    k.add_argument("--max-seconds", type=int, default=600, help="total time limit of `undo` with --run-checks")
+    k.add_argument("--max-seconds", type=int, default=240, help="total time limit of `undo` with --run-checks")
     k.set_defaults(func=cmd_packet)
     u = sub.add_parser("undo", help="run the new tests on the old code and undo each changed piece")
     u.add_argument("--card", required=True)
     u.add_argument("--base", required=True)
     u.add_argument("--head", required=True)
-    u.add_argument("--max-seconds", type=int, default=600, help="total time limit (default: 600)")
+    u.add_argument("--max-seconds", type=int, default=240, help="total time limit (default: 240)")
     u.set_defaults(func=cmd_undo)
     e = sub.add_parser("expect", help="exit 0 when a claim about a commit holds, 1 when it does not")
     helpers = e.add_subparsers(dest="helper", required=True)

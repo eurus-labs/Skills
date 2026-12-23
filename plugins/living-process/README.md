@@ -46,11 +46,12 @@ The judge of the change also answers the gate `checks`: do the checks written or
 test their criteria? `clerk.py undo --card <id> --base <rev> --head <rev>` helps it: it puts the new test files
 on the old code and runs the card's tests, then undoes one changed piece at a time, and lists the tests that pass
 on the old code and the pieces that no test notices. It decides nothing by itself. It stops after
-`--max-seconds` (default 600) and names what it did not try.
+`--max-seconds` (default 240) and names what it did not try.
 
 The judge's packet holds only what it needs: each different diff once, with the files that share it named, the
 text of the decisions the card owns, the check results on the change and on the base, and the open rows of a held
-card. Other cards, their sheets and files that only another card lists appear by name; a changed file that no card
+card. A card without an AI plan verdict of its own shows the open rows of the nearest held card it supersedes, with
+that card's id. Other cards, their sheets and files that only another card lists appear by name; a changed file that no card
 lists is always shown in full; a file that does not fit is named.
 
 ## Lighter rules

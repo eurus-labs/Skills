@@ -34,7 +34,7 @@ the maker's conversation, commit messages or pull-request text, and it never edi
 ## Steps
 
 1. **Build the packet** as above. With `--run-checks` it also runs `undo`, within a total limit of `--max-seconds`
-   (default 600) that comes on top of the checks on the head and on the base. On a card with slow checks, run the
+   (default 240) that comes on top of the checks on the head and on the base. On a card with slow checks, run the
    command in the background or set a lower limit; what was not tried is listed. A file the packet only names, under
    `Named, not shown:`, you may open in the repository at the head commit. If it says the lock does not match, the
    `lock` row is `failed`: the card or its sheet was edited. `lock: absent` means the card is not frozen: stop,
@@ -69,7 +69,7 @@ the maker's conversation, commit messages or pull-request text, and it never edi
      inside it. For each such check, write in the evidence what you broke and the check's exit code. When no check
      was written or edited, the row is `passed` and says so.
    - `## Open rows of the plan judge's holds` lists gaps left on the card. Answer each in `checks` or in the item it
-     belongs to, and otherwise in a note.
+     belongs to, and otherwise in a note. A row with a `card` field was left on a card that this one supersedes.
 5. **Put everything else in `notes`**, each with a `summary` and `at` (file and line). Notes reach the person who
    decides on the merge and never change the result, so leave no finding out and do not inflate one into a `failed` row.
 6. **Write the verdict** to `.livingprocess/verdicts/<id>/change-judge-<short-head>.json` with `judge.role`

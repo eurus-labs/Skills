@@ -2738,7 +2738,7 @@ EVERY_LIST = {
         "A card holds the result (goal, criteria with named checks, examples) and the limits",
         "also answers the gate `checks`",
         "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
-        "It stops after `--max-seconds` (default 600) and names what it did not try.",
+        "It stops after `--max-seconds` (default 240) and names what it did not try.",
         "The builder keeps the log `.livingprocess/logs/<card>.md`",
         "each different diff once, with the files that share it named",
         "a file that does not fit is named",
@@ -3385,6 +3385,63 @@ class T(unittest.TestCase):
         self.assertNotIn("NOT-SHOWN", got)
         self.assertIn("\n`````json\n", got)
         self.assertEqual(part(case.packet("--step", "plan"), "Open rows of the plan judge's holds"), "")
+
+    def test_packet_takes_the_open_rows_from_a_superseded_card(self):
+        repo = lp.Repo(self)
+        texts = {}
+
+        def card(cid, prev=None):
+            head = "card: %s\nsupersedes: %s" % (cid, prev) if prev else "card: " + cid
+            texts[cid] = lp.CARD.replace("card: T-1", head)
+            lp.spit(repo.path(".livingprocess", "cards", cid + ".md"), texts[cid])
+
+        def judge(cid, name, word="hold", kind="ai", fp=None):
+            rows = [{"criterion": "AC1", "check": "x", "result": "failed" if word == "hold" else "passed",
+                     "evidence": "ROW-" + name}]
+            data = lp.verdict(cid, fp or lp.fingerprint(texts[cid]), repo.base, "plan-judge", word, rows=rows)
+            data["judge"]["kind"] = kind
+            repo.write_verdict(name + ".json", data, cid)
+
+        def shown():
+            code, out, err = run("packet", "--card", "T-3", "--base", repo.base, "--head", repo.base, "--step",
+                                 "change", root=repo.root)
+            self.assertEqual(code, 0, err)
+            got = part(out, "Open rows of the plan judge's holds")
+            listed = [json.loads(ln) for ln in got.split("\n") if ln.startswith("{")]
+            return [(r.get("card"), r["evidence"]) for r in listed]
+
+        card("T-1")
+        card("T-2", "T-1")
+        card("T-3", "T-2")
+        self.assertEqual(shown(), [])
+        judge("T-1", "first")
+        judge("T-2", "another-version", fp="sha256:" + "0" * 64)
+        judge("T-2", "a-person", kind="person")
+        self.assertEqual(shown(), [("T-1", "ROW-first")])
+        judge("T-2", "second")
+        self.assertEqual(shown(), [("T-2", "ROW-second")])
+        # Neither of these is an AI plan verdict of the card on this version.
+        judge("T-3", "old-version", word="pass", fp="sha256:" + "0" * 64)
+        judge("T-3", "owner", word="approve", kind="person")
+        self.assertEqual(shown(), [("T-2", "ROW-second")])
+        judge("T-3", "own")
+        self.assertEqual(shown(), [(None, "ROW-own")])
+        os.remove(repo.path(".livingprocess", "verdicts", "T-3", "own.json"))
+        judge("T-3", "own-pass", word="pass")
+        self.assertEqual(shown(), [])
+        # A loop ends: every card is read once.
+        shutil.rmtree(repo.path(".livingprocess", "verdicts"))
+        card("T-1", "T-3")
+        self.assertEqual(shown(), [])
+        judge("T-1", "in-the-loop")
+        self.assertEqual(shown(), [("T-1", "ROW-in-the-loop")])
+
+    def test_undo_has_the_same_default_limit_alone_and_in_the_packet(self):
+        case = Graded(self)
+        with mock.patch.object(clerk, "undo", return_value={}) as undo:
+            run_json("undo", "--card", "T-1", "--base", case.base, "--head", case.head, root=case.root)
+            case.packet("--run-checks", base=case.base, head=case.head)
+        self.assertEqual([call.args[4] for call in undo.call_args_list], [240, 240])
 
     def test_owner_review_clears_the_light_cases(self):
         def no_card(repo):
