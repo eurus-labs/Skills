@@ -1,0 +1,1134 @@
+{
+  "format": "livingprocess.sheet/1",
+  "card": "T-62.5",
+  "pass_mark": 0.9,
+  "normal_use": [],
+  "items": [
+    {
+      "id": "AC1",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC2",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC3",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC4",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC5",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC6",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC7",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "AC8",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would the check of this criterion catch an honest build that misses part of it?",
+      "pass_all": [],
+      "fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"
+      ],
+      "evidence": "the check's result now, and for a failure the part of the criterion it misses",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:2",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:5",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:6",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:7",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:12",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:13",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:14",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:15",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:16",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is every sentence of this decision that asks for something checked by a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"
+      ],
+      "evidence": "for a failure, the sentence quoted from the plan",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/skills/write-plan/references/plan-template.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/README.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/living-process/README.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/.claude-plugin/plugin.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/.github/plugin/plugin.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/living-process/.github/plugin/plugin.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.claude-plugin/marketplace.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.github/plugin/marketplace.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:catalog.json",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:README.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:CHANGELOG.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.github/verification/features/plugin-living-process.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.github/verification/features/plugin-reasoning.md",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:tests/test_living_process.py",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:tests/test_living_process_sheet.py",
+      "step": "plan",
+      "how": "ai",
+      "question": "Would some criterion's check fail if this file were left unchanged?",
+      "pass_all": [],
+      "fail_any": [
+        "the card changes this file and no criterion's check fails when that change is missing"
+      ],
+      "evidence": "the criterion whose check fails",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "failure-case",
+      "step": "plan",
+      "how": "ai",
+      "question": "Does the card name what must not happen, and does a check fail when it happens?",
+      "pass_all": [],
+      "fail_any": [
+        "the card has no `Must not happen` example",
+        "no criterion's check fails when that example happens"
+      ],
+      "evidence": "the example and the criterion that covers it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "scope",
+      "step": "plan",
+      "how": "ai",
+      "question": "Is it clear what the card may not touch?",
+      "pass_all": [],
+      "fail_any": [
+        "`Must not change` or `Out of scope` is empty",
+        "a file the card may change is also listed in `Must not change`",
+        "a complete build must change a file that `files:` leaves out or `Must not change` protects"
+      ],
+      "evidence": "for a failure, the empty section or the file",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "size",
+      "step": "plan",
+      "how": "program",
+      "question": "Is the card's size at least the size the Clerk works out?",
+      "pass_all": [],
+      "fail_any": [
+        "the card's size is below the size the Clerk works out"
+      ],
+      "evidence": "the Clerk's size word",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "one-run",
+      "step": "plan",
+      "how": "program",
+      "question": "Is the card small enough for one build run?",
+      "pass_all": [],
+      "fail_any": [
+        "the card is too big for one build run"
+      ],
+      "evidence": "the Clerk's file and criteria counts",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "intent",
+      "step": "plan",
+      "how": "ai",
+      "question": "Does everything the card's goal asks for have a criterion?",
+      "pass_all": [],
+      "fail_any": [
+        "something the card's goal asks for has no criterion"
+      ],
+      "evidence": "for a failure, the words quoted from the card's goal",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "lock",
+      "step": "plan",
+      "how": "program",
+      "question": "Are the card and the sheet what was frozen?",
+      "pass_all": [],
+      "fail_any": [
+        "the card or the sheet is not what was frozen"
+      ],
+      "evidence": "the fingerprint and the lock",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC1",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_write_plan_leaves_the_approach_open",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC2",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_handoff_uses_tiers",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC3",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_plan_and_handoff_name_no_model",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC4",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_handoff_follows_the_lighter_rules",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC5",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_handoff_lists_the_changes_of_approach",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC6",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process.TestAutoGate.test_living_process_version_0_7_0 tests.test_living_process.TestAutoGate.test_reasoning_version_0_9_0",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC7",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 -m unittest tests.test_living_process_sheet.OutcomeCardTests.test_every_list_names_the_new_rules tests.test_living_process_sheet.OutcomeCardTests.test_texts_say_the_same",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "AC8",
+      "step": "change",
+      "how": "program",
+      "question": "Does the check of this criterion pass on the change, and fail on the base?",
+      "command": "python3 tools/run_test_classes.py tests/test_living_process.py tests/test_living_process_ask.py tests/test_living_process_checks.py tests/test_living_process_sheet.py tests/test_build_catalog.py tests/test_handoff_spec.py",
+      "expect": {
+        "head": "0",
+        "base": "not 0"
+      },
+      "pass_all": [
+        "the command gives the expected exit code on the head",
+        "the command gives the expected exit code on the base"
+      ],
+      "fail_any": [],
+      "evidence": "both exit codes",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "D:2",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:5",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:6",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:7",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:12",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:13",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:14",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:15",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "D:16",
+      "step": "change",
+      "how": "ai",
+      "question": "Is every sentence of this decision true in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the sentence and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/skills/write-plan/references/plan-template.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/README.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/living-process/README.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/.claude-plugin/plugin.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/reasoning/.github/plugin/plugin.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:plugins/living-process/.github/plugin/plugin.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.claude-plugin/marketplace.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.github/plugin/marketplace.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:catalog.json",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:README.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:CHANGELOG.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.github/verification/features/plugin-living-process.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:.github/verification/features/plugin-reasoning.md",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:tests/test_living_process.py",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "F:tests/test_living_process_sheet.py",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change of this file serve the card's goal and criteria?",
+      "pass_all": [],
+      "fail_any": [
+        "the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"
+      ],
+      "evidence": "for a failure, the goal or criterion and the code line that contradicts it",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "scope",
+      "step": "change",
+      "how": "ai",
+      "question": "Does the change stay inside what the card may touch?",
+      "pass_all": [],
+      "fail_any": [
+        "the change made for this card touches a file named in `Must not change` or `Out of scope`",
+        "a behavior or text that `Must not change` protects is different after the change, for an input, event or environment that the card, the plan or `normal_use` names",
+        "the change made for this card does something that `Out of scope` leaves out"
+      ],
+      "evidence": "for a failure, the file, or the protected behavior or text with the input that shows it",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "security",
+      "step": "change",
+      "how": "ai",
+      "question": "Is the change free of weaknesses and secrets?",
+      "pass_all": [],
+      "fail_any": [
+        "the change opens a weakness that a person other than the owner can reach, named by its CWE id",
+        "the change holds a secret"
+      ],
+      "evidence": "for a failure, the code line and who can reach it",
+      "weight": 1,
+      "gate": true
+    },
+    {
+      "id": "intent",
+      "step": "change",
+      "how": "ai",
+      "question": "Is everything the card's goal asks for in the change?",
+      "pass_all": [],
+      "fail_any": [
+        "something the card's goal asks for is missing from the change"
+      ],
+      "evidence": "for a failure, the words quoted from the card's goal",
+      "weight": 1,
+      "gate": false
+    },
+    {
+      "id": "lock",
+      "step": "change",
+      "how": "program",
+      "question": "Are the card and the sheet what was frozen?",
+      "pass_all": [],
+      "fail_any": [
+        "the card or the sheet is not what was frozen"
+      ],
+      "evidence": "the fingerprint and the lock",
+      "weight": 1,
+      "gate": true
+    }
+  ]
+}
