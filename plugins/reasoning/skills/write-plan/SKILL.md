@@ -12,7 +12,8 @@ produced it. The deliverable is one plan document in the repository's plan folde
 branch with `Status: draft`. The skill changes no application code.
 
 The plan holds numbered Decisions, each with the option it beat, so the implementer follows them as written
-and asks instead of re-deciding. The skill ends when the user approves the plan; approving it, handing it to
+and asks instead of re-deciding. `Decisions` stays binding; `Approach (open)` is a proposal that the builder
+may leave when it logs the reason. The skill ends when the user approves the plan; approving it, handing it to
 a coder, and reviewing the result belong to `coder-handoff`.
 
 ## When to use this skill
@@ -39,7 +40,8 @@ a coder, and reviewing the result belong to `coder-handoff`.
 2. **`Status` starts at `draft` and stays there.** Only the user moves it to `approved`, and `coder-handoff`
    makes that change. Never set it yourself on your own judgment, and never treat silence as approval.
 3. **Plan changes after hand-off go through the user.** The implementer does not edit Decisions, and the
-   planner does not push edits to a handed-off plan.
+   planner does not push edits to a handed-off plan. `Decisions` stays binding. `Approach (open)` is a proposal
+   that the builder may leave when it logs the reason.
 4. **The repository's own rules win over this skill's defaults.** Branch naming, commit identity, commit
    message format, and the default branch come from the repository's instructions — `AGENTS.md`,
    `CONTRIBUTING.md`, `.github/copilot-instructions.md`, or similar. Never apply values from another
@@ -67,7 +69,7 @@ Date: 2026-03-02
 Branch: `feat/sync-dry-run`
 Baseline: `main` at `3f9c2ab…` (full 40-character sha)
 Target: `cli/sync.py`, `core/planner.py`
-Coder: sonnet — new flag threads through two modules; some design left to the coder
+Coder: middle tier — new flag threads through two modules; some design left to the coder
 ```
 
 The skill reports the plan with `Status: draft`. When `.livingprocess/config.json` exists, report each card's
@@ -85,11 +87,12 @@ plan-judge verdict beside the plan. When the user approves it, name `coder-hando
    `docs/plans/`, `plans/`). If there is none, create `docs/plans/` and say so. Number the new plan after the
    highest existing number; name the file `plan-<n>-<topic>.md`.
 5. **Fill the template** from `references/plan-template.md`. Write acceptance criteria as exact commands,
-   including at least one failure case. Use the repository's own check commands. Fill the `Coder:` line: the
-   default (sonnet, or terra on GPT), for any planner, unless every item of the template's checklist holds (it
-   includes that the work is large), then haiku (or luna) with a one-line reason; when unsure, the default. Write
-   opus (or sol) only when the user said so. The coder is chosen by total cost (tokens, retries, waiting), not by
-   the planner's tier.
+   including at least one failure case. Use the repository's own check commands. Put what the user chose under
+   **Decisions** and how you would build it under **Approach (open)**. Fill the `Coder:` line with a tier, never
+   a rule about models: the middle tier by default, for any planner, unless every item of the template's
+   checklist holds (it includes that the work is large), then the small tier with a one-line reason; when unsure,
+   the default. Write the strong tier only when the user said so. You may add the model picked for this plan.
+   The coder is chosen by total cost (tokens, retries, waiting), not by the planner's tier.
 6. **Create the branch** from the latest default branch: fetch first, then branch from the remote default
    (rule 4 for the name). Record the default branch's current full sha as `Baseline`.
 7. **Commit the plan alone**, with the repository's commit format and identity. Show the user the file path.
@@ -97,18 +100,31 @@ plan-judge verdict beside the plan. When the user approves it, name `coder-hando
    `.livingprocess/config.json`, skip this step and step 9; nothing changes. When it exists, check that the
    `living-process` plugin is installed; if it is not, stop and tell the user to install the `living-process`
    plugin — never skip silently. Write one task card per plan part with the `write-task-card` skill
-   (`living-process` plugin), setting header keys `plan: <plan path>`, `decisions:`, and `files:`. Check and
+   (`living-process` plugin), setting header keys `plan: <plan path>`, `decisions:`, and `files:`. A card holds
+   the result and the limits only: goal, criteria with named checks and examples; `Must not change`,
+   `Out of scope`, size and cap. It holds no patch or exact edit, unless that exact text is itself the wanted
+   result. Each criterion of a card of an approved plan carries `[confirmed: spec <plan path>]`, and these cards
+   are not approved one by one. A criterion that no Decision supports is a change of the plan.
+   A plan may mark a part as needing no card, with the reason; write no card for that part. A small, low-risk
+   change needs no card: only tests, and one review by someone who did not write it. A change to the Clerk, CI, a
+   gate, the judges' rules or security is never small, whatever `clerk.py size` says. Check and
    freeze each card with `python3 .livingprocess/bin/clerk.py` from the repository (never a path inside another
    plugin), and commit the cards and their `.lock` files on the plan's branch.
 9. **Judge each card (when `.livingprocess/config.json` exists).** Run the `judge-plan` skill
    (`living-process` plugin) on each frozen card in a fresh context (the `plan-judge` agent where the host has
    it), using `python3 .livingprocess/bin/clerk.py` from the repository. If the `living-process` plugin is not
    installed, stop and name the `living-process` plugin to install — never skip silently. Commit the verdicts
-   under `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan.
+   under `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan. An ordinary
+   card needs a judge of the middle tier; a card on the Clerk, CI, a gate or security needs the strong tier.
+   There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain),
+   write no third version; `coder-handoff` hands that card over with its failed rows as required work. A failed
+   `program` row (`size`, `one-run`, `lock`) is fixed first: write the card again with only that fixed, and do
+   not have it judged.
 10. **Confirm, then push** (rule 5). Report the push result as it was, including a refusal.
 11. **Revise on request**, as new commits on the same branch, until the user approves. When
     `.livingprocess/config.json` exists and the revision changes what a card says or covers, never edit the
-    frozen card: write a new card that names it in `supersedes:`, then repeat steps 8 and 9 for the new card.
+    frozen card: write a new card that names it in `supersedes:`, then repeat steps 8 and 9 for the new card
+    (the two judging rounds of step 9 count along the `supersedes:` chain).
     Report each card's plan-judge verdict beside the plan. On approval,
     leave `Status` at `draft`, tell the user the next step is `coder-handoff`, and stop.
 

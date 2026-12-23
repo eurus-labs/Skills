@@ -13,7 +13,7 @@ Date: YYYY-MM-DD
 Branch: `<branch name>` — *created from the latest default branch by the planning session; implement here*
 Baseline: `<default branch>` at `<sha>` — *if the default branch has moved, rebase and re-check the Baseline section*
 Target: `<path or component>` — *the plugin, module, script, or area this plan changes*
-Coder: <model> — <one-line reason> — *one coder per plan; default sonnet (GPT: terra). Write haiku (GPT: luna) only when every item holds: every change is spelled out (files and exact edit or rule, no design choice left); the work is mechanical or repetitive; no new logic beyond what the plan gives line by line; nothing sensitive (security or permission code, CI gate, concurrency, data migration, public interface); every acceptance criterion is a command or check with a clear pass or fail; the work is large (many files or many repeated edits), because a small edit costs less on the default after retries and waiting. Write opus (GPT: sol) only when the user said so. When unsure, the default. The user approves this line with the plan*
+Coder: <tier> — <one-line reason> — *one coder per plan; a tier (small, middle or strong), never a rule about models; default middle tier. Write small tier only when every item holds: every change is spelled out (files and exact edit or rule, no design choice left); the work is mechanical or repetitive; no new logic beyond what the plan gives line by line; nothing sensitive (security or permission code, CI gate, concurrency, data migration, public interface); every acceptance criterion is a command or check with a clear pass or fail; the work is large (many files or many repeated edits), because a small edit costs less on the default after retries and waiting. Write strong tier only when the user said so. When unsure, the default. You may add the model picked for this plan after the tier. The user approves this line with the plan*
 
 ## Goal
 
@@ -25,6 +25,22 @@ Coder: <model> — <one-line reason> — *one coder per plan; default sonnet (GP
 written and asks instead of re-deciding.*
 
 1. <decision> — rejected: <alternative>, because <reason>.
+
+## Approach (open)
+
+*How you would build it: files, order, traps found. `Decisions` stays binding; this section is a proposal that
+the builder may leave when it logs the reason. "None" if you have nothing to propose.*
+
+- <proposal>
+
+## Task cards
+
+*Only where the repository has `.livingprocess/config.json`; otherwise "None". A card holds the result and the
+limits only. Cards of an approved plan carry `[confirmed: spec <plan path>]` on each criterion and are not
+approved one by one. A plan may mark a part as needing no card, with the reason; no card is written for it. A
+change to the Clerk, CI, a gate, the judges' rules or security is never such a part.*
+
+- <part> — card | no card, because <reason>
 
 ## Scope
 

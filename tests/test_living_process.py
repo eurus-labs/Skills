@@ -1436,13 +1436,13 @@ class TestAutoGate(unittest.TestCase):
             with open(MATERIALIZED, "rb") as source:
                 self.assertEqual(installed.read(), source.read())
 
-    def test_living_process_version_0_6_1(self):
+    def test_living_process_version_0_7_0(self):
         for rel in (
             ("plugins", "living-process", ".github", "plugin", "plugin.json"),
             ("plugins", "living-process", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.6.1", rel)
+            self.assertEqual(data["version"], "0.7.0", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
@@ -1450,13 +1450,13 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.6.1", rel)
+            self.assertEqual(entry["version"], "0.7.0", rel)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("0.6.1", readme)
+        self.assertIn("0.7.0", readme)
         self.assertNotIn("0.4.0", readme)
         # The Clerk keeps its own number, and the README names it beside the plugin's.
         clerk_version = re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1)
-        self.assertIn("Version 0.6.1 (Clerk %s)" % clerk_version, readme)
+        self.assertIn("Version 0.7.0 (Clerk %s)" % clerk_version, readme)
         self.assertIn("`clerk.py` (%s)" % clerk_version, readme)
 
     def _reasoning_skill(self, name):
@@ -1556,11 +1556,11 @@ class TestAutoGate(unittest.TestCase):
             self.assertEqual(re.findall(r"\]\(([^)]+)\)", text), [], name)
             self.assertEqual(re.findall(r"\[(?:write-task-card|judge-plan|judge-change|plan-judge)\]\(", text), [], name)
 
-    def test_reasoning_version_and_readme(self):
+    def test_reasoning_version_0_9_0(self):
         gh_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".github", "plugin", "plugin.json"))
         cl_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".claude-plugin", "plugin.json"))
         self.assertEqual(gh_plugin, cl_plugin)
-        self.assertEqual(json.loads(gh_plugin)["version"], "0.8.0")
+        self.assertEqual(json.loads(gh_plugin)["version"], "0.9.0")
         gh_market = slurp(os.path.join(REPO, ".github", "plugin", "marketplace.json"))
         cl_market = slurp(os.path.join(REPO, ".claude-plugin", "marketplace.json"))
         self.assertEqual(gh_market, cl_market)
@@ -1571,7 +1571,7 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(raw)
             entry = next(p for p in data["plugins"] if p["name"] == "reasoning")
-            self.assertEqual(entry["version"], "0.8.0", label)
+            self.assertEqual(entry["version"], "0.9.0", label)
         readme = slurp(os.path.join(REPO, "plugins", "reasoning", "README.md"))
         for needle in (
             ".livingprocess/config.json",

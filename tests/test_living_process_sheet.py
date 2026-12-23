@@ -2628,8 +2628,259 @@ def agent_text(name):
     return plugin_text("agents", name + ".agent.md")
 
 
+def repo_text(*parts):
+    """A text of the repository with its line breaks, quote marks of markdown bold and runs of spaces flattened."""
+    return " ".join(lp.slurp(os.path.join(lp.REPO, *parts)).replace("**", "").split())
+
+
+HANDOFF = ("plugins", "reasoning", "skills", "coder-handoff", "SKILL.md")
+WRITE_PLAN = ("plugins", "reasoning", "skills", "write-plan", "SKILL.md")
+PLAN_TEMPLATE = ("plugins", "reasoning", "skills", "write-plan", "references", "plan-template.md")
+REASONING_README = ("plugins", "reasoning", "README.md")
+PROCESS_README = ("plugins", "living-process", "README.md")
+CONDUCTOR = ("plugins", "living-process", "skills", "run-living-process", "SKILL.md")
+
+# Words that run-living-process already says; coder-handoff and the README of living-process say the same.
+NO_CARD = "A small, low-risk change needs no card: only tests, and one review by someone who did not write it."
+NEVER_SMALL = ("A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever "
+               "`clerk.py size` says.")
+STILL_STOPS = ("Only a security problem, possible data loss or a wrong result still stops the pull request; a failed "
+               "check of the card or a broken lock is a wrong result.")
+THREE_CASES = "Without a card, after two holds and after a fix behind the final judge,"
+BOTH_MODES = ("in both modes (`shadow` and `enforce`): it says why the gate is not ready and waits for the owner's "
+              "approving review, which is what clears the gate.")
+FOUR_THINGS = ("The owner decides four things: plans and their goal, money, security or data-loss risk, and merges.")
+STUCK = "(a missing tool or login, a coder that failed twice) says so"
+# The table of tiers of run-living-process as one sentence.
+TIER_SENTENCE = ("Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for "
+                 "judging a card on the Clerk, CI, a gate or security, and for judging the final code (from another "
+                 "model family than the coder's where there is one); the middle tier for writing code and for judging "
+                 "an ordinary card; the small tier only for a large mechanical plan; and a script for the packet, real "
+                 "tests (`undo`), size, lock, exit codes and sheet.")
+
+WRITE_PLAN_SAYS = (
+    "`Decisions` stays binding; `Approach (open)` is a proposal that the builder may leave when it logs the reason.",
+    "`Approach (open)` is a proposal that the builder may leave when it logs the reason.",
+    "A card holds the result and the limits only:",
+    "Each criterion of a card of an approved plan carries `[confirmed: spec <plan path>]`, and these cards are not "
+    "approved one by one.",
+    "A plan may mark a part as needing no card, with the reason; write no card for that part.",
+    NEVER_SMALL,
+)
+TEMPLATE_SAYS = (
+    "## Approach (open)",
+    "`Decisions` stays binding; this section is a proposal that the builder may leave when it logs the reason.",
+    "A card holds the result and the limits only.",
+    "Cards of an approved plan carry `[confirmed: spec <plan path>]` on each criterion and are not approved one by one.",
+    "A plan may mark a part as needing no card, with the reason; no card is written for it.",
+)
+HANDOFF_TIERS = (
+    "A step needs a tier, never a particular model. The session that hands over picks a model of that tier which its "
+    "host offers.",
+    "When you cannot tell which of them fills the tier, ask the user which model to use.",
+    "Ladder, cheapest first: the small tier, the middle tier, the strong tier.",
+    "Default: the middle tier, for every planner, a planner of the middle tier included, with no question.",
+    "The small tier only when every item holds;",
+    "1. Every change is spelled out in the Decisions or Scope",
+    "2. The work is mechanical or repetitive",
+    "3. No new logic beyond what the plan spells out line by line.",
+    "4. Nothing sensitive: no security or permission code, no CI gate or workflow",
+    "5. Every acceptance criterion is a command or a check with a clear pass or fail.",
+    "6. The work is large: many files or many repeated edits",
+    "The strong tier only on the user's word: the user names it, or picks it when the loop asks (step 6).",
+    "`Coder: strong tier` still needs the user's word once: approving the plan that names it is that word.",
+    "`Coder: <tier> — <reason>` in the plan header (`write-plan`) and may add the model picked for that plan",
+    "A model named in an approved plan needs no second question.",
+    "say so and dispatch only after the user confirms.",
+    "| cause `capacity` | small | 1 or 2 | retry on the small tier with the gap list |",
+    "| cause `capacity` | small | 3 | retry on the middle tier with the gap list, no question |",
+    "| cause `capacity` | middle | 1 | retry on the middle tier with the gap list |",
+    "| cause `capacity` | middle | 2 | stop; ask the user: one strong-tier run, run the plan with `implement` "
+    "themselves, or revise the plan |",
+    "| cause `capacity` | strong | 1 | stop; tell the user, with the runs table |",
+    "at most five runs before the user is asked (3 small, 2 middle), and one that starts on the middle tier at most "
+    "two.",
+)
+HANDOFF_LIGHTER = (
+    "A part that the approved plan marks as needing no card goes on without a card.",
+    "An approved plan may mark a part as needing no card, with the reason: hand that part to the coder without one",
+    "goes to the coder without a pass: the failed and not-run rows of the second hold are its required work, with a "
+    "test for each.",
+    "A card held twice goes to the builder only after a failed `program` row (size, one-run, lock) is fixed.",
+    "the one exception is a card held twice (With the living process) whose stage is `plan`: go on, with its open "
+    "rows as required work.",
+    "Required work: the failed and not-run rows of the second plan-judge hold, below, each with a test that you write.",
+    "The final code is judged once. A `hold` gets one fix run:",
+    "This fix run is its own step: it does not count among the failures of the table in step 6.",
+    "Then check the fixes yourself and run all checks again; no judge is asked twice.",
+    STILL_STOPS,
+    "Findings still open after the fix run are listed in the pull request, with the reason why the gate is not ready.",
+    "In `enforce` mode, open nothing while the gate is not ready and report the record and reasons, except in three "
+    "cases. " + THREE_CASES + " open the pull request " + BOTH_MODES,
+    "In every other case `enforce` still opens nothing while the gate is not ready.",
+)
+HANDOFF_LOG = (
+    "Keep the log `.livingprocess/logs/<card>.md` and commit it before the Status commit: first the state before the "
+    "work, then one line with its reason for each assumption, each change of approach and each changed file outside "
+    "`files:`.",
+    "You may leave `Approach (open)`, and may change a file outside `files:` when the result needs it and no limit "
+    "protects it (`Must not change`, `Out of scope`), with a line in the log.",
+    "Never change a criterion or an expected result and never weaken a test.",
+    "When two readings lead to two results, or a limit is in the way, stop and report.",
+    "Read `.livingprocess/logs/<card>.md` after the verdict, not before, and list in the body the changes of approach "
+    "and what the agents decided alone.",
+    "An agent that is stuck " + STUCK,
+)
+# What each text says about the change; a text names only what belongs in it.
+EVERY_LIST = {
+    PROCESS_README: (
+        "Version 0.7.0 (Clerk 0.6.0)",
+        "A card holds the result (goal, criteria with named checks, examples) and the limits",
+        "also answers the gate `checks`",
+        "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
+        "It stops after `--max-seconds` (default 600) and names what it did not try.",
+        "The builder keeps the log `.livingprocess/logs/<card>.md`",
+        "each different diff once, with the files that share it named",
+        "a file that does not fit is named",
+        NO_CARD, NEVER_SMALL, STILL_STOPS,
+        "No agent file names a model: whoever starts an agent picks a model of its tier.",
+        "There are at most two judging rounds:",
+        "the card goes to the builder without a pass, and the failed and not-run rows are its required work",
+        "The gate refuses the cards whose sheets an older Clerk sealed.",
+        "run `setup_repo.py --update` to install this Clerk.",
+    ),
+    REASONING_README: (
+        "No skill here names a model: each step needs a tier (small, middle or strong)",
+        "`Approach (open)` is a proposal that the builder may leave when it logs the reason.",
+        "A plan may mark a part as needing no card, with the reason.",
+        "Cards hold the result and the limits only",
+        "a small, low-risk change needs no card (never a change to the Clerk, CI, a gate, the judges' rules or "
+        "security)",
+        "a card held twice goes to the coder with its failed rows as required work",
+        "the coder keeps a log in `.livingprocess/logs/`",
+        "the final code is judged once, then one fix run",
+        "without a card, after two holds and after such a fix the pull request opens in both modes",
+        "Only you decide plans and their goal, money, security or data-loss risk, and merges.",
+    ),
+    (".github", "verification", "features", "plugin-living-process.md"): (
+        "outcome cards (Clerk 0.6.0): a card holds the result and the limits",
+        "the change step has the gate `checks`",
+        "`clerk.py undo` runs the new tests on the old code",
+        "the builder keeps a log in `.livingprocess/logs/`",
+        "the packet shows a repeated diff once",
+        "lighter rules: a small, low-risk change needs no card, at most two judging rounds, one fix run after the "
+        "final judge, and each step names a tier, never a model.",
+        "The gate refuses the cards whose sheets an older Clerk sealed; `setup_repo.py --update` installs the new "
+        "Clerk.",
+    ),
+    (".github", "verification", "features", "plugin-reasoning.md"): (
+        "tiers, not models: the plan's `Coder:` line gives the small, middle or strong tier",
+        "cards hold results and limits, a part may need no card, a card held twice goes over with its failed rows, the "
+        "coder keeps a log, one fix run follows the final judge, and the pull request then opens in both modes.",
+    ),
+}
+CHANGELOG_SAYS = (
+    "plan 62", "`living-process` 0.7.0", "Clerk 0.6.0", "`reasoning` 0.9.0",
+    "a card holds the result and the limits only", "a new gate, `checks`", "`clerk.py undo`",
+    "`.livingprocess/logs/<card>.md`", "gets a smaller packet", "Lighter rules:", "name tiers and no model",
+    "The gate refuses the cards whose sheets an older Clerk sealed", "`setup_repo.py --update`",
+)
+
+
 class OutcomeCardTests(Verdicts):
     """The card locks results and limits: what each judge is asked, what it sees, and the script for the tests."""
+
+    def assert_repo_says(self, parts, sentences):
+        self.assert_says(repo_text(*parts), sentences, "/".join(parts))
+
+    def test_write_plan_leaves_the_approach_open(self):
+        self.assert_repo_says(WRITE_PLAN, WRITE_PLAN_SAYS)
+        self.assert_repo_says(PLAN_TEMPLATE, TEMPLATE_SAYS)
+
+    def test_handoff_uses_tiers(self):
+        self.assert_repo_says(HANDOFF, HANDOFF_TIERS)
+        self.assert_repo_says(WRITE_PLAN, ("Fill the `Coder:` line with a tier",
+                                           "the middle tier by default, for any planner",
+                                           "then the small tier with a one-line reason",
+                                           "Write the strong tier only when the user said so. You may add the model "
+                                           "picked for this plan."))
+        self.assert_repo_says(PLAN_TEMPLATE, ("Coder: <tier>", "default middle tier.",
+                                              "You may add the model picked for this plan after the tier."))
+
+    def test_plan_and_handoff_name_no_model(self):
+        # Vendors are not models; the four short names are the ones the old ladder had besides MODEL_WORDS.
+        words = [w for w in MODEL_WORDS if w not in ("anthropic", "openai")] + ["luna", "terra", "sol", "astra"]
+        names = re.compile(r"\b(%s)\b" % "|".join(words), re.I)
+        # Hosts and their folders: a text may say how to install or start something there.
+        hosts = HOST_NAMES + (".claude/settings.local.json", "claude.ai")
+        for parts in (HANDOFF, WRITE_PLAN, PLAN_TEMPLATE, REASONING_README, PROCESS_README):
+            text = lp.slurp(os.path.join(lp.REPO, *parts))
+            for host in hosts:
+                text = text.replace(host, "")
+            with self.subTest(file="/".join(parts)):
+                self.assertEqual(names.findall(text), [])
+        self.assert_repo_says(PROCESS_README, (
+            "`plan-judge` (middle tier for an ordinary card, strong tier for one on the Clerk, CI, a gate or security)",
+            "`change-judge` (strong tier)", "`card-coder` (middle tier)"))
+
+    def test_handoff_follows_the_lighter_rules(self):
+        self.assert_repo_says(HANDOFF, HANDOFF_LIGHTER)
+
+    def test_handoff_lists_the_changes_of_approach(self):
+        self.assert_repo_says(HANDOFF, HANDOFF_LOG)
+
+    def test_every_list_names_the_new_rules(self):
+        for parts, sentences in EVERY_LIST.items():
+            self.assert_repo_says(parts, sentences)
+        readme = repo_text(*PROCESS_README)
+        self.assertNotIn("conductor stops and asks the person", readme)
+        self.assertNotIn("run_test_classes", readme)
+        log = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        entries = [" ".join(e.replace("**", "").split()) for e in re.split(r"\n(?=- |### )", log) if "plan 62" in e]
+        self.assertEqual(len(entries), 1)
+        self.assert_says(entries[0], CHANGELOG_SAYS, "CHANGELOG.md")
+        spec = repo_text(".github", "verification", "specs", "README.md")
+        self.assertIn("3 runs on the small tier and 2 on the middle tier make 5", spec)
+        self.assertNotRegex(spec, r"(?i)\b(haiku|sonnet|opus)\b")
+        root = lp.slurp(os.path.join(lp.REPO, "README.md")).split("\n")
+        rows = {name: next(r for r in root if r.startswith("| [`%s`]" % name))
+                for name in ("reasoning", "living-process")}
+        self.assert_says(rows["reasoning"], (
+            "The plan names the coder's tier, never a model.", "For planning sessions on a strong-tier model"),
+            "README.md reasoning row")
+        self.assertNotIn("high-tier", rows["reasoning"])
+        self.assert_says(rows["living-process"], (
+            "Cards hold results and limits, a small low-risk change needs no card, and each step names a tier, never "
+            "a model.",), "README.md living-process row")
+
+    def test_texts_say_the_same(self):
+        # The plan's criterion covers every skill, agent and the plan template: what each must say, and no model name.
+        for check in (self.test_write_task_card_asks_for_results, self.test_judge_plan_leaves_the_build_open,
+                      self.test_judge_change_looks_at_the_checks, self.test_builder_keeps_a_log,
+                      self.test_conductor_follows_the_lighter_rules, self.test_texts_name_tiers_and_no_model,
+                      self.test_write_plan_leaves_the_approach_open, self.test_handoff_uses_tiers,
+                      self.test_plan_and_handoff_name_no_model, self.test_handoff_follows_the_lighter_rules,
+                      self.test_handoff_lists_the_changes_of_approach):
+            check()
+        conductor = repo_text(*CONDUCTOR)
+        handoff, readme = repo_text(*HANDOFF), repo_text(*PROCESS_README)
+        shared = (NO_CARD, NEVER_SMALL, STILL_STOPS, THREE_CASES, FOUR_THINGS, STUCK)
+        self.assert_says(conductor, shared + ("in both modes (`shadow` and `enforce`)",
+                                              "waits for the owner's approving review, which is what clears the gate"),
+                         "run-living-process")
+        self.assert_says(handoff, shared + (BOTH_MODES,), "coder-handoff")
+        readme_says = (NO_CARD, NEVER_SMALL, STILL_STOPS, STUCK, BOTH_MODES.split(":")[0], THREE_CASES,
+                       "waits for the owner's approving review, which is what clears the gate.",
+                       FOUR_THINGS)
+        self.assert_says(readme, readme_says, "living-process README")
+        # The same tiers: each row of the conductor's table is in the one sentence of the two other texts.
+        self.assert_says(conductor, TIERS_SAY, "run-living-process")
+        for where, text in (("coder-handoff", handoff), ("living-process README", readme)):
+            self.assert_says(text, (TIER_SENTENCE,), where)
+        # The log, the two judging rounds and the model of another family, where both roles meet.
+        for where, text in (("run-living-process", conductor), ("coder-handoff", handoff)):
+            self.assert_says(text, (".livingprocess/logs/<card>.md", "after the verdict, not before",
+                                    "the changes of approach and what the agents decided alone"), where)
 
     def test_templates_ask_for_results(self):
         sheet = Case(self, config={"gates": ["No new dependency."]}).make()

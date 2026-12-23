@@ -9,6 +9,8 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - judge-change: a judge verdicts the diff on the head commit.
 - calibrate-judges: computes metrics from graded sample results.
 - run-living-process: drives the whole flow and the `clerk.py gate` check, in shadow mode by default.
+- outcome cards (Clerk 0.6.0): a card holds the result and the limits, and the change step has the gate `checks`; `clerk.py undo` runs the new tests on the old code and undoes each changed piece; the builder keeps a log in `.livingprocess/logs/` that no judge sees; the packet shows a repeated diff once and names other cards' files.
+- lighter rules: a small, low-risk change needs no card, at most two judging rounds, one fix run after the final judge, and each step names a tier, never a model. The gate refuses the cards whose sheets an older Clerk sealed; `setup_repo.py --update` installs the new Clerk.
 - ask-owner: puts a question to the owner as a short ask, sent as a short message or a one-screen page: `ask_page.py lint` refuses an ask that is too long or incomplete, `ask_page.py text` turns a good one into a chat message of at most 15 lines, and `ask_page.py html` writes a page with what is needed to decide on the first screen and the details closed below it.
 
 ## How to get to it (user POV)
@@ -42,6 +44,12 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - `agree` lists and counts the items two judges answered differently. [confirmed: test tests/test_living_process_sheet.py::AgreeTests.test_differing_items_are_listed_and_counted]
 - An ask that breaks a rule is named line by line and is never turned into a message. [confirmed: test tests/test_living_process_ask.py::TextTests.test_refused_ask_prints_no_message]
 - The largest allowed ask gives a message of at most 15 lines. [confirmed: test tests/test_living_process_ask.py::TextTests.test_largest_ask_fits_fifteen_lines]
+
+- `undo` names a test that checks nothing and a piece of code that no test notices. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_undo_finds_an_empty_test]
+- A log is not in the packet, does not count for the size and does not void a verdict. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_log_stays_away_from_the_judges]
+- A weak check holds the change although every criterion is green. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_a_weak_check_holds_the_change]
+- Without a card, after two holds and after a fix behind the final judge, the owner's approving review clears the gate. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_owner_review_clears_the_light_cases]
+- The skills and agents name tiers and no model. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_texts_name_tiers_and_no_model]
 
 ## Suspected bugs
 - None found.

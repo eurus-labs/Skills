@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.6.1 (Clerk 0.6.0) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.7.0 (Clerk 0.6.0) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -23,14 +23,66 @@ Claude Code:
 
 1. `write-task-card` — write the card with the person, make its grading sheet and freeze both
    (`.livingprocess/cards/<id>.md`, `.sheet.json` and `.lock`).
-2. `judge-plan` — an independent judge checks the card and writes a verdict.
-3. `build-card` — the maker builds the card on a branch.
-4. `judge-change` — a second independent judge checks the head commit against the card.
+2. `judge-plan` — an independent judge checks the card and writes a verdict; at most two judging rounds.
+3. `build-card` — the maker builds the card on a branch and keeps a log.
+4. `judge-change` — a second independent judge checks the head commit against the card, once, then one fix run.
 5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both judges passed, and the change
    verdict is for the head commit. It reads every entry of `.livingprocess/verdicts/<id>/` whose name ends in `.json`,
    in any letter case, names that start with a dot included, and ignores other names. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a card
    that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
+
+## Results, not steps
+
+A card holds the result (goal, criteria with named checks, examples) and the limits (`Must not change`,
+`Out of scope`, size and cap), with no patch or exact edit unless that text is the wanted result. How to build
+and test it stays open; `files:` is the expected area, and a plan's `Approach (open)` is a proposal the builder
+may leave. The builder keeps the log `.livingprocess/logs/<card>.md`: the state before the work, then one line
+with its reason for each assumption and change of approach. Judges do not see it, it does not count for the
+size, and a commit of logs alone does not void a verdict. Whoever planned the work reads it after the verdict
+and lists the changes of approach in the pull request.
+
+The judge of the change also answers the gate `checks`: do the checks written or edited for this change really
+test their criteria? `clerk.py undo --card <id> --base <rev> --head <rev>` helps it: it puts the new test files
+on the old code and runs the card's tests, then undoes one changed piece at a time, and lists the tests that pass
+on the old code and the pieces that no test notices. It decides nothing by itself. It stops after
+`--max-seconds` (default 600) and names what it did not try.
+
+The judge's packet holds only what it needs: each different diff once, with the files that share it named, the
+text of the decisions the card owns, the check results on the change and on the base, and the open rows of a held
+card. Other cards, their sheets and files that only another card lists appear by name; a changed file that no card
+lists is always shown in full; a file that does not fit is named.
+
+## Lighter rules
+
+- A small, low-risk change needs no card: only tests, and one review by someone who did not write it. A change to
+  the Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py size` says. An approved
+  plan may mark a part as needing no card, with the reason.
+- There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain)
+  the card goes to the builder without a pass, and the failed and not-run rows are its required work, with a test
+  for each gap. A failed `program` row (`size`, `one-run`, `lock`) is fixed first.
+- The final code is judged once, then one fix run, whose fixes the planner checks. Only a security problem,
+  possible data loss or a wrong result still stops the pull request; a failed check of the card or a broken lock
+  is a wrong result. The rest is listed there, with the reason why the gate is not ready.
+- Without a card, after two holds and after a fix behind the final judge, the pull request opens in both modes
+  (`shadow` and `enforce`): it says why the gate is not ready and waits for the owner's approving review, which
+  is what clears the gate.
+- The owner decides four things: plans and their goal, money, security or data-loss risk, and merges. A card of
+  an approved plan needs no approval of its own. An agent that is stuck (a missing tool or login, a coder that
+  failed twice) says so.
+
+## Tiers
+
+Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for judging a card
+on the Clerk, CI, a gate or security, and for judging the final code (from another model family than the coder's
+where there is one); the middle tier for writing code and for judging an ordinary card; the small tier only for a
+large mechanical plan; and a script for the packet, real tests (`undo`), size, lock, exit codes and sheet.
+Whoever runs the process picks the model that fills a tier.
+
+## Updating a repository
+
+The gate refuses the cards whose sheets an older Clerk sealed. Finish the open cards first, or write them again,
+and run `setup_repo.py --update` to install this Clerk.
 
 `run-living-process` conducts the order from the main session and sets a repository up with
 `scripts/setup_repo.py` (`.livingprocess/`, `bin/clerk.py`, and the GitHub Actions workflow).
@@ -39,11 +91,13 @@ Claude Code:
 
 - **`write-task-card`** — write a card in the LivingProcess format with the person, work out its size, check it is small enough for one build run, freeze it.
 - **`judge-plan`** — independent check of a frozen card: answers every item of its grading sheet in one
-  verdict (criteria with named checks, owned decisions, files, failure case, scope, size, one run, intent).
+  verdict (criteria with named checks, owned decisions, failure case, scope, size, one run, intent).
 - **`build-card`** — the maker: build the frozen card, stay in scope, never edit the card or any verdict.
 - **`judge-change`** — independent check of the head commit against the card: one evidence row per item of the grading
-  sheet (criteria, decisions, files, scope, obvious security problems), other findings as notes with file and line.
-- **`run-living-process`** — the conductor: order, stops for the person, the Clerk, repository setup.
+  sheet (criteria, decisions, files, checks, scope, obvious security problems), other findings as notes with file
+  and line.
+- **`run-living-process`** — the conductor: order, stops for the person, the pull request, the Clerk,
+  repository setup.
 - **`ask-owner`** — puts a question to the owner as a short ask that a program checks, sent as a short message or a
   one-screen page. For a plan or a new design, `html --picture <steps.json>` adds an optional step-by-step picture.
 - **`calibrate-judges`** — measure the judges on samples with planted problems; estimates the cost and asks before
@@ -51,13 +105,14 @@ Claude Code:
 
 ## Agents
 
-- **`plan-judge`** (model `opus`) — runs `judge-plan` in its own context.
-- **`change-judge`** (model `opus`) — runs `judge-change` in its own context.
-- **`card-coder`** (model `sonnet`) — runs `build-card`.
+- **`plan-judge`** (middle tier for an ordinary card, strong tier for one on the Clerk, CI, a gate or
+  security) — runs `judge-plan` in its own context.
+- **`change-judge`** (strong tier) — runs `judge-change` in its own context.
+- **`card-coder`** (middle tier) — runs `build-card`.
 
 There is no conductor agent: a subagent cannot start other subagents, so the main session conducts through
-`run-living-process`. The `model` line in an agent file is honoured on Claude Code only; GitHub Copilot CLI runs the
-agents on the session model. The skills work on either host without the agents: run each judge in a fresh session.
+`run-living-process`. No agent file names a model: whoever starts an agent picks a model of its tier. The skills
+work on either host without the agents: run each judge in a fresh session.
 
 ## The grading sheet
 
@@ -94,8 +149,8 @@ A card that comes from a plan document may carry the header keys `plan:`, `decis
 `supersedes:`, and end a criterion with `[covers: <ids>]`; the Clerk then checks by code that every owned decision is
 covered, that a Python test check names one test, and that `one-run` follows the numbers. `clerk.py packet` adds a
 `## Checklist`, the questions of the step from the grading sheet, which the judge must answer row by row, and
-`clerk.py verdict check <file> --card <id>` refuses a verdict that skips an item. After two plan-judge holds on one goal the conductor stops and asks the person, who may approve
-the plan step with a `person` verdict. `calibrate-judges` measures catch rate and consistency over repeated runs
+`clerk.py verdict check <file> --card <id>` refuses a verdict that skips an item. After two plan-judge holds on one goal the card goes to the builder without a pass (see Lighter
+rules); the person may instead approve the plan step with a `person` verdict. `calibrate-judges` measures catch rate and consistency over repeated runs
 (`--runs 3`).
 
 ## Shadow mode and making the check required
@@ -135,7 +190,7 @@ makes the gate report that a person must approve.
 - `clerk.py` (0.6.0) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.sheet.json`, `<card>.lock`, `.livingprocess/records/` and no other file of the repository. It uses the
   network in one place: a check that calls `expect ci` reads GitHub through `gh api`. `card lint`, `card freeze` on a
-  card with `plan:`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,
+  card with `plan:`, `undo`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,
   each in a temporary clean copy of the commit, so read a card before you run them. `gate` runs none.
 - `setup_repo.py` is standard-library Python 3.12+, writes `.livingprocess/` and
   `.github/workflows/living-process-check.yml` inside `--root` (nothing with `--check`), and makes no network call.

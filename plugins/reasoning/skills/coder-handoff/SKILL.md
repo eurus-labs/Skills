@@ -1,6 +1,6 @@
 ---
 name: coder-handoff
-description: After the user approves a plan written by write-plan, dispatch it to a coder subagent on the coder model the plan names (Sonnet by default), review the branch it returns against the plan's acceptance criteria, and open the pull request — when the user says "approved, hand it to the coder", "hand this plan to the coder", "hand it to Sonnet to implement", "the coder pushed", "the coder is done, review the branch", "open the PR for plan 6". Sets Status approved and pushes, runs the plan in a subagent on that model, retries failed runs by a fixed table and reports every known failure to the user before a push (for example the Agent tool with model sonnet and isolation worktree), reviews at Status implemented, and merges only when asked. To write or save a plan that does not exist yet, use write-plan instead; for advice or a comparison in the conversation, use design-solution; to build the plan yourself, use implement from the development plugin.
+description: After the user approves a plan written by write-plan, dispatch it to a coder subagent of the tier the plan names (middle by default), review the branch it returns against the plan's acceptance criteria, and open the pull request — when the user says "approved, hand it to the coder", "hand this plan to the coder", "hand it to a cheaper model to implement", "the coder pushed", "the coder is done, review the branch", "open the PR for plan 6". Sets Status approved and pushes, runs the plan in a subagent on a model of that tier, retries failed runs by a fixed table and reports every known failure to the user before a push (for example with an agent tool and its own worktree), reviews at Status implemented, and merges only when asked. To write or save a plan that does not exist yet, use write-plan instead; for advice or a comparison in the conversation, use design-solution; to build the plan yourself, use implement from the development plugin.
 ---
 
 # Coder handoff
@@ -8,7 +8,7 @@ description: After the user approves a plan written by write-plan, dispatch it t
 ## Overview
 
 Take an approved plan from the planning session to a reviewed pull request. The planning session sets
-`Status: approved`, dispatches the plan to a subagent on the coder the plan names (the model that gets the output for the lowest total
+`Status: approved`, dispatches the plan to a subagent on the coder tier the plan names (the one that gets the output for the lowest total
 cost), verifies every returned run itself, and opens the pull request when every acceptance criterion is met and
 no known failure is left unreported. The subagent
 never opens or merges a pull request. The skill changes no application code.
@@ -20,7 +20,7 @@ The subagent's final report returns to the planner directly, so nothing else wak
 ## When to use this skill
 
 - The user approves a plan and wants it implemented: "approved, hand it to the coder", "hand this plan to the
-  coder", "hand it to Sonnet to implement".
+  coder", "hand it to a cheaper model to implement".
 - The coder subagent has returned, or the user says it is done: "review the branch".
 - The user asks to open the pull request for a plan: "open the PR for plan 6".
 
@@ -40,8 +40,9 @@ The subagent's final report returns to the planner directly, so nothing else wak
    plan's branch, except the verdict push of rule 6.
 2. **Dispatch to a subagent only.** There is no separate-session hand-off and no messaging of other sessions.
    The plan file on the branch is the authority; the subagent prompt points to it and grants nothing else.
-   The subagent follows the numbered Decisions as written and reports a conflict instead of re-deciding. Plan
-   changes after hand-off go through the user.
+   The subagent follows the numbered Decisions as written and reports a conflict instead of re-deciding.
+   `Approach (open)` is a proposal it may leave when it logs the reason. Plan changes after hand-off go through
+   the user.
 3. **If the host cannot start a subagent, stop.** Tell the user to run the plan with `implement` themselves,
    giving the branch, plan path, and baseline sha. Do nothing else.
 4. **Review only at `Status: implemented`.** Before any review, read `Status` at the branch head. `approved`
@@ -72,12 +73,12 @@ The subagent's final report returns to the planner directly, so nothing else wak
     send data, or change permissions or environments. Verify the branch yourself.
 11. **The coder is the model that gets the output for the lowest total cost.** Cost is tokens, plus retries,
     plus the time spent waiting. The coder does not depend on the planner's model, so nothing here needs to
-    know it. The coder comes from the host's model family (a host runs one
-    family's subagents); a host whose family is not in the ladder: ask the user which model to use.
-    - **Ladder, cheapest first.** Claude: `haiku`, `sonnet`, `opus`. GPT on Copilot: `luna`, `terra`, `sol`.
-      Fable and astra are planning models, not coders.
-    - **Default: `sonnet` (GPT: `terra`)**, for every planner, a Sonnet planner included, with no question.
-    - **`haiku` (GPT: `luna`) only when every item holds;** otherwise, or when unsure, the default:
+    know it. A step needs a tier, never a particular model. The session that hands over picks a model of that
+    tier which its host offers. When you cannot tell which of them fills the tier, ask the user which model to
+    use.
+    - **Ladder, cheapest first:** the small tier, the middle tier, the strong tier.
+    - **Default: the middle tier,** for every planner, a planner of the middle tier included, with no question.
+    - **The small tier only when every item holds;** otherwise, or when unsure, the default:
       1. Every change is spelled out in the Decisions or Scope: the files, and the exact edit or a rule that
          gives it. No design choice is left to the coder.
       2. The work is mechanical or repetitive: renames, moving or rewording given text, updating counts and
@@ -87,17 +88,20 @@ The subagent's final report returns to the planner directly, so nothing else wak
          migration of data, no change to a public interface other skills or users call.
       5. Every acceptance criterion is a command or a check with a clear pass or fail.
       6. The work is large: many files or many repeated edits, so the token saving is worth the risk of extra
-         runs. A small edit goes to the default, because failed Haiku runs plus the wait cost more than Sonnet.
-    - **`opus` (GPT: `sol`) only on the user's word:** the user names it, or picks it when the loop asks
-      (step 6). A `Coder:` line naming it is shown to the user before dispatch and needs their yes.
-    - **A `Coder:` line or a user's choice outside the ladder** (for example `fable`): say so and dispatch only
-      after the user confirms.
-    - **The plan's `Coder:` line picks the coder.** The planner writes `Coder: <model> — <reason>` in the plan
-      header (`write-plan`), and the user approves it with the plan. One plan goes to one coder at a time. A
-      plan without the line gets the default. Do not edit the line when a run moves to another model (rule 6);
-      the report says what ran.
-    - **The host cannot run the coder:** do not dispatch. Stop as in rule 3, name the missing model, and say
-      that `implement` run by the user can build the plan.
+         runs. A small edit goes to the default, because failed small-tier runs plus the wait cost more than
+         the middle tier.
+    - **The strong tier only on the user's word:** the user names it, or picks it when the loop asks (step 6).
+      `Coder: strong tier` still needs the user's word once: approving the plan that names it is that word.
+    - **The plan's `Coder:` line picks the coder.** The planner writes `Coder: <tier> — <reason>` in the plan
+      header (`write-plan`) and may add the model picked for that plan; the user approves the line with the plan.
+      A model named in an approved plan needs no second question. One plan goes to one coder at a time. A plan
+      without the line gets the default. Do not edit the line when a run moves to another model (rule 6); the
+      report says what ran.
+    - **A tier or a user's choice outside the ladder** (a line that fits none of the three tiers and names no
+      model): say so and dispatch only after the user confirms.
+    - **The host cannot run the coder** (it offers no model of the tier, or not the model the plan names): do
+      not dispatch. Stop as in rule 3, name what is missing, and say that `implement` run by the user can build
+      the plan.
     - **Every failed run gets one cause, by fixed rules.** A run fails when it returns with `Status` still
       `approved` (unfinished), or when the planner's own verdict is not `verified`. The planner sets the cause
       from its own report and the branch, never from the coder's word:
@@ -121,6 +125,31 @@ The subagent's final report returns to the planner directly, so nothing else wak
     that names every `not run` or `failed` item, and it does not push past a known failure silently. A red CI job
     on the pull request is a failed run with its cause from rule 11, and goes to the user too.
 
+## With the living process
+
+These rules hold in a repository with `.livingprocess/config.json`; without it, only the tiers of rule 11 and
+`Approach (open)` apply.
+
+- **The owner decides four things:** plans and their goal, money, security or data-loss risk, and merges. Decide
+  the rest yourself and list it in the pull request. An agent that is stuck (a missing tool or login, a coder
+  that failed twice) says so. A card of an approved plan needs no approval of its own.
+- **Tiers.** Each step needs a tier, never a particular model: the strong tier for the plan and its cards, for
+  judging a card on the Clerk, CI, a gate or security, and for judging the final code (from another model family
+  than the coder's where there is one); the middle tier for writing code and for judging an ordinary card; the
+  small tier only for a large mechanical plan; and a script for the packet, real tests (`undo`), size, lock,
+  exit codes and sheet. When the preferred model is not available, a fresh session of another model of that
+  tier judges instead of waiting.
+- **What needs no card.** A small, low-risk change needs no card: only tests, and one review by someone who did
+  not write it. A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever
+  `clerk.py size` says. An approved plan may mark a part as needing no card, with the reason: hand that part to
+  the coder without one, and review it yourself. If the plan marks a change that is never small, stop and tell
+  the user.
+- **A card held twice** (two `plan-judge` holds on cards of one goal, the `supersedes:` chain) goes to the coder
+  without a pass: the failed and not-run rows of the second hold are its required work, with a test for each. A
+  card held twice goes to the builder only after a failed `program` row (size, one-run, lock) is fixed. Such a
+  fix is a new card with only that changed, and it is not judged again; when it is missing, stop and send the
+  plan back to `write-plan`.
+
 ## Output format
 
 The subagent prompt, with real values:
@@ -129,7 +158,8 @@ The subagent prompt, with real values:
 Implement the plan at docs/plans/plan-7-sync-dry-run.md on branch feat/sync-dry-run.
 Baseline: main at 3f9c2ab…
 Start only if Status is approved. Work and commit on that branch, follow the numbered Decisions as written,
-and stop and report on a conflict with a Decision or the Scope. Make your last commit change only the Status
+and stop and report on a conflict with a Decision or the Scope. `Decisions` binds you. `Approach (open)` is a
+proposal: you may leave it, and say why in your report. Make your last commit change only the Status
 line to implemented, then push. Do not open or merge a pull request.
 End every run, finished or not, with `verify` (verification plugin) on your branch against the plan's
 acceptance criteria, and return its report (Markdown and JSON) as your final report, with the head sha. When
@@ -151,7 +181,23 @@ When `.livingprocess/config.json` exists in the repository, add this line to the
 
 ```text
 Task card: <card id>. Never edit any task card, `.lock` file, `.livingprocess/config.json`, verdict, or record.
+Keep the log `.livingprocess/logs/<card>.md` and commit it before the Status commit: first the state before the
+work, then one line with its reason for each assumption, each change of approach and each changed file outside
+`files:`. You may leave `Approach (open)`, and may change a file outside `files:` when the result needs it and
+no limit protects it (`Must not change`, `Out of scope`), with a line in the log. When a result is wrong, find
+out whether the approach, the environment or the code is at fault, fix that and measure again. Never change a
+criterion or an expected result and never weaken a test. When two readings lead to two results, or a limit is
+in the way, stop and report.
 ```
+
+For a card held twice, add:
+
+```text
+Required work: the failed and not-run rows of the second plan-judge hold, below, each with a test that you write.
+<rows>
+```
+
+A part without a card gets neither the `Task card:` lines nor this block.
 
 The review result goes to the user:
 
@@ -159,12 +205,12 @@ The review result goes to the user:
 Review of feat/sync-dry-run against plan-7-sync-dry-run.md (Status: implemented at 9d41c07)
 1. `sync --dry-run` prints one line per change — met: tests/test_sync.py::test_dry_run passes
 2. `sync` without the flag behaves as before — NOT met: tests/test_sync.py fails (output attached)
-Pull request: not opened — one criterion not met. Gaps sent to a new subagent run (cause capacity, sonnet failure 1 of 2).
+Pull request: not opened — one criterion not met. Gaps sent to a new subagent run (cause capacity, middle-tier failure 1 of 2).
 
 Coder runs:
 | Run | Model | Outcome | Verdict | Cause | Tokens | Time |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | sonnet | implemented | failed | capacity | 84k | 11m |
+| 1 | <model> (middle) | implemented | failed | capacity | 84k | 11m |
 ```
 
 When every criterion is met the pull request line reads `Pull request: #12 opened against main.` The `Coder runs`
@@ -176,15 +222,16 @@ of rule 12 or the loop table.
 When the host cannot start a subagent:
 
 ```text
-Cannot dispatch: this host cannot start a subagent. Run the plan with implement yourself, on the coder the
-plan names (sonnet by default).
+Cannot dispatch: this host cannot start a subagent. Run the plan with implement yourself, on the coder tier
+the plan names (middle by default).
 Branch:   feat/sync-dry-run
 Plan:     docs/plans/plan-7-sync-dry-run.md
 Baseline: main at 3f9c2ab…
 ```
 
 When the host lacks the coder that the plan names, the first line reads `Cannot dispatch: this host cannot run
-haiku, the coder the plan names. Run the plan with implement yourself.` and the three lines follow.
+a model of the small tier, which the plan names. Run the plan with implement yourself.` and the three lines
+follow.
 
 ## Steps
 
@@ -204,13 +251,16 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    inside another plugin) and read the record's `stage`. Leave out a card that another card of this plan names
    in its `supersedes:` header, unless those headers form a loop: the newer card replaces it. If any card's
    `stage` is `card` or `plan` (no plan-step pass and no person approve), stop the dispatch and report the
-   reasons to the user. Stop the same way when the Clerk is missing or prints no record for a card: no record is
+   reasons to the user; the one exception is a card held twice (With the living process) whose stage is
+   `plan`: go on, with its open rows as required work. Stop the same way when the Clerk is missing or prints no record for a card: no record is
    never a pass. In `enforce` mode exit 1 with a record is normal here, because nothing is built yet; only
-   `stage` decides. If no card names this plan, stop and tell the user the plan needs a frozen, judged card
-   before dispatch.
-3. **Dispatch.** Read the plan's `Coder:` line if it has one, choose the coder model by rule 11 (the line, or
-   the default without it) and pass it to the subagent tool, for example the Agent tool
-   with `model: sonnet` and `isolation: worktree` in Claude Code, with the prompt from the Output format. When
+   `stage` decides. A part that the approved plan marks as needing no card goes on without a card. If no card
+   names this plan and the plan does not mark every part that way, stop and tell the user the plan needs a
+   frozen, judged card before dispatch.
+3. **Dispatch.** Read the plan's `Coder:` line if it has one, choose the coder tier by rule 11 (the line, or
+   the default without it), pick a model of that tier and pass it to the subagent tool, for example the Agent
+   tool with `model: <the model picked>` and `isolation: worktree` in Claude Code, with the prompt from the
+   Output format. When
    `.livingprocess/config.json` exists, include the task card id and the rule against editing cards or verdicts
    in the subagent prompt (from the Output format). If
    the host cannot start a subagent or cannot run the chosen model, stop (rules 3 and 11). Do not touch the
@@ -235,21 +285,21 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    sha, and that GitHub's "Block command line pushes that expose my email" setting prevents this at the
    server. Then ask whether to rewrite it; do not dispatch a rewrite before the user answers.
 6. **If the verdict is not `verified` or the run is unfinished,** open no pull request. Set the cause (rule 11)
-   and take the next step from this table; the counters are per model and include the run just failed:
+   and take the next step from this table; the counters are per tier and include the run just failed:
 
-   | Verdict and cause | Model of the run | Failures on this model so far | Next step |
+   | Verdict and cause | Tier of the run | Failures on this tier so far | Next step |
    | --- | --- | --- | --- |
    | `verified` | any | — | open the pull request (step 7) |
    | cause `plan` | any | — | stop; tell the user what in the plan is wrong or missing, with a proposed change; no retry |
    | cause `environment` | any | — | stop before any push or pull request; tell the user what could not run or failed and the choices of rule 12; no retry |
-   | cause `capacity` | haiku (luna) | 1 or 2 | retry on haiku (luna) with the gap list |
-   | cause `capacity` | haiku (luna) | 3 | retry on sonnet (terra) with the gap list, no question |
-   | cause `capacity` | sonnet (terra) | 1 | retry on sonnet (terra) with the gap list |
-   | cause `capacity` | sonnet (terra) | 2 | stop; ask the user: one opus (sol) run, run the plan with `implement` themselves, or revise the plan |
-   | cause `capacity` | opus (sol) | 1 | stop; tell the user, with the runs table |
+   | cause `capacity` | small | 1 or 2 | retry on the small tier with the gap list |
+   | cause `capacity` | small | 3 | retry on the middle tier with the gap list, no question |
+   | cause `capacity` | middle | 1 | retry on the middle tier with the gap list |
+   | cause `capacity` | middle | 2 | stop; ask the user: one strong-tier run, run the plan with `implement` themselves, or revise the plan |
+   | cause `capacity` | strong | 1 | stop; tell the user, with the runs table |
 
-   A plan that starts on Haiku has at most five runs before the user is asked (3 Haiku, 2 Sonnet), and one that
-   starts on Sonnet at most two. A `plan` or `environment` stop resets nothing: after the user fixes it, the
+   A plan that starts on the small tier has at most five runs before the user is asked (3 small, 2 middle), and
+   one that starts on the middle tier at most two. A `plan` or `environment` stop resets nothing: after the user fixes it, the
    counters go on. A retry's prompt carries the gap list, and nothing else changes between runs (same plan, same
    criteria, same commands):
    - the `criteria` and `checks` entries of your `verify` JSON whose result is not `passed`, verbatim,
@@ -269,11 +319,22 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    accepted it by name (rule 12), check the repository gate first when `.livingprocess/config.json` exists:
    run the `judge-change` skill (`living-process` plugin) in a fresh context on the head commit for each card
    whose `plan:` header names this plan and that step 2a does not leave out (if the `living-process` plugin is
-   not installed, stop and name it to install), commit the verdicts under `.livingprocess/verdicts/`, then run
+   not installed, stop and name it to install). The final code is judged once. A `hold` gets one fix run: send
+   its `failed` and `not run` rows, and on a card without a grading sheet its suspected bugs, to a new coder run
+   on the branch (`Status` goes back to `approved` first, as in step 6). This fix run is its own step: it does
+   not count among the failures of the table in step 6. Then check the fixes yourself and run all checks again;
+   no judge is asked twice. Only a security problem, possible data loss or a wrong result still stops the pull
+   request; a failed check of the card or a broken lock is a wrong result. Findings still open after the fix run
+   are listed in the pull request, with the reason why the gate is not ready. Then commit the verdicts under
+   `.livingprocess/verdicts/`, and run
    `python3 .livingprocess/bin/clerk.py gate --changed-since <Baseline>` from the repository (never a path
    inside another plugin). If the Clerk is missing or prints no result, stop and report it. In `enforce` mode, open nothing while the gate is not ready and report the record
-   and reasons. In `shadow` mode, open the pull request and include the gate record in the pull request body
-   under `## Verification`. Before opening it, push the verdict commit (rule 6) and check that the branch head on
+   and reasons, except in three cases. Without a card, after two holds and after a fix behind the final judge,
+   open the pull request in both modes (`shadow` and `enforce`): it says why the gate is not ready and waits for
+   the owner's approving review, which is what clears the gate. In every other case `enforce` still opens
+   nothing while the gate is not ready. In `shadow` mode, open the pull request and include the gate record in
+   the pull request body under `## Verification`. Read `.livingprocess/logs/<card>.md` after the verdict, not
+   before, and list in the body the changes of approach and what the agents decided alone. Before opening it, push the verdict commit (rule 6) and check that the branch head on
    the remote is the commit the gate printed as `head`; if it is not, open nothing and report both commits. Do
    not commit the files the gate writes under `.livingprocess/records/`.
    Without `.livingprocess/config.json`, skip these steps. Open the pull request from

@@ -5,8 +5,9 @@ plan to a file on its own branch; one hands the approved plan to a coder and rev
 application code. Analysing a requirement, deriving software requirements and grouping epics is the
 `planning` plugin.
 
-Meant for planning sessions on a high-tier model (Opus, Fable, GPT "astra" on Copilot). Building the plan is
-`implement`, in the `development` plugin.
+Meant for planning sessions on a strong-tier model. Building the plan is `implement`, in the `development`
+plugin. No skill here names a model: each step needs a tier (small, middle or strong), and whoever runs it picks
+a model of that tier that the host offers.
 
 ## Install
 
@@ -31,29 +32,38 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 - **`write-plan`** — a plan document for another session to implement: numbered Decisions, scope, acceptance
   criteria, risks, and open questions, from a bundled template. It creates the plan's branch from the latest
   default branch, commits the plan with `Status: draft`, confirms before the first push, and revises it until
-  you approve. It names the coder in a `Coder:` line of the plan header (Sonnet by default, Haiku only for
-  simple, fully specified, mechanical plans), so you approve it with the plan. When the repository has
+  you approve. The plan's `Decisions` stay binding; its `Approach (open)` is a proposal that the builder may
+  leave when it logs the reason. It names the coder's tier in a `Coder:` line of the plan header (middle by
+  default, small only for simple, fully specified, mechanical plans), so you approve it with the plan. A plan
+  may mark a part as needing no card, with the reason. Cards hold the result and the limits only, and the cards
+  of an approved plan are not approved one by one. When the repository has
   `.livingprocess/config.json`, it also writes and freezes one task card per plan part with `write-task-card`
   and runs `judge-plan` in a fresh context (`plan-judge` agent where available), commits cards and verdicts on
   the plan's branch, reports each verdict beside the plan, and stops naming `living-process` to install if that
   plugin is missing; without the config file, nothing changes. Fires on "write the plan to a file", "plan this
   for another session".
 - **`coder-handoff`** — starts when you approve a plan. It sets `Status: approved` and pushes (its last push
-  to the branch, except the `judge-change` verdicts where living-process is set up), then dispatches the plan to a subagent on the coder the plan's `Coder:` line names. The coder is chosen by
-  total cost (tokens, retries, waiting), not by the planner's tier: Sonnet (terra on GPT) by default, Haiku (luna)
-  only for large mechanical plans, Opus (sol) only on your word. In Claude Code that is the Agent tool with
-  `model: sonnet` and `isolation: worktree`. It asks before using a coder outside that ladder. When the subagent's report returns, it verifies the
+  to the branch, except the `judge-change` verdicts where living-process is set up), then dispatches the plan to a subagent on a model of the tier the plan's `Coder:` line names. The coder is
+  chosen by total cost (tokens, retries, waiting), not by the planner's tier: the middle tier by default, the
+  small tier only for large mechanical plans, the strong tier only on your word (approving a plan that names it
+  is that word). A model named in an approved plan needs no second question. In Claude Code that is the Agent
+  tool with `isolation: worktree`. When the subagent's report returns, it verifies the
   branch with `verify` against the plan's acceptance criteria and opens the pull request only if every one is met, with the
   `verify` report (state diagrams and screenshots included) under `## Verification` in its body; otherwise
-  a fixed table decides the next step by the failure's cause and count (Haiku may fail 3 times, then Sonnet; Sonnet
-  2, then it asks you; a plan or environment cause stops at once). No known failure, such as a check that could
+  a fixed table decides the next step by the failure's cause and count (the small tier may fail 3 times, then the
+  middle tier; the middle tier 2, then it asks you; a plan or environment cause stops at once). No known failure, such as a check that could
   not run for a missing tool, is pushed or left to CI without telling you first. It merges only when you ask. A host that cannot start a subagent
   gets a stop and the instruction to run the plan with `implement`. When the repository has
   `.livingprocess/config.json`, it checks `.livingprocess/bin/clerk.py gate --card <id> --base <Baseline>`
   between Approve and Dispatch (stopping when `stage` is `card` or `plan`), adds the card id and no-edit rule
   to the coder prompt, and before opening the pull request runs `judge-change` in a fresh context, commits the
   verdicts, and runs `.livingprocess/bin/clerk.py gate --changed-since <Baseline>` (blocking when not ready in
-  `enforce` mode, including the record in `shadow` mode). Fires on "approved, hand it to the coder",
+  `enforce` mode, including the record in `shadow` mode). With the living process it also follows the lighter
+  rules: a small, low-risk change needs no card (never a change to the Clerk, CI, a gate, the judges' rules or
+  security); a card held twice goes to the coder with its failed rows as required work; the coder keeps a log
+  in `.livingprocess/logs/`; the final code is judged once, then one fix run; and without a card, after two
+  holds and after such a fix the pull request opens in both modes and waits for your approving review. Only you
+  decide plans and their goal, money, security or data-loss risk, and merges. Fires on "approved, hand it to the coder",
   "hand this plan to the coder", "the coder is done, review the branch", "open the PR for plan 6".
 
 | You ask for | Skill |
@@ -71,8 +81,8 @@ and `group-epics`; install `planning@eurus-labs` to keep it.
 2. You approve. `coder-handoff` sets `Status: approved` (only you decide this), pushes it, and stops pushing to
    that branch (except the `judge-change` verdicts where living-process is set up). The order of these steps is model-checked: the repository verification harness holds a TLA+ model of the
    hand-off protocol that CI checks with TLC.
-3. It dispatches the plan to a subagent on the coder the plan's `Coder:` line names (Sonnet by default, Haiku
-   only for large mechanical plans, Opus only on your word). The planner does not touch the branch while
+3. It dispatches the plan to a subagent on a model of the tier the plan's `Coder:` line names (middle by
+   default, small only for large mechanical plans, strong only on your word). The planner does not touch the branch while
    the subagent runs. If the host cannot start a subagent, it stops and tells you to run the plan with
    `implement`, with the branch, plan path, and baseline sha. It never writes session ids into committed files.
 4. `implement` starts only when `Status` is `approved`, works and commits on the plan's branch, follows the

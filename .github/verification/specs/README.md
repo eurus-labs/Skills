@@ -6,7 +6,7 @@ it, opens the pull request only when every criterion is met, and merges only whe
 design of the protocol, not any code; the rules it models are in `plugins/reasoning/skills/coder-handoff/SKILL.md`
 and `AGENTS.md`.
 
-TLC explores every order in which these steps can happen, with up to four re-dispatched runs after the first (review-fix or unfinished; 3 Haiku and 2 Sonnet runs make 5), and a stop for a plan or environment cause at any return, and checks the
+TLC explores every order in which these steps can happen, with up to four re-dispatched runs after the first (review-fix or unfinished; 3 runs on the small tier and 2 on the middle tier make 5), and a stop for a plan or environment cause at any return, and checks the
 invariants below in each state. Run it with a `tla2tools.jar` that you already have, version 1.7.4:
 
 ```sh
@@ -46,5 +46,9 @@ downloads: `check tlc` is `not run` unless `java` exists and `TLA2TOOLS_JAR` nam
   `judge-change` verdicts, and nothing else, after the review passes and before the pull request opens. The model
   leaves this push out: `PlannerNeverPushesAfterApproval` and `ImplementedOnlyByStatusOnlyCommit` hold for every
   other push of the planner.
+- In a repository with `.livingprocess/config.json`, `coder-handoff` step 7 also sends one fix run after the
+  final judge, from a branch whose review passed, and hands over a card held twice or a part without a card. The
+  model re-dispatches only after a failed review and has no cards, so TLC does not explore these; the planner
+  still reviews the fix run before the pull request opens.
 - The model has no clock, no second plan and no failed push. It checks the order of the steps, not that a push
   succeeded.
