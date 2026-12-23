@@ -3,7 +3,7 @@
 Status: draft
 Date: 2026-12-23
 Branch: `fix/living-process-hidden-verdicts`
-Baseline: `main` at `431840547904011062d97f8a10b975537cbdd61e`
+Baseline: `main` at `c9b47a5b72fa734ad96360b7d2b97e180c02df2e` (merged in after plan 57; first written on `4318405`)
 Target: `shared/scripts/clerk.py`, `tests/test_living_process.py`
 Coder: sonnet — a few lines in a CI gate; sensitive code, so not the worker model
 
@@ -66,7 +66,7 @@ In:
 
 - `shared/scripts/clerk.py` (`card_verdicts`), its generated copies, the four tests above.
 - The installed copy `.livingprocess/bin/clerk.py`, through `setup_repo.py --update`.
-- `living-process` 0.5.1 (0.5.0 comes with plan 57), the version pins in `tests/test_living_process.py`,
+- `living-process` and Clerk 0.5.2 (0.5.1 came with plan 57), the version pins in the tests and docs,
   marketplace entries, `CHANGELOG.md`, `catalog.json`, the log.
 
 Out:
