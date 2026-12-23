@@ -1,0 +1,130 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.4-v2",
+  "card_fingerprint": "sha256:468f7e6a7c18d67478c9a2588828e0bc52909b6e7b42dc6133f88d658e35c3d4",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Sheet generation and item identity",
+      "result": "failed",
+      "reason": "The four named tests passed, but a valid card can generate multiple items with the same identifier.",
+      "evidence": "A read-only probe confirmed that shared/scripts/clerk.py:363 and :612 generate duplicate AC2 and F:shop/cart.py identifiers without reporting a card or sheet error."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Exact SHEET_TEMPLATES comparison",
+      "result": "passed",
+      "evidence": "Packet exit 0. shared/scripts/clerk.py:111-129 matches the frozen card's exact templates. The template and comparison card are absent from the base."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Sheet regeneration and preservation of author edits",
+      "result": "failed",
+      "reason": "Regeneration can discard an added condition and its position.",
+      "evidence": "shared/scripts/clerk.py:756-761 removes repeated conditions even though :731-733 accepts them."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Freeze and sheet validation",
+      "result": "failed",
+      "reason": "Freeze accepts a generated sheet containing duplicate identifiers. It also skips template and settings validation when an existing lock matches.",
+      "evidence": "shared/scripts/clerk.py:526-551, :711-721. The duplicate-identifier sheet was accepted by check_sheet in a read-only probe."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Fingerprint changes, old cards and CRLF",
+      "result": "passed",
+      "evidence": "Packet exit 0, five FreezeTests passed. shared/scripts/clerk.py:604-609 and :1852-1858 implement the fingerprint and sheet-only change detection. The test module is absent from the base."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Gate validation against trusted settings and templates",
+      "result": "failed",
+      "reason": "A duplicate identifier originating in the card is accepted because the generated comparison template contains the same duplicate.",
+      "evidence": "shared/scripts/clerk.py:711-721 and :1719-1723."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Settings validation and repository defaults",
+      "result": "passed",
+      "evidence": "Packet exit 0, three SettingsTests passed. shared/scripts/clerk.py:268-272 validates the enumerated invalid values. Both configuration copies contain pass_mark 0.9."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Packet rendering, test preservation and verification ownership",
+      "result": "failed",
+      "reason": "Merge ca7a4d7 modifies an existing test method contrary to the explicit requirement that test methods remain unchanged.",
+      "evidence": "tests/test_living_process.py:2256-2283 adds a sheet-generation call inside test_the_temporary_name_is_new_each_time at line 2261. All named checks nevertheless exited 0."
+    },
+    {
+      "criterion": "scope",
+      "check": "33d9ad0 and attributable merge changes against Must not change",
+      "result": "failed",
+      "reason": "The merge changes an existing test method beyond the permitted shared fixture-helper adjustment.",
+      "evidence": "tests/test_living_process.py:2261, introduced by ca7a4d7. The later version-number changes were excluded from this scope assessment."
+    },
+    {
+      "criterion": "security",
+      "check": "Sheet and lock path containment, link handling and untrusted input",
+      "result": "failed",
+      "reason": "CWE-59: the new sheet-writing path can bypass parent-link checking when the supplied card path aliases the repository's cards directory from outside --root.",
+      "evidence": "shared/scripts/clerk.py:168-194, :510-524, :574-579 and :596-601."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "Explicit AC2 followed by an unlabeled second criterion generates two AC2 items. The fallback identifier is already occupied. Repeating a files or decisions entry similarly generates duplicate F: or D: items. check_card and check_sheet both accept this input. The resulting sheet cannot represent one distinct answer per question.",
+      "expected_at": ".livingprocess/cards/T-57.4-v2.md:19-22",
+      "actual_at": "shared/scripts/clerk.py:363-368, :612-647, :711-721"
+    },
+    {
+      "summary": "An author can append a condition identical to an existing condition and freeze that sheet successfully. Running sheet again before freezing silently removes the appended condition, changing condition positions and the sheet bytes.",
+      "expected_at": ".livingprocess/cards/T-57.4-v2.md:21",
+      "actual_at": "shared/scripts/clerk.py:729-733, :756-761"
+    },
+    {
+      "summary": "Re-freezing an already locked sheet after the trusted pass_mark or gates change returns success because the existing matching lock bypasses check_sheet. Gate subsequently vetoes that same sheet.",
+      "expected_at": ".livingprocess/cards/T-57.4-v2.md:22-24",
+      "actual_at": "shared/scripts/clerk.py:526-551"
+    },
+    {
+      "summary": "Replacing a frozen sheet with a dangling symlink or an unreadable non-regular file causes packet to exit before printing the lock mismatch. Gate returns a generic pending record from its exception handler instead of the prescribed veto.",
+      "expected_at": ".livingprocess/cards/T-57.4-v2.md:23",
+      "actual_at": "shared/scripts/clerk.py:582-593, :1153-1158, :1707-1718, :1952-1954"
+    },
+    {
+      "summary": "The sheet generator trusts the card header's identifier without checking that it matches the requested filename. For example, T-1.md declaring card: T-2 produces T-1.sheet.json declaring T-2.",
+      "expected_at": ".livingprocess/cards/T-57.4-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:650-652, :765-786"
+    },
+    {
+      "summary": "The merge's write protection misses directory aliases outside the supplied root. in_cards_dir recognizes an external directory symlink to the real cards directory through samefile, but base_above returns None for its lexical path. link_problem then checks only the destination file, permitting sheet and lock creation through the directory symlink.",
+      "expected_at": "shared/scripts/clerk.py:48-49",
+      "actual_at": "shared/scripts/clerk.py:168-194, :518-524, :574-579, :596-601"
+    },
+    {
+      "summary": "On Windows, a directory junction inside the root that points to another directory inside the root passes link_problem: islink does not identify junctions, and the resolved containment check succeeds. Creating a sheet through that junction writes into the redirected directory.",
+      "expected_at": "shared/scripts/clerk.py:179-181",
+      "actual_at": "shared/scripts/clerk.py:185-194"
+    },
+    {
+      "summary": "A deeply nested invalid normal_use or gates value raises RecursionError while parsing configuration, before the new validation can report exit 2. A read-only probe reproduced the exception. The top-level handler catches only ClerkError.",
+      "expected_at": ".livingprocess/cards/T-57.4-v2.md:25",
+      "actual_at": "shared/scripts/clerk.py:249-252, :2840-2846"
+    },
+    {
+      "summary": "The broken-lock veto conflicts with the inherited owner-approval rule. evaluate_card records a veto, but cmd_gate unconditionally sets the aggregate ready result to true upon owner approval. The sheet specification says no judge or score can clear a broken-lock veto, while plan 55 permits the owner's approval to clear the gate.",
+      "expected_at": "shared/references/livingprocess/sheet.md:123-124",
+      "actual_at": "shared/scripts/clerk.py:1714-1718, :1976-1986; doc/plan-55-living-process-auto-gates.md:48-54"
+    }
+  ],
+  "reason": "The lock matches and every named check exited 0 on the supplied Linux run. The base tree lacks tests/test_living_process_sheet.py, tests/test_living_process_checks.py and the AC2 comparison card, as confirmed by git cat-file. The base commands were not independently executed in this read-only session. Duplicate item identities, inconsistent freeze validation, unsafe path aliases and the existing test-method edit require a hold."
+}

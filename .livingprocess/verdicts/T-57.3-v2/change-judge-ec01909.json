@@ -1,0 +1,139 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.3-v2",
+  "card_fingerprint": "sha256:9c82ee948ebfa90fafd1e2d12350bee46bdd4360a688d7c0eab4e63ad9aa6500",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_criterion_without_one_command tests.test_living_process_checks.LintTests.test_unparsable_command_and_inner_backtick tests.test_living_process_checks.LintTests.test_placeholders tests.test_living_process_checks.LintTests.test_shell_words tests.test_living_process_checks.LintTests.test_script_without_interpreter tests.test_living_process_checks.LintTests.test_program_that_does_not_compile",
+      "result": "passed",
+      "evidence": "Packet: exit 0 at ec019091e0905130610426dc40ba6fb52b1bdc61, 6 tests passed. Base 1177572b7090d1e1aa5cae6d1a7c18cc81fa767c: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_command_that_cannot_run_on_the_base tests.test_living_process_checks.LintTests.test_expect_usage_error tests.test_living_process_checks.LintTests.test_passing_on_the_base_needs_the_keeps_tag tests.test_living_process_checks.LintTests.test_keeps_check_must_pass_on_the_base",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 4 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_exact_edits_must_match_once tests.test_living_process_checks.LintTests.test_expect_check_that_fails_after_the_edits tests.test_living_process_checks.LintTests.test_other_check_that_fails_after_the_edits_warns tests.test_living_process_checks.LintTests.test_dry_build_leaves_the_repository_alone tests.test_living_process_checks.LintTests.test_an_uncommitted_card_can_use_expect_edits",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 5 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_warns_on_reading_the_disk tests.test_living_process_checks.LintTests.test_warns_on_git_commands_that_read_the_disk tests.test_living_process_checks.LintTests.test_no_warning_for_git_commands_that_name_their_commits tests.test_living_process_checks.LintTests.test_warns_on_any_all_and_substring_tests tests.test_living_process_checks.LintTests.test_warns_on_results_that_change_without_a_commit",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 5 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_warns_when_two_live_cards_share_a_file tests.test_living_process_checks.LintTests.test_no_shared_file_warning_when_named_or_superseded",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 2 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_freeze_refuses_a_plan_card_with_a_lint_error tests.test_living_process_checks.LintTests.test_freeze_accepts_warnings tests.test_living_process_checks.LintTests.test_freeze_without_a_plan_runs_nothing",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 3 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_a_correct_card_has_no_error_and_no_warning",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 1 test passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tests/test_living_process.py",
+      "result": "not run",
+      "evidence": "Packet: HEAD exit 0, all 161 tests passed in 71.894 seconds on Linux.",
+      "reason": "The [keeps] base suite exceeded the 120-second limit in both the parallel and isolated Windows runs. The supplied Linux HEAD run completed successfully."
+    },
+    {
+      "criterion": "scope",
+      "check": "Own card commit paths against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "1498503 changes only shared/scripts/clerk.py, its six copies and tests/test_living_process_checks.py. The existing test file has a docstring change and new lint tests. Existing test assertions and the version remain unchanged in this commit."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect card lint changes for injection, unsafe deserialization, direct file writes and secrets",
+      "result": "passed",
+      "evidence": "Reviewed shared/scripts/clerk.py:2341-2382,2506-2548,2551-2638. Commands use argv, exact edits use JSON, temporary-copy writes check link containment, and the diff contains no secrets. Shared Git ref side effects are recorded in suspected_bugs."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "AC1. Commands containing embedded backticks escape detection when the total backtick count is even and whitespace follows the premature closing backtick. Confirmed that the criterion text \"check: `python3 -c 'raise SystemExit(1)' ` date ` `\" produces ['python3','-c','raise SystemExit(1)'] with no static errors. The truncated command consequently runs.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:946-952,2343-2356"
+    },
+    {
+      "summary": "AC1. A valid compact Python chained comparison is recognized as a placeholder. Confirmed that `python3 -c 'a=2; raise SystemExit(1<a>0)'` returns the static error 'unfilled placeholder <a>' although the program compiles and the card exempts comparisons.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:2286,2359-2362; tests/test_living_process_checks.py:633-638"
+    },
+    {
+      "summary": "AC1 and AC2. Confirmed that read_command accepts `python3 -c` without a program. inline_program returns None, skipping compilation. The interpreter's usage-error exit 2 is subsequently treated as an ordinary non-expect check failing on the base. An incomplete command can freeze.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:2326-2338,2374-2382,2604-2611"
+    },
+    {
+      "summary": "AC1. The interpreter check exempts absolute extensionless executable paths. An absolute spelling of .github/verification/verify therefore receives no static error and can execute on a host where the script is executable. The existing test covers the relative spelling only.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:2317-2323; tests/test_living_process_checks.py:657-667"
+    },
+    {
+      "summary": "AC3. The clean copy shares branches and refs with the original repository. In an isolated reproduction, run_check('git branch check-created') returned exit 0 and left check-created in the original repository. lint_run uses the same clean_copy and exec_in_copy. Linting this command reports an already-passes error after modifying the original repository's branches.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:21",
+      "actual_at": "shared/scripts/clerk.py:989,2541-2546,2601-2609"
+    },
+    {
+      "summary": "AC2 and AC3. Every expect check runs on a manufactured overlay commit, including checks that require no card content. expect ci defaults to the manufactured SHA, which cannot match the actual pull request head. This masks a passing real-base CI check and rejects a legitimate [keeps] CI check. The exact-edits dry build also demands CI success on a manufactured SHA, conflicting with T-57.2-v3 AC6's requirement that the PR head equal the judged commit.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:20-21",
+      "actual_at": "shared/scripts/clerk.py:2506-2526,2598-2600,2622-2633; shared/scripts/clerk.py:2239-2240"
+    },
+    {
+      "summary": "AC4. The inline warning detector misses equivalent forms of the named operations. Confirmed no warning for `open (\"README.md\")`, `builtins.any([False])`, or `needle in text` when both variables contain strings. The disk pattern requires exact spacing, the call detector requires ast.Name, and the substring detector requires a literal or f-string left operand.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:22",
+      "actual_at": "shared/scripts/clerk.py:2432-2456; tests/test_living_process_checks.py:823-828,850-859"
+    },
+    {
+      "summary": "AC4. The Git warning parser accepts index and blob revisions as commits and mishandles long options. Confirmed no warning for `git grep -q foo :README.md`, which reads an index blob, and an incorrect 'names no commit' warning for `git grep -q --regexp=foo HEAD`, which explicitly names HEAD.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:22",
+      "actual_at": "shared/scripts/clerk.py:2385-2417"
+    },
+    {
+      "summary": "AC4. The result-mutability detector misses the Clerk's own expect ci helper, whose result depends on gh and can change without a commit. Confirmed command_warnings returns an empty list for `python3 .livingprocess/bin/clerk.py expect ci --pr 1 --workflow check.yml`.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:22",
+      "actual_at": "shared/scripts/clerk.py:2457-2462; shared/scripts/clerk.py:2234-2245"
+    },
+    {
+      "summary": "AC5. Two globs overlapping on a newly added path are missed. For example, two cards list src/*.py and src/test_* and src/test_a.py is added after --base. Confirmed both patterns match that path, while neither matches the other's pattern spelling. shared_file_warnings examines only paths in the base tree, so no warning is produced.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:23",
+      "actual_at": "shared/scripts/clerk.py:2479,2493-2499; tests/test_living_process_checks.py:878-889"
+    },
+    {
+      "summary": "AC1 and AC3. If a draft's destination was a symlink in the base and the draft is now a regular file, write_in_copy raises ClerkError before execution. lint_run does not convert this into a criterion or card error. main therefore exits 2 on stderr without the required JSON object.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:19-21",
+      "actual_at": "shared/scripts/clerk.py:2533-2548,2601-2605,2840-2846"
+    },
+    {
+      "summary": "AC1. An embedded NUL in a Git revision argument causes a traceback. Confirmed command_warnings with argv ['git','grep','-q','x','\\u0000'] raises ValueError('embedded null character') through is_revision. Neither the git wrapper nor main catches ValueError, so malformed card input bypasses the JSON lint result.",
+      "expected_at": ".livingprocess/cards/T-57.3-v2.md:19",
+      "actual_at": "shared/scripts/clerk.py:218-223,2385-2386,2413-2417,2582-2587,2840-2846"
+    }
+  ],
+  "reason": "The lock matches and all supplied Linux HEAD checks passed. Independent inspection identified incomplete static validation, incorrect base and dry-build semantics, missing warnings and modifications to the original repository's refs. The [keeps] base comparison also exceeded the local Windows time limit. Scope was judged on 1498503. The verdict format passed Clerk validation."
+}
