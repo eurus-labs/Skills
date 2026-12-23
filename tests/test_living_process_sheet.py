@@ -11,6 +11,7 @@ so exit codes and output are what a caller sees. No network and no model call; n
 import ast
 import contextlib
 import glob
+import hashlib
 import importlib.util
 import io
 import json
@@ -2502,6 +2503,131 @@ def diff_part(packet):
     return packet.split("\n## Diff\n", 1)[1].split("\n## Real tests (undo)\n", 1)[0]
 
 
+# Model families and their vendors, as whole words. Add a new one here.
+MODEL_WORDS = ("anthropic", "claude", "fable", "mythos", "opus", "sonnet", "haiku", "openai", "gpt", "codex",
+               "gemini", "gemma", "llama", "mistral", "mixtral", "grok", "deepseek", "qwen", "kimi")
+# Names of a host or of its folders, not of a model: a text may say how to install or start something there.
+HOST_NAMES = ("Claude Code", ".claude-plugin")
+
+# The git blob ids of the specification's texts at this commit of LivingProcess; in task-card.md the one link is plain.
+SPEC_COMMIT = "a56cabc12fe7e9262cd849372bc115c9420137c2"
+SPEC_BLOBS = {"sheet.md": "5af39504dd6be4f3f3098ccfa6ba29962b8b74ad",
+              "task-card.md": "ffc776383a6ea1d61e2e8068f64fb6b8d15d9bb2"}
+
+WRITE_SAYS = (
+    "**The card holds the result and the limits only.** Result: the goal, the criteria and the examples.",
+    "A card holds no inline program, patch or exact edit, unless the exact text is itself the wanted result.",
+    "For a test nobody has written yet, the criterion gives only the test's name.",
+    "**`files:` is the expected area, not a to-do list.**",
+    "A card of an approved plan carries `[confirmed: spec <plan path>]` on each criterion and needs no approval of its "
+    "own.",
+    "A criterion that no decision of the plan supports is a change of the plan: the person decides it.",
+    "A card without a plan is still approved by the person",
+    "**No third version follows a second hold.** What failed goes to the builder as required work",
+)
+
+JUDGE_PLAN_SAYS = (
+    "A check that is only named and not written yet is no gap",
+    "A file that `files:` does not list is no gap",
+    "For `fail_any[5]`, two readings, write both readings out in the evidence",
+    "In the second round the rows that fail become the builder's required work, with a test for each gap",
+)
+
+JUDGE_CHANGE_SAYS = (
+    "Answer it from the two lists of `undo`, under `## Real tests (undo)` in the packet: "
+    "`tests_on_the_old_code.passing`, the new tests that pass on the old code, and `pieces.unnoticed`",
+    "Break the code by hand, in a copy, only for what `undo` did not try (`pieces.not_tried`, "
+    "`tests_on_the_old_code.not_run`, `checks_not_used`) or cannot show: a new file counts as one piece",
+    "For each such check, write in the evidence what you broke and the check's exit code.",
+    "A test that guards old behavior may pass on the old code",
+    "a comment is noticed by no test.",
+    "A file the packet only names, under `Named, not shown:`, you may open",
+    "Do not open `.livingprocess/logs/`.",
+    "Changed code that reads or runs a file there is a finding",
+    "`## Open rows of the plan judge's holds` lists gaps left on the card. Answer each in `checks` or in the item it "
+    "belongs to, and otherwise in a note.",
+    "it also runs `undo`, within a total limit of `--max-seconds`",
+    "On a card with slow checks, run the command in the background or set a lower limit; what was not tried is listed.",
+)
+
+# Said by `build-card` and by the `card-coder` agent alike.
+BUILDER_SAYS = (
+    "`.livingprocess/logs/<card>.md`",
+    "the state before the work, then one line with its reason for each assumption",
+    "find out whether the approach, the environment or the code is at fault, fix that and measure again. Never change "
+    "a criterion or an expected result and never weaken a test.",
+    "two readings lead to two results, or a limit is in the way",
+    "each change of approach",
+)
+BUILD_SAYS = (
+    "When two readings lead to two results, or a limit is in the way, stop and ask.",
+    "you may change another file when the result needs it and no limit protects it, and log it.",
+    "or the card was held twice (two `plan-judge` holds on cards of this goal, the `supersedes:` chain) and the failed "
+    "and not-run rows of the second hold are handed to you as required work, each gap with a test you write.",
+    "Refuse any other card without a pass or a person's approval",
+)
+CODER_SAYS = (
+    "A file outside `files:` that no limit protects may be changed, and is logged.",
+    "or a card held twice whose failed rows are handed over as required work with a test for each.",
+    "Refuse any other card without a pass or a person's approval",
+    "then stop and report",
+)
+
+CONDUCT_SAYS = (
+    "A small, low-risk change needs no card: only tests, and one review by someone who did not write it.",
+    "A change to the Clerk, CI, a gate, the judges' rules or security is never small, whatever `clerk.py size` says.",
+    "There are at most two judging rounds.",
+    "A failed `program` row (`size`, `one-run`, `lock`) is always fixed first, also after the second round",
+    "write no third version: the card goes to the builder without a pass, and the failed and not-run rows of that hold "
+    "are its required work, with a test for each gap.",
+    "The final code is judged once.",
+    "`hold` → one fix run",
+    "Then check the fixes yourself and run all checks again",
+    "Only a security problem, possible data loss or a wrong result still stops the pull request; a failed check of the "
+    "card or a broken lock is a wrong result.",
+    "What is still open after the fix run is listed in the pull request, with the reason why the gate is not ready.",
+    "Without a card, after two holds and after a fix behind the final judge, open the pull request in both modes "
+    "(`shadow` and `enforce`): it says why the gate is not ready and waits for the owner's approving review",
+    "**The owner decides four things:** plans and their goal, money, security or data-loss risk, and merges.",
+    "Read `.livingprocess/logs/<card>.md` after the verdict",
+    "List in the body the changes of approach and what the agents decided alone.",
+    "An agent that is stuck (a missing tool or login, a coder that failed twice) says so.",
+)
+
+TIERS_SAY = (
+    "| Plan and card | strong |",
+    "| Judge an ordinary card | middle |",
+    "| Judge a card on the Clerk, CI, a gate or security | strong |",
+    "| Write code | middle; after 2 failed runs ask the owner |",
+    "| Judge the final code | strong, from another model family than the coder's where there is one |",
+    "| Packet, real tests (`undo`), size, lock, exit codes, sheet | script |",
+    "| Small tier | only for a large mechanical plan |",
+    "Choose by the lowest total cost, with retries and waiting, and go one tier up after failures.",
+    "Whoever runs the process picks the model that fills a tier",
+    "When the preferred one is not available, a fresh session of another model of that tier judges instead of waiting.",
+    "When the Clerk (`verdict check`) has refused a middle-tier judge's verdict on a card twice, the strong tier "
+    "judges that card.",
+)
+AGENT_TIERS = {
+    "card-coder": ("It needs the middle tier",),
+    "change-judge": ("It needs the strong tier",),
+    "plan-judge": ("It needs the middle tier for an ordinary card, and the strong tier for a card on the Clerk, CI, a "
+                   "gate or security.",),
+}
+
+
+def plugin_text(*parts):
+    return " ".join(lp.slurp(os.path.join(lp.PLUGIN, *parts)).split())
+
+
+def skill_text(name):
+    return plugin_text("skills", name, "SKILL.md")
+
+
+def agent_text(name):
+    return plugin_text("agents", name + ".agent.md")
+
+
 class OutcomeCardTests(Verdicts):
     """The card locks results and limits: what each judge is asked, what it sees, and the script for the tests."""
 
@@ -3059,6 +3185,68 @@ class T(unittest.TestCase):
         for path in copies + [os.path.join(lp.REPO, ".livingprocess", "bin", "clerk.py")]:
             with self.subTest(copy=path):
                 self.assertEqual(lp.slurp(path).replace("\r\n", "\n"), want, source)
+
+
+    def assert_says(self, text, sentences, where):
+        for sentence in sentences:
+            with self.subTest(file=where, sentence=sentence):
+                self.assertIn(sentence, text)
+
+    def test_write_task_card_asks_for_results(self):
+        self.assert_says(skill_text("write-task-card"), WRITE_SAYS, "write-task-card")
+
+    def test_judge_plan_leaves_the_build_open(self):
+        text = skill_text("judge-plan")
+        self.assert_says(text, JUDGE_PLAN_SAYS, "judge-plan")
+        self.assertNotIn("`F:", text)
+
+    def test_judge_change_looks_at_the_checks(self):
+        self.assert_says(skill_text("judge-change"), JUDGE_CHANGE_SAYS, "judge-change")
+
+    def test_builder_keeps_a_log(self):
+        for where, text, own in (("build-card", skill_text("build-card"), BUILD_SAYS),
+                                 ("card-coder", agent_text("card-coder"), CODER_SAYS)):
+            self.assert_says(text, BUILDER_SAYS + own, where)
+
+    def test_conductor_follows_the_lighter_rules(self):
+        self.assert_says(skill_text("run-living-process"), CONDUCT_SAYS, "run-living-process")
+
+    def test_texts_name_tiers_and_no_model(self):
+        self.assert_says(skill_text("run-living-process"), TIERS_SAY, "run-living-process")
+        for name, sentences in AGENT_TIERS.items():
+            self.assert_says(agent_text(name), sentences, name)
+            head = lp.slurp(os.path.join(lp.PLUGIN, "agents", name + ".agent.md")).split("\n---", 1)[0]
+            with self.subTest(agent=name):
+                self.assertNotRegex(head, r"(?m)^model\s*:")
+        names = re.compile(r"\b(%s)\b" % "|".join(MODEL_WORDS), re.I)
+        files = [f for pattern in (("skills", "*", "SKILL.md"), ("agents", "*.md"),
+                                   ("skills", "*", "references", "**", "*"))
+                 for f in glob.glob(os.path.join(lp.PLUGIN, *pattern), recursive=True) if os.path.isfile(f)]
+        self.assertGreater(len(files), 20)
+        for path in files:
+            text = lp.slurp(path)
+            for host in HOST_NAMES:
+                text = text.replace(host, "")
+            with self.subTest(file=os.path.relpath(path, lp.PLUGIN)):
+                self.assertEqual(names.findall(text), [])
+
+    def test_spec_copies_hold_the_new_text(self):
+        applies = "\n## How this plugin applies it\n"
+        for name, blob in SPEC_BLOBS.items():
+            path = os.path.join(lp.REPO, "shared", "references", "livingprocess", name)
+            text = lp.slurp(path)
+            note, rest = text.split("\n\n", 1)
+            body, added = rest.split(applies, 1)
+            data = body.encode("utf-8")
+            with self.subTest(file=name):
+                self.assertIn("at commit `%s`" % SPEC_COMMIT, note)
+                self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), blob)
+                added = " ".join(added.split())
+                self.assertIn("The maker's log is `.livingprocess/logs/<card>.md`", added)
+                self.assertIn("`files:` is the expected area", added)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = materialize.main(["--check"])
+        self.assertEqual(code, 0, out.getvalue())
 
 
 class TestSheetSafeWrites(lp.ClerkCase):
