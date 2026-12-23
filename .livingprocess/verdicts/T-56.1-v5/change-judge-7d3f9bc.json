@@ -1,0 +1,243 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.1-v5",
+  "card_fingerprint": "sha256:ef8de7ee462837d41296a6b4115c8ecf1b06f5cfdf0bbf1df0705357c50acefd",
+  "commit": "7d3f9bc8a0a3d421fd88d2c452539917355f7d37",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_work_map.TestRules.test_truth_table",
+      "result": "passed",
+      "evidence": "Packet: exit 0, 1 test at HEAD. tests/test_work_map.py:245-310 compares all 24 IDs, every R1-R8 cell, status, verdict and exit with the literal truth table. Disabling the failed-map branch in a scratch copy made test_truth_table fail (2 != 1, exit 1)."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_work_map.TestPlanAndPr.test_shared_branch_three_plans tests.test_work_map.TestPlanAndPr.test_listed_pr_taken_by_plan tests.test_work_map.TestPlanAndPr.test_listed_pr_checked_alone tests.test_work_map.TestPlanAndPr.test_closed_beside_merged tests.test_work_map.TestPlanAndPr.test_branch_line_with_prose tests.test_work_map.TestPlanAndPr.test_implemented_without_branch tests.test_work_map.TestPlanAndPr.test_open_pr_still_approved tests.test_work_map.TestPlanAndPr.test_scope_warning tests.test_work_map.TestPlanAndPr.test_failed_wins_in_r5 tests.test_work_map.TestPlanAndPr.test_no_plan_without_prs",
+      "result": "failed",
+      "evidence": "Packet: exit 0, 10 tests. Removing carrier selection in scratch failed test_shared_branch_three_plans (six associations instead of three). Additional offline answers at HEAD validated a plan with an altered Branch token and a PR whose head.ref was on a different branch, and omitted the outside source path of a renamed file."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_work_map.TestEvidence.test_ci_states tests.test_work_map.TestEvidence.test_verdict_currency tests.test_work_map.TestEvidence.test_three_cards_need_three_passes tests.test_work_map.TestEvidence.test_superseded_card_skipped tests.test_work_map.TestEvidence.test_verify_block tests.test_work_map.TestEvidence.test_failed_source_wins tests.test_work_map.TestEvidence.test_reasons_named",
+      "result": "failed",
+      "evidence": "Packet: exit 0, 7 tests. Ignoring changed paths in verdict currency in scratch failed test_verdict_currency with two failures. At HEAD, a check explicitly naming another SHA, a malformed check count and an incomplete rename comparison all yielded R7 passed. A malformed closing Markdown fence also supplied verified evidence."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_work_map.TestVerdict.test_status_order tests.test_work_map.TestVerdict.test_exit_codes tests.test_work_map.TestVerdict.test_malformed_maps_exit_3_with_line tests.test_work_map.TestVerdict.test_other_errors_exit_3 tests.test_work_map.TestVerdict.test_map_file_unchanged",
+      "result": "failed",
+      "evidence": "Packet: exit 0, 5 tests. Mapping failed verdict to exit 0 in scratch failed test_exit_codes. At HEAD, a two-line CR-only map with invalid UTF-8 on line 2 exited 3 but identified line 1. The parser also accepts multiple optional title lines contrary to the format reference."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_work_map.TestFormat.test_reference_example_parses tests.test_work_map.TestFormat.test_reference_lists_every_key tests.test_work_map.TestFormat.test_plan_ref_branch tests.test_work_map.TestFormat.test_unsafe_refs",
+      "result": "passed",
+      "evidence": "Packet: exit 0, 4 tests. Example, key set and default/explicit ref tests passed. test_unsafe_refs failed on the scratch mutation removing the '..' restriction, for both a path and a ref (exit 1). Separate grammar inconsistencies are reported under AC4."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_work_map.TestGitHub.test_only_the_seven_get_shapes tests.test_work_map.TestGitHub.test_branch_search_all_states tests.test_work_map.TestGitHub.test_untrusted_values_not_requested tests.test_work_map.TestGitHub.test_all_pages_read tests.test_work_map.TestGitHub.test_404_needs_readable_repository tests.test_work_map.TestGitHub.test_unreadable_is_not_run tests.test_work_map.TestGitHub.test_save_then_offline tests.test_work_map.TestGitHub.test_standard_library_only",
+      "result": "failed",
+      "evidence": "Packet: exit 0, 8 tests. Changing GET to POST in scratch failed test_only_the_seven_get_shapes without making a network request. At HEAD, a malformed unmatched verdict path was silently skipped and an unsafe commit's reason disappeared from a passed R7 link. Malformed GitHub answers yielded passed links. A Windows save/page alias also prevents replay of the purported save file."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_work_map.TestOutput.test_one_file_written tests.test_work_map.TestOutput.test_output_folders tests.test_work_map.TestOutput.test_symlink_refused tests.test_work_map.TestOutput.test_stdout_two_lines tests.test_work_map.TestOutput.test_page_json_equals_stdout",
+      "result": "failed",
+      "evidence": "Packet: exit 0, 5 tests on Linux. On Windows the direct symlink unit test was skipped. Changing the page filename in scratch failed test_one_file_written. A scratch Windows junction ancestor allowed both the page and save writes through it. Using --save WORK-MAP.HTML alongside work-map.html in the same output directory wrote only the HTML."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_work_map.TestPage.test_order_and_tables tests.test_work_map.TestPage.test_picture_fields tests.test_work_map.TestPage.test_header_and_colours tests.test_work_map.TestPage.test_links tests.test_work_map.TestPage.test_outside_text_escaped tests.test_work_map.TestPage.test_no_script_or_external_resource tests.test_work_map.TestPage.test_svg_valid_and_1800_wide tests.test_work_map.TestPage.test_nothing_overlaps tests.test_work_map.TestRepository.test_manifest_and_features tests.test_work_map.TestRepository.test_fixture_documents",
+      "result": "failed",
+      "evidence": "Packet: exit 0, 10 tests. Changing WIDTH to 1700 in scratch failed test_svg_valid_and_1800_wide. At HEAD, a passed change-judge SVG mark survived a malformed verdict, CI running lacks the required passed/total and SHA, the tenth outside path disappeared from the SVG, and a missing listed PR next to a good PR had no clickable address. Feature documentation is stale on HEAD."
+    },
+    {
+      "criterion": "scope",
+      "check": "Own commits b9587ea^..e58e22a, 3a47fc5 and 7d3f9bc vs card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Inspected each commit's changed-file list and both later commits. Eleven distinct paths, all in the card's files: work_map.py, work-map-format.md, three fixtures/24-work-map files, fixtures/EXPECTED.md, fixtures/README.md, tests/test_work_map.py (new on this card), manifest.json and two feature documents. Other card's files excluded as requested."
+    },
+    {
+      "criterion": "security",
+      "check": "Read code and diff for unsafe file paths, request construction, injection, secrets and disabled checks",
+      "result": "failed",
+      "evidence": "work_map.py:1551-1579 checks only leaf/immediate parent. A scratch junction ancestor allowed page and save writes through the junction. Read request construction at lines 50-56, 99-103, 246-359, 499-560, 747-875 and page escaping at 1190-1191, 1398-1401, 1510-1544. No additional request shape, actual network write, exposed secret or unescaped GitHub markup was found."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "R3 and R5 status recognition uses a letter-prefix match. Status: approved123 or implemented123 is recognized as a known status. Offline reproduction of approved123 yielded R3 passed and map validated.",
+      "expected_at": "doc/plan-56-validate-work-map.md:100",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:399"
+    },
+    {
+      "summary": "A four-backtick fenced example containing triple-backtick lines is treated as ended early. An example Status: implemented was read as the plan's status in a plan whose actual Status was draft.",
+      "expected_at": "doc/plan-56-validate-work-map.md:100",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:388"
+    },
+    {
+      "summary": "Branch extraction changes the first word by stripping trailing punctuation, and trims spaces inside backticks before validation. Branch: feat/retry. was queried as feat/retry and the map validated.",
+      "expected_at": "doc/plan-56-validate-work-map.md:116",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:411"
+    },
+    {
+      "summary": "R4 accepts any well-shaped pull object in a branch-search response without checking its head.ref. A search response explicitly naming feat/unrelated instead of feat/retry yielded R4 passed and map validated.",
+      "expected_at": "doc/plan-56-validate-work-map.md:101",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:537"
+    },
+    {
+      "summary": "Any nonempty merged_at string converts even an open PR to merged. An offline response with state=open and merged_at=junk produced R6 passed and a validated map.",
+      "expected_at": "doc/plan-56-validate-work-map.md:103",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:511"
+    },
+    {
+      "summary": "The outside-scope check ignores previous_filename, even though pull_files collects it. A rename from forbidden/old.py to src/retry.py yielded zero outside files and no warning for the removed outside path.",
+      "expected_at": "doc/plan-56-validate-work-map.md:124",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:714"
+    },
+    {
+      "summary": "CI counts a completed success even when its supplied head_sha explicitly differs from the PR head. A check run on a SHA of forty zeros yielded R7 passed and a validated map.",
+      "expected_at": "doc/plan-56-validate-work-map.md:128",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:751"
+    },
+    {
+      "summary": "Pagination checks only whether the final total_count is greater than the collected length. A check-runs response with total_count=-1 and one successful run was accepted as complete and validated. Inconsistent or negative counts are not treated as unreadable.",
+      "expected_at": "doc/plan-56-validate-work-map.md:107",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:355"
+    },
+    {
+      "summary": "The fixed 100-page cap stops at 10,000 results even if the next page exists. It reports incomplete instead of reading the final page, contrary to the unconditional all-pages criterion.",
+      "expected_at": "doc/plan-56-validate-work-map.md:79",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:353"
+    },
+    {
+      "summary": "Verdict currency accepts a compare file entry marked renamed with no previous_filename, allowing a verdict to be declared current while the renamed source path is unknown. A comparison containing only such a rename into .livingprocess/cards/T-1.md yielded R7 passed and map validated.",
+      "expected_at": "doc/plan-56-validate-work-map.md:133",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:829"
+    },
+    {
+      "summary": "A current hold with judge.role=plan-judge in a change-judge-named file is counted as a change-judge hold, whereas pass is role-checked. A change-judge pass beside such a hold produced R7 failed.",
+      "expected_at": "doc/plan-56-validate-work-map.md:130",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:871"
+    },
+    {
+      "summary": "A quoted supersedes value, supersedes: \"T-1\", is treated as a card name including the quote characters. A superseded T-1 hold beside T-2 pass consequently failed R7.",
+      "expected_at": "doc/plan-56-validate-work-map.md:131",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:811"
+    },
+    {
+      "summary": "An unsafe verdict path is skipped before its safety/readability check if it names a card that is not in cards. Adding .livingprocess/verdicts/orphan/change-judge-bad&x.json alongside a good card yielded R7 passed and map validated without any reason for the invalid path.",
+      "expected_at": "doc/plan-56-validate-work-map.md:83",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:846"
+    },
+    {
+      "summary": "The invalid verdict commit reason is discarded from the R7 link when verify supplies a pass. With commit=x&y and a good verify block, R7 passed with an empty gap, despite the requirement to name the reason the invalid commit is not current.",
+      "expected_at": "doc/plan-56-validate-work-map.md:82",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:925"
+    },
+    {
+      "summary": "The verify-block parser accepts a closing fence followed immediately by arbitrary text as the end of a JSON block. A purported verified block ending in ```not-a-closing-fence was accepted as verified even though it is not a closed Markdown JSON block.",
+      "expected_at": "doc/plan-56-validate-work-map.md:137",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:892"
+    },
+    {
+      "summary": "With a good verdict plus another verdict containing [], R7 correctly returned not run, yet its evidence said change-judge: pass on T-1 and the SVG showed a green passed change-judge mark. evidence_box ignores repair. rule_r7 also lists passed sources even when unread or repair makes the source unproven.",
+      "expected_at": "doc/plan-56-validate-work-map.md:107",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1365"
+    },
+    {
+      "summary": "Live gh output is decoded with replacement before strict_json. An answer containing invalid UTF-8 in a JSON string can become a status-200 readable answer with U+FFFD instead of being rejected as malformed UTF-8.",
+      "expected_at": "doc/plan-56-validate-work-map.md:88",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:266"
+    },
+    {
+      "summary": "Output and save paths are checked only at the leaf and immediate parent. On Windows, --out linked/nested and --save linked/nested/responses.json, with linked a junction to a scratch target directory, both wrote through the junction. The fixture run returned 1 instead of the required 3.",
+      "expected_at": "doc/plan-56-validate-work-map.md:154",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1564"
+    },
+    {
+      "summary": "On a case-insensitive Windows filesystem, --save OUT/WORK-MAP.HTML and the page OUT/work-map.html alias each other, but the collision test uses case-sensitive abspath equality. Reproduction wrote one HTML file and no replayable responses file.",
+      "expected_at": "doc/plan-56-validate-work-map.md:159",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1664"
+    },
+    {
+      "summary": "Invalid UTF-8 diagnostics count LF bytes only. A CR-only map with an invalid byte on line 2 produced 'work map line 1: not UTF-8 text'. parse_map itself accepts CR as a line break.",
+      "expected_at": "doc/plan-56-validate-work-map.md:146",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1638"
+    },
+    {
+      "summary": "The format reference says there is at most one optional title line and that IDs consist of letters, digits, dot, underscore or hyphen. parse_map accepted two initial title lines. PROBLEM_ID also imposes an undocumented alphanumeric first character.",
+      "expected_at": "doc/plan-56-validate-work-map.md:44",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:186"
+    },
+    {
+      "summary": "wrap repeatedly measures the entire shrinking token inside an inner length-decrement loop. A 5,000-character ordinary token exceeded a three-second subprocess timeout on Windows. A long GitHub plan heading or quote can make page generation effectively hang.",
+      "expected_at": "doc/plan-56-validate-work-map.md:179",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1168"
+    },
+    {
+      "summary": "The picture limits outside filenames to four and gaps to eight, and truncates long gap text. With ten outside files, other/outside9.py was absent from the SVG although present in R5 gap. The plan requires each outside file by name in the picture and each gap with its mark.",
+      "expected_at": "doc/plan-56-validate-work-map.md:124",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1319"
+    },
+    {
+      "summary": "The CI running evidence note contains done/total, but no passed/total or short SHA. This also affects truth-table W-15, for which test_picture_fields expects only 'running (1 of 3 done)'.",
+      "expected_at": "doc/plan-56-validate-work-map.md:174",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:769"
+    },
+    {
+      "summary": "A listed missing PR in the same repository has no clickable URL when a plan also has a good PR. With good #7 and listed missing #8, R4 failed correctly but the entire page contained no href to /pull/8.",
+      "expected_at": "doc/plan-56-validate-work-map.md:166",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:657"
+    },
+    {
+      "summary": "The plan SVG card displays only the document's heading and does not extract or display the plan number independently. A plan ref doc/plan-1-retry.md with heading '# Retry' generated a card titled Retry without a plan number.",
+      "expected_at": "doc/plan-56-validate-work-map.md:171",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1279"
+    },
+    {
+      "summary": "The detail area renders one table for all links of each problem, although decision 10 specifies a table per link. The unit test checks rows of a single table and therefore cannot expose that discrepancy.",
+      "expected_at": "doc/plan-56-validate-work-map.md:165",
+      "actual_at": "plugins/verification/skills/validate/scripts/work_map.py:1530"
+    },
+    {
+      "summary": "The feature documentation says validate's SKILL.md is not written yet and its eval fixture list omits fixture 24, although both exist on the final HEAD used for judging.",
+      "expected_at": ".livingprocess/cards/T-56.1-v5.md:25",
+      "actual_at": ".github/verification/features/plugin-verification.md:8"
+    },
+    {
+      "summary": "T-56.2-v3 documentation gap. The SKILL.md description and plugins/verification/README.md:60 claim the page marks every link using only four results. The script emits not applicable as well, for example W-3 R4 and W-14 R7. The skill body describes not applicable only as no plan or PR to follow, although a closed existing PR gets R7 not applicable.",
+      "expected_at": "doc/plan-56-validate-work-map.md:113",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:3"
+    },
+    {
+      "summary": "T-56.2-v3 documentation gap. SKILL.md says a waiting (person) link needs approval, review, merge or confirmation and defines it solely as a person acting. R7 also waits for running CI. The script explicitly names 'Nobody yet: wait for CI'.",
+      "expected_at": "doc/plan-56-validate-work-map.md:104",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:85"
+    },
+    {
+      "summary": "T-56.2-v3 documentation gap. The Requirements section states signed-in gh without qualifying live operation. Offline operation needs no gh, and missing gh still produces a work-map page with not run links.",
+      "expected_at": "doc/plan-56-validate-work-map.md:86",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:103"
+    },
+    {
+      "summary": "T-56.2-v3 eval gap. The actual file graders accepted a fabricated file containing only the opening verdict-json pre fragment, the expected verdict word and 24 separate status fragments. No valid JSON, closing pre, SVG, links or summary existed. Every file grader returned correct. The status regexes search the whole file without checking a single parsed verdict object or rejecting duplicate/conflicting records.",
+      "expected_at": "doc/plan-56-validate-work-map.md:208",
+      "actual_at": "plugins/verification/evals/validate/graders.json:199"
+    },
+    {
+      "summary": "T-56.2-v3 eval gap. The no-confirmed-added grader counts occurrences of Confirmed: rather than checking the initial lines or map contents. Moving or changing an existing confirmation while retaining two occurrences is accepted by that grader.",
+      "expected_at": "doc/plan-56-validate-work-map.md:148",
+      "actual_at": "plugins/verification/evals/validate/graders.json:424"
+    }
+  ],
+  "reason": "The frozen packet lock matches and HEAD is the requested commit. All eight named checks exited 0 in the supplied Linux packet. A fresh scratch copy on Windows ran 53 engine tests (52 passed, one symlink test skipped). One behavior mutation per AC made its selected test fail. Additional offline counterexamples reproduced incorrect passes, rule and presentation discrepancies, and unsafe Windows writes. Scope uses only the requested card's commits, with the requested T-56.2-v3 documentation and grader gaps recorded in suspected_bugs. The three known PR 139-dependent test failures are excluded. No repository file was edited. No real GitHub calls or paid evals were made. Clerk accepted the verdict format when checked using a temporary file outside the repository."
+}

@@ -1,13 +1,18 @@
-# Runs the Clerk on pull requests. In shadow mode it reports and never fails the job.
+# Runs the Clerk on pull requests and pull request reviews. In shadow mode it reports and never fails the job.
 # The Clerk and its config come from the base commit (trusted), never from the pull request head (pr).
 # Making this check required is a repository setting only the owner can change. The workflow file itself comes
 # from the pull request, so the owner should also require code-owner review (CODEOWNERS) for
 # .github/workflows/**, .livingprocess/config.json and .livingprocess/bin/**.
+# Set repository variable LP_OWNER_LOGINS (comma-separated logins) so owner approvals of the head commit clear the gate.
 name: living-process-check
 on:
   pull_request:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, dismissed]
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   clerk:
     runs-on: ubuntu-latest
@@ -25,12 +30,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Fetch pull request reviews
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate --slurp "repos/${REPO}/pulls/${PR_NUMBER}/reviews" | python3 -c "import json, sys; print(json.dumps([r for page in json.load(sys.stdin) for r in page]))" > reviews.json
       - name: Run the Clerk from the base on the pull request head
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LP_OWNER_LOGINS: ${{ vars.LP_OWNER_LOGINS }}
         run: |
           if [ ! -f trusted/.livingprocess/bin/clerk.py ]; then
             echo "The base commit has no Clerk yet (this is the setup pull request); nothing to check."
             exit 0
           fi
-          python3 trusted/.livingprocess/bin/clerk.py --root pr --config trusted/.livingprocess/config.json gate --changed-since "$BASE_SHA"
+          python3 trusted/.livingprocess/bin/clerk.py --root pr --config trusted/.livingprocess/config.json gate --changed-since "$BASE_SHA" --reviews reviews.json --owners "$LP_OWNER_LOGINS"

@@ -34,7 +34,8 @@ a coder, and reviewing the result belong to `coder-handoff`.
 ## Hard rules
 
 1. **Do not change application code, tests, or configuration.** The only file this skill writes is the plan,
-   and it holds no session ids.
+   and it holds no session ids. When `.livingprocess/config.json` exists in the repository, it may also commit
+   task cards under `.livingprocess/cards/` and their verdicts under `.livingprocess/verdicts/` (steps 8 and 9).
 2. **`Status` starts at `draft` and stays there.** Only the user moves it to `approved`, and `coder-handoff`
    makes that change. Never set it yourself on your own judgment, and never treat silence as approval.
 3. **Plan changes after hand-off go through the user.** The implementer does not edit Decisions, and the
@@ -69,8 +70,8 @@ Target: `cli/sync.py`, `core/planner.py`
 Coder: sonnet — new flag threads through two modules; some design left to the coder
 ```
 
-The skill reports the plan with `Status: draft`. When the user approves it, name `coder-handoff` as the next
-step and stop.
+The skill reports the plan with `Status: draft`. When `.livingprocess/config.json` exists, report each card's
+plan-judge verdict beside the plan. When the user approves it, name `coder-handoff` as the next step and stop.
 
 ## Steps
 
@@ -92,9 +93,24 @@ step and stop.
 6. **Create the branch** from the latest default branch: fetch first, then branch from the remote default
    (rule 4 for the name). Record the default branch's current full sha as `Baseline`.
 7. **Commit the plan alone**, with the repository's commit format and identity. Show the user the file path.
-8. **Confirm, then push** (rule 5). Report the push result as it was, including a refusal.
-9. **Revise on request**, as new commits on the same branch, until the user approves. On approval, leave
-   `Status` at `draft`, tell the user the next step is `coder-handoff`, and stop.
+8. **Write and freeze task cards (when `.livingprocess/config.json` exists).** Without
+   `.livingprocess/config.json`, skip this step and step 9; nothing changes. When it exists, check that the
+   `living-process` plugin is installed; if it is not, stop and tell the user to install the `living-process`
+   plugin — never skip silently. Write one task card per plan part with the `write-task-card` skill
+   (`living-process` plugin), setting header keys `plan: <plan path>`, `decisions:`, and `files:`. Check and
+   freeze each card with `python3 .livingprocess/bin/clerk.py` from the repository (never a path inside another
+   plugin), and commit the cards and their `.lock` files on the plan's branch.
+9. **Judge each card (when `.livingprocess/config.json` exists).** Run the `judge-plan` skill
+   (`living-process` plugin) on each frozen card in a fresh context (the `plan-judge` agent where the host has
+   it), using `python3 .livingprocess/bin/clerk.py` from the repository. If the `living-process` plugin is not
+   installed, stop and name the `living-process` plugin to install — never skip silently. Commit the verdicts
+   under `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan.
+10. **Confirm, then push** (rule 5). Report the push result as it was, including a refusal.
+11. **Revise on request**, as new commits on the same branch, until the user approves. When
+    `.livingprocess/config.json` exists and the revision changes what a card says or covers, never edit the
+    frozen card: write a new card that names it in `supersedes:`, then repeat steps 8 and 9 for the new card.
+    Report each card's plan-judge verdict beside the plan. On approval,
+    leave `Status` at `draft`, tell the user the next step is `coder-handoff`, and stop.
 
 ## Bundled resources
 

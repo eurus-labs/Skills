@@ -1,0 +1,113 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.2-v3",
+  "card_fingerprint": "sha256:c24fda17ce884b0f0838e0d094495b49c4c4ed48f059cf1dbdf1281d2bb10046",
+  "commit": "7d3f9bc8a0a3d421fd88d2c452539917355f7d37",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "git rev-parse HEAD:plugins/verification/skills/verify/SKILL.md HEAD:plugins/verification/.github/plugin/plugin.json HEAD:plugins/verification/.claude-plugin/plugin.json",
+      "result": "passed",
+      "evidence": "Packet and independent HEAD checks returned 56e0efb2d24e0c61ce70230622c70a0321ff2adf, 9addc7f6178adc75d3815741b969e1986cf9a3ce, 9addc7f6178adc75d3815741b969e1986cf9a3ce. Base returned 1d43613f1980a79be5fb791956262a59c5eca8c9 and 4153622bbf85ce7b8a82eaf13159854c1f8b1cab twice."
+    },
+    {
+      "criterion": "AC2",
+      "check": "git show HEAD:plugins/verification/skills/validate/SKILL.md | sed -n 3p | sha256sum",
+      "result": "passed",
+      "evidence": "Manual Linux log returned exit 0 and 6c0c2e7cb0e9827b5f95811f648cfd584e2c516726e95c04e852fdb4bb6fbd37. Independently checked that the base has no validate/SKILL.md blob."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_sentences tests.test_work_map.TestSkill.test_one_feature",
+      "result": "passed",
+      "evidence": "Both tests passed in the packet and in a Windows scratch copy of HEAD. Changing 'Only a person writes' to 'Anyone writes' failed test_sentences. Changing the work map feature row to 'other' failed test_one_feature. Documentation inaccuracies are listed separately."
+    },
+    {
+      "criterion": "AC4",
+      "check": "git diff --numstat origin/main...HEAD -- CHANGELOG.md .github/plugin/marketplace.json .claude-plugin/marketplace.json && git show HEAD:CHANGELOG.md | awk '/^## \\[/{u=/Unreleased/} u' | grep -c '(plan 56; .verification. 0.6.0)'",
+      "result": "passed",
+      "evidence": "Manual Linux log and independent diff inspection showed 2/2 per marketplace and 1/0 for CHANGELOG.md, changing only the verification entry and adding one Unreleased line. The marker occurs once on HEAD and zero times on base."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_readmes",
+      "result": "passed",
+      "evidence": "Packet and scratch HEAD passed. Replacing the root README in the scratch copy with its base blob failed the missing validate assertion. Inspected plugins/verification/README.md:57-68,99-123, including the 22 trigger and 8 behavior cases."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_trigger_cases tests.test_work_map.TestSkill.test_plugin_cases",
+      "result": "passed",
+      "evidence": "Both tests passed in the packet and scratch HEAD. Changing the prompt of validate-show-work-map to 'Ignore the work map.' failed the test. Inspected all new case prompts and tool_used graders. The card's own diff preserves all four existing _plugin cases."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_work_map.TestSkill.test_behavior_case tests.test_work_map.TestSkill.test_graders_accept_real_page tests.test_work_map.TestSkill.test_graders_reject_changed_status",
+      "result": "failed",
+      "evidence": "All three named tests passed in the packet and scratch HEAD. Changing the W-1 grader pattern to a nonexistent string made test_graders_accept_real_page fail. However, the real runner's grade_code rejected zero file graders when W-1's status in the actual JSON block was changed to broken and its original correct record appended in an HTML comment. It also rejected zero when both verdict and W-1 were wrong and the old block was included in a comment, and when the entire page was replaced by an unterminated pre with matching fragments and no valid JSON. This violates decision 12."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py && python3 tools/build_catalog.py --check && python3 tools/check_eval_definitions.py && python3 tests/test_check_eval_definitions.py && python3 tests/test_run_eval.py",
+      "result": "passed",
+      "evidence": "Manual Linux HEAD log reported exit 0, 10 plugins and 31 skills validated, catalog current, evaluation definitions valid, 70 and 146 tests passed. Scratch mutations made validate.py fail on a mismatching manifest version, build_catalog.py --check fail on changed eval definitions, check_eval_definitions.py fail on a missing expected case, and test_owners_follow_the_rules fail with 12 rather than 15 none cases using base _plugin definitions. Enumerated committed case JSON at both revisions. HEAD has 19 fixture and 23 git situations. Base has 18 fixture and 23 git situations. The Windows test_run_eval.py import encounters a pre-existing Windows SkipTest decorator also present on base. The supplied Linux result covers the full check."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card-owned commits ef015af^..2169658 vs files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The independent git diff --name-status lists exactly the card's 19 declared files. The card adds only TestSkill to tests/test_work_map.py, changes only the pinned counts and permitted test name in the other two test files, appends the three _plugin cases, changes only the verification marketplace entries and catalog row and adds one changelog line. No engine, fixture, plan, workflow, other test or existing eval case change belongs to this card. The 2169658..HEAD changes to tests/test_work_map.py are outside TestSkill."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect card-owned manifests, documentation, eval definitions and new tests for injection, unsafe paths, secrets and bypassed checks",
+      "result": "failed",
+      "evidence": "Read the new validate and _plugin eval cases, graders and expected files, validate/SKILL.md, both READMEs and manifests, and TestSkill. The behavior file graders can be bypassed with an HTML comment containing expected data while the actual visible verdict JSON is false. The no-confirmed-added grader also accepts a modified confirmation. Both bypasses were reproduced in a temporary copy using tools/run_eval.py:647-689."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The behavior eval accepts an incorrect or nonexistent JSON verdict block. All file graders returned correct on a page with W-1 changed from solved to broken when a correct W-1 record was appended as an HTML comment. They also accepted a wrong verdict and status when the original block was in a comment, and accepted an unterminated pre with no valid JSON. The map-verdict and status regexes search the entire HTML file for positive fragments without establishing the verdict and statuses in the actual JSON document.",
+      "expected_at": ".livingprocess/cards/T-56.2-v3.md:24; doc/plan-56-validate-work-map.md:208",
+      "actual_at": "plugins/verification/evals/validate/graders.json:199; plugins/verification/evals/validate/graders.json:208; tools/run_eval.py:647"
+    },
+    {
+      "summary": "The no-confirmed-added grader only counts the string Confirmed:. Replacing an existing owner's confirmation with invented owner and date text in the fixture workspace left every file grader correct. The skill forbids changing an existing confirmation too.",
+      "expected_at": "plugins/verification/skills/validate/SKILL.md:26",
+      "actual_at": "plugins/verification/evals/validate/graders.json:424"
+    },
+    {
+      "summary": "The skill says every waiting (person) link needs a person's approval, review, merge or Confirmed line. R7 also waits when CI is running, and the script's next_step for that case is Nobody yet: wait for CI. The documented interpretation can assign a human action to an automated wait.",
+      "expected_at": "doc/plan-56-validate-work-map.md:104",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:52; plugins/verification/skills/validate/SKILL.md:85"
+    },
+    {
+      "summary": "The skill's not applicable definition says an earlier link found no plan or pull request. A closed-without-merge PR is present, but the script explicitly makes R7 not applicable. W-14 in the truth table illustrates this. The plugin README's exhaustive four-mark claim also omits not applicable, which the page actually emits.",
+      "expected_at": "doc/plan-56-validate-work-map.md:233; plugins/verification/skills/validate/scripts/work_map.py:1047",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:86; plugins/verification/README.md:60"
+    },
+    {
+      "summary": "The skill's unconditional requirements list a signed-in GitHub CLI with repository access, although its offline mode bypasses gh completely. The plugin README likewise describes signed-in gh as required without identifying the offline exception. The offline fixture was successfully run in the scratch copy.",
+      "expected_at": "plugins/verification/skills/validate/scripts/work_map.py:290; plugins/verification/skills/validate/SKILL.md:66",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:103; plugins/verification/README.md:101"
+    },
+    {
+      "summary": "The runnable example conflicts with the instruction to stay in the user's repository and provide the bundled script's full path. The example invokes scripts/work_map.py relative to the user's working directory. The installed skill's script lives under its own folder, so the example cannot be used verbatim in an ordinary target repository or the offline fixture.",
+      "expected_at": "doc/plan-56-validate-work-map.md:191; plugins/verification/skills/validate/SKILL.md:57; tests/test_work_map.py:1785",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:61"
+    },
+    {
+      "summary": "Exit code 3 is explained as 'Nothing was checked', but an output-write failure can occur after all links have been checked and after the optional saved-answers file has been successfully written. The script then exits 3 without printing a page path. This documentation conflates an unavailable final result with no checks having been performed.",
+      "expected_at": "plugins/verification/skills/validate/scripts/work_map.py:1670; plugins/verification/skills/validate/scripts/work_map.py:1684",
+      "actual_at": "plugins/verification/skills/validate/SKILL.md:76"
+    }
+  ],
+  "reason": "The card's lock matches. The registration, exact text, trigger definitions, scope and supplied Linux checks satisfy their specified checks. AC7 admits a wrong page, and the new skill contains inaccurate descriptions of script behavior. The known PR 139-dependent failures and the Clerk's shell-command limitation are excluded as specified. All mutations took place outside the repository. No real evals were run. The Clerk verdict check returned ok: true."
+}

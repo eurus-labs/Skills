@@ -1,0 +1,221 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-56.2",
+  "card_fingerprint": "sha256:379c1c5e286cae292140a20fbd48a18bf647bcc95daa21cc390cb8fd1a867d58",
+  "commit": "8c2602b2f43122778426573cca737b2ff8e49756",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "test_descriptions, test_verify_body_unchanged",
+      "result": "failed",
+      "reason": "Two gaps. (1) The exact `validate` description holds an unquoted `: ` ('not only written: follow each problem'). PyYAML refuses `description: <that text>` with 'mapping values are not allowed here', and doc/plan-50-verification-code-first-harness.md lines 154-158 record that this makes Copilot CLI drop the skill (fixed for setup-verification in 0.5.0). tools/validate.py does not parse real YAML, so meeting AC1 word for word ships a skill Copilot CLI does not load, against the card's Goal 'installable'. Fix: reword the exact text without `: `, for example 'Validate that work is finished, not only written, by following each problem to its plan, its pull request and the evidence that it works, and writing one HTML page, the work map, that marks every link ...'. (2) test_verify_body_unchanged is a permanent test that needs revision a0ec292: CI checks out with actions/checkout@v4 at depth 1 (`git show a0ec292:...` gives 'invalid object name' in a depth-1 clone), tests also run in the export self-check, which has no .git, and on a full clone it would fail for every later edit of verify/SKILL.md. Fix: make it a one-time command in the criterion instead of a test in the suite: `f=plugins/verification/skills/verify/SKILL.md; test \"$(git show a0ec292:$f | sed 3d | sha256sum)\" = \"$(sed 3d $f | sha256sum)\"` (line 3 is the description)."
+    },
+    {
+      "criterion": "AC2",
+      "check": "test_rule_sentences, test_one_feature",
+      "result": "passed",
+      "evidence": "The five sentences, the one table row, the section and the command line are each visible in SKILL.md and a word-for-word test fails when one is missing (nothing built yet: the test does not exist; judged from its criterion text). What the sentences leave out is in the F:validate/SKILL.md and intent rows."
+    },
+    {
+      "criterion": "AC3",
+      "check": "test_registered",
+      "result": "failed",
+      "reason": "'no other marketplace entry changed since `a0ec292`' cannot hold as a permanent test. It needs a0ec292, which the depth-1 CI checkout and the export copy do not have, and it breaks when any other plugin is released: origin/feat/living-process-auto-gates already changes the `reasoning` (0.8.0) and `living-process` (0.4.1) entries against a0ec292, and plan 56 Scope says that work runs 'at the same time', so this test fails on the pull request's merge commit once that branch merges. Fix: keep the version, order and same-text claims in test_registered, and move the 'no other entry' claim to a one-time command against the merge base, for example comparing the entries other than `verification` in `git show $(git merge-base origin/main HEAD):.github/plugin/marketplace.json` with the file at HEAD."
+    },
+    {
+      "criterion": "AC4",
+      "check": "test_readmes, test_changelog",
+      "result": "failed",
+      "reason": "test_changelog written to the text breaks an existing test the card may not change. tools/internal_export.json `write` replaces CHANGELOG.md in the export with a starter that has an empty Unreleased section, tools/export_internal.py self_check then runs every tests/test_*.py there, and tests/test_export_internal.py::RealExport.test_the_export_succeeds_and_its_self_check_passes requires them all to pass. A minimal test asserting 'plan 56' under Unreleased failed when run in a real export of a0ec292. It would also fail in this repository at the first release that moves the entry out of Unreleased. Fix: check the changelog with a one-time command (for example awk over the Unreleased section plus grep for 'plan 56' and '`verification` 0.6.0'), or state that the test skips in a copy with no .git, as tests/test_instructions.py does."
+    },
+    {
+      "criterion": "AC5",
+      "check": "test_trigger_cases, test_near_miss_cases",
+      "result": "failed",
+      "reason": "'The evals hold exactly the cases of the Cases table' contradicts the card itself: AC6 requires a further case `validate-work-map-offline` that is not in the table, and 'Must not change: Existing eval cases' keeps the four `none-*` cases in `_plugin`. A set-equality test as written can never pass with AC6. Also 'require the `fires` skill once ... in both arms' reads as at least once (min 1, the repository's convention) or exactly once (max 1). Fix: 'The trigger cases of evals/validate/ are exactly the six `validate` rows of the Cases table, evals/_plugin/ holds its four existing cases plus exactly the three `_plugin` rows, each with its prompt word for word, one code grader that requires the `fires` skill at least once, and one per `quiet` skill with max 0 and arm both'."
+    },
+    {
+      "criterion": "AC6",
+      "check": "test_behavior_graders_accept_real_page, test_behavior_graders_reject_changed_status",
+      "result": "passed",
+      "evidence": "tools/run_eval.py grade_regex and the grader schema support regex over out/work-map.html, the fixture situation supports `exclude`, and T-56.1 AC6 gives `--out` and the JSON block; 24 one-status mutations plus a verdict mutation fail when a grader is missing (nothing built yet: the test does not exist; judged from its criterion text)."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 tools/validate.py && python3 tools/build_catalog.py --check",
+      "result": "passed",
+      "evidence": "Both run on the head: 'OK 10 plugin(s), 30 skill(s)' and 'catalog.json is up to date'. validate.py fails on a folder without SKILL.md, a skill not in `skills`, a wrong frontmatter name, no 'When not to use' section, and manifest drift; --check fails on a stale catalog. Not shown to fail on base for the new skill, because T-56.1 is not built."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/check_eval_definitions.py",
+      "result": "passed",
+      "evidence": "Runs on the head ('verification: migrated, 20 cases'); it fails on a schema error, a case missing from one of the three files, a wrong skill_id, a bad regex, or a fixture path that does not exist."
+    },
+    {
+      "criterion": "D:1",
+      "check": "decision 1 in the plan",
+      "result": "passed",
+      "evidence": "AC3 (skill listed, 0.6.0 in both plugin.json copies and marketplace entries) and AC7 (validator) cover 'New skill `validate` in the `verification` plugin ... 0.5.0 -> 0.6.0'."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in the plan",
+      "result": "passed",
+      "evidence": "AC1 fixes the difference in both descriptions word for word, AC7 checks that the name equals the folder, and AC5 holds none-validate-presentation and none-run-validate-tool as near-misses."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "AC2: one-row Features table, the feature section, scripts/work_map.py, and rule sentences for the default path, the network use, who writes `Confirmed:` and a missing answer never being called passed."
+    },
+    {
+      "criterion": "D:12",
+      "check": "decision 12 in the plan",
+      "result": "passed",
+      "evidence": "The Cases table holds all five firing requests and all four near-misses in the folders the plan names (AC5), AC6 is the one behavior case with code graders for the verdict and all 24 statuses (T-56.1 AC1 and AC8 tie the page and EXPECTED.md to the same table), AC8 checks validity."
+    },
+    {
+      "criterion": "F:plugins/verification/skills/validate/SKILL.md",
+      "check": "AC1, AC2, AC7",
+      "result": "failed",
+      "reason": "The work-map steps have no check. Plan decision 11, part B: 'the work-map steps: write or update the work-map file with the person, run the script, give the page's path, explain each gap and who acts'; card Examples: 'gives the page's path, and explains each gap and who acts next'. The rule sentences cover running the script and only `not run` and `waiting (person)` links, not `failed` ones. Fix: add rule sentences to Exact text for AC2, for example 'Write or update the work-map file with the person, in the format of `references/work-map-format.md`.', 'Give the person the path of the page, which is the last line the script prints.' and 'Explain every gap, `failed` links first, and say who acts next.', and change 'five' to the new number."
+    },
+    {
+      "criterion": "F:plugins/verification/skills/verify/SKILL.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 fixes the description text and the unchanged body (the way it is checked is in the AC1 row)."
+    },
+    {
+      "criterion": "F:plugins/verification/.github/plugin/plugin.json",
+      "check": "AC3, AC7",
+      "result": "passed",
+      "evidence": "AC3 checks the skill order and version; tools/validate.py checks that the two copies agree."
+    },
+    {
+      "criterion": "F:plugins/verification/.claude-plugin/plugin.json",
+      "check": "AC3, AC7",
+      "result": "passed",
+      "evidence": "AC3 checks the skill order and version; tools/validate.py checks that the two copies agree."
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "AC3, AC7",
+      "result": "passed",
+      "evidence": "AC3 checks the verification entry's version and same description; validate.py checks it against plugin.json. The unchanged description is in the intent row."
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "AC3, AC7",
+      "result": "passed",
+      "evidence": "AC3 checks the verification entry's version and same description; validate.py checks it against plugin.json. The unchanged description is in the intent row."
+    },
+    {
+      "criterion": "F:plugins/verification/README.md",
+      "check": "AC4 test_readmes",
+      "result": "passed",
+      "evidence": "AC4 names the entry, the table row, the `gh api` note and the removed 'no bundled scripts' line, which stands in the README today."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC4 test_readmes",
+      "result": "passed",
+      "evidence": "AC4: the verification row (line 67 today) names `validate`."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "build_catalog.py --check fails when the file is not rebuilt."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC4 test_changelog",
+      "result": "passed",
+      "evidence": "AC4 names the entry's place and content (the way it is checked is in the AC4 row)."
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/cases.json",
+      "check": "AC5, AC6, AC8",
+      "result": "passed",
+      "evidence": "AC5 checks each prompt and case name; AC8 the schema. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/graders.json",
+      "check": "AC5, AC6, AC8",
+      "result": "passed",
+      "evidence": "AC5 checks the fires and quiet graders; AC8 the schema and regexes. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/validate/expected.json",
+      "check": "AC5, AC6, AC8",
+      "result": "passed",
+      "evidence": "AC8 checks that it lists the same cases with a risk, valid related skills and an expected result. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/cases.json",
+      "check": "AC5, AC8",
+      "result": "passed",
+      "evidence": "AC5 checks each prompt and case name; AC8 the schema. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/graders.json",
+      "check": "AC5, AC8",
+      "result": "passed",
+      "evidence": "AC5 checks the fires and quiet graders; AC8 the schema and regexes. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:plugins/verification/evals/_plugin/expected.json",
+      "check": "AC5, AC8",
+      "result": "passed",
+      "evidence": "AC8 checks that it lists the same cases with a risk, valid related skills and an expected result. (nothing built yet: the test does not exist; judged from its criterion text)"
+    },
+    {
+      "criterion": "F:tests/test_work_map.py",
+      "check": "AC1 to AC6",
+      "result": "passed",
+      "evidence": "The class TestSkill is what these criteria run; each names its test functions."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples",
+      "result": "passed",
+      "evidence": "Two examples: 'Verify this branch' fires validate (AC5, validate-leaves-branch-to-verify) and the eval passes with one wrong status (AC6, test_behavior_graders_reject_changed_status)."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope and files:",
+      "result": "passed",
+      "evidence": "All three are specific, and the 17 files are the ones plan 56 Scope part B names plus tests/test_work_map.py; no listed file is also forbidden."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 shared/scripts/clerk.py size --card T-56.2",
+      "result": "passed",
+      "evidence": "Clerk: size big (17 files changed, more than big_max_files=10); the card says big."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 shared/scripts/clerk.py size --card T-56.2",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 17 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Two texts have no criterion. (1) Plan decision 11, part B: 'the work-map steps: write or update the work-map file with the person, run the script, give the page's path, explain each gap and who acts': a SKILL.md with only the five sentences, the table and the command meets every criterion (see F:validate/SKILL.md). (2) Plan decision 11, part B: 'both `marketplace.json` entries (version, description)': AC3 asks only that the entries carry the same description, so today's text, which never mentions the work map, passes. Fix: add the new plugin description to Exact text and have AC3 compare plugin.json and both marketplace entries with it."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold: AC1 (exact description is invalid YAML and Copilot CLI drops such a skill; the unchanged-body test needs a revision CI does not have), AC3 (the 'no other entry changed since a0ec292' test breaks when any other plugin is released), AC4 (the changelog test breaks the export self-check), AC5 (contradicts AC6 and the kept `_plugin` cases), F:validate/SKILL.md and intent (work-map steps and the new plugin description have no check). Notes, not failed rows: plugins/verification/README.md also says 'One skill sets up ... the other runs' and counts 13 trigger and 7 behavior cases, and no criterion updates them; the behavior case needs exactly one `fires` grader for `validate` or tests/test_eval_board.py fails; AC6 should say the status is changed in the page's JSON block; the committed .livingprocess/ folder already fails tests/test_instructions.py (not in the repo-layout file) and T-56.1.md line 23 fails tests/test_export_internal.py (outside host), and neither card's files: can fix this; work_map.py and its tests need `https://github.com/`, which the export scan also refuses."
+}

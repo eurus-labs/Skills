@@ -1,0 +1,119 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.6-v5",
+  "card_fingerprint": "sha256:7eff80f966dd1f58b0a2e971eece527605bb31d34ebfcd1ccfb6246a4ee1ffaf",
+  "commit": "c0b65e1f8b47ef9597165cd91ad2e3a80177a9d0",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "TestSupersededGate.test_two_card_loop_hold_on_first_card, test_two_card_loop_hold_on_second_card, test_self_loop_keeps_its_record",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion requires independent record outcomes, blocking, and enforce exit 1. Separate named tests cover both held-member permutations and the self-loop. These assertions would detect incorrectly skipped or incorrectly held cards. The three tests are pending implementation."
+    },
+    {
+      "criterion": "AC2",
+      "check": "TestSupersededGate.test_three_card_loop_judges_each_card",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion requires all three records, the correct individual outcome for each member, and enforce exit 1 for each permutation of the held card in default mode. The named test is pending implementation."
+    },
+    {
+      "criterion": "AC3",
+      "check": "TestSupersededGate.test_loop_where_every_card_passes_is_ready",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion requires readiness and complete record membership when every loop member passes, in both gate modes. The named test is pending implementation."
+    },
+    {
+      "criterion": "AC4",
+      "check": "TestSupersededGate.test_chain_into_a_loop",
+      "result": "passed",
+      "evidence": "The owner-confirmed criterion specifies both gate modes, the exact retained and excluded cards, blocking by a held T-4, and readiness when T-5 alone is held. The named test is pending implementation."
+    },
+    {
+      "criterion": "AC5",
+      "check": "The four named TestSupersededGate regression tests",
+      "result": "passed",
+      "evidence": "Ran 4 tests in 18.441s. OK. Existing assertions at tests/test_living_process.py:1646–1707 cover superseded-card filtering, named-card evaluation, holds when the superseder is outside the change, and person approval along the supersedes chain."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python tools/materialize.py --check",
+      "result": "passed",
+      "evidence": "Observed output: materialize: all copies up to date."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Exited 0 with OK .livingprocess/bin/clerk.py and OK .github/workflows/living-process-check.yml."
+    },
+    {
+      "criterion": "D:13",
+      "check": "doc/plan-55-living-process-auto-gates.md:199–202 and referenced decision 11 at lines 187–191",
+      "result": "passed",
+      "evidence": "AC1–AC3 cover retention, individual judgment, blocking and readiness of loop members. AC1 additionally covers a self-loop. AC4 verifies decision 11 for cards outside a loop in both gate modes, including a held superseded card and an unsuperseded held card. AC5 preserves the existing superseded-card behavior and person-approval hold counting. Both gaps identified in the T-55.6-v3 verdict are explicitly closed."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1–AC5",
+      "result": "passed",
+      "evidence": "The TestSupersededGate harness exercises the Clerk gate. Four existing regression tests passed, and six new behavioral tests are specified."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "The materializer consistency check reported all generated copies up to date."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "The setup consistency check verified the installed Clerk against its setup source."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC1–AC5",
+      "result": "passed",
+      "evidence": "AC1–AC4 name six new test methods with observable assertions. AC5 names four existing methods, all of which passed."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC1–AC2",
+      "result": "passed",
+      "evidence": "The example forbids ready: true with records: [] for a held-card change. AC1 and AC2 explicitly require retained records, individual hold outcomes, and enforce exit 1."
+    },
+    {
+      "criterion": "scope",
+      "check": "Files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The specified files cover Clerk gate behavior, its synchronized copies and additional tests. The exclusions preserve existing assertions, version 0.4.1, named-card mode, setup script, manifests, README, catalog and person-approval loop counting. The per-card commit boundary defines how changes to shared files are attributed within the combined pull request."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.6-v5",
+      "result": "passed",
+      "evidence": "Clerk returned size: owner_only, reason: owner_only path: .livingprocess/bin/clerk.py. The card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.6-v5",
+      "result": "passed",
+      "evidence": "Clerk returned one_run: true, files: 8, criteria: 7."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:13 and all four F: items",
+      "result": "passed",
+      "evidence": "Decision 13 states 'each one is judged and can block', which AC1–AC3 check through individual outcomes, blocking and all-pass readiness. It also states 'Cards outside a loop keep decision 11', which AC4–AC5 check. AC1–AC5 cover the shared Clerk and its tests, AC6 covers generated copies, and AC7 covers the installed copy. Every owned decision and declared file behavior has a corresponding criterion."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "The packet lock matches and HEAD matches the packet. Compared with the last judged version T-55.6-v3, AC1–AC2 now require passing members to retain ready outcomes when another member is held, and AC4 explicitly requires readiness with T-5 held in both gate modes. Previously resolved gaps remain covered. Compared with T-55.6-v4, AC1 adds explicit self-loop coverage. No remaining checklist gaps were found. All existing named checks passed. The six new test methods await implementation. No verdict file was written or submitted to Clerk verdict check, in accordance with the user's instruction."
+}

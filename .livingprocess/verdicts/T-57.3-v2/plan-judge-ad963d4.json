@@ -1,0 +1,125 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.3-v2",
+  "card_fingerprint": "sha256:9c82ee948ebfa90fafd1e2d12350bee46bdd4360a688d7c0eab4e63ad9aa6500",
+  "commit": "ad963d4ca42059e3e28aa3b0d640d8845666f21d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_criterion_without_one_command tests.test_living_process_checks.LintTests.test_unparsable_command_and_inner_backtick tests.test_living_process_checks.LintTests.test_placeholders tests.test_living_process_checks.LintTests.test_shell_words tests.test_living_process_checks.LintTests.test_script_without_interpreter tests.test_living_process_checks.LintTests.test_program_that_does_not_compile",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. Each claim has a test: no command or two marked places (test_criterion_without_one_command), unclosed quote and inner backtick (test_unparsable_command_and_inner_backtick), placeholders with both non-placeholder counter-examples (test_placeholders), operators alone, attached and inside quotes (test_shell_words), missing interpreter, program that does not compile. The card line 'each test covers every case its criterion lists, one subTest per case' binds the counter-examples. Buildable: shlex with punctuation_chars separates 'a&&b', '>/dev/null' and '2>&1' from the same characters in a quoted argument (tried)."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_command_that_cannot_run_on_the_base tests.test_living_process_checks.LintTests.test_expect_usage_error tests.test_living_process_checks.LintTests.test_passing_on_the_base_needs_the_keeps_tag tests.test_living_process_checks.LintTests.test_keeps_check_must_pass_on_the_base",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. Four error cases, four tests: cannot run, expect usage error, passes without [keeps], fails with [keeps]. Each needs a different exit code from the lint, so each fails when its rule is missing. See note 1 in reason."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_exact_edits_must_match_once tests.test_living_process_checks.LintTests.test_expect_check_that_fails_after_the_edits tests.test_living_process_checks.LintTests.test_other_check_that_fails_after_the_edits_warns tests.test_living_process_checks.LintTests.test_dry_build_leaves_the_repository_alone tests.test_living_process_checks.LintTests.test_an_uncommitted_card_can_use_expect_edits",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. One test each for: old text not exactly once / empty list / bad JSON, expect command failing after the edits (error), other command failing (warning), repository left alone, card not committed. The rule agrees with decision 20 ('occurs exactly once in the file at that point') and with AC5 of card T-57.2-v2."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_warns_on_reading_the_disk tests.test_living_process_checks.LintTests.test_warns_on_git_commands_that_read_the_disk tests.test_living_process_checks.LintTests.test_no_warning_for_git_commands_that_name_their_commits tests.test_living_process_checks.LintTests.test_warns_on_any_all_and_substring_tests tests.test_living_process_checks.LintTests.test_warns_on_results_that_change_without_a_commit",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. One test each for: programs reading the disk, git commands, the three git forms that get no warning, any/all/substring, gh and origin/. The no-warning test makes a lint that always warns fail."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_warns_when_two_live_cards_share_a_file tests.test_living_process_checks.LintTests.test_no_shared_file_warning_when_named_or_superseded",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. One test for the warning (globs, committed or not), one for the two no-warning cases, so neither an always-warn nor a never-warn build passes. cards_in_change and drop_superseded in shared/scripts/clerk.py (lines 949, 958) show the data is available."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_freeze_refuses_a_plan_card_with_a_lint_error tests.test_living_process_checks.LintTests.test_freeze_accepts_warnings tests.test_living_process_checks.LintTests.test_freeze_without_a_plan_runs_nothing",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. Refusal, warnings only, and no plan: header each have a test. It does not conflict with 'existing tests must not change': no test in tests/test_living_process.py freezes a card that has a plan: header (add_card and the CardTests/OneRunTests freezes use CARD, which has none; PlanCardTests only runs card check)."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_checks.LintTests.test_a_correct_card_has_no_error_and_no_warning",
+      "result": "passed",
+      "evidence": "run on the head: exit 1, the module tests.test_living_process_checks does not exist yet (ModuleNotFoundError), the expected state before the build. The test fails as soon as one rule of AC1 to AC5 reports a false error or warning on a correct card, or the dry build does not apply the edits."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tests/test_living_process.py",
+      "result": "passed",
+      "evidence": "run on the head: exit 0, 133 tests OK in 50 s, and the same in a separate clean clone (49 s, below the 120 s limit). Passing now is what the [keeps] tag states. It can fail: lines 1360-1375 and 1923-1928 compare the five generated copies and .livingprocess/bin/clerk.py with the source."
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in doc/plan-57-living-process-grading-sheet.md, part by part",
+      "result": "passed",
+      "evidence": "Freeze refusal: AC6. Errors: does not parse, backtick, placeholder, needs a shell, no interpreter, does not compile: AC1; cannot run on the base, passes without [keeps], fails with it: AC2; exact-edits text not exactly once, expect still failing after the edits: AC3. Warnings: program or git command reading the disk, any/all, substring, gh and origin/: AC4; other check failing after the edits: AC3 (test_other_check_that_fails_after_the_edits_warns); shared file: AC5. No part is without a named test. See note 2 in reason for the breadth of 'git command'."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "All 26 named LintTests drive card lint and card freeze of this file; all fail on the head, where `card` accepts only check and freeze (build_parser, line 1151)."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py lines 1370 (materialize.py --check) and 1923 (test_materialized_scripts_match_the_source) fail when a copy lags behind the source."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py lines 1373-1375 compare the installed copy byte for byte with the generated one."
+    },
+    {
+      "criterion": "F:tests/test_living_process_checks.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "The commands name 26 tests in this file; a missing one makes unittest exit 1, as seen on the head."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "`Must not happen` line in ## Examples",
+      "result": "passed",
+      "evidence": "'a card is frozen although one of its checks already passes on the base and is not tagged [keeps]' is covered by AC2 test_passing_on_the_base_needs_the_keeps_tag and AC6 test_freeze_refuses_a_plan_card_with_a_lint_error."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "Both sections are specific. The one overlap is stated: the card adds tests to tests/test_living_process_checks.py and leaves the tests of T-57.2-v2 alone. The version stays 0.4.1, which lines 1360-1369 of the existing tests also require. Skill texts, sheet and README are left to later cards."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-57.3-v2",
+      "result": "passed",
+      "evidence": "clerk: size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-57.3-v2",
+      "result": "passed",
+      "evidence": "clerk: one_run true, 8 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of D:16 and the four F: items",
+      "result": "passed",
+      "evidence": "Every error and warning the decision lists, the freeze refusal and every file have a criterion with a named test that fails today (AC8: that fails when a copy differs). No decision text or file behavior without a check was found; the remaining points are notes in reason."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Every checklist item passed. Notes, none of them a failed row: (1) AC2 and AC6 say `--base` (default `HEAD`), but no test name mentions a base other than HEAD; the coder should make at least one case of AC2 and of AC6 give a different result for --base <older commit> than for HEAD, and one where the working folder differs from the commit. (2) Decision 16 warns on a 'git command that reads the files on disk'; AC4 names only git grep and git diff, so git status or git ls-files gets no warning. It is a warning only, and checks run in a clean copy, so the effect is small. (3) A real tag in a quoted argument, such as `expect no-match --text '<div>'`, looks like a placeholder and would block the freeze; the card gives no way round it. (4) AC5 should compare whole card ids: `T-57.2` is also a part of the text `T-57.2-v2`. (5) The lint must run its own Clerk for `expect` commands, as decision 15 asks for the packet; reuse that function of T-57.2-v2, since a base with an older Clerk has no `expect`. (6) No criterion runs the tests T-57.2-v2 adds, though Must not change protects them; the change judge should run the whole of tests/test_living_process_checks.py. (7) The card can be built only after T-57.2-v2 is built; that code is not on this head. (8) Freezing an already frozen plan card again after its build would report 'passes on the base'; the existing lock should be left as it is."
+}

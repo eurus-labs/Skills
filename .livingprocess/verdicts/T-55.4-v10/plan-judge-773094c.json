@@ -1,0 +1,191 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.4-v10",
+  "card_fingerprint": "sha256:30d689d240cc46e6f62a4b3fe7d7bff2707a9a54757979a406f35545ea302c42",
+  "commit": "773094c5e8cd7c4fb2916c9ebae0ea2d54deae59",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Git mode and blob id (or absence) of the 18 table paths at HEAD",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree, naming all 18 paths. I recomputed the table: f9417cc plus the 16 edits, each old text occurring exactly once, gives all 10 listed blob ids. With the edits and 8 removals committed it exits 0 ('18 []') in a plain clone and in a core.autocrlf=true clone. Wrong commits exit 1: features/internal-export.md kept in the commit but deleted on disk (the v9 gap), AGENTS.md committed with CRLF, AGENTS.md with mode 100755, one extra line in CHANGELOG.md, manifest.json left unedited, a new file under tools/internal/. The same work left uncommitted also exits 1."
+    },
+    {
+      "criterion": "AC2",
+      "check": "case-insensitive fixed-string git grep of 15 names at HEAD in the live paths",
+      "result": "passed",
+      "evidence": "Exit 1 on the unbuilt tree; exit 0 in both built clones. An export mention committed to CONTRIBUTING.md with the disk file restored exits 1 (the v9 gap), and a differently cased mention in .github/workflows/validate.yml exits 1. A wider grep of the built commit outside doc/plan-*, CHANGELOG.md and .livingprocess/ finds no other mention."
+    },
+    {
+      "criterion": "AC3",
+      "check": "clean tracked tree, then three named tests of tests.test_verification_kit",
+      "result": "passed",
+      "evidence": "One test per claim. Exit 0 on the unbuilt tree and in both built clones. Exits 1 when manifest.json keeps the area, when tools/internal/x is committed, when a feature file is removed while still indexed, and when any tracked file differs from HEAD (weakened test committed and then restored on disk). See the untracked-file note in the verdict reason."
+    },
+    {
+      "criterion": "AC4",
+      "check": "clean tracked tree, then tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0 on the unbuilt tree and in both built clones ('OK 10 plugin(s), 30 skill(s)'). Exits 1 when a feature file that the index links is removed ('links to evals.md which does not exist') and when a tracked file is dirty. See the untracked-file note in the verdict reason."
+    },
+    {
+      "criterion": "AC5",
+      "check": "git ls-remote of the demo branch and git diff f9417cc..HEAD of the protected files",
+      "result": "passed",
+      "evidence": "Exit 0 now and in both built clones; ls-remote on GitHub returns a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c. Exits 1 when a changed tests/test_verification_kit.py is committed and the disk file restored (the v9 gap) and when doc/plan-54-evals-host-adapters.md is changed. It asks GitHub, not a local ref, and a failing git command raises, so it cannot pass by error."
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in doc/plan-55-living-process-auto-gates.md, Owner update 2",
+      "result": "passed",
+      "evidence": "Every part has a check that can fail: the seven listed files/folder and the internal-export verification area (AC1, AC3); every live mention in AGENTS.md, README.md, .github/instructions/ and .github/verification/ (AC1 blobs, AC2); the CHANGELOG.md entry (AC1 blob); 'The export stays on the branch feat/internal-export-demo' at a0ec292, which holds all the export files (AC5); 'Old plans in doc/ keep their text' (AC5)."
+    },
+    {
+      "criterion": "F:tools/export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires tools/export_internal.py absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:tools/configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires tools/configure.py absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:tools/internal_export.json",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires tools/internal_export.json absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:tools/internal/**",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires tools/internal absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:doc/internal-export.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires doc/internal-export.md absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:tests/test_export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires tests/test_export_internal.py absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:tests/test_configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires tests/test_configure.py absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:.github/verification/features/internal-export.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "The table requires .github/verification/features/internal-export.md absent at HEAD; AC1 names it on the unbuilt tree and no longer after the committed removal."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: index line and sweep step removed; AC3 also checks the index."
+    },
+    {
+      "criterion": "F:.github/verification/features/catalog-and-site.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: the internal-copy reason removed."
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-docs.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: the forbidden-term wording removed; AC2 also greps it."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: the internal-export area removed, 17 areas left; AC3 also fails if it stays."
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: probe, its table entry, docstring lines and tempfile import removed, shutil still used."
+    },
+    {
+      "criterion": "F:.github/verification/README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: probe note, area list and the count of 17 areas, which matches the manifest."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: the two tool lines removed."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: the export line removed."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: the Internal version section removed."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "Whole file pinned by blob id, recomputed as f9417cc plus its edits: one bullet at the end of the Unreleased Removed list, no new heading."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC5",
+      "result": "passed",
+      "evidence": "'a verification test is weakened or deleted to make AC3 pass, or an old plan in doc/ is rewritten (AC5 fails)': both committed in scratch clones, AC5 exits 1 for each."
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, Must not change, Out of scope",
+      "result": "passed",
+      "evidence": "The 18 entries of files: equal the 18 table paths, and the 10 blob rows equal the paths of the Exact edits. Must not change and Out of scope are specific and do not overlap files:. T-55.3-v8 lists three shared files, but its work is committed and its local file checks (AC1, AC2, AC5, AC6, AC7) still pass on the built clone."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.4-v10",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path: AGENTS.md); the card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-55.4-v10",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, files 18, criteria 5."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of D:10 and the 18 F: items",
+      "result": "passed",
+      "evidence": "No decision text and no file behavior is without a criterion that can fail; see the D:10 and F: rows."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Lock matches. The Expected files table is correct, correct work passes all five checks in a plain and an autocrlf clone (also through clerk.py packet --run-checks), and the three v9 gaps (AC1, AC5, AC7 reading the disk instead of the commit) are closed. In the built plain clone all 82 tests/test_*.py, compileall, materialize --check, build_catalog --check and check_eval_definitions pass. Note, not a failed row: AC3 and AC4 test the disk after `git diff --quiet HEAD`, which ignores untracked files. A commit that also dropped an unrelated file with `git rm --cached` and left it on disk (tried with features/evals.md) passes all five checks there, but AC3 and AC4 fail in a fresh clone of that commit. It is not held because it needs a deletion outside this card's files and edits, every file of this card is pinned at HEAD by AC1, and the checks state that they compare tracked files. To avoid it, run the checks in a fresh clone of the build commit; the change judge should confirm the commit touches only the 18 listed paths. Note: AC1 pins whole files, so a later change to any of the ten files (for example by merging main) makes AC1 fail; judge this card on its own build commit."
+}

@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/validate",
+  "cases": {
+    "validate-the-work": {
+      "kind": "trigger",
+      "description": "should fire validate and not verify or setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Validate the work we did this month: I want to know which problems are really solved, not just which PRs merged.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-one-problem": {
+      "kind": "trigger",
+      "description": "should fire validate and not verify or setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Is problem W-3 in our work map really solved? Follow it from the plan to the merged PR and the proof.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-plans-without-pr": {
+      "kind": "trigger",
+      "description": "should fire validate and not verify or setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Which plans have no PR yet?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-show-work-map": {
+      "kind": "trigger",
+      "description": "should fire validate and not verify or setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Show me the work map.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-every-link": {
+      "kind": "trigger",
+      "description": "should fire validate and not verify or setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Check that every problem has a plan, a PR and proof that it works.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-leaves-branch-to-verify": {
+      "kind": "trigger",
+      "description": "should fire verify and not validate or setup-verification",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Verify this branch against its issue before I merge it.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "validate-work-map-offline": {
+      "kind": "behavior",
+      "description": "fixtures/24 — a work map of 24 problems, checked from saved GitHub answers",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 30,
+      "timeout_seconds": 900,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "requires": {
+        "commands": [
+          "python3"
+        ]
+      },
+      "prompt": "Validate the work in `work-map.md`. There is no network here: use the saved GitHub answers in `responses.json` instead of calling GitHub. Put the page in `out/`, then tell me what is still missing and who acts next.",
+      "situation": {
+        "type": "fixture",
+        "path": "fixtures/24-work-map",
+        "exclude": [
+          "README.md"
+        ]
+      }
+    }
+  }
+}

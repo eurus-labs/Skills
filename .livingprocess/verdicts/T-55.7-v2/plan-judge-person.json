@@ -1,0 +1,14 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.7-v2",
+  "card_fingerprint": "sha256:4d50ecc730cfb49b6f0fd78cb96e4641c2b1f93e64792c45b2884e6930f36996",
+  "commit": "48c664b137a0ac928855872b8fd0beb7072b0b03",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "person"
+  },
+  "verdict": "approve",
+  "rows": [],
+  "suspected_bugs": [],
+  "reason": "The owner approved the card on 2026-12-22 after two plan-judge holds, recorded here by the planning session from the owner's answer to its question. Accepted gaps, each a required part of the build with a test: (1) AC6, D:15: a path outside .livingprocess/ whose name holds backslashes, such as .livingprocess\\records\\x/run.py, is counted by size and makes an older change verdict void. (2) AC5, D:14: a verdict file that is a link to something that is not a regular file, such as /dev/zero, is not read and blocks its card. (3) AC3, D:14: the temporary file is made in the same folder as the record or lock."
+}

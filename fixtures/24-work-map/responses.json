@@ -1,0 +1,1629 @@
+{
+ "format": "work-map.responses/1",
+ "generated_at": "2026-12-22T10:00:00Z",
+ "responses": {
+  "repos/northwind-tools/billing": {
+   "body": {
+    "default_branch": "main",
+    "full_name": "northwind-tools/billing"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/billing/commits/d49319621f6531f1423064f28988f19b938b792c/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [],
+    "total_count": 0
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/billing/pulls/23": {
+   "status": 404
+  },
+  "repos/northwind-tools/billing/pulls/6": {
+   "body": {
+    "body": "",
+    "head": {
+     "ref": "fix/pr-6",
+     "sha": "d49319621f6531f1423064f28988f19b938b792c"
+    },
+    "merged_at": "2026-12-18T09:30:00Z",
+    "number": 6,
+    "state": "closed",
+    "title": "Say which branch names are allowed"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/billing/pulls/6/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "AGENTS.md",
+     "status": "modified"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout": {
+   "body": {
+    "default_branch": "main",
+    "full_name": "northwind-tools/checkout"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/03f5fb039826a100717c1c76f5be7478b71a157f/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "03f5fb039826a100717c1c76f5be7478b71a157f",
+      "id": 1,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "03f5fb039826a100717c1c76f5be7478b71a157f",
+      "id": 2,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "03f5fb039826a100717c1c76f5be7478b71a157f",
+      "id": 3,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5",
+      "id": 4,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5",
+      "id": 5,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5",
+      "id": 6,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/1ffab2230e0a9a2445c5363ec91ee247799efaec/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec",
+      "id": 7,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec",
+      "id": 8,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec",
+      "id": 9,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/271a45dae2282cd618c846b932a899efae9a6379/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "271a45dae2282cd618c846b932a899efae9a6379",
+      "id": 10,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "271a45dae2282cd618c846b932a899efae9a6379",
+      "id": 11,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "271a45dae2282cd618c846b932a899efae9a6379",
+      "id": 12,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/3b1848374e3dd190e69b0a8caec5fa9f84661db8/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8",
+      "id": 13,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8",
+      "id": 14,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8",
+      "id": 15,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/457f3b36fd4d2f9c519b4391facec310015b5fb5/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5",
+      "id": 16,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5",
+      "id": 17,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5",
+      "id": 18,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/5b7bef8b7c51172d871dcfa10328d66a017734e5/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5",
+      "id": 19,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5",
+      "id": 20,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5",
+      "id": 21,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/89f8be963ba346c909a9fa01c46b143757aa0d99/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "89f8be963ba346c909a9fa01c46b143757aa0d99",
+      "id": 22,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "89f8be963ba346c909a9fa01c46b143757aa0d99",
+      "id": 23,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "89f8be963ba346c909a9fa01c46b143757aa0d99",
+      "id": 24,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/9b4fc2d6d9ffd2e94044426303f96bedb20c2399/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399",
+      "id": 25,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": null,
+      "head_sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399",
+      "id": 26,
+      "name": "test-1",
+      "status": "in_progress"
+     },
+     {
+      "conclusion": null,
+      "head_sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399",
+      "id": 27,
+      "name": "test-2",
+      "status": "in_progress"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4",
+      "id": 28,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4",
+      "id": 29,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4",
+      "id": 30,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/b393451917a11ca22f0b1b39ad9e6600b2159047/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "b393451917a11ca22f0b1b39ad9e6600b2159047",
+      "id": 31,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "b393451917a11ca22f0b1b39ad9e6600b2159047",
+      "id": 32,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "b393451917a11ca22f0b1b39ad9e6600b2159047",
+      "id": 33,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/bbb88022216ef3370a5eb350d872aa94c4974ada/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "bbb88022216ef3370a5eb350d872aa94c4974ada",
+      "id": 34,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "bbb88022216ef3370a5eb350d872aa94c4974ada",
+      "id": 35,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "bbb88022216ef3370a5eb350d872aa94c4974ada",
+      "id": 36,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/c7352414e0da618e26f81bac406b64c9ad2b2990/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "c7352414e0da618e26f81bac406b64c9ad2b2990",
+      "id": 37,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "c7352414e0da618e26f81bac406b64c9ad2b2990",
+      "id": 38,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "failure",
+      "head_sha": "c7352414e0da618e26f81bac406b64c9ad2b2990",
+      "id": 39,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/commits/d88af719798b7e52fcee8fa8f75151d2aa6ac90c/check-runs?per_page=100&page=1": {
+   "body": {
+    "check_runs": [
+     {
+      "conclusion": "success",
+      "head_sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c",
+      "id": 40,
+      "name": "test-0",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c",
+      "id": 41,
+      "name": "test-1",
+      "status": "completed"
+     },
+     {
+      "conclusion": "success",
+      "head_sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c",
+      "id": 42,
+      "name": "test-2",
+      "status": "completed"
+     }
+    ],
+    "total_count": 3
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/3231c47b1d4896fc12be14d58b0ee6501e64abae...5b7bef8b7c51172d871dcfa10328d66a017734e5": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-11/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/441fab5376dc44650b97fcb0254d1c0ab2507ec2...c7352414e0da618e26f81bac406b64c9ad2b2990": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-16/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/4a4e7324458cb5d825b99d670ed860f36ff142a7...89f8be963ba346c909a9fa01c46b143757aa0d99": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-21/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/64078dc1be6d30ee6c83cad7f4023e37beb3dacc...271a45dae2282cd618c846b932a899efae9a6379": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-12/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/7146ee322006420af7fd98a8c13b40e5205b7b5b...9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-25/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/96d39bf66699be600bb70cde5b2d46a1514147ad...3b1848374e3dd190e69b0a8caec5fa9f84661db8": {
+   "body": {
+    "files": [
+     {
+      "filename": "src/payments/double_submit.py",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/9a20a0934127afbfc3baebc68d36c497986ee257...b393451917a11ca22f0b1b39ad9e6600b2159047": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-17/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/c3057c07fb23a5ff4ae703c3046845c450dd1407...03f5fb039826a100717c1c76f5be7478b71a157f": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-1/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/cc39522bc05afd348c3ddf06ac38ccdb844f50a2...d88af719798b7e52fcee8fa8f75151d2aa6ac90c": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-20/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/f24a150607173662429c8db37a41d12cf49bcbca...457f3b36fd4d2f9c519b4391facec310015b5fb5": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-13/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/compare/f96180339c3b800326fe4a36cbc40a602275485f...9b4fc2d6d9ffd2e94044426303f96bedb20c2399": {
+   "body": {
+    "files": [
+     {
+      "filename": ".livingprocess/verdicts/T-15/change-judge-1.json",
+      "status": "modified"
+     }
+    ],
+    "status": "ahead"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-1.md?ref=03f5fb039826a100717c1c76f5be7478b71a157f": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMQotLS0KCiMjIEdvYWwKUmV0cnkuCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-11.md?ref=5b7bef8b7c51172d871dcfa10328d66a017734e5": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTEKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-12.md?ref=271a45dae2282cd618c846b932a899efae9a6379": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTIKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-13.md?ref=457f3b36fd4d2f9c519b4391facec310015b5fb5": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTMKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-15.md?ref=9b4fc2d6d9ffd2e94044426303f96bedb20c2399": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTUKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-16.md?ref=c7352414e0da618e26f81bac406b64c9ad2b2990": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTYKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-17.md?ref=b393451917a11ca22f0b1b39ad9e6600b2159047": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTcKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-19.md?ref=3b1848374e3dd190e69b0a8caec5fa9f84661db8": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMTkKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-20.md?ref=d88af719798b7e52fcee8fa8f75151d2aa6ac90c": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMjAKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-21.md?ref=89f8be963ba346c909a9fa01c46b143757aa0d99": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMjEKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/cards/T-25.md?ref=9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4": {
+   "body": {
+    "content": "LS0tCmNhcmQ6IFQtMjUKLS0tCgojIyBHb2FsClJldHJ5Lgo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-1/change-judge-1.json?ref=03f5fb039826a100717c1c76f5be7478b71a157f": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMSIsICJjb21taXQiOiAiYzMwNTdjMDdmYjIzYTVmZjRhZTcwM2MzMDQ2ODQ1YzQ1MGRkMTQwNyIsICJ2ZXJkaWN0IjogInBhc3MiLCAianVkZ2UiOiB7InJvbGUiOiAiY2hhbmdlLWp1ZGdlIn19",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-11/change-judge-1.json?ref=5b7bef8b7c51172d871dcfa10328d66a017734e5": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTEiLCAiY29tbWl0IjogIjMyMzFjNDdiMWQ0ODk2ZmMxMmJlMTRkNThiMGVlNjUwMWU2NGFiYWUiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-12/change-judge-1.json?ref=271a45dae2282cd618c846b932a899efae9a6379": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTIiLCAiY29tbWl0IjogIjY0MDc4ZGMxYmU2ZDMwZWU2YzgzY2FkN2Y0MDIzZTM3YmViM2RhY2MiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-13/change-judge-1.json?ref=457f3b36fd4d2f9c519b4391facec310015b5fb5": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTMiLCAiY29tbWl0IjogImYyNGExNTA2MDcxNzM2NjI0MjljOGRiMzdhNDFkMTJjZjQ5YmNiY2EiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-15/change-judge-1.json?ref=9b4fc2d6d9ffd2e94044426303f96bedb20c2399": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTUiLCAiY29tbWl0IjogImY5NjE4MDMzOWMzYjgwMDMyNmZlNGEzNmNiYzQwYTYwMjI3NTQ4NWYiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-16/change-judge-1.json?ref=c7352414e0da618e26f81bac406b64c9ad2b2990": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTYiLCAiY29tbWl0IjogIjQ0MWZhYjUzNzZkYzQ0NjUwYjk3ZmNiMDI1NGQxYzBhYjI1MDdlYzIiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-17/change-judge-1.json?ref=b393451917a11ca22f0b1b39ad9e6600b2159047": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTciLCAiY29tbWl0IjogIjlhMjBhMDkzNDEyN2FmYmZjM2JhZWJjNjhkMzZjNDk3OTg2ZWUyNTciLCAidmVyZGljdCI6ICJob2xkIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-19/change-judge-1.json?ref=3b1848374e3dd190e69b0a8caec5fa9f84661db8": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMTkiLCAiY29tbWl0IjogIjk2ZDM5YmY2NjY5OWJlNjAwYmI3MGNkZTViMmQ0NmExNTE0MTQ3YWQiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-20/change-judge-1.json?ref=d88af719798b7e52fcee8fa8f75151d2aa6ac90c": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMjAiLCAiY29tbWl0IjogImNjMzk1MjJiYzA1YWZkMzQ4YzNkZGYwNmFjMzhjY2RiODQ0ZjUwYTIiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-21/change-judge-1.json?ref=89f8be963ba346c909a9fa01c46b143757aa0d99": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMjEiLCAiY29tbWl0IjogIjRhNGU3MzI0NDU4Y2I1ZDgyNWI5OWQ2NzBlZDg2MGYzNmZmMTQyYTciLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/.livingprocess/verdicts/T-25/change-judge-1.json?ref=9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4": {
+   "body": {
+    "content": "eyJjYXJkIjogIlQtMjUiLCAiY29tbWl0IjogIjcxNDZlZTMyMjAwNjQyMGFmN2ZkOThhOGMxM2I0MGU1MjA1YjdiNWIiLCAidmVyZGljdCI6ICJwYXNzIiwgImp1ZGdlIjogeyJyb2xlIjogImNoYW5nZS1qdWRnZSJ9fQ==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-1-payment-retry.md?ref=03f5fb039826a100717c1c76f5be7478b71a157f": {
+   "body": {
+    "content": "IyBQbGFuIDEg4oCUIFJldHJ5IGEgZmFpbGVkIHBheW1lbnQgb25jZQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3BheW1lbnQtcmV0cnlgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-1-payment-retry.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDEg4oCUIFJldHJ5IGEgZmFpbGVkIHBheW1lbnQgb25jZQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3BheW1lbnQtcmV0cnlgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-10-slow-cart.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDEwIOKAlCBGYXN0ZXIgY2FydAoKQnJhbmNoOiBgZmVhdC9zbG93LWNhcnRgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-11-currency-format.md?ref=5b7bef8b7c51172d871dcfa10328d66a017734e5": {
+   "body": {
+    "content": "IyBQbGFuIDExIOKAlCBDdXJyZW5jeSBzaG93biB0d2ljZQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L2N1cnJlbmN5LWZvcm1hdGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-11-currency-format.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDExIOKAlCBDdXJyZW5jeSBzaG93biB0d2ljZQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L2N1cnJlbmN5LWZvcm1hdGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-12-coupon-expiry.md?ref=271a45dae2282cd618c846b932a899efae9a6379": {
+   "body": {
+    "content": "IyBQbGFuIDEyIOKAlCBDb3Vwb25zIGV4cGlyZSBsYXRlCgpTdGF0dXM6IGFwcHJvdmVkCkJyYW5jaDogYGZlYXQvY291cG9uLWV4cGlyeWAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-12-coupon-expiry.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDEyIOKAlCBDb3Vwb25zIGV4cGlyZSBsYXRlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvY291cG9uLWV4cGlyeWAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-13-receipt-rounding.md?ref=457f3b36fd4d2f9c519b4391facec310015b5fb5": {
+   "body": {
+    "content": "IyBQbGFuIDEzIOKAlCBSb3VuZGluZyBvbiByZWNlaXB0cwoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3JlY2VpcHQtcm91bmRpbmdgClRhcmdldDogYHNyYy9wYXltZW50cy8qLnB5YAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-13-receipt-rounding.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDEzIOKAlCBSb3VuZGluZyBvbiByZWNlaXB0cwoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3JlY2VpcHQtcm91bmRpbmdgClRhcmdldDogYHNyYy9wYXltZW50cy8qLnB5YAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-14-checkout-dark-mode.md?ref=264160a554e7a38413f062990f779a1b0ce7de61": {
+   "body": {
+    "content": "IyBQbGFuIDE0IOKAlCBEYXJrIG1vZGUgZm9yIGNoZWNrb3V0CgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvY2hlY2tvdXQtZGFyay1tb2RlYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-14-checkout-dark-mode.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDE0IOKAlCBEYXJrIG1vZGUgZm9yIGNoZWNrb3V0CgpTdGF0dXM6IGFwcHJvdmVkCkJyYW5jaDogYGZlYXQvY2hlY2tvdXQtZGFyay1tb2RlYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-15-saved-cards.md?ref=9b4fc2d6d9ffd2e94044426303f96bedb20c2399": {
+   "body": {
+    "content": "IyBQbGFuIDE1IOKAlCBTYXZlZCBjYXJkcwoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3NhdmVkLWNhcmRzYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-15-saved-cards.md?ref=feat/saved-cards": {
+   "body": {
+    "content": "IyBQbGFuIDE1IOKAlCBTYXZlZCBjYXJkcwoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3NhdmVkLWNhcmRzYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-16-duplicate-email.md?ref=c7352414e0da618e26f81bac406b64c9ad2b2990": {
+   "body": {
+    "content": "IyBQbGFuIDE2IOKAlCBPcmRlciBlLW1haWxzIGFycml2ZSB0d2ljZQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L2R1cGxpY2F0ZS1lbWFpbGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-16-duplicate-email.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDE2IOKAlCBPcmRlciBlLW1haWxzIGFycml2ZSB0d2ljZQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L2R1cGxpY2F0ZS1lbWFpbGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-17-shipping-tax.md?ref=b393451917a11ca22f0b1b39ad9e6600b2159047": {
+   "body": {
+    "content": "IyBQbGFuIDE3IOKAlCBUYXggb24gc2hpcHBpbmcKClN0YXR1czogaW1wbGVtZW50ZWQKQnJhbmNoOiBgZmVhdC9zaGlwcGluZy10YXhgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-17-shipping-tax.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDE3IOKAlCBUYXggb24gc2hpcHBpbmcKClN0YXR1czogaW1wbGVtZW50ZWQKQnJhbmNoOiBgZmVhdC9zaGlwcGluZy10YXhgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-18-cart-reload.md?ref=bbb88022216ef3370a5eb350d872aa94c4974ada": {
+   "body": {
+    "content": "IyBQbGFuIDE4IOKAlCBDYXJ0IGVtcHRpZXMgb24gcmVsb2FkCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvY2FydC1yZWxvYWRgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-18-cart-reload.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDE4IOKAlCBDYXJ0IGVtcHRpZXMgb24gcmVsb2FkCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvY2FydC1yZWxvYWRgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-19-double-submit.md?ref=3b1848374e3dd190e69b0a8caec5fa9f84661db8": {
+   "body": {
+    "content": "IyBQbGFuIDE5IOKAlCBEb3VibGUgY2xpY2sgb3JkZXJzIHR3aWNlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvZG91YmxlLXN1Ym1pdGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-19-double-submit.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDE5IOKAlCBEb3VibGUgY2xpY2sgb3JkZXJzIHR3aWNlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvZG91YmxlLXN1Ym1pdGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-2-receipt-store-name.md?ref=1ffab2230e0a9a2445c5363ec91ee247799efaec": {
+   "body": {
+    "content": "IyBQbGFuIDIg4oCUIFJlY2VpcHRzIG5hbWUgdGhlIHN0b3JlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvcmVjZWlwdC1zdG9yZS1uYW1lYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-2-receipt-store-name.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDIg4oCUIFJlY2VpcHRzIG5hbWUgdGhlIHN0b3JlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvcmVjZWlwdC1zdG9yZS1uYW1lYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-20-invoice-csv.md?ref=d88af719798b7e52fcee8fa8f75151d2aa6ac90c": {
+   "body": {
+    "content": "IyBQbGFuIDIwIOKAlCBJbnZvaWNlcyBhcyBDU1YKClN0YXR1czogaW1wbGVtZW50ZWQKQnJhbmNoOiBgZmVhdC9pbnZvaWNlLWV4cG9ydGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-20-invoice-csv.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDIwIOKAlCBJbnZvaWNlcyBhcyBDU1YKClN0YXR1czogaW1wbGVtZW50ZWQKQnJhbmNoOiBgZmVhdC9pbnZvaWNlLWV4cG9ydGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-21-login-redirect.md?ref=89f8be963ba346c909a9fa01c46b143757aa0d99": {
+   "body": {
+    "content": "IyBQbGFuIDIxIOKAlCBMb2cgaW4gc3RheXMgb24gdGhlIG9sZCBwYWdlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvbG9naW4tcmVkaXJlY3RgClRhcmdldDogdGhlIHNpZ24taW4gY29kZQoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKVGhlIHNpZ24taW4gcGFnZXMuCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-21-login-redirect.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDIxIOKAlCBMb2cgaW4gc3RheXMgb24gdGhlIG9sZCBwYWdlCgpTdGF0dXM6IGltcGxlbWVudGVkCkJyYW5jaDogYGZlYXQvbG9naW4tcmVkaXJlY3RgClRhcmdldDogdGhlIHNpZ24taW4gY29kZQoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKVGhlIHNpZ24taW4gcGFnZXMuCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-22-sales-summary.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDIyIOKAlCBXZWVrbHkgc2FsZXMgc3VtbWFyeQoKU3RhdHVzOiBhcHByb3ZlZApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-24-export-totals.md?ref=0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5": {
+   "body": {
+    "content": "IyBQbGFuIDI0IOKAlCBFeHBvcnQgdG90YWxzIGFyZSB3cm9uZwoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L2V4cG9ydC10b3RhbHNgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-24-export-totals.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDI0IOKAlCBFeHBvcnQgdG90YWxzIGFyZSB3cm9uZwoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L2V4cG9ydC10b3RhbHNgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-25-invoice-pdf.md?ref=9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4": {
+   "body": {
+    "content": "IyBQbGFuIDI1IOKAlCBJbnZvaWNlcyBhcyBQREYKClN0YXR1czogaW1wbGVtZW50ZWQKQnJhbmNoOiBgZmVhdC9pbnZvaWNlLWV4cG9ydGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-25-invoice-pdf.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDI1IOKAlCBJbnZvaWNlcyBhcyBQREYKClN0YXR1czogaW1wbGVtZW50ZWQKQnJhbmNoOiBgZmVhdC9pbnZvaWNlLWV4cG9ydGAKVGFyZ2V0OiBgc3JjL3BheW1lbnRzL2AKCiMjIERlY2lzaW9ucwoKMS4gUmV0cnkgdHdpY2UuCjIuIFRoZW4gc3RvcC4KCiMjIFNjb3BlCgpJbjoKCi0gYHRlc3RzL2AKCk91dDoKCi0gYGRvY3MvYAoKIyMgQWNjZXB0YW5jZSBjcml0ZXJpYQoKLSBbIF0gQUMxIHJldHJpZXMKLSBbIF0gQUMyIHN0b3BzCg==",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-3-gift-cards.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDMg4oCUIEdpZnQgY2FyZHMgYXQgY2hlY2tvdXQKClN0YXR1czogZHJhZnQKQnJhbmNoOiBgZmVhdC9naWZ0LWNhcmRzYApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-4-address-autocomplete.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDQg4oCUIEFkZHJlc3MgYXV0b2NvbXBsZXRlCgpTdGF0dXM6IGFwcHJvdmVkCkJyYW5jaDogYGZlYXQvYWRkcmVzcy1hdXRvY29tcGxldGVgClRhcmdldDogYHNyYy9wYXltZW50cy9gCgojIyBEZWNpc2lvbnMKCjEuIFJldHJ5IHR3aWNlLgoyLiBUaGVuIHN0b3AuCgojIyBTY29wZQoKSW46CgotIGB0ZXN0cy9gCgpPdXQ6CgotIGBkb2NzL2AKCiMjIEFjY2VwdGFuY2UgY3JpdGVyaWEKCi0gWyBdIEFDMSByZXRyaWVzCi0gWyBdIEFDMiBzdG9wcwo=",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-5-refund-history.md?ref=main": {
+   "body": {
+    "content": "IyBQbGFuIDUg4oCUIFJlZnVuZHMgc2hvdyBpbiB0aGUgaGlzdG9yeQoKU3RhdHVzOiBpbXBsZW1lbnRlZApCcmFuY2g6IGBmZWF0L3JlZnVuZC1oaXN0b3J5YApUYXJnZXQ6IGBzcmMvcGF5bWVudHMvYAoKIyMgRGVjaXNpb25zCgoxLiBSZXRyeSB0d2ljZS4KMi4gVGhlbiBzdG9wLgoKIyMgU2NvcGUKCkluOgoKLSBgdGVzdHMvYAoKT3V0OgoKLSBgZG9jcy9gCgojIyBBY2NlcHRhbmNlIGNyaXRlcmlhCgotIFsgXSBBQzEgcmV0cmllcwotIFsgXSBBQzIgc3RvcHMK",
+    "encoding": "base64",
+    "type": "file"
+   },
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/contents/doc/plan-8-missing-plan.md?ref=main": {
+   "status": 404
+  },
+  "repos/northwind-tools/checkout/pulls/101/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-1-payment-retry.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/payment_retry.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_payment_retry.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-1.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-1/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/102/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-2-receipt-store-name.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/receipt_store_name.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_receipt_store_name.py",
+     "status": "modified"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/111/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "src/payments/currency.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_currency.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-11.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-11/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/112/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-12-coupon-expiry.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/coupon_expiry.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_coupon_expiry.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-12.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-12/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/113/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-13-receipt-rounding.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/rounding.py",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/shared/formatting/currency_rounding_helpers_for_receipts.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-13.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-13/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/114/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-14-checkout-dark-mode.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/checkout_dark_mode.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_checkout_dark_mode.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-14.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-14/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/115/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-15-saved-cards.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/saved_cards.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_saved_cards.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-15.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-15/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/116/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-16-duplicate-email.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/duplicate_email.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_duplicate_email.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-16.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-16/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/117/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-17-shipping-tax.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/shipping_tax.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_shipping_tax.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-17.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-17/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/118/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-18-cart-reload.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/cart_reload.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_cart_reload.py",
+     "status": "modified"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/119/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-19-double-submit.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/double_submit.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_double_submit.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-19.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-19/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/120/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-20-invoice-csv.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/invoices.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-20.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-20/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/121/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-21-login-redirect.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/login_redirect.py",
+     "status": "modified"
+    },
+    {
+     "filename": "tests/test_login_redirect.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-21.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-21/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls/124/files?per_page=100&page=1": {
+   "status": 403
+  },
+  "repos/northwind-tools/checkout/pulls/125/files?per_page=100&page=1": {
+   "body": [
+    {
+     "filename": "doc/plan-25-invoice-pdf.md",
+     "status": "modified"
+    },
+    {
+     "filename": "src/payments/invoices.py",
+     "status": "modified"
+    },
+    {
+     "filename": ".livingprocess/cards/T-25.md",
+     "status": "added"
+    },
+    {
+     "filename": ".livingprocess/verdicts/T-25/change-judge-1.json",
+     "status": "added"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/address-autocomplete&per_page=100&page=1": {
+   "body": [],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/cart-reload&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "Verified on this head.\n\n```json\n{\"verdict\": \"failed\", \"mode\": \"change\", \"change\": {\"base\": \"main\", \"head\": \"bbb8802221\", \"tree\": \"clean\"}}\n```\n",
+     "head": {
+      "ref": "feat/cart-reload",
+      "sha": "bbb88022216ef3370a5eb350d872aa94c4974ada"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 118,
+     "state": "closed",
+     "title": "Cart empties on reload"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/checkout-dark-mode&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/checkout-dark-mode",
+      "sha": "264160a554e7a38413f062990f779a1b0ce7de61"
+     },
+     "merged_at": null,
+     "number": 114,
+     "state": "closed",
+     "title": "Dark mode for checkout"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/coupon-expiry&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/coupon-expiry",
+      "sha": "271a45dae2282cd618c846b932a899efae9a6379"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 112,
+     "state": "closed",
+     "title": "Coupons expire late"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/currency-format&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/currency-format",
+      "sha": "5b7bef8b7c51172d871dcfa10328d66a017734e5"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 111,
+     "state": "closed",
+     "title": "Currency shown twice"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/double-submit&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/double-submit",
+      "sha": "3b1848374e3dd190e69b0a8caec5fa9f84661db8"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 119,
+     "state": "closed",
+     "title": "Double click orders twice"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/duplicate-email&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/duplicate-email",
+      "sha": "c7352414e0da618e26f81bac406b64c9ad2b2990"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 116,
+     "state": "closed",
+     "title": "Order e-mails arrive twice"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/export-totals&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/export-totals",
+      "sha": "0f3bb1d38768ef7bdae6a0d7106613cae2a78cf5"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 124,
+     "state": "closed",
+     "title": "Export totals are wrong"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/gift-cards&per_page=100&page=1": {
+   "body": [],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/invoice-export&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/invoice-export",
+      "sha": "d88af719798b7e52fcee8fa8f75151d2aa6ac90c"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 120,
+     "state": "closed",
+     "title": "Invoices as CSV"
+    },
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/invoice-export",
+      "sha": "9e9b3475d8c2948def3a650a7d7ddcc8ba6dd8c4"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 125,
+     "state": "closed",
+     "title": "Invoices as PDF"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/login-redirect&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/login-redirect",
+      "sha": "89f8be963ba346c909a9fa01c46b143757aa0d99"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 121,
+     "state": "closed",
+     "title": "Log in stays on the old page"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/payment-retry&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/payment-retry",
+      "sha": "03f5fb039826a100717c1c76f5be7478b71a157f"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 101,
+     "state": "closed",
+     "title": "Retry a failed payment once"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/receipt-rounding&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/receipt-rounding",
+      "sha": "457f3b36fd4d2f9c519b4391facec310015b5fb5"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 113,
+     "state": "closed",
+     "title": "Rounding on receipts"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/receipt-store-name&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "Verified on this head.\n\n```json\n{\"verdict\": \"verified\", \"mode\": \"change\", \"change\": {\"base\": \"main\", \"head\": \"1ffab2230e\", \"tree\": \"clean\"}}\n```\n",
+     "head": {
+      "ref": "feat/receipt-store-name",
+      "sha": "1ffab2230e0a9a2445c5363ec91ee247799efaec"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 102,
+     "state": "closed",
+     "title": "Receipts name the store"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/refund-history&per_page=100&page=1": {
+   "body": [],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/saved-cards&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/saved-cards",
+      "sha": "9b4fc2d6d9ffd2e94044426303f96bedb20c2399"
+     },
+     "merged_at": null,
+     "number": 115,
+     "state": "open",
+     "title": "Saved cards"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/shipping-tax&per_page=100&page=1": {
+   "body": [
+    {
+     "body": "",
+     "head": {
+      "ref": "feat/shipping-tax",
+      "sha": "b393451917a11ca22f0b1b39ad9e6600b2159047"
+     },
+     "merged_at": "2026-12-18T09:30:00Z",
+     "number": 117,
+     "state": "closed",
+     "title": "Tax on shipping"
+    }
+   ],
+   "status": 200
+  },
+  "repos/northwind-tools/checkout/pulls?state=all&head=northwind-tools:feat/slow-cart&per_page=100&page=1": {
+   "body": [],
+   "status": 200
+  },
+  "repos/northwind-tools/ledger-private": {
+   "status": 404
+  }
+ }
+}

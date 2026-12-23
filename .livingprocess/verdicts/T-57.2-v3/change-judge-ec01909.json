@@ -1,0 +1,115 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.2-v3",
+  "card_fingerprint": "sha256:a84eee050fa8e6e7d6fcbdc7ad9d96d86efe3152b83b50dd7afe950e0440ffd9",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_check_reads_the_commit_not_the_working_file tests.test_living_process_checks.CleanCopyTests.test_check_reads_the_commit_given_as_head",
+      "result": "passed",
+      "evidence": "Packet: exit 0 at ec019091e0905130610426dc40ba6fb52b1bdc61, 2 tests passed. Base 1177572b7090d1e1aa5cae6d1a7c18cc81fa767c: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_autocrlf_checkout_gives_committed_bytes tests.test_living_process_checks.CleanCopyTests.test_file_committed_with_crlf_keeps_its_bytes",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 2 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_copy_is_outside_and_removed_after_a_check_that_succeeds_or_fails tests.test_living_process_checks.CleanCopyTests.test_copy_is_removed_after_a_timeout",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 2 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests.test_absent_reads_the_commit tests.test_living_process_checks.ExpectTests.test_unchanged_sees_changed_added_deleted_and_unknown_paths tests.test_living_process_checks.ExpectTests.test_no_match_ignores_case_and_refuses_unknown_paths",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 3 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests.test_blob_and_edits_read_the_commit_not_the_disk tests.test_living_process_checks.ExpectTests.test_blob_needs_the_exact_id tests.test_living_process_checks.ExpectTests.test_edits_compares_bytes_with_the_base_plus_edits tests.test_living_process_checks.ExpectTests.test_edits_refuses_an_old_text_that_is_not_there_exactly_once tests.test_living_process_checks.ExpectTests.test_edits_are_applied_in_order",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 5 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests.test_ci_accepts_the_newest_green_run_of_the_open_pull_request tests.test_living_process_checks.ExpectTests.test_ci_refuses_every_other_case tests.test_living_process_checks.ExpectTests.test_ci_refuses_a_pull_request_whose_head_moved_on",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 3 tests passed on Linux. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests.test_a_call_that_cannot_be_judged_exits_2 tests.test_living_process_checks.ExpectTests.test_packet_runs_its_own_clerk_for_expect",
+      "result": "passed",
+      "evidence": "Packet: HEAD exit 0, 2 tests passed. Base: exit 1, ModuleNotFoundError."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -c 'import re, subprocess, sys; run = lambda *a: subprocess.Popen([sys.executable, *a], stderr=subprocess.PIPE, text=True); ps = [run(\"tests/test_living_process.py\"), run(\"tests/test_living_process_checks.py\"), run(\"-m\", \"unittest\", \"tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped\", \"tests.test_verification_kit.FeatureMapTests.test_the_index_lists_every_feature_file_and_nothing_else\", \"tests.test_living_process_checks.FeatureIndexTests.test_the_index_lists_this_test_file\")]; errs = [p.communicate()[1] for p in ps]; print([p.returncode for p in ps], errs); sys.exit(sum(p.returncode != 0 for p in ps) > 0 or not re.search(\"Ran [1-9][0-9]* test\", errs[1]))'",
+      "result": "not run",
+      "evidence": "Packet: HEAD exit 0, 161 existing tests, 46 checks tests and 3 verification tests passed on Linux. Base lacks tests/test_living_process_checks.py, confirmed by git cat-file -e exiting 128.",
+      "reason": "The combined base command exceeded the 120-second limit in the local Windows clone. No completed base exit code was obtained."
+    },
+    {
+      "criterion": "scope",
+      "check": "Own card commit paths against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "998d8f7 changes only shared/scripts/clerk.py, its six copies, the new tests/test_living_process_checks.py and the two verification mapping files. Existing test assertions, card and verdict formats, and version remain unchanged in this commit."
+    },
+    {
+      "criterion": "security",
+      "check": "Inspect check runner and expect helpers for injection, unsafe paths, check bypass and secrets",
+      "result": "failed",
+      "reason": "CWE-807: Windows path casing bypasses the trusted-helper dispatch. CWE-59: an untrusted commit's symlink can redirect an existing check's writes outside the temporary worktree.",
+      "evidence": "shared/scripts/clerk.py:989-990,999-1009,1032-1045."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "AC2. Committed LF bytes can become CRLF under a committed .gitattributes rule. In an isolated fixture with core.autocrlf=true and `note.txt text eol=crlf`, git show returned b'one\\ntwo\\n' and clean_copy returned b'one\\r\\ntwo\\r\\n'. The checkout settings also leave shared info/attributes effective.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:20",
+      "actual_at": "shared/scripts/clerk.py:971-989; tests/test_living_process_checks.py:126-150"
+    },
+    {
+      "summary": "AC1. On Windows, exec_in_copy anchors only executable names containing a path separator to the clean copy. A bare executable such as check.exe can resolve from the caller's original working directory under CreateProcess search rules, executing the working copy's executable instead of the judged commit's executable.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:19",
+      "actual_at": "shared/scripts/clerk.py:1032-1045"
+    },
+    {
+      "summary": "AC4. Unquoted Windows-style paths lose their backslashes in shlex.split before expect_path can normalize them. In an isolated repository containing src/a.py, run_check on `python3 .livingprocess/bin/clerk.py expect absent src\\a.py` returned exit 0 and ok:true. Quoting the path returned exit 1. The existing backslash test supplies pre-split arguments and misses this false success.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:22",
+      "actual_at": "shared/scripts/clerk.py:1058-1069; shared/scripts/clerk.py:2034-2050; tests/test_living_process_checks.py:262-279"
+    },
+    {
+      "summary": "AC7. Windows executable and script paths are case-insensitive, while expect_call uses case-sensitive matching. Confirmed that `PYTHON.EXE tools/clerk.py expect absent shop` produces expect_call=None. The committed Python file would consequently execute, permitting the always-exit-0 fake Clerk used in the test to defeat its own check.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:25",
+      "actual_at": "shared/scripts/clerk.py:999-1009,1033-1045; tests/test_living_process_checks.py:502-518"
+    },
+    {
+      "summary": "AC6. A run with an empty pull_requests list is accepted using head repository, branch and SHA. A fork branch can have multiple pull requests targeting different base branches at the same SHA. A success belonging to another such pull request is accepted for the requested pull request. The mocked helper returned success for the ambiguous empty-list case, and the existing test explicitly accepts this fallback.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:24",
+      "actual_at": "shared/scripts/clerk.py:2241-2258; tests/test_living_process_checks.py:412-418,438-441"
+    },
+    {
+      "summary": "AC3. A committed symlink can point outside the clean worktree. On Linux, a pre-existing check writing a report through a symlink redirected to a tracked file in the original checkout changes the original working folder and git status despite subsequent worktree removal.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:21",
+      "actual_at": "shared/scripts/clerk.py:989-990,1032-1045"
+    },
+    {
+      "summary": "AC3. The timeout bounds the directly started subprocess. A surviving descendant can retain files in the worktree, and inherited stdout/stderr handles can delay Windows subprocess timeout cleanup. The cleanup ignores unsuccessful worktree removal and suppresses OSError in the rmtree callback, permitting temporary files or metadata to remain. The timeout test exercises only a single sleeping process.",
+      "expected_at": ".livingprocess/cards/T-57.2-v3.md:21",
+      "actual_at": "shared/scripts/clerk.py:962-967,991-996,1043-1050; tests/test_living_process_checks.py:182-200"
+    }
+  ],
+  "reason": "The lock matches and all supplied Linux HEAD checks passed. Independent inspection and isolated reproductions reveal incorrect committed-byte handling, Windows path handling, incorrect CI run attribution and unsafe check execution. AC8's base comparison also exceeded the local Windows time limit. Scope was judged on 998d8f7. The verdict format passed Clerk validation."
+}

@@ -37,7 +37,7 @@ The subagent's final report returns to the planner directly, so nothing else wak
 
 1. **Only the user approves.** Set `Status: approved` only when the user says to; never treat silence as
    approval. The approval commit changes only that line. After the approval push, push nothing more to the
-   plan's branch (rule 6).
+   plan's branch, except the verdict push of rule 6.
 2. **Dispatch to a subagent only.** There is no separate-session hand-off and no messaging of other sessions.
    The plan file on the branch is the authority; the subagent prompt points to it and grants nothing else.
    The subagent follows the numbered Decisions as written and reports a conflict instead of re-deciding. Plan
@@ -53,7 +53,10 @@ The subagent's final report returns to the planner directly, so nothing else wak
    While a required check or criterion is `not run` or `failed`, open nothing either, unless the user has seen it
    and said what to do (rule 12).
 6. **The planner never pushes to the branch after the approval push**, and while a subagent runs it does not
-   touch the branch at all. Review changes nothing on the branch.
+   touch the branch at all. Review changes nothing on the branch. One exception, only when
+   `.livingprocess/config.json` exists: after the review passes and before the pull request opens, the planner
+   commits and pushes the `judge-change` verdicts, and that push changes nothing outside
+   `.livingprocess/verdicts/` (step 7).
 7. **The repository's own rules win over this skill's defaults.** Branch naming, commit identity, commit
    format, pull request title and body, and the default branch come from the repository's instructions
    (`AGENTS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md`, or similar). Fallback when silent: the
@@ -144,6 +147,12 @@ with the wrong identity was already pushed, stop: do not rewrite or force-push. 
 public.
 ```
 
+When `.livingprocess/config.json` exists in the repository, add this line to the subagent prompt:
+
+```text
+Task card: <card id>. Never edit any task card, `.lock` file, `.livingprocess/config.json`, verdict, or record.
+```
+
 The review result goes to the user:
 
 ```text
@@ -183,14 +192,27 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    `Baseline`, Decisions, Scope, and acceptance criteria. Then route by `Status` at the branch head and what
    the user asked:
    - `draft` and the user approved it in the conversation: go to step 2.
-   - `approved` with no coder run in progress: go to step 3. Do not push again.
+   - `approved` with no coder run in progress: run step 2a if `.livingprocess/config.json` exists, then go to step 3. Do not push again.
    - `implemented`: go to step 5, or to step 6 if a review already found gaps.
    - Anything else, or `draft` without the user's approval: report to the user and stop.
 2. **Approve.** On the user's word, set `Status: approved`, commit with the repository's format and identity,
-   and push (rule 8). That is your last push to the branch.
+   and push (rule 8). That is your last push to the branch, except the verdict push of step 7.
+2a. **Gate the plan step (when `.livingprocess/config.json` exists).** Without `.livingprocess/config.json`,
+   skip this step and go to step 3; nothing changes. When it exists, for every card under
+   `.livingprocess/cards/` whose `plan:` header names this plan, run
+   `python3 .livingprocess/bin/clerk.py gate --card <id> --base <Baseline>` from the repository (never a path
+   inside another plugin) and read the record's `stage`. Leave out a card that another card of this plan names
+   in its `supersedes:` header, unless those headers form a loop: the newer card replaces it. If any card's
+   `stage` is `card` or `plan` (no plan-step pass and no person approve), stop the dispatch and report the
+   reasons to the user. Stop the same way when the Clerk is missing or prints no record for a card: no record is
+   never a pass. In `enforce` mode exit 1 with a record is normal here, because nothing is built yet; only
+   `stage` decides. If no card names this plan, stop and tell the user the plan needs a frozen, judged card
+   before dispatch.
 3. **Dispatch.** Read the plan's `Coder:` line if it has one, choose the coder model by rule 11 (the line, or
    the default without it) and pass it to the subagent tool, for example the Agent tool
-   with `model: sonnet` and `isolation: worktree` in Claude Code, with the prompt from the Output format. If
+   with `model: sonnet` and `isolation: worktree` in Claude Code, with the prompt from the Output format. When
+   `.livingprocess/config.json` exists, include the task card id and the rule against editing cards or verdicts
+   in the subagent prompt (from the Output format). If
    the host cannot start a subagent or cannot run the chosen model, stop (rules 3 and 11). Do not touch the
    branch while it runs (rule 6). The prompt tells the coder to build the plan with the `implement` skill
    (development plugin) when it is installed; it verifies its own work and uses the repository's verification kit
@@ -244,9 +266,19 @@ haiku, the coder the plan names. Run the plan with implement yourself.` and the 
    user confirmed the rewrite (step 5), and its prompt says so: it may recommit that commit and use
    `git push --force-with-lease` on this unmerged branch only.
 7. **If the verdict is `verified`,** and no required check or criterion is `not run` or `failed` unless the user
-   accepted it by name (rule 12), open the pull request from the plan's branch to the default branch, with
-   the repository's title and body rules (rule 7) and no session ids (rule 9). Put the verification under a
-   `## Verification` heading in the body:
+   accepted it by name (rule 12), check the repository gate first when `.livingprocess/config.json` exists:
+   run the `judge-change` skill (`living-process` plugin) in a fresh context on the head commit for each card
+   whose `plan:` header names this plan and that step 2a does not leave out (if the `living-process` plugin is
+   not installed, stop and name it to install), commit the verdicts under `.livingprocess/verdicts/`, then run
+   `python3 .livingprocess/bin/clerk.py gate --changed-since <Baseline>` from the repository (never a path
+   inside another plugin). If the Clerk is missing or prints no result, stop and report it. In `enforce` mode, open nothing while the gate is not ready and report the record
+   and reasons. In `shadow` mode, open the pull request and include the gate record in the pull request body
+   under `## Verification`. Before opening it, push the verdict commit (rule 6) and check that the branch head on
+   the remote is the commit the gate printed as `head`; if it is not, open nothing and report both commits. Do
+   not commit the files the gate writes under `.livingprocess/records/`.
+   Without `.livingprocess/config.json`, skip these steps. Open the pull request from
+   the plan's branch to the default branch, with the repository's title and body rules (rule 7) and no session
+   ids (rule 9). Put the verification under a `## Verification` heading in the body:
    - The last `verify` report, JSON block included: the verdict, the checks table, the criteria table
      and the `## Evidence` section, so a reviewer sees the state diagrams without reading the diff.
    - If the body would pass GitHub's 65,536-character limit, keep the summary, the checks table, the criteria

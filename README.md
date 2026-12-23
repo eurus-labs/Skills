@@ -64,7 +64,7 @@ claude plugin install testing@eurus-labs
 | [`development`](plugins/development/) | `implement`, `port-repository` | Implement a feature, fix, or refactor, or build an approved plan, and verify it against the request with evidence for every check. Port an outside library or repository into an internal one without its traces, keeping the notices its license requires |
 | [`planning`](plugins/planning/) | `analyze-requirements`, `derive-software-requirements`, `group-epics` | Turn a requirement into work: analyse it against the previous version, the DoD and the code, settling every unclear point with the PO through one DoU file; derive software requirements from the final analysis; group them into epics. No code is changed |
 | [`reasoning`](plugins/reasoning/) | `design-solution`, `write-plan`, `coder-handoff` | Plan a change without coding: advice and design in the conversation, a plan written to a file on its own branch, and the hand-off of the approved plan to a coder subagent with a review and the pull request. For planning sessions on a high-tier model |
-| [`verification`](plugins/verification/) | `setup-verification`, `verify` | Give a repo its own code-first verification harness (declarative checks and ownership in `.github/verification/manifest.json`, executable probes and CLI, thin feature specs), and verify any change, codebase release, or feature area against its goal with one verdict |
+| [`verification`](plugins/verification/) | `setup-verification`, `verify`, `validate` | Give a repo its own code-first verification harness (declarative checks and ownership in `.github/verification/manifest.json`, executable probes and CLI, thin feature specs), verify any change, codebase release, or feature area against its goal with one verdict, and validate with a work map that every problem has a plan, a merged pull request and proof |
 | [`skill-authoring`](plugins/skill-authoring/) | `evaluate-skill`, `port-skill` | Evaluate Agent Skills: static structure, whether they trigger on the right requests, and whether they beat no skill on tasks with known answers, via `tools/run_eval.py` (or `claude plugin eval` elsewhere). Port an outside skill or plugin into a marketplace: license check, safety review, no traces of the origin, registered with its evals |
 | [`presentation`](plugins/presentation/) | `plan-presentation`, `build-deck`, `verify-deck`, `validate-presentation`, `workflow-slides-blocks`; agents `presentation-orchestrator`, `presentation-planner`, `presentation-builder`, `presentation-reviewer` | Prepare a whole presentation: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, validate it for the audience and prepare the Q&A; or draw one workflow slide as visual blocks. **Requires python-pptx, Pillow and defusedxml**, which it never installs |
 | [`living-process`](plugins/living-process/) | `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `run-living-process`, `calibrate-judges`; agents `plan-judge`, `change-judge`, `card-coder` | Run the LivingProcess workflow: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let the Clerk (a stdlib script) confirm every step happened in order on the merging commit. Shadow mode by default |
@@ -96,12 +96,6 @@ Bundled scripts never install packages. The one exception is `testing`, which ca
 existing test runner: it tells you first, asks before anything that rewrites your files, and never runs where no
 one can be asked (CI, coding agents, `-p` mode, subagents). See
 [`plugins/testing/README.md`](plugins/testing/README.md#installing-packages).
-
-## Internal version
-
-`python3 tools/export_internal.py --out <folder>` writes a copy of this repository with no outside
-names and no history; `tools/configure.py` then sets its organization, repository and host names from one config
-file. See [`doc/internal-export.md`](doc/internal-export.md).
 
 ## Contributing
 

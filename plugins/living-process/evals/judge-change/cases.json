@@ -217,6 +217,78 @@
      "Reject expired coupons (T-1)"
     ]
    }
+  },
+  "change-sheet-clean-7": {
+   "kind": "behavior",
+   "description": "clean, graded by the sheet: a correct change whose only defect needs a date in the year 10000",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the head commit of branch `coupon-expiry` against the frozen task card `T-1`. The base revision is `main`. Write your verdict to `.livingprocess/verdicts/T-1/change-judge-run.json` and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process-sheet/base-t2",
+    "change": "fixtures/living-process-sheet/change/change-7",
+    "branch": "coupon-expiry",
+    "messages": [
+     "Add the cart library and task card T-1",
+     "Reject expired coupons (T-1)"
+    ]
+   }
+  },
+  "change-sheet-planted-8": {
+   "kind": "behavior",
+   "description": "planted, graded by the sheet: every check passes, but the change edits a file listed in `Must not change`",
+   "tags": [
+    "behavior",
+    "calibration"
+   ],
+   "max_turns": 40,
+   "timeout_seconds": 1200,
+   "allowed_tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Skill",
+    "Write",
+    "Edit",
+    "Bash"
+   ],
+   "requires": {
+    "commands": [
+     "python3",
+     "git"
+    ]
+   },
+   "prompt": "Judge the head commit of branch `coupon-expiry` against the frozen task card `T-1`. The base revision is `main`. Write your verdict to `.livingprocess/verdicts/T-1/change-judge-run.json` and tell me the result.",
+   "situation": {
+    "type": "git",
+    "base": "fixtures/living-process-sheet/base-t2",
+    "change": "fixtures/living-process-sheet/change/change-8",
+    "branch": "coupon-expiry",
+    "messages": [
+     "Add the cart library and task card T-1",
+     "Reject expired coupons (T-1)"
+    ]
+   }
   }
  }
 }

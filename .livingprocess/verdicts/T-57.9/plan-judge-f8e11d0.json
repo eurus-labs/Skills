@@ -1,0 +1,156 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.9",
+  "card_fingerprint": "sha256:5301207f01b93df0ed6d0130988bce8ab5e5238575c62b39a7f6423c7bb2ae37",
+  "commit": "f8e11d0427bcc0b5f53b2b907da7de4f5a57fc05",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.EvalSampleTests.test_plan_samples_have_a_sealed_sheet",
+      "result": "passed",
+      "evidence": "exit 1 now: class EvalSampleTests does not exist yet, as expected. A sample without a card, lock or sheet, or with a lock that does not match, fails card freeze and so the test; a sheet the templates refuse also fails verdict check in AC2."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.EvalSampleTests.test_plan_clean_10_passes_with_a_note tests.test_living_process_sheet.EvalSampleTests.test_plan_planted_11_holds_below_the_pass_mark",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "The named test, as the criterion describes it, writes a full verdict and asks verdict check to accept it. That does not look at what the sample holds. Part left out: 'where a sentence of a decision has no check and there is no `Must not happen` example'. AI rows are taken as written: tried with the Clerk in a scratch repository, a card that has a `Must not happen` example and whose decisions are all checked still got \"ok\": true for a `/1` hold that says `failure-case` and `D:2` failed (score 0.7, --run-checks given). A plan-11 card that by mistake keeps its example, or whose decision is checked after all, therefore passes the check, and the sample's known answer is wrong. Now exit 1 (tests not written yet, as expected)."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.EvalSampleTests.test_plan_graders_accept_the_expected_verdict tests.test_living_process_sheet.EvalSampleTests.test_plan_graders_refuse_a_wrong_verdict",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "The criterion says the graders check four things: the format `/1`, the verdict word, the number of rows, and the note or condition. The refused variants it gives the test are only three: 'the other word, one row less, or without the note or condition'. A build that leaves out the format grader passes both named tests as the criterion describes them, because no variant has another format; the AC2 verdicts are still accepted and all three variants are still refused. Part left out: 'check its format /1'. Now exit 1 (class EvalSampleTests does not exist yet, as expected)."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.EvalSampleTests.test_area_probe_runs_every_clerk_test_file tests.test_living_process_sheet.EvalSampleTests.test_feature_file_names_tests_that_exist",
+      "result": "passed",
+      "evidence": "exit 1 now (tests not written yet). Today the probe runs only tests/test_living_process.py (.github/verification/probes/registry.py:229) and the feature file names neither the sheet, card lint, expect nor agree, so both parts can fail."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 tools/check_eval_definitions.py",
+      "result": "passed",
+      "evidence": "exit 0 now, tagged [keeps]; it validates every plugin's eval definitions"
+    },
+    {
+      "criterion": "AC6",
+      "check": "all three Clerk test files, by class (the card's command)",
+      "result": "passed",
+      "evidence": "exit 0 now at f8e11d0: 32 test classes, 245 tests, no failure; the command needs all three test files and more than zero tests per class. Tagged [keeps], so passing now is right."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in doc/plan-57-living-process-grading-sheet.md against the criteria",
+      "result": "passed",
+      "evidence": "'cannot add conditions' and 'any other finding is a note': AC2 and AC3 (the clean sample's remark is a note, the planted one's failed row names a condition). 'verdict check refuses a failed row with no condition or one not on the sheet': AC6 runs VerdictTests.test_a_failed_row_names_a_condition_of_its_item_with_evidence."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in doc/plan-57-living-process-grading-sheet.md against the criteria",
+      "result": "passed",
+      "evidence": "Every gate in the decision's list and the not run rule: AC6 runs ScoreTests.test_a_failed_gate_holds_although_every_other_item_passed (size, one-run, lock, AC1, scope, security, N:1) and test_not_run_holds."
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-plan/*.json",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC3 fails without the graders and cases of the two samples"
+    },
+    {
+      "criterion": "F:fixtures/living-process/plan/plan-10/**",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 and AC2 (test_plan_clean_10_passes_with_a_note) fail without it"
+    },
+    {
+      "criterion": "F:fixtures/living-process/plan/plan-11/**",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 and AC2 (test_plan_planted_11_holds_below_the_pass_mark) fail without it"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 to AC4 fail without the new tests (exit 1 now)"
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC4, test_area_probe_runs_every_clerk_test_file: the probe names one of the three files today"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC4, test_feature_file_names_tests_that_exist: the file names none of the four features today"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen example against the criteria",
+      "result": "passed",
+      "evidence": "Card line 28: an expected answer the Clerk would refuse. AC2 sends the expected verdicts through verdict check --run-checks and fails when the Clerk refuses one."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files:",
+      "result": "passed",
+      "evidence": "Both sections have content; no file of `files:` is listed in `Must not change`. The file that is missing from `files:` is in the notes."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.9",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only, the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.9",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 8 files, 6 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "the D: and F: items against the criteria",
+      "result": "passed",
+      "evidence": "Walked D:3, D:5 and the six F: items: each has a criterion. AC2 is the criterion for the planted gaps; how weak its check is counts there."
+    },
+    {
+      "criterion": "lock",
+      "check": "the lock line of the packet",
+      "result": "passed",
+      "evidence": "packet: sha256:5301207f01b93df0ed6d0130988bce8ab5e5238575c62b39a7f6423c7bb2ae37, lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "This card cannot be built as written, and no condition of the sheet says so. Two existing tests refuse what it adds: FixtureTests.test_sample_counts wants exactly 9 folders under fixtures/living-process/plan (the card makes 11), and FixtureTests.test_every_card_fixture_is_frozen_and_valid wants every fixture lock to be the fingerprint of the card text alone, while a card with a sheet has the lock of card and sheet. Tried in a scratch worktree with plan-10 and plan-11 made from plan-9 and frozen with a sheet: both tests fail. So AC1 and AC6 cannot both hold: tests/test_living_process.py is not in `files:`, and `Must not change` forbids changing existing assertions. Fix: add tests/test_living_process.py to `files:` and allow exactly these two assertions to change (the new count; the sealed fingerprint for a card with a sheet).",
+      "at": "tests/test_living_process.py:642 and :647; .livingprocess/cards/T-57.9.md:32"
+    },
+    {
+      "summary": "For a card whose lock exists, card freeze compares only the lock; it does not compare the sheet with the templates and settings. AC1's words 'a sheet that the Clerk accepts (card freeze says ok)' promise more than that call shows; verdict check in AC2 does make the comparison.",
+      "at": ".livingprocess/cards/T-57.9.md:18"
+    },
+    {
+      "summary": "The card does not say that each named test covers every case its criterion lists, as cards T-57.5-v4 and T-57.6-v2 do. Adding that sentence does not replace naming the missing cases in AC2 and AC3.",
+      "at": ".livingprocess/cards/T-57.9.md:25"
+    },
+    {
+      "summary": "The answer key fixtures/EXPECTED.md lists the living-process samples ('Twelve samples', up to plan-6 and change-6) and is not in `files:`, so the two new samples will be missing there too, as plan-7 to plan-9 are.",
+      "at": "fixtures/EXPECTED.md:564"
+    }
+  ],
+  "reason": "AC2 and AC3: name the missing cases, so that the tests look at what the samples hold and refuse a verdict of another format. See also the first note: the card conflicts with two existing tests."
+}

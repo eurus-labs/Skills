@@ -1,0 +1,185 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.9-v2",
+  "card_fingerprint": "sha256:ea4388487f2a0b9c13bcb072cf8df460b0cbc53b90d7dab10cd867e43eb63679",
+  "commit": "ec081b865c2e905c971ced3c68efc691449a4d68",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "EvalSampleTests.test_plan_samples_have_a_sealed_sheet",
+      "result": "passed",
+      "evidence": "exit 1 now, because `EvalSampleTests` does not exist yet. The named test runs `card freeze` on both untouched samples; a missing sample, a missing sheet or an edited file changes the fingerprint and `card freeze` answers `ok: false`"
+    },
+    {
+      "criterion": "AC2",
+      "check": "EvalSampleTests, one test per sample",
+      "result": "passed",
+      "evidence": "exit 1 now, because `EvalSampleTests` does not exist yet. One test per sample writes the full verdict and needs `ok` from `verdict check --run-checks`, which works out the word itself. Both answers can be reached: with no failed row the score is 1; with D:<id> and failure-case failed the score is below 0.9 as long as the card has fewer than 20 scored items, and a card of this size has about 10"
+    },
+    {
+      "criterion": "AC3",
+      "check": "EvalSampleTests.test_plan_samples_hold_what_they_claim",
+      "result": "passed",
+      "evidence": "exit 1 now, because `EvalSampleTests` does not exist yet. The test reads both cards: the example in plan-10, its criteria per decision sentence, no example in plan-11 and no criterion with the words of the unchecked sentence. A sample without its gap fails it. `card check` only warns on a missing example, so plan-11 can be frozen"
+    },
+    {
+      "criterion": "AC4",
+      "check": "EvalSampleTests, accept and refuse tests",
+      "result": "passed",
+      "evidence": "exit 1 now, because `EvalSampleTests` does not exist yet. Two tests, one for the accepted verdicts and one with a case per wrong variant (format, word, one row less, no note, no condition). The `regex` grader type with `count:<n>` in tools/eval_schemas/graders.schema.json can express each of them"
+    },
+    {
+      "criterion": "AC5",
+      "check": "EvalSampleTests, four tests",
+      "result": "passed",
+      "evidence": "exit 1 now, because `EvalSampleTests` does not exist yet. One test per claim: the probe's three files, the feature file's four names with existing tests, the owner of every sheet fixture, the two rows of the answer key. Today probe_plugin_living_process runs one file, and no `owns` glob matches fixtures/living-process-sheet/"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 tools/check_eval_definitions.py",
+      "result": "passed",
+      "evidence": "exit 0 now; tagged [keeps]. It fails when a new case is missing from one of cases.json, graders.json and expected.json or names a folder that does not exist"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the command that runs the three living-process test files",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "exit 0 now (33 classes, 247 tests; tagged [keeps]). The part it misses: \"The existing tests still pass\". Two existing tests outside the three files fail after any honest build. (a) tests/test_run_eval.py::RealSituations.test_the_repository_has_eighteen_fixture_and_twenty_three_git_situations pins the count (18, 23) of the repository's eval situations; the two new plan cases need a git situation, so the count changes. (b) tests/test_build_catalog.py::Repository.test_the_committed_catalog_is_current fails because catalog.json lists every eval case. Shown in a temporary worktree with one copied git case added to each of the two judge skills: test_run_eval.py 146 tests, 1 failure; test_build_catalog.py 26 tests, 1 failure; tools/check_eval_definitions.py exit 0. The check of AC7 stays green"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 against the criteria",
+      "result": "passed",
+      "evidence": "sentences 1 and 2: AC2 and AC4 (a finding outside the sheet is a note in plan-sheet-clean-10; a failed row names a condition in plan-sheet-planted-11). Sentence 3: AC7 runs VerdictTests.test_a_failed_row_names_a_condition_of_its_item_with_evidence"
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 against the criteria",
+      "result": "passed",
+      "evidence": "AC7 runs ScoreTests.test_a_failed_gate_holds_although_every_other_item_passed and test_not_run_holds, and SheetTests.test_change_items_for_criteria_decisions_files_and_gates for the list of gates; AC2 holds the program gates `size`, `one-run` and `lock` against the Clerk's own run"
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-plan/*.json",
+      "check": "AC4 and AC6 with the files unchanged",
+      "result": "passed",
+      "evidence": "AC4 fails: there are no graders for the two samples; AC6 fails when only some of the three files are changed"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-10/**",
+      "check": "AC1 to AC3 with the folder missing",
+      "result": "passed",
+      "evidence": "AC1, AC2 (clean-10) and AC3 fail"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/plan-11/**",
+      "check": "AC1 to AC3 with the folder missing",
+      "result": "passed",
+      "evidence": "AC1, AC2 (planted-11) and AC3 fail"
+    },
+    {
+      "criterion": "F:fixtures/EXPECTED.md",
+      "check": "AC5 with the file unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails: test_answer_key_names_the_plan_samples; the file names neither sample today"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC5 with the file unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails: test_sheet_fixtures_belong_to_the_area; the area owns only `fixtures/living-process/**` today"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1 to AC5 with the file unchanged",
+      "result": "passed",
+      "evidence": "all five fail: the class EvalSampleTests is not there"
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC5 with the file unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails: test_area_probe_runs_every_clerk_test_file; registry.py:229 runs only tests/test_living_process.py"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "AC5 with the file unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails: test_feature_file_names_tests_that_exist; the file names neither the sheet, `card lint`, `expect` nor `agree` today"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen example",
+      "result": "passed",
+      "evidence": "\"a sample's expected answer is one the Clerk would refuse, or a planted sample lacks its planted gap\": AC2 fails for the first, AC3 for the second"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files:",
+      "result": "passed",
+      "evidence": "both sections are filled; no path of `files:` is under fixtures/living-process/, and in tests/test_living_process_sheet.py only the existing tests are protected, while the card adds new ones"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.9-v2",
+      "result": "passed",
+      "evidence": "the Clerk's size is owner_only and the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.9-v2",
+      "result": "passed",
+      "evidence": "one_run true: 10 files, 7 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "passed",
+      "evidence": "decisions 3 and 5 and the eight entries of `files:` each have a criterion (see those rows)"
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet's lock line",
+      "result": "passed",
+      "evidence": "lock: matches; fingerprint sha256:ea4388487f2a0b9c13bcb072cf8df460b0cbc53b90d7dab10cd867e43eb63679"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "Blocks the build as written: the new cases change the number of git situations, and tests/test_run_eval.py::RealSituations.test_the_repository_has_eighteen_fixture_and_twenty_three_git_situations pins the count (18, 23) of the repository's eval situations. The card forbids a change of existing assertions and `files:` leaves tests/test_run_eval.py out, so the builder must break the test or the card, and CI (`Every behavioural test` in validate.yml) turns red. T-57.11 does not list that file either. Fix: add tests/test_run_eval.py to `files:`, allow this one number and the test's name to change, and add that test to the check of AC7",
+      "at": ".livingprocess/cards/T-57.9-v2.md, files: and Must not change; tests/test_run_eval.py:1938-1940"
+    },
+    {
+      "summary": "catalog.json is out of date after the build and stays so until T-57.11, so tests/test_build_catalog.py::Repository.test_the_committed_catalog_is_current fails because catalog.json lists every eval case. Either allow `python3 tools/build_catalog.py` in this card or say that this test is red until T-57.11",
+      "at": "catalog.json; .livingprocess/cards/T-57.9-v2.md Out of scope"
+    },
+    {
+      "summary": "The feature index repeats each area's `owns:` globs, and today it equals manifest.json for every area. AC5 needs a new glob in the manifest, `files:` leaves the index out, and no test compares the two, so the index goes stale unnoticed. Add the file to `files:`",
+      "at": ".github/verification/features/README.md:22"
+    },
+    {
+      "summary": "The list of fixture folders gets no row for living-process-sheet/, and the file is not in `files:`",
+      "at": "fixtures/README.md:48"
+    },
+    {
+      "summary": "`card freeze` on a card that already has a lock compares only the fingerprint, not the sheet with the templates, so its `ok` does not show that the Clerk accepts the sheet. AC2 does (`verdict check` refuses such a sheet). A test that removes the lock in a copy and freezes again would show it in AC1 too",
+      "at": ".livingprocess/cards/T-57.9-v2.md AC1; shared/scripts/clerk.py cmd_card"
+    },
+    {
+      "summary": "\"a criterion for every sentence of its decisions\" cannot be read off a card by a program; the test has to hold its own list of sentence and criterion. Say so in the card, so the builder does not settle for the `[covers:]` tags, which `card check` tests already",
+      "at": ".livingprocess/cards/T-57.9-v2.md AC3"
+    },
+    {
+      "summary": "The regex graders look at the text of the file: a builder could match one fixed layout or row order. A pattern that allows any order and spacing of keys keeps a correct judge from failing the eval",
+      "at": ".livingprocess/cards/T-57.9-v2.md AC4"
+    }
+  ],
+  "reason": "Passes: one failed item, AC7. The first note blocks the build as written: an existing test outside the check counts the git situations of all evals, and the card neither lists that test file nor allows the number to change."
+}

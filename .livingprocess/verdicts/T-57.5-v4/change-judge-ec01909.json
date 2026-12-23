@@ -1,0 +1,119 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.5-v4",
+  "card_fingerprint": "sha256:a893f0a01b21c54cdc3760841fc68518d72c24d8985666744a85f637f663e49b",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Verdict validation against every sheet item",
+      "result": "failed",
+      "reason": "A verdict can omit an item from an accepted sheet containing duplicate identifiers.",
+      "evidence": "shared/scripts/clerk.py:1360-1373 collapses items into a dictionary before checking row completeness. All seven named tests passed on ordinary unique-identifier sheets."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Notes validation and independence of scoring",
+      "result": "passed",
+      "evidence": "Packet exit 0, two VerdictTests passed. shared/scripts/clerk.py:1302-1320 validates notes, while :1389-1408 computes the score using rows."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Weighted score, threshold and gate results",
+      "result": "failed",
+      "reason": "Duplicate sheet identities remove items from scoring and gate evaluation. Configuration parsing can also round a threshold before comparison.",
+      "evidence": "shared/scripts/clerk.py:1360-1363, :1392-1406 and :250. All five named ScoreTests passed for their enumerated cases."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Computed score output and rejection of the wrong verdict word",
+      "result": "passed",
+      "evidence": "Packet exit 0, three ScoreTests passed. shared/scripts/clerk.py:1407-1414, :1509-1513."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Independent program-row execution on judged commit and base",
+      "result": "failed",
+      "reason": "A duplicate criterion identifier causes one command to disappear from the program checks. Furthermore, added conditions on program items have no effect on their independently computed results.",
+      "evidence": "shared/scripts/clerk.py:1360-1363, :1425-1461 and :1500-1505. All seven named ProgramRowTests passed."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Gate recomputation, invalid verdict rejection and notes",
+      "result": "failed",
+      "reason": "Gate uses the same incomplete item mapping and can accept verdicts that omit one of the sealed items.",
+      "evidence": "shared/scripts/clerk.py:1360-1373, :1417-1422, :1758-1768."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Legacy verdicts and historical holds for person approval",
+      "result": "failed",
+      "reason": "An invalid historical /1 grading sheet can manufacture a qualifying hold.",
+      "evidence": "A read-only probe confirmed counts_by_sheet returns True for an empty item list, pass_mark 2, empty verdict rows and verdict hold. shared/scripts/clerk.py:1646-1671."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Regression tests and Clerk-copy consistency",
+      "result": "passed",
+      "evidence": "The supplied packet reports exit 0 for all three test files. The preceding sheet tests and Clerk-copy comparisons passed. The aggregate criterion is tagged [keeps]."
+    },
+    {
+      "criterion": "scope",
+      "check": "9f6a30c and attributable changes in ca7a4d7 against Must not change",
+      "result": "passed",
+      "evidence": "The card commit modifies the permitted Clerk source, copies and sheet tests. The attributable merge changes concern verdict validation, historical holds and gate error handling. Sheet-generation adaptations and subsequent release-version changes belong to their respective cards."
+    },
+    {
+      "criterion": "security",
+      "check": "Untrusted verdict and historical sheet validation",
+      "result": "failed",
+      "reason": "CWE-20: a contributor-controlled malformed historical grading sheet can count as an AI hold and satisfy part of the two-hold prerequisite for person approval.",
+      "evidence": "shared/scripts/clerk.py:1652-1671 accepts historical sheets without validating their required fields, weights, pass mark or matching frozen lock."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "step_items collapses duplicate identifiers. A card with an explicit AC2 followed by an unlabeled second acceptance criterion yields two AC2 commands. Only the latter is evaluated by verdict check --run-checks. One verdict row therefore clears both sealed questions, even if the omitted command would fail.",
+      "expected_at": ".livingprocess/cards/T-57.5-v4.md:19-24",
+      "actual_at": "shared/scripts/clerk.py:1360-1373, :1439-1461"
+    },
+    {
+      "summary": "The same dictionary collapse removes points from the score when repeated F: or D: identifiers have different weights, allowing the calculated score to disagree with the complete sealed item list.",
+      "expected_at": ".livingprocess/cards/T-57.5-v4.md:21",
+      "actual_at": "shared/scripts/clerk.py:1363, :1392-1404"
+    },
+    {
+      "summary": "A configured JSON pass_mark of 0.90000000000000001 is parsed and stored as 0.9. Nine of ten points then pass despite falling below the configured decimal threshold. The exact Fraction comparison occurs after the precision has been lost.",
+      "expected_at": ".livingprocess/cards/T-57.5-v4.md:21",
+      "actual_at": "shared/scripts/clerk.py:250, :651, :1405"
+    },
+    {
+      "summary": "The author may add a mandatory pass_all or fail_any condition to a program item, including a change-step acceptance criterion. Freeze accepts it, but the Clerk computes that item's result solely from exit codes or its fixed numeric checks. A judge who reports a failure of the added condition is refused when the command succeeds. The accepted conditions and independently computed answers cannot both be enforced.",
+      "expected_at": "doc/plan-57-living-process-grading-sheet.md:220-224",
+      "actual_at": "shared/scripts/clerk.py:729-733, :1425-1461, :1500-1505"
+    },
+    {
+      "summary": "Historical holds are validated against the current bytes of the predecessor, without checking its frozen lock. counts_by_sheet also accepts structurally incomplete and semantically invalid sheets when their contents happen to produce the claimed result. An empty item list with pass_mark 2 and an empty hold verdict was confirmed to count. This permits invalid holds to contribute to the two-hold prerequisite.",
+      "expected_at": ".livingprocess/cards/T-57.5-v4.md:25",
+      "actual_at": "shared/scripts/clerk.py:1646-1671"
+    },
+    {
+      "summary": "A broken lock can produce an accepted hold verdict whose lock row says passed and whose failed_gates list is empty when --run-checks is omitted. A read-only probe confirmed this result. The same file is refused when independently checking the lock.",
+      "expected_at": ".livingprocess/cards/T-57.5-v4.md:22-23",
+      "actual_at": "shared/scripts/clerk.py:1482-1513"
+    },
+    {
+      "summary": "On Windows, the clean-copy execution path only rewrites relative executable names containing a slash or backslash. A bare executable name such as check.exe can resolve in the Clerk process's original working directory instead of the clean copy. The check may therefore execute the wrong revision's executable.",
+      "expected_at": ".livingprocess/cards/T-57.5-v4.md:23",
+      "actual_at": "shared/scripts/clerk.py:1039-1045"
+    }
+  ],
+  "reason": "The lock matches and all named Linux checks exited 0. The new named-test module is absent from the supplied base, verified by git cat-file. The base commands were not independently executed. The Clerk can omit sealed items, produce an incorrect score, ignore added mandatory program conditions and count malformed historical holds. These findings require a hold."
+}

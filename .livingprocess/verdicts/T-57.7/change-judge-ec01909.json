@@ -1,0 +1,184 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.7",
+  "card_fingerprint": "sha256:b6177946e08906e700d98649e181ac489f39f48b4ea1ac3e3d0dd3164d446c64",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Sheet documentation and schema blob check",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Verdict documentation and schema blob check",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Calibration and task-card documentation blob check",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Materialization manifest blob check",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 tools/materialize.py --check",
+      "result": "passed",
+      "evidence": "Head exit 0, base exit 0. Materialized copies are up to date."
+    },
+    {
+      "criterion": "AC6",
+      "check": "SchemaTests.test_sheet_schema_agrees_with_the_clerk and test_verdict_1_schema_agrees_with_the_clerk",
+      "result": "passed",
+      "evidence": "Head exit 0, two tests run. Base exit 1 because the test module is absent."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Parallel execution of the three Clerk test files",
+      "result": "passed",
+      "evidence": "Head exit 0, 39 class runs and 301 tests, no failures. Base exit 1 because tests/test_living_process_checks.py is absent; base expectation is any."
+    },
+    {
+      "criterion": "D:19",
+      "check": "Specification copies and provenance",
+      "result": "passed",
+      "evidence": "The four shared reference texts name LivingProcess commit 76edd264e560cda39911b10106961f2b4206c872 and match the frozen exact-change blobs."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/sheet.md",
+      "check": "Grading sheet reference",
+      "result": "passed",
+      "evidence": "Lines 89–130 describe the two template steps, conditions, gates and weighted score. The AC1 blob matches."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/sheet.schema.json",
+      "check": "Sheet schema fields",
+      "result": "passed",
+      "evidence": "The schema requires the five top-level fields and defines item fields, weights, steps and expected exit codes. These correspond to sheet_items and build_sheet at shared/scripts/clerk.py:612 and :650."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/verdict.md",
+      "check": "Verdict reference",
+      "result": "passed",
+      "evidence": "Lines 84–98 describe version-specific judging and the Clerk's score. Lines 114–127 describe plugin handling of both formats."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/verdict-1.schema.json",
+      "check": "Version 1 verdict schema",
+      "result": "passed",
+      "evidence": "Lines 8–160 define the verdict fields, four row result words and evidence, condition and reason requirements specified in AC6."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/calibration.md",
+      "check": "Calibration reference",
+      "result": "passed",
+      "evidence": "The agreement measure and agree command are included; the AC3 blob matches."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/task-card.md",
+      "check": "Task-card reference",
+      "result": "passed",
+      "evidence": "Lines 43–67 cover keeps and freezing a card with its sheet; lines 81–91 cover lint, expect and judging."
+    },
+    {
+      "criterion": "F:shared/materialization.json",
+      "check": "Reference distribution",
+      "result": "passed",
+      "evidence": "Lines 207–324 distribute the sheet documents and schemas to the five relevant skills and the new verdict schema to all three recipients of the old verdict schema."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/references/livingprocess/*",
+      "check": "Materialized reference copies",
+      "result": "passed",
+      "evidence": "The copies introduced in ede6dbf match their shared sources according to materialize.py --check."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "Schema correspondence tests",
+      "result": "passed",
+      "evidence": "Lines 1472–1561 compare generated sheet fields, enumerations and removal of required verdict fields. AC6 passes and the tests are absent on the base."
+    },
+    {
+      "criterion": "scope",
+      "check": "Files changed by ede6dbf",
+      "result": "passed",
+      "evidence": "The 28 changed files are shared references, their materialized copies, the materialization manifest and additions to the sheet test file. The Clerk, version numbers, version 0 schema and existing assertions are untouched by this commit."
+    },
+    {
+      "criterion": "security",
+      "check": "Reference, manifest and test changes",
+      "result": "passed",
+      "evidence": "Inspected ede6dbf changes to shared/references/livingprocess/, shared/materialization.json and tests/test_living_process_sheet.py. The schema tests manipulate local test data and introduce no reachable injection, unsafe write or secret."
+    },
+    {
+      "criterion": "intent",
+      "check": "Decision 19 and owned deliverables",
+      "result": "passed",
+      "evidence": "The pinned specification texts, schemas, distribution entries and correspondence tests are present."
+    },
+    {
+      "criterion": "lock",
+      "check": "Frozen card and grading sheet fingerprint",
+      "result": "passed",
+      "evidence": "Packet reports lock matches; .livingprocess/cards/T-57.7.lock contains sha256:b6177946e08906e700d98649e181ac489f39f48b4ea1ac3e3d0dd3164d446c64."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The version 1 schema permits program and person judge kinds, whereas check_sheet_fields explicitly accepts only ai at shared/scripts/clerk.py:1309. The correspondence test compares against the general JUDGE_KINDS enumeration, so it positively asserts this discrepancy instead of detecting it.",
+      "at": "shared/references/livingprocess/verdict-1.schema.json:44"
+    },
+    {
+      "summary": "The verdict schema permits negative token counts and negative estimated cost, while the Clerk rejects them. Conversely, the Clerk accepts explicit null for tokens or estimated_usd, which the schema rejects. The required-field removal tests do not establish value-domain equivalence.",
+      "at": "shared/references/livingprocess/verdict-1.schema.json:178"
+    },
+    {
+      "summary": "The sheet reference describes pass_mark as 0 to 1, but the schema and load_config require a value strictly above zero.",
+      "at": "shared/references/livingprocess/sheet.md:52"
+    },
+    {
+      "summary": "The sheet reference allows appended conditions without limiting them to AI items. check_sheet accepts additions to program items, but program_words computes those items solely from its fixed checks. An added program condition can therefore be ignored.",
+      "at": "shared/references/livingprocess/sheet.md:70"
+    },
+    {
+      "summary": "The task-card reference says an unsuccessful intent question sends the card back, while the grading sheet permits a failed non-gate intent row in a passing verdict. These are different instructions for the same judgment.",
+      "at": "shared/references/livingprocess/task-card.md:49"
+    },
+    {
+      "summary": "The fingerprint description refers to the sheet's bytes, but sealed_fingerprint normalizes CRLF to LF before hashing. A line-ending-only edit does not break the lock.",
+      "at": "shared/references/livingprocess/task-card.md:65"
+    },
+    {
+      "summary": "The verdict reference's statement that any other change after the verdict commit voids it is too broad. The Clerk checks ancestry for plan approval at shared/scripts/clerk.py:1789, allowing the subsequent implementation commits.",
+      "at": "shared/references/livingprocess/verdict.md:111"
+    },
+    {
+      "summary": "The version 0 reference says verdict check with --card requires the complete checklist. For a legacy change judgment, judge-change instead prescribes acceptance criteria plus scope and security. The Clerk's checklist_errors uses the legacy plan checklist, so these instructions cannot both be applied to that verdict.",
+      "at": "shared/references/livingprocess/verdict.md:120"
+    },
+    {
+      "summary": "The reference states that both verdict schemas lie beside it. The run-living-process copy has neither verdict schema. The materialization manifest matches the frozen exact change, including this discrepancy.",
+      "at": "plugins/living-process/skills/run-living-process/references/livingprocess/verdict.md:111"
+    },
+    {
+      "summary": "The AC7 keeps command exits before running the old tests on the range base because it names test files that did not exist there. Its successful head run is useful regression evidence, but the command does not establish the before-and-after comparison suggested by keeps.",
+      "at": ".livingprocess/cards/T-57.7.md:24"
+    }
+  ],
+  "reason": "Score 11/11 = 1.0, all gates passed. The frozen exact changes and required tests are present. The reference and schema discrepancies are recorded as notes."
+}

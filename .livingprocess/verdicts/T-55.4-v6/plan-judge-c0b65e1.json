@@ -1,0 +1,213 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.4-v6",
+  "card_fingerprint": "sha256:5aaba3890bdc4dec545370081f76da44ddf446857cc686a9d6fa80069e3c7d49",
+  "commit": "c0b65e1f8b47ef9597165cd91ad2e3a80177a9d0",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Existence checks for all eight export paths",
+      "result": "passed",
+      "evidence": "Exit 1 on the base, identifying all eight existing paths."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Case-insensitive git grep for sixteen export-related patterns",
+      "result": "passed",
+      "evidence": "Exit 1 on the base. Every matching file falls within the declared scope. The added out-of-repo pattern detects the previously missed registry.py:9 continuation. A separate search outside the covered paths found export references only in doc/internal-export.md, whose removal AC1 checks."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Three named FeatureMapTests and RealMirrorTests methods",
+      "result": "passed",
+      "evidence": "All three tests passed on the base. Their assertions check tracked-path coverage, feature-file coverage and CI consistency."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Manifest area names, registry keys and documented area count",
+      "result": "passed",
+      "evidence": "Exit 1 on the base, reporting 18 areas, no registry-key differences and documented count 18. An in-memory version with the export area and registry entry removed and the count reduced to 17 exited 0."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Protected branch SHA and protected-file Git comparison with return-code checks",
+      "result": "passed",
+      "evidence": "Exit 0 on the base. Output: 0 a0ec292ca8c6ab895b30b3cbfaac7ea779f0553c 0 []."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Unreleased history preservation, Removed subsection, qualifying bullet and released-section equality",
+      "result": "failed",
+      "evidence": "Exit 1 on the base. In-memory tests accepted valid LF and CRLF entries and rejected all three v4 counterexamples. However, four additional incorrect entries exited 0.",
+      "reason": "The check accepts '- **Internal export** was never removed from main; see feat/internal-export-demo.' It also accepts future-tense removal, qualifying standalone prose following a labeled bullet, and an indented code block containing the qualifying text. Require an actual Markdown list item affirmatively stating completed removal and preservation on the named branch."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Exit 0 on the base. OK 10 plugin(s), 30 skill(s) -- all checks passed."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Baseline manifest equality after area removal and registry AST comparison",
+      "result": "failed",
+      "evidence": "Exit 1 on the base. In-memory valid removal exited 0. Removing a surviving manifest uses entry and incorrectly remapping catalog-and-site to probe_evals each exited 1, closing those v4 findings. Removing the shared shutil import or changing _QuietHandler.log_message each exited 0.",
+      "reason": "The AST comparison omits imports, classes and other module-level statements. Removing shutil during export cleanup breaks the surviving catalog-and-site probe, which uses it at registry.py:85 and :139. Compare all surviving executable AST nodes, allowing the export function, its registry entry and its exclusively used tempfile import to be removed."
+    },
+    {
+      "criterion": "D:10",
+      "check": "Decision 10 in doc/plan-55-living-process-auto-gates.md, Owner update 2",
+      "result": "failed",
+      "reason": "The decision states 'The internal export leaves `main`' and requires 'a `CHANGELOG.md` entry.' AC6 accepts an entry explicitly saying the export was never removed. The file removal, existing live mentions, preserved branch and historical plans have checks."
+    },
+    {
+      "criterion": "F:tools/export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing file on the base."
+    },
+    {
+      "criterion": "F:tools/configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing file on the base."
+    },
+    {
+      "criterion": "F:tools/internal_export.json",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing file on the base."
+    },
+    {
+      "criterion": "F:tools/internal/**",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing directory and checks its complete removal."
+    },
+    {
+      "criterion": "F:doc/internal-export.md",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing file on the base."
+    },
+    {
+      "criterion": "F:tests/test_export_internal.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing file on the base."
+    },
+    {
+      "criterion": "F:tests/test_configure.py",
+      "check": "AC1",
+      "result": "passed",
+      "evidence": "AC1 detected the existing file on the base."
+    },
+    {
+      "criterion": "F:.github/verification/features/internal-export.md",
+      "check": "AC1 and AC3",
+      "result": "passed",
+      "evidence": "AC1 detected the existing feature file. AC3 checks consistency between remaining files, manifest and feature index."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC2, AC3 and AC8",
+      "result": "failed",
+      "evidence": "AC2 detects the export index entry and sweep-order reference. All three AC3 tests still passed when the surviving catalog-and-site index entry lost its plugins/*/evals/** uses mapping in memory.",
+      "reason": "AC3 compares feature filenames and AC8 preserves the manifest. Neither preserves the surviving index definitions. Compare surviving index entries with the baseline or their corresponding manifest definitions."
+    },
+    {
+      "criterion": "F:.github/verification/features/catalog-and-site.md",
+      "check": "AC2 and AC8",
+      "result": "failed",
+      "reason": "AC2 detects the export-specific explanation at line 47. No criterion preserves the other feature requirements, such as the confirmed unknown-featured-plugin failure behavior at line 27. The card permits removal of the export mention only. Check preservation of the unrelated entries."
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-docs.md",
+      "check": "AC2 and AC8",
+      "result": "failed",
+      "reason": "AC2 detects the export-specific forbidden-term explanation at line 41. No criterion preserves the other feature requirements, such as the confirmed unsigned-approval behavior at line 28. Check preservation of the unrelated entries."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC2, AC3, AC4 and AC8",
+      "result": "passed",
+      "evidence": "AC8 compares the complete manifest after removing only the internal-export area. The v4 counterexample that removed plugins/*/evals/** from the surviving catalog-and-site area now exits 1."
+    },
+    {
+      "criterion": "F:.github/verification/probes/registry.py",
+      "check": "AC2, AC4 and AC8",
+      "result": "failed",
+      "evidence": "AC2 now catches the obsolete documentation continuation at line 9. AC8 rejects an incorrectly remapped surviving probe. Both AC4 and AC8 accept removal of the shared shutil import and modification of the surviving _QuietHandler method.",
+      "reason": "The previous documentation and mapping findings are closed. Preservation of surviving probe dependencies and class behavior remains unchecked."
+    },
+    {
+      "criterion": "F:.github/verification/README.md",
+      "check": "AC2 and AC4",
+      "result": "passed",
+      "evidence": "AC2 detects obsolete export-specific documentation at lines 13–15 and the area reference at line 81. AC4 checks the documented area count against the manifest."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "AC2 detects both obsolete script entries at lines 67–68."
+    },
+    {
+      "criterion": "F:AGENTS.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "AC2 detects the obsolete export instruction at line 118."
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "AC2",
+      "result": "passed",
+      "evidence": "AC2 detects the Internal version heading at line 100 and all nonblank content lines of that section at lines 102–104."
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "AC6",
+      "result": "failed",
+      "reason": "Historical text, ordering, exact heading, CRLF handling and the three specific v4 counterexamples are addressed. The revised check still accepts false removal statements and qualifying text outside an actual list item."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and AC5",
+      "result": "passed",
+      "evidence": "The card explicitly prohibits weakening or deleting the verification test and rewriting old plans. AC5 checks those protected files against the baseline and requires successful Git commands."
+    },
+    {
+      "criterion": "scope",
+      "check": "Declared files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both scope sections are specific. All existing AC2 matches fall within declared files. The added per-card commit boundary clarifies how scope is assessed within the combined pull request. Missing preservation checks are identified in the relevant file and intent rows."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.4-v6",
+      "result": "passed",
+      "evidence": "Clerk result: size owner_only. Reason: owner_only path: AGENTS.md. Card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.4-v6",
+      "result": "passed",
+      "evidence": "Clerk result: one_run true, files 18, criteria 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:10 and every F: checklist item",
+      "result": "failed",
+      "reason": "Decision 10 states 'The internal export leaves `main`' and requires 'a `CHANGELOG.md` entry.' AC6 permits an entry denying removal. The card states 'The rest of the verification kit is unchanged' and excludes 'Other verification areas, except removing the two export mentions in catalog-and-site.md and plugin-docs.md.' No criterion checks preservation of surviving registry imports and class methods, surviving feature-index definitions, or unrelated requirements in those two feature documents."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "The packet reports lock: matches, and HEAD matches its commit. All eight acceptance checks were executed on the unchanged base. The superseded v5 card and v4 verdict were reviewed. The v4 missing literal pattern, surviving manifest definition, incorrect probe mapping and three specific changelog counterexamples are resolved. Hold for the remaining changelog false positives, unchecked executable registry dependencies and unchecked preservation of surviving feature documentation and index definitions. Note that the Examples section still references T-55.3-v3 AC8. The active T-55.3-v5 AC8 retains the full CI check, so update that reference. All counterexamples were evaluated in memory. No files were edited."
+}

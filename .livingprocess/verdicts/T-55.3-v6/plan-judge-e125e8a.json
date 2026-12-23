@@ -1,0 +1,198 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v6",
+  "card_fingerprint": "sha256:12286b81b635c13c7af7a2f87a48a0305bde49324c59d955ae7c6124d073d894",
+  "commit": "e125e8a365e5980e23fd4f65f6a3c289f100c42e",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Installed Clerk version, setup_repo.py --check and configuration mode",
+      "result": "passed",
+      "evidence": "Exit 0, output '0 shadow'. The setup script compares the installed Clerk and workflow against their source assets."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Exact four frozen guide replacements against baseline d46bdaf",
+      "result": "failed",
+      "evidence": "All four old strings occur exactly once in the baseline. The baseline preserves the required code-owner review, expected Clerk record, review after push, owner approval and rollout order. In-memory execution accepted the correctly edited LF document and rejected a modification disabling mandatory code-owner review. It rejected the correctly edited CRLF document.",
+      "reason": "The v5 semantic coverage gap is closed. The new check compares LF Git blob content against raw working-tree bytes. This repository has a CRLF working-tree checkout. Compare committed content or normalize line endings before comparing."
+    },
+    {
+      "criterion": "AC3",
+      "check": "LivingOS PR #7 ancestry, changed paths, asset hashes and newest workflow run",
+      "result": "failed",
+      "evidence": "The actual check exited 1. PR #7 remains at 5b5fe9e2595ebcb2496297b2b44631ee05b01f9b, with successful workflow run 50694125906. Synthetic execution rejected an older green run followed by a newer red run. It accepted a newer successful run belonging to another PR while the target PR's run failed. It also accepted a closed, merged PR.",
+      "reason": "The v5 stale-result and net configuration-preservation gaps are addressed. Associate the workflow result with PR #7, verify the PR remains open as stated in the guide, and provide evidence of the prescribed setup_repo.py --update invocation. The current unbuilt companion update is expected to fail."
+    },
+    {
+      "criterion": "AC4",
+      "check": "LivingProcess PR #1 ancestry, changed paths, asset hashes and newest workflow run",
+      "result": "failed",
+      "evidence": "The actual check exited 1. PR #1 remains at e1a3429864ad80c064d87f8164cdb81eed4a1c68, with successful workflow run 50694133304. The same synthetic probes as AC3 rejected the older-green/newer-red case but accepted another PR's newer green run and a closed, merged PR.",
+      "reason": "Apply the AC3 fixes to PR #1. The current unbuilt companion update is expected to fail."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Exact dated Owner update section against baseline d46bdaf",
+      "result": "failed",
+      "evidence": "The actual command printed False and exited 1. The committed section is identical to the baseline. In-memory execution accepted the correct LF section, rejected a revocation inserted inside it, and rejected the correct CRLF section.",
+      "reason": "The v5 revocation gap is closed. The regular expression requires LF immediately after the heading, but the unchanged working-tree document uses CRLF. Read normalized text or committed content so the check can pass without editing the protected plan document."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Four named feature mapping and CI mirror tests",
+      "result": "passed",
+      "evidence": "All four tests ran and passed. tests/test_living_process.py:1585-1605 explicitly verifies ownership of the four setup paths."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Repository layout and generated catalog tests",
+      "result": "passed",
+      "evidence": "The layout test passed. The catalog test reported stale content because the working-tree catalog uses CRLF. An independent in-memory regeneration confirmed that the committed HEAD:catalog.json is byte-identical to the generator output.",
+      "reason": "The previous catalog freshness finding is closed for the committed artifact. The existing catalog check requires an LF checkout to pass locally."
+    },
+    {
+      "criterion": "AC8",
+      "check": "PR #139 head equality and newest validate and living-process-check workflow results",
+      "result": "failed",
+      "evidence": "The check exited 1. The PR head matched the packet. Run 51006942605 was in progress, with both Python matrix jobs in progress. Clerk run 51006942609 succeeded. Synthetic execution rejected an older green run followed by a newer red run, but accepted another PR's newer successful workflow runs while the target PR's runs failed.",
+      "reason": "The previous stale-run selection defect is addressed. Verify that the selected runs belong to PR #139. The workflow's base commit and pull request context affect the check, so matching the head SHA alone is insufficient."
+    },
+    {
+      "criterion": "D:8",
+      "check": "Decision 8 against AC1–AC4 and the exact guide edits",
+      "result": "passed",
+      "evidence": "AC1 verifies shadow mode. AC3 and AC4 require identical companion configurations. AC2 preserves guide lines 45–81, including required code-owner review, the expected Clerk JSON record, required check and the owner-approved transition to enforce only after repository-specific shadow verification.",
+      "reason": "The decision's documented owner prerequisites are covered. Applying repository settings and switching to enforce remain subsequent owner actions."
+    },
+    {
+      "criterion": "D:9",
+      "check": "Decision 9 Part 3, Owner update and the rollout portion of Owner update 2 decision 12",
+      "result": "failed",
+      "reason": "Decision 12 states 'the Skills copy and the companion pull requests (LivingOS 7, livingprocess 1) are updated with `setup_repo.py --update`'. The checks establish resulting assets and companion net changes, but do not establish that the prescribed operation ran. The plan also states 'part 3 confirms it on one pull request (review after a push)'. No criterion verifies that experiment. All three observed Clerk workflow runs were triggered by pull_request. The check predicates also fail to establish the Part 3 requirement that each specific setup pull request's Clerk job passed."
+    },
+    {
+      "criterion": "F:.livingprocess/config.json",
+      "check": "AC1, AC3 and AC4",
+      "result": "passed",
+      "evidence": "AC1 confirmed shadow mode. AC3 and AC4 compare configuration blob hashes and restrict companion net changes to the Clerk and workflow files."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC1, AC3 and AC4",
+      "result": "passed",
+      "evidence": "AC1 confirmed installed source equality and the 0.4.1 version marker. AC3 and AC4 require companion Clerk blob equality."
+    },
+    {
+      "criterion": "F:.github/workflows/living-process-check.yml",
+      "check": "AC1, AC3 and AC4",
+      "result": "passed",
+      "evidence": "AC1 verified the installed workflow matches its template. AC3 and AC4 require companion workflow blob equality."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "AC2 frozen exact edits",
+      "result": "passed",
+      "evidence": "The complete baseline and all four replacements were inspected. An in-memory probe confirmed that AC2 rejects changes to mandatory code-owner review. The exact comparison protects the remaining guide content.",
+      "reason": "The checkout line-ending defect is recorded under AC2. The factual companion PR status gap is recorded under AC3 and AC4."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "The named mapping and CI mirror tests passed."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC6",
+      "result": "passed",
+      "evidence": "The index completeness and explicit setup-path ownership tests passed."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "AC6 TestAutoGate.test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "The existing test executed successfully and asserts the intended ownership of all four setup paths."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "AC7 layout test",
+      "result": "passed",
+      "evidence": "The named test passed. Line 45 explicitly lists .livingprocess/."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "AC7 catalog freshness test",
+      "result": "passed",
+      "evidence": "The committed catalog equals the independently regenerated output byte for byte. The local checkout's CRLF conversion explains the named test's failure."
+    },
+    {
+      "criterion": "F:doc/plan-55-living-process-auto-gates.md",
+      "check": "AC5 exact protected section comparison",
+      "result": "passed",
+      "evidence": "The committed section matches the baseline. An in-memory probe demonstrated that inserting a revocation into that section now fails the check.",
+      "reason": "The remaining checkout line-ending defect is recorded under AC5."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples and corresponding acceptance checks",
+      "result": "passed",
+      "evidence": "AC1 checks shadow mode. AC3, AC4 and AC8 reject the tested older-green/newer-red sequence. AC2 rejects unauthorized guide modifications."
+    },
+    {
+      "criterion": "scope",
+      "check": "Declared files, shared-file ownership, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "The card now explicitly permits shared files and attributes each card's changes to its own commit. This revision restricts Skills edits to the four frozen guide replacements and expressly identifies the conductor's companion updates. Other exclusions are specific. The v5 shared-file ambiguity is closed."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.3-v6",
+      "result": "passed",
+      "evidence": "Clerk returned size: owner_only. Reason: owner_only path: .github/workflows/living-process-check.yml, .livingprocess/bin/clerk.py, .livingprocess/config.json."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-55.3-v6",
+      "result": "passed",
+      "evidence": "Clerk returned one_run: true, files: 10, criteria: 8.",
+      "reason": "The goal combines repository rollout with Skills integration and CI repair."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk D:8, D:9 and all ten F: items",
+      "result": "failed",
+      "reason": "Decision 12 requires that the installations be 'updated with `setup_repo.py --update`', but no criterion verifies the invocation. The plan requires that 'part 3 confirms it on one pull request (review after a push)', but no criterion checks that event sequence or its effective reported result. Part 3 requires that 'each setup pull request's `living-process-check / clerk` job ran and passed', but the predicates accept a successful run belonging to a different pull request. The frozen guide replacements also state that setup pull requests #7 and #1 are open, while AC3 and AC4 accept closed or merged PRs. The D:8 guide requirements and remaining F: behaviors have checks."
+    }
+  ],
+  "suspected_bugs": [
+    {
+      "summary": "The exact guide check rejects correctly edited content in the observed CRLF checkout.",
+      "expected_at": ".livingprocess/cards/T-55.3-v6.md:20",
+      "actual_at": ".livingprocess/cards/T-55.3-v6.md:20"
+    },
+    {
+      "summary": "The deferral check fails on an unchanged, correct plan section in the observed CRLF checkout.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:175",
+      "actual_at": ".livingprocess/cards/T-55.3-v6.md:23"
+    },
+    {
+      "summary": "The workflow predicates accept newer successful runs associated with a different pull request.",
+      "expected_at": "doc/plan-55-living-process-auto-gates.md:154-155",
+      "actual_at": ".livingprocess/cards/T-55.3-v6.md:21-22,26"
+    },
+    {
+      "summary": "The companion checks accept closed or merged pull requests despite the guide's open-PR assertions.",
+      "expected_at": ".livingprocess/cards/T-55.3-v6.md:64,69",
+      "actual_at": ".livingprocess/cards/T-55.3-v6.md:21-22"
+    }
+  ],
+  "reason": "HOLD. All 25 checklist items are answered, the packet lock matches, and all eight acceptance commands were executed. Comparison with v5 confirms that the exact guide content, protection against revoking the deferral within its section, ordinary stale-run selection, companion net configuration preservation and shared-file scope gaps have been addressed. The committed catalog is current. Remaining gaps are unreliable line-ending handling, PR-specific workflow attribution, evidence of the prescribed update operation and verification of the review-after-push experiment. The observed origin/main commit is an ancestor of HEAD, although the card still lacks an explicit ancestry check for its integration goal. The companion updates and completed CI results remain pending build outcomes. No file was edited. File-based verdict validation was omitted to comply with the read-only request."
+}

@@ -1,0 +1,235 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.8-v2",
+  "card_fingerprint": "sha256:40426393027c944f01c5f247029636b91c677d857d1874b90591d9116296d5ee",
+  "commit": "1b4dfb45ad3ae26159e3e393ac8f13e7b567b2a9",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "clerk.py expect blob on judge-plan and judge-change",
+      "result": "passed",
+      "evidence": "exit 1 on 1b4dfb4 (the base ids are found), exit 0 on a commit of the patch; `git apply` of the card's patch to 1b4dfb4 in a temporary worktree works and gives the pinned ids. A build that leaves out any part of the text gets another blob id and fails. Read against the criterion: the patched skills hold the conditions, the named condition, no added condition, notes, the Clerk's program items, the score, `verdict check --run-checks` and a paragraph on a card without a sheet"
+    },
+    {
+      "criterion": "AC2",
+      "check": "clerk.py expect blob on write-task-card and build-card",
+      "result": "passed",
+      "evidence": "exit 1 on 1b4dfb4 (the base ids are found), exit 0 on a commit of the patch; `git apply` of the card's patch to 1b4dfb4 in a temporary worktree works and gives the pinned ids. A build that leaves out any part of the text gets another blob id and fails. Read against the criterion: write-task-card step 6 has `card lint`, step 7 `sheet` with what an author may change, step 8 the freeze; build-card forbids editing `.sheet.json` and says a note is for the person"
+    },
+    {
+      "criterion": "AC3",
+      "check": "clerk.py expect blob on run-living-process",
+      "result": "passed",
+      "evidence": "exit 1 on 1b4dfb4 (the base ids are found), exit 0 on a commit of the patch; `git apply` of the card's patch to 1b4dfb4 in a temporary worktree works and gives the pinned ids. A build that leaves out any part of the text gets another blob id and fails. Read against the criterion: step 6 shows failed items of a passing verdict and every note and names \"Judge notes (not deciding)\"; setup step 2 warns that a changed key refuses cards sealed before"
+    },
+    {
+      "criterion": "AC4",
+      "check": "clerk.py expect blob on calibrate-judges and results-format.md",
+      "result": "passed",
+      "evidence": "exit 1 on 1b4dfb4 (the base ids are found), exit 0 on a commit of the patch; `git apply` of the card's patch to 1b4dfb4 in a temporary worktree works and gives the pinned ids. A build that leaves out any part of the text gets another blob id and fails. Read against the criterion: step 6 has `clerk.py agree`, the measure table has Agreement and the field table has `rows[].how`"
+    },
+    {
+      "criterion": "AC5",
+      "check": "clerk.py expect blob on the two judge agents",
+      "result": "passed",
+      "evidence": "exit 1 on 1b4dfb4 (the base ids are found), exit 0 on a commit of the patch; `git apply` of the card's patch to 1b4dfb4 in a temporary worktree works and gives the pinned ids. A build that leaves out any part of the text gets another blob id and fails. Read against the criterion: both bodies name the grading sheet, a condition for each `failed` row, and notes"
+    },
+    {
+      "criterion": "AC6",
+      "check": "clerk.py expect blob on the plugin README",
+      "result": "passed",
+      "evidence": "exit 1 on 1b4dfb4 (the base ids are found), exit 0 on a commit of the patch; `git apply` of the card's patch to 1b4dfb4 in a temporary worktree works and gives the pinned ids. A build that leaves out any part of the text gets another blob id and fails. Read against the criterion: \"The grading sheet\" explains the sheet, the result and pass_mark, normal_use and gates; the Notes name `expect ci` as network use and the four places that run a card's commands"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "[keeps]: exit 0 on 1b4dfb4 and on the patched tree, \"OK 10 plugin(s), 30 skill(s) -- all checks passed\"; it exits non-zero when a structure check fails"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the card's test runner over the three test files",
+      "result": "passed",
+      "evidence": "[keeps]: the exact command run once, on a commit of the patch: exit 0, 33 classes, 247 tests, no failure. On 1b4dfb4 the full command was not run; the classes that read the ten changed files, SkillTextTests (4 tests) and TestAutoGate (19 tests), pass there, and no other file differs between the two trees"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3, doc/plan-57-living-process-grading-sheet.md:223-224",
+      "result": "passed",
+      "evidence": "no added condition, a named condition with evidence, and other findings as notes: AC1 and AC5 pin these texts by blob id. The refusal by `verdict check` of a missing or unknown condition: AC8 runs test_a_failed_row_names_a_condition_of_its_item_with_evidence (tests/test_living_process_sheet.py:681)"
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11, doc/plan-57-living-process-grading-sheet.md:241-245",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "The sentence \"In `spec/verdict.md` the line \"**Scores are notes.** ...\" becomes: ... A judge's own 1–5 scores stay notes.\" is checked by no criterion: no check reads a verdict.md. Tried: with \"scores stay notes\" changed to \"scores may decide\" in shared/references/livingprocess/verdict.md and its copies, AC1 to AC6 and AC7 still exit 0, and no test that AC8 runs looks for that wording. The rest of the decision (the Clerk's score, gates, `not run`, pass mark) is covered by AC1, AC3, AC6 and the scoring tests of AC8."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+      "check": "AC1 pins this file",
+      "result": "passed",
+      "evidence": "AC1 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "AC1 pins this file",
+      "result": "passed",
+      "evidence": "AC1 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "AC2 pins this file",
+      "result": "passed",
+      "evidence": "AC2 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+      "check": "AC2 pins this file",
+      "result": "passed",
+      "evidence": "AC2 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "AC3 pins this file",
+      "result": "passed",
+      "evidence": "AC3 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/SKILL.md",
+      "check": "AC4 pins this file",
+      "result": "passed",
+      "evidence": "AC4 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/references/results-format.md",
+      "check": "AC4 pins this file",
+      "result": "passed",
+      "evidence": "AC4 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/plan-judge.agent.md",
+      "check": "AC5 pins this file",
+      "result": "passed",
+      "evidence": "AC5 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/change-judge.agent.md",
+      "check": "AC5 pins this file",
+      "result": "passed",
+      "evidence": "AC5 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "AC6 pins this file",
+      "result": "passed",
+      "evidence": "AC6 fails when this file is unchanged: its `expect blob` names the file with a new id, and on 1b4dfb4 it exits 1 and reports the old one"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the `Must not happen` example, card line 31",
+      "result": "passed",
+      "evidence": "the example is a judge skill that keeps \"Any `failed` or `not run` row means `hold`\" for a card with a sheet. AC1 fails then: on 1b4dfb4, where both skills still hold that line, it exits 1"
+    },
+    {
+      "criterion": "scope",
+      "check": "`Must not change` and `Out of scope` against `files:`",
+      "result": "passed",
+      "evidence": "both sections have content; the Clerk, the T-57.7 reference texts, tests, skill names and README version numbers are not among the ten listed files, and the patch leaves the README's 0.4.1 as it is"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.8-v2",
+      "result": "passed",
+      "evidence": "size owner_only, equal to the card's size"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.8-v2",
+      "result": "passed",
+      "evidence": "10 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of D:3, D:11 and the ten F: items",
+      "result": "passed",
+      "evidence": "decision 3 has AC1, AC2, AC3, AC5, AC7 and AC8; decision 11 has AC1, AC3, AC4 and AC6 for the rule that the Clerk's score decides; each of the ten files is pinned whole by one of AC1 to AC6. The one unchecked sentence of decision 11 is counted once, in the D:11 row"
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet's lock line",
+      "result": "passed",
+      "evidence": "\"lock: matches\", sha256:40426393027c944f01c5f247029636b91c677d857d1874b90591d9116296d5ee"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "WRONG INSTRUCTION, fix before the build: two judges of one sample get the same result file name. Step 4 of calibrate-judges and results-format.md allow only `<sample>.json` and `<sample>.run<k>.json`, so the second judge's file overwrites the first and `calibrate` has no pair to compare. The Clerk accepts a judge name in the file name (tried: `s2.plan-judge-b.run1.json` works). Fix: name the files `<sample>.<judge>.json` and `<sample>.<judge>.run<k>.json` when two judges are compared.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:238; plugins/living-process/skills/calibrate-judges/references/results-format.md:29"
+    },
+    {
+      "summary": "WRONG STATEMENT, fix before the build: the README says the result is \"the points of the passed questions over the points of the passed and failed ones\". The Clerk leaves gates out (work_out in clerk.py). Tried on a small card: 10 of 11 points passed by the README's rule, which is over 0.9; the Clerk gives 0.75 and `hold`. The two judge skills also say only \"the points must reach the pass mark\". Fix: add \"gates left out\" in all three texts.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:89, :335 and :464"
+    },
+    {
+      "summary": "DEAD END, fix before the build: neither judge skill says what to do when the packet says \"The grading sheet is REFUSED\" (a changed pass_mark, normal_use or gates, or a card or sheet edited so that the two no longer fit). The packet then lists the old checklist, `verdict check` refuses a /1 file because of the sheet and a /0 file because a sheet exists, and the skill says to correct the file \"until it is accepted\". Tried both cases: no verdict can be accepted. Fix: tell the judge to stop, write no verdict and report the refusal; the card must be sealed again as a new card.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:350, :377, :501 and :530"
+    },
+    {
+      "summary": "MISSING INSTRUCTION, fix before the build: \"Person approve\" in run-living-process does not name the format. After this patch the output examples of both judge skills show livingprocess.verdict/1, and the Clerk refuses a person's verdict in it (\"a livingprocess.verdict/1 verdict is written by an AI judge\"). Tried: /1 refused, /0 accepted on a card with a sheet. Fix: say `format` `livingprocess.verdict/0`, also on a card with a sheet, with `rows` (may be empty).",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:45"
+    },
+    {
+      "summary": "STALE TEXT, fix before the build: the description of the change-judge agent still says \"one row per criterion ..., suspected bugs with file and line on both sides\". The Clerk refuses `suspected_bugs` in a /1 verdict and wants a row per sheet item. The patch updates the plan-judge description and the judge-change description, not this one.",
+      "at": "plugins/living-process/agents/change-judge.agent.md:3"
+    },
+    {
+      "summary": "CONTRADICTION, worth fixing: judge-change keeps the rule that a row without a check on the base is `not run` with the reason `not shown to fail on base`, that zero tests run is not a pass and that a missing tool is `not run`. For `AC<n>` the Clerk refuses such a row when its own exit codes say otherwise (tried: \"the row says `not run`, the Clerk's own result is `passed`\"). Step 3 of the same skill says the opposite for a check the judge distrusts. Fix: limit the old rule to `ai` items and cards without a sheet.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:325-328"
+    },
+    {
+      "summary": "write-task-card lets the author raise any weight and add a condition to any item, but on a `gate` item the weight changes nothing, and on a `program` item a judge can never fail the added condition, because the Clerk refuses a row that differs from its own run (tried with a third pass_all sentence on AC1 of the change step). Fix: advise edits only on `ai` items, and weights only on items that are not gates.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:683-684"
+    },
+    {
+      "summary": "write-task-card does not say to run `sheet` again when the card changes between step 7 and step 8. `card freeze` then refuses the card (tried: \"the sheet has no item F:shop/q.py of the plan step\"). Only references/livingprocess/sheet.md says that a second run keeps the edits. Fix: one sentence in step 8.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:686"
+    },
+    {
+      "summary": "build-card now tells the maker to fix \"the failed rows\" of a hold. A hold can also come from a `not run` row, and on a card without a sheet from a suspected bug with every row passed. run-living-process likewise says a remark outside the sheet is never a reason to hold, without the exception for a card with no sheet. Fix: \"the failed and not-run rows (and suspected bugs, on a card without a sheet)\".",
+      "at": ".livingprocess/cards/T-57.8-v2.md:230 and :594"
+    },
+    {
+      "summary": "judge-change step 4 looks only for a true `fail_any` sentence. An author may add a `pass_all` condition to an `ai` item, and a failed `AC<n>` row must name `pass_all[0]` (head) or `pass_all[1]` (base); the skill mentions neither. judge-plan step 3 covers both lists.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:359"
+    },
+    {
+      "summary": "The judge-plan resource table says `--run-checks` runs the card's own checks, and the README says so of `verdict check --run-checks`. In the plan step it runs none of them: only `size`, `one-run` and `lock` are worked out. In step 3 the judge runs the checks on the current tree by hand, where files that are not committed can change the answer; `packet --run-checks` would use a clean copy and is not mentioned.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:576"
+    },
+    {
+      "summary": "For a card without a sheet judge-plan sends findings to `suspected_bugs` without naming its required fields (`summary`, `expected_at`, `actual_at`), while the packet's own checklist for such a card asks for a note in `reason`.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:534-535"
+    },
+    {
+      "summary": "The sample report of calibrate-judges shows an Agreement line for plan-judge-b, but the table above it has no plan-judge-b row, and `calibrate` always prints one for each judge.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:255"
+    },
+    {
+      "summary": "Already so before this card: build-card starts only when a plan-judge verdict with `pass` exists, so after a person's approve of the plan step the maker is told to stop, although `gate` accepts that approve.",
+      "at": "plugins/living-process/skills/build-card/SKILL.md:13-15"
+    },
+    {
+      "summary": "AC1 to AC6 compare whole files with fixed ids, so correcting any text named in these notes needs new ids, which means a new card.",
+      "at": ".livingprocess/cards/T-57.8-v2.md:19-24"
+    }
+  ],
+  "reason": "One of 23 scored items failed (D:11: no criterion checks the wording that decision 11 asks for in verdict.md). No gate failed. Five notes name texts that would mislead a reader or an agent of the built plugin and are worth fixing before the build."
+}

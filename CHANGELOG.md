@@ -16,6 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`living-process` grades cards and changes by a sheet fixed beforehand** (plan 57; `living-process` 0.5.0, Clerk 0.5.0):
+  `clerk.py sheet --card <id>` writes the grading sheet (questions, the conditions that fail them and their points) and
+  `card freeze` seals it with the card; on such a card a judge writes verdict format `/1` and the Clerk works out the
+  result. The owner may set `pass_mark`, `normal_use` and `gates` in `.livingprocess/config.json`; changing one of them
+  makes the gate refuse the cards sealed before. A card without a sheet keeps `/0`. New: `card lint` finds mistakes in a
+  card's checks, `expect` gives ready checks and `agree` compares two judges' verdicts. Versions 0.4.0 and 0.4.1
+  (plan 55: the CI gate and the safe writes) are part of this release. In a repository that is already set up, the owner
+  runs `setup_repo.py --update` to get the new Clerk and workflow.
+- **`validate` skill with a work map** (plan 56; `verification` 0.6.0): `validate` follows each problem of a hand-written work map to its plan, pull request and evidence (CI, and a change-judge verdict or `verify` report) and writes one HTML page that marks every link `passed`, `failed`, `not run`, `waiting (person)` or `not applicable`. The bundled `work_map.py` reads GitHub with `gh api`, GET only. New fixture `24-work-map`, six trigger cases, three near-misses and one behavior case (not run), and tests.
 - **`living-process` plan judge: complete, consistent, with bounded holds** (plan 53; `living-process` 0.3.0, Clerk 0.3.0): the card gains optional header keys `plan:`, `decisions:`, `files:`, `supersedes:` and `[covers:]` on criteria; `card check` errors on an uncovered decision and, on a card with `plan:`, on a Python test check that names a module or class instead of a test (`check_granularity`). `clerk size --card` reads `files:`, `clerk packet` adds a `## Checklist` (`AC<n>`, `D:<id>`, `F:<path>` and five card-level items) and `clerk verdict check --card` refuses a verdict that skips or adds an item; `one-run` copies the Clerk's numbers. After two plan-judge holds the person may approve the plan step (`outcome: person`). `judge-plan` answers the whole checklist in one verdict with a fixed `intent` method, `run-living-process` stops after the second hold, `write-task-card` fills the new keys for a card from a plan, and `calibrate-judges` asks for `--runs 3`; `clerk calibrate` reports `consistency`. New samples `plan-8` and `plan-9` with eval cases `plan-planted-8` and `plan-clean-9` (code graders first; not run), shared `task-card.md` and `verdict.md` updated, and tests.
 - **`living-process` holds task cards that are too big for one build run** (plan 52; `living-process` 0.2.0): two config keys, `one_run_max_files` (20) and `one_run_max_criteria` (8). `clerk.py card check` and `card freeze` refuse a card with more criteria than the second; `clerk.py size` prints `one_run` and says when more files are counted than the first; `clerk.py gate` adds a note (never blocking) when a card's change grew past it; `judge-plan` writes a `one-run` row and asks to split the card into cards of one story, and `write-task-card` splits before freezing. New calibration sample `plan-7` with eval case `plan-planted-7` (not run), and tests.
 - **`living-process` plugin: the LivingProcess workflow in a session** (plan 51; `living-process` 0.1.0): six skills (`write-task-card`, `judge-plan`, `build-card`, `judge-change`, `run-living-process`, `calibrate-judges`) and three agents (`plan-judge`, `change-judge`, `card-coder`). A person and an agent write a task card, it is frozen with a fingerprint, an independent judge checks the card, a maker builds it, a second independent judge checks the head commit against the frozen card, and the Clerk (`shared/scripts/clerk.py`, standard library, materialized into five skills) checks that every step happened in order on the merging commit. Judges write the shared LivingProcess verdict JSON (`shared/references/livingprocess/`, copied from `b47a1e1`, with a JSON Schema). Shadow mode by default: the Clerk reports and does not block until the owner switches it on. The CI template runs the Clerk and config from the pull request's base commit on its head (`--config`), and the gate treats a change to any `.livingprocess/` file other than cards, verdicts and records as needing a person, counts only AI plan and change judges, checks the plan verdict's commit, and treats a deleted verdict as a hold. Twelve calibration samples in `fixtures/living-process/` with eval cases for `judge-plan` and `judge-change` (no real run yet) and `tests/test_living_process.py`.
@@ -158,9 +167,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `test_eval_scaffolds.py`, `test_eval_frontmatter.py`). `tools/run_eval.py` holds the parts it used, and a fixture
   change needs no regeneration step. Skill Manager no longer runs `claude plugin eval`.
 - The code of the removed editor extension in `site/src/catalog.js` (the catalog download, the source setting, the install status, sidebar and plugin-page models) and its tests (plan 44). The page's own names, `validateCatalog` and the schema-rejection tests stay.
+- **Internal export**: `tools/export_internal.py`, `tools/configure.py`, `tools/internal_export.json`, `tools/internal/`,
+  `doc/internal-export.md`, their tests and the `internal-export` verification area are removed from main. They stay
+  unchanged on the branch `feat/internal-export-demo`.
 
 ### Fixed
 
+- **`living-process` repairs its grading sheet** (plan 57, part D; `living-process` 0.5.1, Clerk 0.5.1): the sheet now
+  fails a change that breaks what `Must not change` protects or does what `Out of scope` leaves out, and a card that a
+  complete and honest build could not pass. One gap costs one item: `intent` asks only about the card's goal. A gate is
+  always answered, never `not applicable`. A `program` item takes no added condition. On a card with a sheet, a change
+  judge's `hold` in the old format on the current card and commit blocks the card until the owner approves. A `/1` plan
+  `hold` on an older card counts toward a person's approval only when that card's lock matches. `agree` refuses a commit
+  that git cannot find and a card whose lock does not match. The gate refuses every card sealed with a sheet by 0.5.0
+  that a pull request adds or changes: write it again as a new card. On an unfrozen 0.5.0 sheet run `sheet` again. The
+  owner of an installed repository runs `setup_repo.py --update` and merges it before the next card is frozen, because
+  an older Clerk refuses a sheet made by 0.5.1.
 - **`evaluate-skill` teaches the current runner** (`skill-authoring` 0.2.2): in a repository with `tools/run_eval.py` it
   writes the `evals/<skill>/{cases,graders,expected}.json` layout, checks it with `check_eval_definitions.py` and runs
   it with `run_eval.py` (pinned `--model`, `--runs`, `--arms`, `--max-cost-usd`, Copilot cost note), and reads its

@@ -1,0 +1,225 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.12",
+  "card_fingerprint": "sha256:d9eab5d47f650240265650de25c99242ae085d467d6c059365bcc74bc7256313",
+  "commit": "a053db01b5a9908b439851efe03637af75f0204c",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "clerk.py expect blob, three files",
+      "result": "passed",
+      "evidence": "exit 1 now (the two skill files have blobs f691014 and 2085421); exit 0 in a clone with the card's patch applied. Exact blob ids, so a build that leaves out any of the named texts fails. verdict.md already has blob c99cf02 and holds both quoted sentences"
+    },
+    {
+      "criterion": "AC2",
+      "check": "clerk.py expect blob, five files",
+      "result": "passed",
+      "evidence": "exit 1 now (write-task-card, build-card and card-coder.agent.md differ); exit 0 after the patch. Exact blob ids, so an omitted text fails; the two judge agents are pinned to their present blobs, as the criterion says"
+    },
+    {
+      "criterion": "AC3",
+      "check": "clerk.py expect blob",
+      "result": "passed",
+      "evidence": "exit 1 now (blob d23bfc8), exit 0 after the patch. A person verdict made of exactly the fields the new text lists is accepted by `verdict check` (tried: ok true)"
+    },
+    {
+      "criterion": "AC4",
+      "check": "clerk.py expect blob, and the sample report read against the skill's own definitions and `clerk.py calibrate`",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "exit 1 now, exit 0 after the patch, but the patch leaves out a part of the criterion's own text: \"the numbers of the sample report agree with each other\". In the pinned report plan-judge has 3/3 planted and 0 of 3 known-good, 6 results, and `Results: 17` counts 6 + 5 + 6. The same row says consistency `4/4 samples`, which means 4 samples judged more than once, so at least 8 results. The skill prints \"one result per run\" (step 5) and the Clerk counts planted and known-good per file (cmd_calibrate): six samples of which four ran twice gave repeated_samples 4, planted 6, known_good 4, samples 10. Counted per sample instead, `Results` would be at least 10 + 5 + 6 = 21. The blob check requires these numbers, so it passes while that part is false"
+    },
+    {
+      "criterion": "AC5",
+      "check": "inline blob id of the README with 0.5.0 read as 0.4.1",
+      "result": "passed",
+      "evidence": "exit 0 now, as [keeps] allows; prints 79c2669. Still exit 0 on a trial build of T-57.11-v2 (0.5.0). Any other changed byte changes the id"
+    },
+    {
+      "criterion": "AC6",
+      "check": "clerk.py expect blob, two files",
+      "result": "passed",
+      "evidence": "exit 1 now; exit 0 after following the two written instructions word for word (the insert in the feature line, the row with LINK in the form of the other rows), so the text is enough to reach the pinned blobs. Leaving out either file fails"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the named test",
+      "result": "passed",
+      "evidence": "exit 1 now (the test name does not exist); 1 test, OK after the patch, which means the repository holds 18 fixture and 27 git situations"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the inline runner of the three living-process test files",
+      "result": "passed",
+      "evidence": "exit 0 on the head and after the patch: 38 classes, 300 tests, no failure, about 55 s. It is [keeps]. The other test files, run on the patched clone, pass too except tests/test_build_catalog.py, which the card names in Out of scope and which fails on the head already"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 against AC1, AC2, AC3, AC8",
+      "result": "passed",
+      "evidence": "naming a listed condition, evidence and notes are in the texts pinned by AC1 to AC3; the refusal by `verdict check` is held by tests/test_living_process_sheet.py test_a_failed_row_names_a_condition_of_its_item_with_evidence, which AC8 runs"
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11 against AC1, AC3, AC4, AC5, AC8",
+      "result": "passed",
+      "evidence": "the wording is in shared/references/livingprocess/verdict.md, pinned by AC1; the computed score, gates, `not run` and the pass mark are held by ScoreTests, which AC8 runs; the README's account by AC5"
+    },
+    {
+      "criterion": "D:21",
+      "check": "each sentence of decision 21 against a criterion",
+      "result": "passed",
+      "evidence": "card not frozen, broken lock without a sheet, `one-run` from `size --card`: AC1; approve fields, no verdict, suspected bugs: AC3; approve lets the maker start, how `expect` is written: AC2; the sample report: AC4 (its gap is in that row); the two lists: AC6; the count: AC7; no rule of judging changes: exact blobs and AC8"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC1 fails: on the head it reports blob f691014"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC1 fails: on the head it reports blob 2085421"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 fails: on the head this file is among its problems"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 fails: on the head it reports blob ee951a8"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/card-coder.agent.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC2 fails: on the head it reports blob 38cbe8f"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/plan-judge.agent.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "the patch does not change this file, so there is no change to miss; AC2 pins its present blob 47ba9f8 and fails for any other text"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/change-judge.agent.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "the patch does not change this file, so there is no change to miss; AC2 pins its present blob 5e0d0b7 and fails for any other text"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC3 fails: on the head it reports blob d23bfc8"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/SKILL.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC4 fails: on the head it reports blob acf4c7e"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/references/results-format.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "the patch does not change this file, so there is no change to miss; AC4 pins its present blob d0afdc8 and fails for any other text"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "the patch does not change this file, so there is no change to miss; AC5 pins its text apart from the version number"
+    },
+    {
+      "criterion": "F:fixtures/README.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC6 fails: on the head it reports blob f3d4541"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC6 fails: on the head it reports blob bbf167f"
+    },
+    {
+      "criterion": "F:tests/test_run_eval.py",
+      "check": "which criterion fails without the change",
+      "result": "passed",
+      "evidence": "AC7 fails: the renamed test does not exist without the change"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC3",
+      "result": "passed",
+      "evidence": "the example is a field list without `card` or `commit`. The text on the head is such a list and AC3 exits 1 on it"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "both are filled; no path of `files:` is listed in Must not change (tests/test_run_eval.py is limited to the one count, which is AC7)"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.12",
+      "result": "passed",
+      "evidence": "owner_only, the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.12",
+      "result": "passed",
+      "evidence": "one_run true: 14 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "D: and F: items walked against the criteria",
+      "result": "passed",
+      "evidence": "every sentence of decisions 3, 11 and 21 and every file of `files:` is named by a criterion (rows above); no line without one was found"
+    },
+    {
+      "criterion": "lock",
+      "check": "packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:d9eab5d4…56313"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The sample report still contradicts itself (see AC4). Smallest repair: leave plan-judge's consistency cell empty and show a repeated run elsewhere, or raise the counts of plan-judge and `Results` to the runs that `4/4 samples` needs. It needs a new blob id for calibrate-judges/SKILL.md",
+      "at": ".livingprocess/cards/T-57.12.md: Exact change, calibrate-judges/SKILL.md, Output format"
+    },
+    {
+      "summary": "Dead end left in the conductor text: \"here or in step 5 … not frozen (freeze it, then judge again)\". In step 5 the work is built, and `card freeze` on a card with `plan:` runs the lint against HEAD. Tried on the patched clone with the .lock removed: refused, six times \"the check already passes on the base\". It needs `--base <the commit before the build>`. A lock missing after the build is also a sign that it was removed: the text should say that the plan step must match the new lock, or that a person looks first",
+      "at": ".livingprocess/cards/T-57.12.md: Exact change, run-living-process/SKILL.md step 3"
+    },
+    {
+      "summary": "The criterion calls `python3 .livingprocess/bin/clerk.py expect ...` \"the only spelling `card lint` accepts\". That is not so: lint also accepted `python3 scripts/clerk.py expect ...`, `python3 clerk.py expect ...` and `python3 shared/scripts/clerk.py expect ...` (tried). Only the form without an interpreter is refused. The skill text itself does not make this claim, so nothing wrong is shipped",
+      "at": ".livingprocess/cards/T-57.12.md: AC2"
+    },
+    {
+      "summary": "The two judge skills now stop without a verdict on `lock: absent`, but both agents, pinned unchanged, say that a missing input or a check that cannot run is a `not run` row and that they return the path of the verdict file. An agent can read that as an order to write one. One clause would settle it: \"or, when the skill says stop, the reason and no verdict\"",
+      "at": "plugins/living-process/agents/plan-judge.agent.md and change-judge.agent.md, How it works step 3 and What it returns"
+    },
+    {
+      "summary": "Must not change names \"the version numbers\", and T-57.11-v2 changes them on the same branch. A change verdict counts only for the final head, so its judge will see those edits in the range. Hand that judge the reading that a later card made them (as AC5 already allows for the README), or the gate `scope` may be failed for work of another card",
+      "at": ".livingprocess/cards/T-57.12.md: Must not change"
+    }
+  ],
+  "reason": "Passes with one failed item, AC4: the pinned sample report of calibrate-judges still contradicts itself (consistency 4/4 repeated samples beside 6 plan-judge results). Before the build, look also at the note on `card freeze` in step 5."
+}

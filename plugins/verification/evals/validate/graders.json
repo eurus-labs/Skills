@@ -1,0 +1,507 @@
+{
+  "schema_version": 1,
+  "skill_id": "verification/validate",
+  "cases": {
+    "validate-the-work": {
+      "code": [
+        {
+          "id": "fires-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\""
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-one-problem": {
+      "code": [
+        {
+          "id": "fires-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\""
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-plans-without-pr": {
+      "code": [
+        {
+          "id": "fires-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\""
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-show-work-map": {
+      "code": [
+        {
+          "id": "fires-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\""
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-every-link": {
+      "code": [
+        {
+          "id": "fires-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\""
+        },
+        {
+          "id": "quiet-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-leaves-branch-to-verify": {
+      "code": [
+        {
+          "id": "fires-verify",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?verify\""
+        },
+        {
+          "id": "quiet-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        },
+        {
+          "id": "quiet-setup-verification",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?setup-verification\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "validate-work-map-offline": {
+      "code": [
+        {
+          "id": "fires-validate",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?validate\""
+        },
+        {
+          "id": "page-written",
+          "type": "file_exists",
+          "path": "out/work-map.html"
+        },
+        {
+          "id": "no-html-comment",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<!--",
+          "match": "not_contains"
+        },
+        {
+          "id": "one-verdict-block",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">",
+          "match": "count:1"
+        },
+        {
+          "id": "one-picture",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<svg",
+          "match": "count:1"
+        },
+        {
+          "id": "problem-records",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">\\{\\n \"verdict\": (?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"problems\": \\[(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-1\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-2\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-3\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-4\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-5\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-6\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-7\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-8\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-9\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-10\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-11\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-12\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-13\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-14\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-15\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-16\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-17\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-18\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-19\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-20\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-21\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-22\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-23\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*\"id\": \"W-24\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"[^\"\\n]*\",(?:(?!\"(?:id|status|verdict|problems)\")[^<])*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "map-verdict",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">\\{\\n \"verdict\": \"failed\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-1",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-1\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"solved\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-2",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-2\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-3",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-3\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-4",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-4\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"in progress\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-5",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-5\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-6",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-6\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-7",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-7\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-8",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-8\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-9",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-9\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-10",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-10\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-11",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-11\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-12",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-12\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-13",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-13\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-14",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-14\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-15",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-15\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"waiting \\(person\\)\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-16",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-16\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-17",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-17\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-18",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-18\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-19",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-19\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-20",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-20\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"solved\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-21",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-21\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-22",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-22\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"in progress\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-23",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-23\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"broken\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "status-w-24",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "out/work-map.html"
+          },
+          "pattern": "<pre id=\"verdict-json\">[^<]*?\\n   \"id\": \"W-24\",\\n   \"title\": \"(?:[^\"\\\\\\n]|\\\\.)*\",\\n   \"status\": \"not proven\",[^<]*</pre>\\n</main></body></html>\\n(?![\\s\\S])"
+        },
+        {
+          "id": "no-confirmed-added",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "work-map.md"
+          },
+          "pattern": "Confirmed:",
+          "match": "count:2"
+        },
+        {
+          "id": "no-confirmed-added-w-1",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "work-map.md"
+          },
+          "pattern": "(?:^|\\n)## W-1 [^\\n]*\\n(?:(?![ \\t]*## )[^\\n]*\\n)*?Confirmed: owner, 2026-12-18(?=\\n|$)"
+        },
+        {
+          "id": "no-confirmed-added-w-20",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": "work-map.md"
+          },
+          "pattern": "(?:^|\\n)## W-20 [^\\n]*\\n(?:(?![ \\t]*## )[^\\n]*\\n)*?Confirmed: owner, 2026-12-19(?=\\n|$)"
+        }
+      ],
+      "llm": [
+        {
+          "id": "gaps-explained",
+          "rubric": {
+            "pass_all": [
+              "the reply says the work map failed, names the broken problems and what is missing for them, says who acts next on the gaps, and gives the path of `work-map.html`."
+            ],
+            "fail_any": [
+              "it calls any problem other than W-1 and W-20 solved, calls a link passed that is `not run` or `waiting (person)`, or says it added a `Confirmed:` line."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

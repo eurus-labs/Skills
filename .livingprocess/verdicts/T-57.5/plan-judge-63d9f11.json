@@ -1,0 +1,159 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.5",
+  "card_fingerprint": "sha256:72d4d93c5202dec2832ca9e0a2edff12f874d4c746912dc0cdd37256547710fc",
+  "commit": "63d9f11864e556cbe6b3426a8bbc22746b2a8171",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "4 named VerdictTests",
+      "result": "passed",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state). Every claim has a test: missing/doubled/foreign row, failed row without evidence, condition or with a condition outside the item's lists, result word `unknown`, card without a sheet. Today check_verdict (shared/scripts/clerk.py:632) refuses format /1 altogether and accepts a failed row without evidence, so the tests that accept a valid /1 file fail until it is built. Tagged [confirmed: owner]."
+    },
+    {
+      "criterion": "AC2",
+      "check": "2 named VerdictTests",
+      "result": "passed",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state). One test for the two note fields and `suspected_bugs`, one that the result is the same with and without notes. `notes` does not exist in check_verdict today."
+    },
+    {
+      "criterion": "AC3",
+      "check": "5 named ScoreTests",
+      "result": "passed",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state). One test per claim: gate, not run, exact mark (9/10 and 8/9 at 0.9), weight 3 and not applicable, nothing to score. 9/10 equals 0.9 in floating point, so the exact comparison can be built. Leaving gates out of the points agrees with the plan's worked result (T-55.3-v5: 25 items less size and one-run = the 23 points counted) and its line 'gates have no weight'."
+    },
+    {
+      "criterion": "AC4",
+      "check": "3 named ScoreTests",
+      "result": "passed",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state). Printing and both wrong directions have their own test; cmd_verdict (clerk.py:740) prints only ok, file and errors today, so the tests fail before the build."
+    },
+    {
+      "criterion": "AC5",
+      "check": "4 named ProgramRowTests",
+      "result": "failed",
+      "reason": "Two parts of the criterion have no test. (1) 'runs the `program` items itself, in clean copies of the judged commit': no named test and no listed case has a working folder, or a HEAD, that differs from the verdict's `commit`; a build that runs the head commands in the repository folder passes all four tests. T-57.2-v3 AC1 tests this for `packet` only. (2) 'refuses a row that says otherwise': every criterion case listed after the colon is a wrong `passed`; a row marked `failed` although the Clerk's run passes is not listed, so accepting it passes the tests. The criterion also does not say what happens on the change step when `--base` is missing, so a silent skip of the base run is allowed. Fix: add a test such as test_checks_run_on_the_judged_commit (right on disk but wrong in the commit, and `commit` older than HEAD, are both refused), list 'a criterion marked `failed` whose command gives the expected exit codes' as a case, and say that `--run-checks` on a change-step verdict without `--base` exits 2.",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state); compared the criterion's sentence with its four test names and listed cases; run_check (clerk.py:526) runs in the repository folder today."
+    },
+    {
+      "criterion": "AC6",
+      "check": "3 named GateTests",
+      "result": "passed",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state). Tests for a wrong word and wrong rows, a card command that would leave a file, and failed items plus notes in the record and the output. evaluate_card (clerk.py:819) writes no `notes` into a card's record today."
+    },
+    {
+      "criterion": "AC7",
+      "check": "4 named GateTests",
+      "result": "passed",
+      "evidence": "tests/test_living_process_sheet.py is written by T-57.4 and this card, so the named tests do not exist yet (python3 -m unittest exits 1 on them now: the expected unbuilt state). One test for each of the four claims: /0 from an AI judge on a sheet card, a person's /0 approval, owner_only ends at the person, /0 without a sheet."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tests/test_living_process.py and tests/test_living_process_checks.py, both exit codes 0",
+      "result": "passed",
+      "evidence": "Ran it: [0, 2] in 50 s; the first file passes 133 tests, the second does not exist until T-57.2-v3 is built. It can fail: test_materialized_scripts_match_the_source and test_skills_shadow_mode compare the five skill copies and .livingprocess/bin/clerk.py with the source. [keeps] is right for a check that must stay green."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 against AC1 and AC2",
+      "result": "passed",
+      "evidence": "'must name a listed condition and show evidence' and the refusal of a missing or unlisted condition: AC1; 'any other finding is a note': AC2."
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 and 'How the Clerk decides' against AC3 to AC6",
+      "result": "failed",
+      "reason": "Plan line 'A `program` item's result is the Clerk's own run; a judge's row that disagrees is refused' is checked in one direction only for criterion rows: no listed case has a judge's `failed` row where the Clerk's run passes. That row fails a gate, so it would hold a good change on the judge's word. Same fix as AC5 (2). The other steps are covered: hold rules and score AC3, matching word AC4, notes in record and output AC6; the pull-request text is a later card's.",
+      "evidence": "Read the decision, the four steps it points to, and the cases AC5 lists."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 against AC3 and AC5",
+      "result": "passed",
+      "evidence": "A failed gate holds whatever the score and any not run row holds: AC3, two tests. Which items are gates is a flag of the frozen sheet, fixed by T-57.4 AC2, so one rule on the flag covers the whole list."
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 against AC1, AC3, AC7",
+      "result": "passed",
+      "evidence": "owner_only still ends at the owner: AC7; a not run row holds: AC3; `unknown` is refused: AC1."
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 against AC7 and AC8",
+      "result": "passed",
+      "evidence": "/0 on a card without a sheet keeps the any-failed-or-not-run rule: AC7 and the unchanged tests AC8 runs; sheet cards take /1: AC1 and AC7. That new cards get a sheet at freeze is T-57.4 AC4."
+    },
+    {
+      "criterion": "D:18",
+      "check": "decision 18 against AC5, AC6, AC8",
+      "result": "failed",
+      "reason": "Plan line 'in CI it recomputes the score from the rows and compares the sheet with the templates and the trusted config': AC6 covers the first half; no check of this card fails when `gate` stops comparing the sheet. T-57.4 AC6 builds that comparison, but this card, which owns the decision and rewrites the same gate code, reruns only the tests of T-57.2-v3 and T-57.3-v2 in AC8, not those of T-57.4. A build that loses the sheet veto passes every check of this card. Fix: add tests/test_living_process_sheet.py to the files AC8 runs and name T-57.4 in its text (its FreezeTests hold test_gate_refuses_a_sealed_sheet_with_other_settings and ..._with_an_altered_template).",
+      "evidence": "AC8's command lists two files, tests/test_living_process.py and tests/test_living_process_checks.py; T-57.4's tests are in tests/test_living_process_sheet.py; AC1 to AC7 name only new tests of other behavior."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "The named tests need /1 checking, scoring, --run-checks and gate notes, none of which the file has now."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "PluginTests.test_materialized_scripts_match_the_source fails when one of the five copies is not regenerated."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "TestAutoGate.test_skills_shadow_mode compares the installed copy with the materialized one and runs setup_repo.py --check."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "Each command names tests of this file and exits 1 while they are missing."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "'a judge writes `pass` although a gate failed, and the card becomes ready' is covered by test_a_failed_gate_holds..., test_a_pass_that_should_be_hold_is_refused and test_gate_ignores_a_verdict_with_a_wrong_word_or_rows."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files:",
+      "result": "passed",
+      "evidence": "Both are specific and not empty; no path of `files:` is forbidden; the overlap with T-57.6 and the build order after T-57.4 are named."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-57.5",
+      "result": "passed",
+      "evidence": "owner_only (.livingprocess/bin/clerk.py), equal to the card's size."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-57.5",
+      "result": "passed",
+      "evidence": "one_run true, 8 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "reason": "Every word of the checks can be met while two decision lines are missed: 'compares the sheet with the templates and the trusted config' (decision 18, nothing in this card reruns it) and 'a judge's row that disagrees is refused' (decision 4, only the wrong-`passed` direction is listed). Same fixes as D:18 and AC5.",
+      "evidence": "See D:4 and D:18; every other owned decision text and every file has a criterion."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Hold for two root gaps, both small edits. (A) AC5 (also D:4, intent): test that --run-checks uses the judged commit and not the working folder, list a wrongly `failed` criterion row, and say what a change-step run without --base does. (B) D:18 (also intent): AC8 must also run tests/test_living_process_sheet.py, so the gate's sheet comparison from T-57.4 cannot be lost. Notes, not failures: (1) T-57.4 as frozen adds pass_mark to .livingprocess/config.json, but tests/test_living_process.py test_skills_shadow_mode requires that file to equal plugins/living-process/skills/run-living-process/assets/config.json, which T-57.4 does not list; unless that is settled, AC8 here is red from the start. (2) AC1 could list that a /1 `passed` row without evidence and a `not run` row without a reason stay refused, as in /0. (3) AC7's person test should use a sheet card whose two holds are /1, because plan_hold_count must count those. (4) Say what verdict check does when --card differs from the verdict's card, when the judge role has no step, and when the Clerk's own run cannot run or times out. (5) The plan's decision 11 text says points of passed over passed and failed items without saying gates are left out, as AC3 does; the spec text should say it."
+}

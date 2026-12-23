@@ -1,0 +1,167 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-55.3-v3",
+  "card_fingerprint": "sha256:ae11e7fbc2e75aa1101ec85d6a7af718e28f4d7ab4990ded0b8b4907a1f7db84",
+  "commit": "7036586ee2291e0c63d8aed0e2a9709fc5b62c0c",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6.3-astra",
+    "tool": "codex"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "setup_repo.py --check --root .",
+      "result": "passed",
+      "evidence": "Exit 0 with separate OK results for installed Clerk and workflow. Drift from the Part 1 template would break the check."
+    },
+    {
+      "criterion": "AC2",
+      "check": "TestAutoGate.test_skills_shadow_mode and test_gate_setup_guide",
+      "result": "passed",
+      "evidence": "Both tests ran and passed. They separately target the initial mode and the owner's setup and enforcement guidance."
+    },
+    {
+      "criterion": "AC3",
+      "check": "LivingOS #7 branch, three blob comparisons and clerk conclusion",
+      "result": "passed",
+      "evidence": "Direct gh api calls after nested gh connection error confirmed ci/living-process-gate at 5b5fe9e2595ebcb2496297b2b44631ee05b01f9b, matching config f566c95, Clerk 5bd6672 and workflow 38043c7 against git rev-parse, and clerk success. A different ref, any blob mismatch or missing success fails the predicate."
+    },
+    {
+      "criterion": "AC4",
+      "check": "LivingProcess #1 branch, three blob comparisons and clerk conclusion",
+      "result": "passed",
+      "evidence": "Direct gh api calls after nested gh connection error confirmed ci/living-process-gate at e1a3429864ad80c064d87f8164cdb81eed4a1c68, matching config f566c95, Clerk 5bd6672 and workflow 38043c7 against git rev-parse, and clerk success. A different ref, any blob mismatch or missing success fails the predicate."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Deferral text assertion and Decision 9 owner update",
+      "result": "passed",
+      "evidence": "Exit 0. The 2026-12-22 update explicitly supersedes the LivingAgent timing. Removing the Plan 1 deferral sentence breaks the assertion."
+    },
+    {
+      "criterion": "AC6",
+      "check": "FeatureMapTests, RealMirrorTests and test_feature_index_maps_skills_gate_paths",
+      "result": "passed",
+      "evidence": "All four named checks ran and passed. Explicit gate-path mapping supplements the general coverage and feature index tests. RealMirrorTests targets CI parity."
+    },
+    {
+      "criterion": "AC7",
+      "check": "Layout.test_the_tree_names_every_top_level_tracked_path and Repository.test_the_committed_catalog_is_current",
+      "result": "passed",
+      "evidence": "Both checks failed on the base, specifically identifying the omitted .livingprocess entry and stale catalog.json. Each independently detects its intended defect."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Skills #139 head equality and four successful check names",
+      "result": "passed",
+      "evidence": "After the nested gh connection error, direct gh api confirmed remote 4d3e549 differs from 7036586. Both validate jobs and verify failed there and clerk succeeded. The predicate rejects that state and requires all four on the pushed HEAD."
+    },
+    {
+      "criterion": "D:8",
+      "check": "Shadow defaults and owner transition",
+      "result": "passed",
+      "evidence": "AC2 checks the starting mode and the guide covering one PR per repo, owner approval and required Clerk check. AC3 and AC4 compare companion configs to Skills. The actual enforcement switch belongs to the owner after observation."
+    },
+    {
+      "criterion": "D:9",
+      "check": "Part 3 and the 2026-12-22 amendment",
+      "result": "passed",
+      "evidence": "Decision 9 assigns separate cards to Parts 1 and 2, expressly completed and protected here. AC1-AC5 cover the three current installations, named companion PRs, setup guide and amended LivingAgent timing. AC6-AC8 cover Skills integration."
+    },
+    {
+      "criterion": "F:.livingprocess/config.json",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC2 checks shadow and AC3/AC4 compare the config blob."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC1 reported OK for this installed script. AC3/AC4 compare its blob."
+    },
+    {
+      "criterion": "F:.github/workflows/living-process-check.yml",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC1 reported OK for this workflow and AC8 requires the clerk job."
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC2 names and ran test_gate_setup_guide for owner settings."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC6 runs the CI mirror check against the verification table."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC6 tests the index and specifically the Skills gate paths."
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC2 and AC6 ran three named TestAutoGate methods in this module."
+    },
+    {
+      "criterion": "F:.github/instructions/project/repo-layout.instructions.md",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC7 identified the exact missing .livingprocess entry."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC7 rejected the stale generated catalog."
+    },
+    {
+      "criterion": "F:doc/plan-55-living-process-auto-gates.md",
+      "check": "File coverage in named criteria",
+      "result": "passed",
+      "evidence": "AC5 requires the exact LivingAgent deferral sentence found in the owner update."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen examples",
+      "result": "passed",
+      "evidence": "AC3, AC4 and AC8 require a successful clerk on each head. A missing or failed Clerk alone cannot satisfy these checks. AC2 checks against prematurely enforcing."
+    },
+    {
+      "criterion": "scope",
+      "check": "Compare files with exclusions and examples",
+      "result": "passed",
+      "evidence": "Ten files cover the Skills installation, its guide and amendment, verification metadata, tests, layout and catalog. Companion PRs are read-only here. Existing plugin work, historical records, settings, merges and LivingAgent are excluded."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-55.3-v3",
+      "result": "passed",
+      "evidence": "owner_only matches the declared owner_only due to the workflow, installed Clerk and config."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-55.3-v3",
+      "result": "passed",
+      "evidence": "one_run: true, files: 10, criteria: 8."
+    },
+    {
+      "criterion": "intent",
+      "check": "Walk both decisions and all ten files",
+      "result": "passed",
+      "evidence": "All ten files have named checks. Decision 8 leaves enforcement with the owner and Decision 9 Part 3 requires matching real rollout assets. The amended timing is checked and AC8 rejects a green result for another Skills commit."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "Lock matches and all eight criteria carry owner confirmation. This verdict assesses the plan. AC7 and AC8 expose the pre-build failures and need rerunning after the fixes and push. The nested gh process could not connect, so the same API reads were verified with direct gh api calls."
+}

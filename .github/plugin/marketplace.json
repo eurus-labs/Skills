@@ -42,13 +42,13 @@
       "name": "reasoning",
       "source": "./plugins/reasoning",
       "description": "Plan a change for review and hand-off, without touching code: design-solution answers advice and comparison questions in the conversation, write-plan saves a plan on its own branch, and coder-handoff dispatches the approved plan to a coder subagent, reviews the branch, and opens the pull request. Requirement analysis, software requirements and epics are in the planning plugin. Meant for sessions on a high-tier model.",
-      "version": "0.7.1"
+      "version": "0.8.0"
     },
     {
       "name": "verification",
       "source": "./plugins/verification",
-      "description": "Set up a repository's own code-first verification harness \u2014 declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs \u2014 and verify changes, the full codebase, or specific feature areas with evidence and one honest verdict.",
-      "version": "0.5.0"
+      "description": "Set up a repository's own code-first verification harness \u2014 declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs \u2014 verify changes, the full codebase, or specific feature areas with evidence and one honest verdict, and validate with a work map that every problem has a plan, a merged pull request and proof.",
+      "version": "0.6.0"
     },
     {
       "name": "skill-authoring",
@@ -66,7 +66,7 @@
       "name": "living-process",
       "source": "./plugins/living-process",
       "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON.",
-      "version": "0.3.0"
+      "version": "0.5.1"
     }
   ]
 }

@@ -1,0 +1,157 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.5-v3",
+  "card_fingerprint": "sha256:644058cced32b7063121dca10dfda27de4eb4914f2eb82afb7a8b7d2da1d8243",
+  "commit": "123f0c434bb17685370f34a218a6a7794e2d3da2",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the six VerdictTests of AC1",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). Each refusal has a named test: missing, doubled and foreign rows; evidence and condition of a failed row; passed, not run and not applicable; a word outside RESULTS (clerk.py:68); role, card and fingerprint; a card without a sheet. A build that omits one refusal fails its test or subTest."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the two VerdictTests of AC2",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). One test for `summary`, `at` and `suspected_bugs`, one for the unchanged result."
+    },
+    {
+      "criterion": "AC3",
+      "check": "the five ScoreTests of AC3",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). Gate, not run, exact pass mark (9/10 and 8/9), weight 3 with not applicable, and nothing to score each have a named test with a stated number or outcome."
+    },
+    {
+      "criterion": "AC4",
+      "check": "the three ScoreTests of AC4",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). The printed values and each direction of a wrong verdict word have their own test."
+    },
+    {
+      "criterion": "AC5",
+      "check": "the six ProgramRowTests of AC5",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). Every case the criterion states has a test under the card's one-subTest-per-case rule, including --base missing (exit 2), an older commit, a dirty working folder and [keeps]. What the criterion does not state is the failed row D:4."
+    },
+    {
+      "criterion": "AC6",
+      "check": "the three GateTests of AC6",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). Ignored verdicts, no command run (a file the command would write is absent), and failed items and notes in record and output each have a test."
+    },
+    {
+      "criterion": "AC7",
+      "check": "the four GateTests of AC7",
+      "result": "passed",
+      "evidence": "Run now: exit 1, the test class does not exist yet (not built, the expected state). The refusal of /0 from an AI, the person's approval after two holds, the owner_only stop and the old rule without a sheet each have a test."
+    },
+    {
+      "criterion": "AC8",
+      "check": "AC8's command, run once in this checkout",
+      "result": "passed",
+      "evidence": "Exit 0 in 67 s: 133, 46 and 25 tests ran, all OK. [keeps] is right because these tests pass on the base. test_living_process.py compares every materialized copy and .livingprocess/bin/clerk.py with shared/scripts/clerk.py (from line 1360, and line 1925), so an unsynced copy fails it."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "AC1 refuses a failed row without a listed condition or evidence; AC2 sends every other finding to `notes` and keeps it out of the result."
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 and 'How the Clerk decides' in the plan, against AC3, AC4, AC5, AC6",
+      "result": "failed",
+      "evidence": "card AC5: 'one marked `passed` whose command cannot run' and 'marked `not applicable` or `not run` although the Clerk's run gives a result'; clerk.py:929-955 and CHECK_TIMEOUT clerk.py:114",
+      "reason": "Plan, 'How the Clerk decides' rule 1, which decision 4 takes in: 'A `program` item's result is the Clerk's own run; a judge's row that disagrees is refused.' When a criterion's command cannot run (program not installed, or the 120 s timeout: exec_in_copy returns no exit code, clerk.py:929-955), AC5 refuses only a row marked `passed`. It refuses `not applicable` only 'although the Clerk's run gives a result', and here there is none. So a judge may mark a change-step criterion whose command times out `not applicable`; AC3 leaves it out of the score and the work passes with that gate never checked, while a judge who writes `not run` holds the same work. An honest build of AC5's words passes all its tests with this hole. Fix: say in AC5 that for a criterion whose command cannot run on the commit the only accepted row is `not run` (so the step holds), and add that case to a named test. State in the same sentence which row is accepted for a criterion that names no command: the card check only warns about it (test_missing_check_is_a_warning_not_an_error) and the sheet gives it `command` null."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in the plan",
+      "result": "passed",
+      "evidence": "AC3 holds on a failed gate whatever the score and on any not run row. The items decision 5 lists already have `gate` true in SHEET_TEMPLATES (read at clerk.py:91-109), which this card must not change, and an altered flag in a sheet is refused by an existing test that AC8 runs. The unrunnable command that can leave the score as `not applicable` is reported once, in D:4."
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in the plan",
+      "result": "passed",
+      "evidence": "AC7 test_an_owner_only_card_still_ends_at_the_person; AC3 test_not_run_holds; AC1 test_unknown_is_not_an_answer and test_passed_needs_evidence_and_not_run_a_reason."
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 in the plan",
+      "result": "passed",
+      "evidence": "AC7 test_old_verdicts_keep_the_old_rule_without_a_sheet, and AC8 runs the unchanged /0 tests; AC7 also refuses /0 from an AI judge on a card with a sheet."
+    },
+    {
+      "criterion": "D:18",
+      "check": "decision 18 in the plan",
+      "result": "passed",
+      "evidence": "AC6 test_gate_runs_no_card_command and the recomputed result; AC8 runs the existing gate tests of a sheet with other settings or an altered template; AC5 covers --run-checks. The templates already are a constant in clerk.py (line 91)."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "The tests load this file (tests/test_living_process_sheet.py:27, lp.CLERK), so all seven checks fail while it is unchanged."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py compares each copy with the source; an unsynced copy fails AC8."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py:1375 reads the installed copy and compares it; an unsynced copy fails AC8."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1 to AC8",
+      "result": "passed",
+      "evidence": "AC1 to AC7 name new tests in this file and exit 1 now without them; AC8 also runs the whole file."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the two 'Must not happen' examples",
+      "result": "passed",
+      "evidence": "A failing command marked not applicable is refused by AC5; a pass with a failed gate is caught by AC3, AC4 and AC6. Each has a named test."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files:",
+      "result": "passed",
+      "evidence": "Both sections are filled and specific. No path of files: is forbidden; the test file and clerk.py may change except existing assertions, the sheet templates and the version, and the overlap with T-57.6 is named."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.5-v3",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.5-v3",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 8 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "evidence": "see D:4",
+      "reason": "Plan line 'a judge's row that disagrees is refused' has no criterion for a command that cannot run and is marked `not applicable`: every word of the card can be met while an unchecked criterion passes, and the result depends on which word the judge picks, against the card's Goal. Same single gap and same fix as D:4."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "One gap, in two rows (D:4 and intent): AC5 lets a criterion whose command cannot run be marked `not applicable`, so a gate drops out unchecked. Fix: only `not run` is accepted there, with a named test case; also say which row a criterion without a command may have. Notes, not deciding: (1) Rule 4 of 'How the Clerk decides' says 'every note' goes into the record; AC6 speaks of a `pass`, so say whether notes of a held verdict, and of both judges, are recorded too. (2) The rest of rule 4, run-living-process copying the notes into the pull request, is left to a later card by Out of scope. (3) The card does not say what a `/1` verdict of a person or program judge means. (4) Without --run-checks, gate trusts a gate row marked `not applicable`; this follows decision 18. (5) AC8 took 67 s here and --run-checks stops a check at 120 s; keep the new tests fast or AC8 itself becomes a command that cannot run."
+}
