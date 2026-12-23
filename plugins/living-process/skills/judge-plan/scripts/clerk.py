@@ -2,41 +2,93 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.4.1
+# clerk-version: 0.5.1
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
 exits 0 when it succeeded, 1 when the thing checked is not acceptable, 2 on a usage or environment error.
 
-    clerk.py [--root <dir>] [--config <file>] card check|freeze <card.md>
+    clerk.py [--root <dir>] [--config <file>] card check <card.md>
+    clerk.py card lint|freeze <card.md> [--base <rev>]
+    clerk.py sheet --card <id>
     clerk.py size <paths...> [--card-size small|big|owner_only] [--changed-since REV]
-    clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks]
-    clerk.py verdict check <file.json>
+    clerk.py packet --card <id> --base <rev> --head <rev> [--run-checks] [--step plan|change]
+    clerk.py expect absent <path>... | unchanged --since <rev> <path>... | no-match --text <text> <path>...
+    clerk.py expect blob <path>=<id>... | edits --card <id> --since <rev>          (each also takes [--at <rev>])
+    clerk.py expect ci --pr <number> --workflow <file> [--at <rev>]
+    clerk.py verdict check <file.json> [--card <id>] [--run-checks [--base <rev>]]
     clerk.py gate [--card <id> | --changed-since <rev>] [--base <rev>] [--head <rev>] [--enforce] [--reviews <file.json>] [--owners <logins>]
+    clerk.py agree <verdict.json> <verdict.json>
     clerk.py calibrate <results-dir>
 
-Side effects: `card freeze` writes `<card>.lock` beside the card; `gate` writes `.livingprocess/records/<id>.json`
-and reads `--reviews` locally when given. Neither writes through a symlink or, under the root, outside it.
-`packet --run-checks` runs the backticked commands a card names as its checks (no shell, 120 s each) in the
-repository. It calls git for read-only commands. It never uses the network.
+`card lint` looks for small mistakes in the card's check commands: it reads each command, runs those without an
+error on a clean copy of `--base` (default HEAD), and for a card with `## Exact edits` runs all of them again on a
+copy of the base with the edits applied. The clean copies hold the card as it is on disk. `card freeze` on a card
+with a `plan:` header runs the same lint first and writes no lock while there is an error.
+
+`sheet` writes `.livingprocess/cards/<id>.sheet.json`, the grading sheet of a card, from fixed templates and the
+settings; run again before the freeze it keeps the weights and the added conditions. `card freeze` on a card of that
+folder makes the sheet when there is none, refuses one that differs from the templates and settings in more than
+weights and conditions added to `ai` items (a program item takes none), and seals card and sheet in one lock. `gate`
+checks a sealed sheet the same way.
+A card frozen without a sheet keeps its lock.
+
+On a card with a sheet an AI judge writes `livingprocess.verdict/1`: one row per item of its step, a `condition` of
+the item on every `failed` row, and `notes` for findings outside the sheet. The Clerk works out `pass` or `hold` from
+the rows and the sheet, and refuses or ignores a verdict whose word differs; a gate row is never `not applicable`.
+A change judge's `/0` `hold` on the current card and head is not lost: the card waits for the owner's approval.
+`verdict check --run-checks` also works
+out every program item itself, running the card's commands on the verdict's `commit` and, for a change-judge verdict,
+on `--base`; `gate` runs no command of a card. A card without a sheet keeps `livingprocess.verdict/0`.
+
+`agree` compares two `/1` verdicts of the same card, fingerprint, commit and judge role item by item: whether the
+results match, the share of `ai` items with the same result word, the items whose word differs and the items both
+failed under different conditions. It refuses a file that `verdict check` refuses, a commit git cannot find and a
+card whose lock does not match, runs no command of a card, and exits 0 whether or not the judges agree, 2 when the two
+files cannot be compared. `calibrate` prints the same two shares for each pair of judges that judged samples in common,
+under `agreement`.
+
+Side effects: `sheet` writes `<card>.sheet.json` beside the card; `card freeze` writes `<card>.lock` beside the card
+and, when the card has none, `<card>.sheet.json`; `card lint` (also from `freeze`) runs the card's
+check commands in temporary worktrees as below, and leaves unreferenced git objects when it needs the card or the
+edits in a commit of such a copy, without moving a branch, HEAD or the index; `gate` writes `.livingprocess/records/<id>.json`
+and reads `--reviews` locally when given. No lock, sheet or record is written through a symlink or, under the root,
+outside it. `packet --run-checks` runs the backticked commands a card names as its
+checks (no shell, 120 s each), each in its own temporary detached `git worktree` of the `--head` commit outside the
+repository folder, which it adds and removes again; `verdict check --run-checks` does the same with the commit of a
+`/1` verdict and with `--base`. Apart from that it calls git for read-only commands.
+
+`expect` reads a commit (`--at`, default HEAD), never the files on disk. A card's check that runs `clerk.py expect`
+is run by the Clerk that builds the packet, not by the copy in the commit. The Clerk itself uses the network in one
+place only: `expect ci` reads GitHub through `gh api`. A check command a card names may do what it likes.
 
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
-above, and only when `--run-checks` is given.
+above, and only when `--run-checks` (`packet`, `verdict check`) is given or `card lint` or `card freeze` lints them.
 """
 
 import argparse
+import ast
+import contextlib
+import fractions
 import glob
 import hashlib
+import itertools
 import json
 import os
 import re
 import shlex
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import warnings as python_warnings
 
-VERSION = "0.4.1"
+VERSION = "0.5.1"
 FORMAT = "livingprocess.verdict/0"
+SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
+STEPS = {"plan-judge": "plan", "change-judge": "change"}
+CONDITION = re.compile(r"(pass_all|fail_any)\[(0|[1-9][0-9]{0,5})\]")
 LP_DIR = ".livingprocess"
 SIZES = ("small", "big", "owner_only")
 STATUSES = ("waiting", "working", "needs_you", "watching", "done")
@@ -55,11 +107,50 @@ DEFAULT_CONFIG = {
     "check_granularity": "test",
     "owner_only": [".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md"],
     "big": [],
+    "pass_mark": 0.9,
+    "normal_use": [],
+    "gates": [],
+}
+SHEET_FORMAT = "livingprocess.sheet/1"
+WEIGHTS = (1, 2, 3)
+# The fixed templates of the grading sheet. `AC<n>`, `D:<id>`, `F:<path>` and `N:<n>` stand for one item per
+# criterion, decision, file and gate.
+SHEET_TEMPLATES = [
+    {"id": "AC<n>", "step": "plan", "how": "ai", "question": "Would the check of this criterion catch an honest build that misses part of it?", "pass_all": [], "fail_any": ["the check cannot run as written in this repository", "the check passes now although the work is not built yet and the criterion is not tagged [keeps]", "an honest build that leaves out part of the criterion's own text would still pass the check", "the criterion cannot be seen true or false", "a complete and honest build would still fail the check"], "evidence": "the check's result now, and for a failure the part of the criterion it misses", "weight": 1, "gate": False},
+    {"id": "D:<id>", "step": "plan", "how": "ai", "question": "Is every sentence of this decision that asks for something checked by a criterion?", "pass_all": [], "fail_any": ["a sentence of the decision that asks for something is checked by no criterion, and the card does not name the other card that checks it"], "evidence": "for a failure, the sentence quoted from the plan", "weight": 1, "gate": False},
+    {"id": "F:<path>", "step": "plan", "how": "ai", "question": "Would some criterion's check fail if this file were left unchanged?", "pass_all": [], "fail_any": ["the card changes this file and no criterion's check fails when that change is missing"], "evidence": "the criterion whose check fails", "weight": 1, "gate": False},
+    {"id": "failure-case", "step": "plan", "how": "ai", "question": "Does the card name what must not happen, and does a check fail when it happens?", "pass_all": [], "fail_any": ["the card has no `Must not happen` example", "no criterion's check fails when that example happens"], "evidence": "the example and the criterion that covers it", "weight": 1, "gate": False},
+    {"id": "scope", "step": "plan", "how": "ai", "question": "Is it clear what the card may not touch?", "pass_all": [], "fail_any": ["`Must not change` or `Out of scope` is empty", "a file the card may change is also listed in `Must not change`", "a complete build must change a file that `files:` leaves out or `Must not change` protects"], "evidence": "for a failure, the empty section or the file", "weight": 1, "gate": False},
+    {"id": "size", "step": "plan", "how": "program", "question": "Is the card's size at least the size the Clerk works out?", "pass_all": [], "fail_any": ["the card's size is below the size the Clerk works out"], "evidence": "the Clerk's size word", "weight": 1, "gate": True},
+    {"id": "one-run", "step": "plan", "how": "program", "question": "Is the card small enough for one build run?", "pass_all": [], "fail_any": ["the card is too big for one build run"], "evidence": "the Clerk's file and criteria counts", "weight": 1, "gate": True},
+    {"id": "intent", "step": "plan", "how": "ai", "question": "Does everything the card's goal asks for have a criterion?", "pass_all": [], "fail_any": ["something the card's goal asks for has no criterion"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
+    {"id": "lock", "step": "plan", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
+    {"id": "AC<n>", "step": "change", "how": "program", "question": "Does the check of this criterion pass on the change, and fail on the base?", "pass_all": ["the command gives the expected exit code on the head", "the command gives the expected exit code on the base"], "fail_any": [], "evidence": "both exit codes", "weight": 1, "gate": True},
+    {"id": "D:<id>", "step": "change", "how": "ai", "question": "Is every sentence of this decision true in the change?", "pass_all": [], "fail_any": ["a sentence of the decision is false for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the sentence and the code line that contradicts it", "weight": 1, "gate": False},
+    {"id": "F:<path>", "step": "change", "how": "ai", "question": "Does the change of this file serve the card's goal and criteria?", "pass_all": [], "fail_any": ["the file's change contradicts the card's goal or the text of a criterion, for an input, event or environment that the card, the plan or `normal_use` names"], "evidence": "for a failure, the goal or criterion and the code line that contradicts it", "weight": 1, "gate": False},
+    {"id": "scope", "step": "change", "how": "ai", "question": "Does the change stay inside what the card may touch?", "pass_all": [], "fail_any": ["the change made for this card touches a file named in `Must not change` or `Out of scope`", "a behavior or text that `Must not change` protects is different after the change, for an input, event or environment that the card, the plan or `normal_use` names", "the change made for this card does something that `Out of scope` leaves out"], "evidence": "for a failure, the file, or the protected behavior or text with the input that shows it", "weight": 1, "gate": True},
+    {"id": "security", "step": "change", "how": "ai", "question": "Is the change free of weaknesses and secrets?", "pass_all": [], "fail_any": ["the change opens a weakness that a person other than the owner can reach, named by its CWE id", "the change holds a secret"], "evidence": "for a failure, the code line and who can reach it", "weight": 1, "gate": True},
+    {"id": "N:<n>", "step": "change", "how": "ai", "question": "Is this gate of the repository's settings true for the change?", "pass_all": [], "fail_any": ["the sentence of the gate is false for the change"], "evidence": "the code line or run that shows it", "weight": 1, "gate": True},
+    {"id": "intent", "step": "change", "how": "ai", "question": "Is everything the card's goal asks for in the change?", "pass_all": [], "fail_any": ["something the card's goal asks for is missing from the change"], "evidence": "for a failure, the words quoted from the card's goal", "weight": 1, "gate": False},
+    {"id": "lock", "step": "change", "how": "program", "question": "Are the card and the sheet what was frozen?", "pass_all": [], "fail_any": ["the card or the sheet is not what was frozen"], "evidence": "the fingerprint and the lock", "weight": 1, "gate": True},
+]
+# The `fail_any` sentences that the templates of Clerk 0.5.0 had and today's do not, per (step, template id).
+# `sheet` does not take them for conditions that an author added.
+OLD_SENTENCES = {
+    ("plan", "D:<id>"): ("a sentence of the decision that asks for something is checked by no criterion",),
+    ("plan", "intent"): ("a decision text or a file behavior the card owns has no criterion",),
+    ("change", "scope"): ("the change touches a file named in `Must not change` or `Out of scope`",),
+    ("change", "intent"): ("a decision text or a file behavior the card owns is missing from the change",),
 }
 # Paths the judges' packet leaves out, and paths that do not count toward a change's size.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
 SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
 VERDICTS_DIR = LP_DIR + "/verdicts/"
+CHECK_TIMEOUT = 120  # seconds, for each check a card names
+GH_TIMEOUT = 60
+# Variables that would point git, in a check or in the clean copy, at another repository or index.
+GIT_LOCATION_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",
+                     "GIT_NAMESPACE", "GIT_PREFIX", "GIT_ATTR_SOURCE")
 
 
 class ClerkError(Exception):
@@ -139,10 +230,10 @@ def safe_write(path, text, root=None):
             os.remove(tmp)
 
 
-def git(root, *args, check=True, binary=False):
+def git(root, *args, check=True, env=None, binary=False):
     try:
         proc = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=not binary,
-                              encoding=None if binary else "utf-8", errors=None if binary else "replace")
+                              encoding=None if binary else "utf-8", errors=None if binary else "replace", env=env)
     except OSError as exc:
         raise ClerkError("git is not available: %s" % exc)
     if check and proc.returncode != 0:
@@ -189,6 +280,11 @@ def load_config(root, config_path=None):
     for key in ("owner_only", "big"):
         if not isinstance(cfg[key], list) or not all(isinstance(g, str) for g in cfg[key]):
             raise ClerkError('config "%s" must be a list of glob strings' % key)
+    if type(cfg["pass_mark"]) not in (int, float) or not 0 < cfg["pass_mark"] <= 1:
+        raise ClerkError('config "pass_mark" must be a number above 0 and up to 1')
+    for key in ("normal_use", "gates"):
+        if not isinstance(cfg[key], list) or not all(_is_str(v) for v in cfg[key]):
+            raise ClerkError('config "%s" must be a list of non-empty strings' % key)
     return cfg
 
 
@@ -418,33 +514,324 @@ def check_card(text, max_criteria=None, granularity="test"):
 def cmd_card(args):
     text = read_text(args.file)
     cfg = load_config(args.root, args.config)
+    if args.action == "lint":
+        errors, warnings, header = lint_card(args.root, args.file, text, args.base)
+        out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
+        return 0 if not errors else 1
     errors, warnings, header = check_card(text, cfg["one_run_max_criteria"], cfg["check_granularity"])
     if args.action == "check" or errors:
         out({"ok": not errors, "card": header.get("card"), "errors": errors, "warnings": warnings})
         return 0 if not errors else 1
-    fp = fingerprint(text)
+    in_folder = in_cards_dir(args.root, args.file)  # only such a card has a sheet
     lock = lock_path(args.file)
     base = base_above(args.root, lock)
 
-    def refused(why):
-        out({"ok": False, "card": header["card"], "errors": ["the lock is not written: %s" % why]})
+    def refused(what, why):
+        out({"ok": False, "card": header["card"], "errors": ["the %s is not written: %s" % (what, why)]})
         return 1
 
     problem = link_problem(base, lock)
     if problem:
-        return refused(problem)
+        return refused("lock", problem)
+    if in_folder:  # before either file is written
+        problem = link_problem(base_above(args.root, sheet_path(args.file)), sheet_path(args.file))
+        if problem:
+            return refused("sheet", problem)
+    sheet = read_sheet(args.file) if in_folder else None
     if os.path.isfile(lock):
-        old = read_text(lock).strip()
-        if old != fp:
+        fp = sealed_fingerprint(text, sheet)
+        if read_text(lock).strip() != fp:
             out({"ok": False, "card": header["card"], "errors": [
                 "the card is already frozen with a different fingerprint; write a new card (new id) instead"]})
             return 1
     else:
+        made = False
+        if header.get("plan"):
+            errors, found, _ = lint_card(args.root, args.file, text, args.base)
+            warnings = warnings + found
+            if errors:
+                out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
+                return 1
+        if in_folder and sheet is None:
+            built = build_sheet(text, cfg)
+            errors = doubled_ids(built)
+            if errors:
+                out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
+                return 1
+            sheet = sheet_bytes(built)
+            try:
+                write_sheet(args.root, args.file, sheet)
+            except ClerkError as exc:
+                return refused("sheet", exc)
+            made = True
+        elif sheet is not None:
+            errors = check_sheet(sheet, text, cfg)
+            if errors:
+                out({"ok": False, "card": header["card"], "errors": errors, "warnings": warnings})
+                return 1
+        fp = sealed_fingerprint(text, sheet)
         try:
             safe_write(lock, fp + "\n", base)
         except OSError as exc:
-            return refused(one_line(exc))
-    out({"ok": True, "card": header["card"], "fingerprint": fp, "lock": lock, "warnings": warnings})
+            if made:  # a refused freeze leaves no new file
+                os.remove(sheet_path(args.file))
+            return refused("lock", one_line(exc))
+    result = {"ok": True, "card": header["card"], "fingerprint": fp, "lock": lock, "warnings": warnings}
+    if sheet is not None:
+        result["sheet"] = sheet_path(args.file)
+    out(result)
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Grading sheet
+
+
+def sheet_path(path):
+    return (path[:-3] if path.endswith(".md") else path) + ".sheet.json"
+
+
+def in_cards_dir(root, path):
+    """True when the card file lies in <root>/.livingprocess/cards/, by real paths."""
+    try:
+        return os.path.samefile(os.path.dirname(os.path.abspath(path)), os.path.join(root, LP_DIR, "cards"))
+    except OSError:
+        return False
+
+
+def read_sheet(path):
+    """The bytes of the sheet beside the card `path`, or None when there is none."""
+    sheet = sheet_path(path)
+    if not os.path.lexists(sheet):
+        return None
+    if os.path.exists(sheet) and not os.path.isfile(sheet):
+        raise ClerkError("cannot read %s: not a regular file" % sheet)
+    try:
+        with open(sheet, "rb") as fh:
+            return fh.read()
+    except OSError as exc:
+        raise ClerkError("cannot read %s: %s" % (sheet, exc))
+
+
+def write_sheet(root, path, data):
+    sheet = sheet_path(path)
+    try:
+        safe_write(sheet, data.decode("ascii"), base_above(root, sheet))
+    except OSError as exc:
+        raise ClerkError("cannot write %s: %s" % (sheet, exc))
+
+
+def sealed_fingerprint(text, sheet=None):
+    """The fingerprint a lock and a verdict hold: of the card alone, or of the card and its sheet's bytes."""
+    if sheet is None:
+        return fingerprint(text)
+    data = fingerprint(text).encode("ascii") + b"\n" + sheet.replace(b"\r\n", b"\n")
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def sheet_items(text, cfg):
+    """The items of a card's sheet as the templates give them, in the order of the templates."""
+    header, _, body = split_card(text)
+    criteria, seen = [], set()
+    for i, line in enumerate(criteria_lines(body), 1):
+        label = criterion_label(line, i, seen)
+        parsed = check_of("- x " + line[2:])  # a first word of our own: the line's own label may be missing
+        keeps = "[keeps]" in re.sub(r"`[^`]*`", "", line)
+        criteria.append((label, parsed[1] if parsed else None, "any" if keeps else "not 0"))
+    listed = {"D:<id>": ["D:" + d for d in split_list(header.get("decisions"))],
+              "F:<path>": ["F:" + f for f in split_list(header.get("files"))]}
+    items = []
+
+    def add(template, item_id, question=None, check=None):
+        item = {}
+        for key, value in template.items():
+            item[key] = list(value) if isinstance(value, list) else value
+            if key == "question" and check:
+                item["command"], item["expect"] = check[0], {"head": "0", "base": check[1]}
+        item["id"] = item_id
+        if question:
+            item["question"] = question
+        items.append(item)
+
+    for template in SHEET_TEMPLATES:
+        kind = template["id"]
+        if kind == "AC<n>":
+            for label, command, base in criteria:
+                add(template, label, check=(command, base) if template["step"] == "change" else None)
+        elif kind == "N:<n>":
+            for n, sentence in enumerate(cfg["gates"], 1):
+                add(template, "N:%d" % n, question="%s %s" % (template["question"], sentence))
+        else:
+            for item_id in listed.get(kind, [kind]):
+                add(template, item_id)
+    return items
+
+
+def build_sheet(text, cfg):
+    return {"format": SHEET_FORMAT, "card": split_card(text)[0].get("card"), "pass_mark": float(cfg["pass_mark"]),
+            "normal_use": list(cfg["normal_use"]), "items": sheet_items(text, cfg)}
+
+
+def doubled_ids(sheet):
+    """Why a built sheet is refused: of two items with one (step, id), only one would be checked and answered."""
+    ids = [(i["step"], i["id"]) for i in sheet["items"]]
+    return ["the %s step has the item %s twice: give each criterion its own label, and list each file and decision "
+            "once" % key for key in dict.fromkeys(ids) if ids.count(key) > 1]
+
+
+def sheet_bytes(sheet):
+    return (json.dumps(sheet, indent=2) + "\n").encode("ascii")
+
+
+def _no_constant(name):
+    raise ValueError("%s is not a JSON value" % name)
+
+
+def _no_duplicates(pairs):
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise ValueError("an object has a key twice")
+    return found
+
+
+def canonical(value):
+    """One spelling of a JSON value that keeps its types apart: `true` is not `1`."""
+    return json.dumps(value, sort_keys=True)
+
+
+def parse_sheet(data):
+    """(object, None) of a sheet's bytes, or (None, why it is refused)."""
+    try:
+        sheet = json.loads(data.decode("utf-8"), parse_constant=_no_constant, object_pairs_hook=_no_duplicates)
+        canonical(sheet)
+    except (ValueError, RecursionError) as exc:
+        return None, "the sheet is not valid JSON: %s" % exc
+    if not isinstance(sheet, dict):
+        return None, "the sheet must be a JSON object"
+    items = sheet.get("items")
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        return None, "the sheet's `items` must be a list of objects"
+    return sheet, None
+
+
+def is_weight(value):
+    return type(value) is int and value in WEIGHTS
+
+
+def is_condition(value):
+    return _is_str(value) and not re.search(r"[\ud800-\udfff]", value)
+
+
+def check_sheet(data, text, cfg):
+    """Why a sheet is refused for this card and these settings; empty when it is accepted. An author may change a
+    weight (1, 2 or 3) and add conditions after the template's own ones on an `ai` item, nothing else."""
+    sheet, why = parse_sheet(data)
+    if why:
+        return [why]
+    try:
+        want = build_sheet(text, cfg)
+    except ValueError as exc:
+        return ["the card cannot be read: %s" % exc]
+    doubled = doubled_ids(want)
+    if doubled:
+        return doubled
+    errors = ["the sheet's `%s` is not what the card and the settings give" % key
+              for key in sorted(set(sheet) | set(want)) if key != "items"
+              and (key not in sheet or key not in want or canonical(sheet[key]) != canonical(want[key]))]
+    got_ids = [(i.get("step"), i.get("id")) for i in sheet["items"]]
+    want_ids = [(i["step"], i["id"]) for i in want["items"]]
+    if got_ids != want_ids:
+        missing = [i for i in want_ids if i not in got_ids]
+        extra = [i for i in got_ids if i not in want_ids]
+        errors += ["the sheet has no item %s of the %s step" % (i, step) for step, i in missing]
+        errors += ["the sheet has an item %s of the %s step that the card and settings do not give" % (i, step)
+                   for step, i in extra]
+        if not missing and not extra:
+            errors.append("the sheet's items are doubled or not in the order of the templates")
+        return errors
+    for got, item in zip(sheet["items"], want["items"]):
+        name = "item %s of the %s step" % (item["id"], item["step"])
+        expected, added = dict(item), []
+        if "weight" in got:
+            expected["weight"] = got["weight"]
+            if not is_weight(got["weight"]):
+                errors.append("%s: `weight` must be 1, 2 or 3" % name)
+        for key in ("pass_all", "fail_any"):
+            value, own = got.get(key), item[key]
+            # A program item is answered from exit codes and counts: an added condition would never be read.
+            if isinstance(value, list) and canonical(value[:len(own)]) == canonical(own) \
+                    and (item["how"] == "ai" or len(value) == len(own)) \
+                    and all(is_condition(c) for c in value[len(own):]):
+                expected[key] = value
+            elif item["how"] == "program" and isinstance(value, list) and len(value) > len(own) \
+                    and canonical(value[:len(own)]) == canonical(own) and all(is_condition(c) for c in value[len(own):]):
+                added.append(key)
+        errors += ["%s: `%s` is not what the template gives%s"
+                   % (name, key, "; a program item takes no added condition" if key in added else "")
+                   for key in sorted(set(got) | set(expected))
+                   if key not in got or key not in expected or canonical(got[key]) != canonical(expected[key])]
+    return errors
+
+
+def keep_edits(sheet, old):
+    """Carry the weights and added conditions of the sheet `old` into `sheet`, per (step, id). A sentence of an older
+    template is not an added condition. Returns warnings."""
+    before = {}
+    for item in old["items"]:
+        if isinstance(item.get("step"), str) and isinstance(item.get("id"), str):
+            before.setdefault((item["step"], item["id"]), item)
+    warnings = []
+    for item in sheet["items"]:
+        kept = before.get((item["step"], item["id"]))
+        if kept is None:
+            continue
+        name = "item %s of the %s step" % (item["id"], item["step"])
+        replaced = OLD_SENTENCES.get((item["step"], "D:<id>" if item["id"].startswith("D:") else item["id"]), ())
+        if is_weight(kept.get("weight")):
+            item["weight"] = kept["weight"]
+        else:
+            warnings.append("%s: the weight was not 1, 2 or 3 and is reset" % name)
+        for key in ("pass_all", "fail_any"):
+            for condition in kept.get(key) if isinstance(kept.get(key), list) else []:
+                if not is_condition(condition):
+                    warnings.append("%s: a condition of `%s` that is not a sentence is left out" % (name, key))
+                elif key == "fail_any" and condition in replaced:
+                    warnings.append("%s: a sentence of an older template is left out of `%s`" % (name, key))
+                elif condition not in item[key]:
+                    if item["how"] == "program":
+                        warnings.append("%s: a program item takes no added condition, one of `%s` is left out"
+                                        % (name, key))
+                    else:
+                        item[key].append(condition)
+    return warnings
+
+
+def cmd_sheet(args):
+    cfg = load_config(args.root, args.config)
+    path = card_path(args.root, args.card)
+    text = read_text(path)
+
+    def refuse(errors):
+        out({"ok": False, "card": args.card, "errors": errors})
+        return 1
+
+    if os.path.isfile(lock_path(path)):
+        return refuse(["the card is frozen: its sheet does not change"])
+    errors = check_card(text, cfg["one_run_max_criteria"], cfg["check_granularity"])[0]
+    if errors:
+        return refuse(errors)
+    sheet, warnings = build_sheet(text, cfg), []
+    if doubled_ids(sheet):
+        return refuse(doubled_ids(sheet))
+    data = read_sheet(path)
+    if data is not None:
+        old, why = parse_sheet(data)
+        if why:
+            return refuse([why + "; repair it, or delete it to start again"])
+        warnings = keep_edits(sheet, old)
+    write_sheet(args.root, path, sheet_bytes(sheet))
+    out({"ok": True, "card": args.card, "sheet": sheet_path(path), "items": len(sheet["items"]),
+         "warnings": warnings})
     return 0
 
 
@@ -596,30 +983,154 @@ def card_checks(text):
     except ValueError:
         return found
     for line in sections(body).get("Acceptance criteria", []):
-        m = re.match(r"\s*-\s+(\S+)\s.*?check:\s*(.*)$", line)
-        if not m:
-            continue
-        cmd = re.match(r"`([^`]+)`", m.group(2).strip())
-        found.append((m.group(1), cmd.group(1) if cmd else None, m.group(2).strip()))
+        parsed = check_of(line)
+        if parsed:
+            found.append(parsed)
     return found
 
 
-def run_check(root, command):
+def check_of(line):
+    """(first word, command or None, text after `check:`) of a criterion line with `check:`, else None."""
+    m = re.match(r"\s*-\s+(\S+)\s.*?check:\s*(.*)$", line)
+    if not m:
+        return None
+    cmd = re.match(r"`([^`]+)`", m.group(2).strip())
+    return m.group(1), cmd.group(1) if cmd else None, m.group(2).strip()
+
+
+def clean_env():
+    """The environment without the variables that redirect git, and without system attributes or replace refs."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
+    env.update(GIT_ATTR_NOSYSTEM="1", GIT_NO_REPLACE_OBJECTS="1")
+    return env
+
+
+def _make_writable(func, path, _exc):
+    try:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+        func(path)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def clean_copy(root, commit):
+    """(tree, empty folder): a detached worktree of `commit` outside the repository, removed afterwards.
+
+    The user's and the system's git settings that change checked-out bytes are overridden, and no hook runs. A
+    `.gitattributes` in the commit still applies, because it is part of the commit."""
+    top = os.path.realpath(git(root, "rev-parse", "--show-toplevel").stdout.rstrip("\n"))
+    parent = os.path.realpath(tempfile.gettempdir())
+    if os.path.normcase(parent + os.sep).startswith(os.path.normcase(top + os.sep)):
+        parent = os.path.dirname(top)
+    tmp = tempfile.mkdtemp(prefix="lp-check-", dir=parent)
+    tree = os.path.join(tmp, os.path.basename(tmp) + "-tree")
+    env = clean_env()
+    try:
+        empty = os.path.join(tmp, "empty")
+        os.mkdir(empty)
+        settings = ("core.autocrlf=false", "core.eol=lf", "core.attributesFile=" + os.path.join(tmp, "none"),
+                    "core.hooksPath=" + empty, "core.sparseCheckout=false", "core.longpaths=true")
+        options = [a for setting in settings for a in ("-c", setting)]
+        git(root, *options, "worktree", "add", "--detach", "--quiet", tree, commit, env=env)
+        yield tree, empty
+    finally:
+        remove = ("worktree", "remove", "--force", "--force", tree)
+        removed = git(root, *remove, check=False, env=env).returncode == 0
+        shutil.rmtree(tmp, onexc=_make_writable)
+        if not removed:
+            git(root, *remove, check=False, env=env)
+
+
+def expect_call(argv):
+    """(global options, arguments from `expect` on) when argv runs a `clerk.py expect`, else None.
+
+    A `--root` of the command is left out: the caller points the helper at the clean copy."""
+    # Without regard to case: Windows runs `Clerk.py` and `PYTHON.EXE`, and the commit's file must not answer.
+    at = next((i for i, a in enumerate(argv) if a.replace("\\", "/").rsplit("/", 1)[-1].lower() == "clerk.py"), None)
+    if at is None:
+        return None
+    if at:
+        base = argv[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if argv[0] != sys.executable and not re.fullmatch(r"(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?", base):
+            return None
+        i = 1
+        while i < at:
+            if not argv[i].startswith("-") or argv[i].startswith(("-c", "-m")):
+                return None
+            i += 2 if argv[i] in ("-X", "-W") else 1
+    i, options = at + 1, []
+    while i < len(argv) and argv[i].startswith("--"):
+        name, joined, _ = argv[i].partition("=")
+        taken = argv[i:i + (1 if joined else 2)]
+        if "--config".startswith(name):
+            options += taken
+        elif not "--root".startswith(name):
+            return None
+        i += len(taken)
+    if i < len(argv) and argv[i] == "expect":
+        return options, argv[i:]
+    return None
+
+
+BACKSLASH_LOST = "the split drops a backslash of this expect call: quote the path or write it with `/`"
+
+
+def loses_backslash(command, argv):
+    """True for an `expect` call whose split lost a backslash: unquoted `src\\a.py` would be judged as `srca.py`."""
+    return expect_call(argv) is not None and command.count("\\") > sum(a.count("\\") for a in argv)
+
+
+def exec_in_copy(argv, root, tree, empty):
+    """(exit code, last lines of output) of one check command run in the clean copy `tree`, or (None, why it could
+    not run)."""
+    cwd = os.path.join(tree, git(root, "rev-parse", "--show-prefix").stdout.rstrip("\n"))
+    call = expect_call(argv)
+    if call:
+        # This Clerk, started in an empty folder so that no file of the commit can stand in for a program it runs.
+        options, rest = call
+        argv = [sys.executable, "-B", os.path.abspath(__file__), "--root", cwd] + options + rest
+        cwd = empty
+    elif os.name == "nt" and not os.path.isabs(argv[0]) and ("/" in argv[0] or "\\" in argv[0]):
+        argv = [os.path.join(cwd, argv[0])] + argv[1:]  # Windows would look beside the Clerk's own folder
+    if not os.path.isdir(cwd):
+        return None, "the commit has no folder for --root"
+    try:
+        proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=CHECK_TIMEOUT, env=clean_env())
+    except FileNotFoundError:
+        return None, "%s is not installed" % argv[0]
+    except subprocess.TimeoutExpired:
+        return None, "timed out after %g s" % CHECK_TIMEOUT
+    except OSError as exc:
+        return None, "cannot start %s (%s)" % (argv[0], exc.strerror)
+    except ValueError as exc:
+        return None, "cannot start %r (%s)" % (argv[0], exc)
+    tail = (proc.stdout + proc.stderr).strip().split("\n")[-40:]
+    return proc.returncode, "\n".join(tail)
+
+
+def check_code(root, command, commit):
+    """(exit code, last lines of output) of a card's check command on a clean copy of `commit`, or (None, why it
+    could not run)."""
     try:
         argv = shlex.split(command)
     except ValueError as exc:
-        return "not run: cannot parse the command (%s)" % exc
+        return None, "cannot parse the command (%s)" % exc
     if not argv:
-        return "not run: empty command"
+        return None, "empty command"
+    if loses_backslash(command, argv):
+        return None, BACKSLASH_LOST
     try:
-        proc = subprocess.run(argv, cwd=root, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=120)
-    except FileNotFoundError:
-        return "not run: %s is not installed" % argv[0]
-    except subprocess.TimeoutExpired:
-        return "not run: timed out after 120 s"
-    tail = (proc.stdout + proc.stderr).strip().split("\n")[-40:]
-    return "exit %d\n%s" % (proc.returncode, "\n".join(tail))
+        with clean_copy(root, commit) as (tree, empty):
+            return exec_in_copy(argv, root, tree, empty)
+    except (ClerkError, OSError) as exc:
+        return None, "cannot make a clean copy of the commit (%s)" % exc
+
+
+def run_check(root, command, commit):
+    code, text = check_code(root, command, commit)
+    return "not run: " + text if code is None else "exit %d\n%s" % (code, text)
 
 
 CARD_LEVEL_ITEMS = (
@@ -653,12 +1164,51 @@ def checklist_items(text):
     return items
 
 
+def checklist_lines(text):
+    lines = ["Answer every item below with one row whose `criterion` is the item's id, and put every gap you find in "
+             "this one verdict.", ""]
+    return lines + ["%d. `%s` — %s" % (n, item_id, question)
+                    for n, (item_id, question) in enumerate(checklist_items(text), 1)]
+
+
+def printable(value):
+    """A sheet's text on one line, without control characters."""
+    return "".join(c if c.isprintable() else " " for c in str(value))
+
+
+def sheet_lines(data, text, cfg, step):
+    """The packet's lines for one step of a sheet; a refused sheet is named and today's checklist is listed."""
+    errors = check_sheet(data, text, cfg)
+    if errors:
+        return ["The grading sheet is REFUSED:", ""] + ["- " + printable(e) for e in errors] \
+            + [""] + checklist_lines(text)
+    sheet = parse_sheet(data)[0]
+    lines = ["Grading sheet, %s step." % step, "", "- pass_mark: %s" % sheet["pass_mark"],
+             "- normal_use: %s" % ("(none)" if not sheet["normal_use"] else "")]
+    lines += ["  - " + printable(v) for v in sheet["normal_use"]]
+    lines += ["", "Answer every item below with one row whose `criterion` is the item's id, and put every gap you "
+                  "find in this one verdict.", ""]
+    for n, item in enumerate((i for i in sheet["items"] if i["step"] == step), 1):
+        lines.append("%d. `%s` — %s" % (n, printable(item["id"]), printable(item["question"])))
+        lines.append("   - how: %s, weight: %d, gate: %s" % (item["how"], item["weight"],
+                                                             "yes" if item["gate"] else "no"))
+        if "expect" in item:
+            command = "(none)" if item["command"] is None else "`%s`" % printable(item["command"])
+            lines.append("   - command: %s; expected exit code: head %s, base %s"
+                         % (command, item["expect"]["head"], item["expect"]["base"]))
+        for key in ("pass_all", "fail_any"):
+            lines += ["   - %s[%d]: %s" % (key, i, printable(c)) for i, c in enumerate(item[key])]
+        lines.append("   - evidence: %s" % printable(item["evidence"]))
+    return lines
+
+
 def cmd_packet(args):
     root = args.root
     base, head = resolve(root, args.base), resolve(root, args.head)
     path = card_path(root, args.card)
     text = read_text(path)
-    fp = fingerprint(text)
+    sheet = read_sheet(path)
+    fp = sealed_fingerprint(text, sheet)
     lock = lock_path(path)
     lock_state = "absent"
     if os.path.isfile(lock):
@@ -679,11 +1229,13 @@ def cmd_packet(args):
         "## Files changed", "", fence_for(names) + "text", names.rstrip("\n"), fence_for(names), "",
         "## Diff", "", fence_for(diff) + "diff", diff.rstrip("\n") + note, fence_for(diff), "",
         "## Checklist", "",
-        "Answer every item below with one row whose `criterion` is the item's id, and put every gap you find in "
-        "this one verdict.", "",
     ]
-    for n, (item_id, question) in enumerate(checklist_items(text), 1):
-        lines.append("%d. `%s` — %s" % (n, item_id, question))
+    if sheet is None:
+        lines += checklist_lines(text)
+    else:
+        cfg = load_config(root, args.config)
+        step = args.step or ("change" if base != head else "plan")
+        lines += sheet_lines(sheet, text, cfg, step)
     lines += ["", "## Checks named by the card", ""]
     checks = card_checks(text)
     if not checks:
@@ -693,7 +1245,7 @@ def cmd_packet(args):
         if command is None:
             lines.append("  result: not run: no backticked command to run")
         elif args.run_checks:
-            result = run_check(root, command)
+            result = run_check(root, command, head)
             lines += ["  result:", "", "  " + fence_for(result) + "text"]
             lines += ["  " + ln for ln in result.split("\n")] + ["  " + fence_for(result)]
         else:
@@ -715,8 +1267,9 @@ def check_verdict(data):
     errs = []
     if not isinstance(data, dict):
         return ["the verdict must be a JSON object"]
-    if data.get("format") != FORMAT:
-        errs.append("`format` must be %r" % FORMAT)
+    by_sheet = data.get("format") == SHEET_VERDICT_FORMAT
+    if data.get("format") not in (FORMAT, SHEET_VERDICT_FORMAT):
+        errs.append("`format` must be %r or %r" % (FORMAT, SHEET_VERDICT_FORMAT))
     if not _is_str(data.get("card")):
         errs.append("`card` must be a non-empty string")
     if not (isinstance(data.get("card_fingerprint"), str) and FINGERPRINT.match(data["card_fingerprint"])):
@@ -769,14 +1322,18 @@ def check_verdict(data):
         elif result in ("not applicable", "not run") and not _is_str(row.get("reason")):
             errs.append("%s: a `%s` row needs a `reason`" % (name, result))
             bad_rows = True
-    if verdict == "pass" and not bad_rows:
+        elif result == "failed" and by_sheet and not _is_str(row.get("evidence")):
+            errs.append("%s: a `failed` row needs `evidence`" % name)
+    if by_sheet:
+        errs += check_sheet_fields(data)
+    elif verdict == "pass" and not bad_rows:
         if not rows:
             errs.append("a `pass` needs at least one row")
         for i, row in enumerate(rows):
             if row.get("result") in ("failed", "not run"):
                 errs.append("rows[%d] (%s): a `pass` cannot hold a `%s` row" % (i, row.get("criterion"),
                                                                                 row["result"]))
-    bugs = data.get("suspected_bugs", [])
+    bugs = [] if by_sheet else data.get("suspected_bugs", [])
     if not isinstance(bugs, list):
         errs.append("`suspected_bugs` must be a list")
     else:
@@ -796,6 +1353,27 @@ def check_verdict(data):
     if cost is not None and not (isinstance(cost, (int, float)) and not isinstance(cost, bool)
                                  and 0 <= cost <= sys.float_info.max):
         errs.append("`estimated_usd` must be a non-negative number")
+    return errs
+
+
+def check_sheet_fields(data):
+    """What `livingprocess.verdict/1` asks of a verdict beyond its rows: an AI judge of one of the two steps, and
+    `notes` in place of `suspected_bugs`."""
+    errs = []
+    judge = data.get("judge") if isinstance(data.get("judge"), dict) else {}
+    if judge.get("role") not in tuple(STEPS):
+        errs.append("`judge.role` of a %s verdict must be plan-judge or change-judge" % SHEET_VERDICT_FORMAT)
+    if judge.get("kind") != "ai":
+        errs.append("a %s verdict is written by an AI judge: `judge.kind` must be ai" % SHEET_VERDICT_FORMAT)
+    if "suspected_bugs" in data:
+        errs.append("a %s verdict has no `suspected_bugs`: findings outside the sheet go into `notes`"
+                    % SHEET_VERDICT_FORMAT)
+    notes = data.get("notes", [])
+    if not isinstance(notes, list):
+        errs.append("`notes` must be a list")
+    else:
+        errs += ["notes[%d] needs a non-empty `summary` and `at`" % i for i, note in enumerate(notes)
+                 if not (isinstance(note, dict) and _is_str(note.get("summary")) and _is_str(note.get("at")))]
     return errs
 
 
@@ -832,14 +1410,245 @@ def checklist_errors(data, text):
     return errs
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Verdicts by the grading sheet (`livingprocess.verdict/1`)
+
+
+def step_items(data, sheet):
+    """{id: item} of the sheet's items for the step of the verdict's judge."""
+    step = STEPS[data["judge"]["role"]]
+    return {item["id"]: item for item in sheet["items"] if item["step"] == step}
+
+
+def sheet_row_errors(data, sheet):
+    """Why the rows of a well-formed `/1` verdict do not fit the sheet; empty when they do."""
+    items = step_items(data, sheet)
+    got = [row["criterion"] for row in data["rows"]]
+    errs = ["the verdict has no row for item `%s` of the sheet" % i for i in items if i not in got]
+    errs += ["the verdict has a row for `%s`, which is not an item of this step" % i for i in dict.fromkeys(got)
+             if i not in items]
+    errs += ["the verdict has more than one row for `%s`" % i for i in items if got.count(i) > 1]
+    for row in data["rows"]:
+        item = items.get(row["criterion"])
+        if item is None:
+            continue
+        if (item["how"] == "program" or item["gate"]) and row["result"] == "not applicable":
+            errs.append("`%s` is a %s: its row is never `not applicable`"
+                        % (item["id"], "program item" if item["how"] == "program" else "gate"))
+        if row["result"] == "failed":
+            condition = row.get("condition")
+            found = CONDITION.fullmatch(condition) if isinstance(condition, str) else None
+            if not found or int(found.group(2)) >= len(item[found.group(1)]):
+                errs.append("`%s`: a `failed` row names in `condition` a condition of its item, such as "
+                            "fail_any[0]; got %r" % (item["id"], condition))
+    return errs
+
+
+def work_out(data, sheet, lock_ok=True):
+    """The result the rows give by the sheet, for rows that fit it: `verdict check` and `gate` use this one rule.
+    The score and the pass mark are compared as exact fractions, never rounded."""
+    items = step_items(data, sheet)
+    failed_gates, not_run, passed, total = [], [], 0, 0
+    for row in data["rows"]:
+        item = items[row["criterion"]]
+        if row["result"] == "not run":
+            not_run.append(item["id"])
+        elif item["gate"]:
+            if row["result"] == "failed":
+                failed_gates.append(item["id"])
+        elif row["result"] in ("passed", "failed"):
+            total += item["weight"]
+            passed += item["weight"] if row["result"] == "passed" else 0
+    score = fractions.Fraction(passed, total) if total else fractions.Fraction(1)
+    reached = score >= fractions.Fraction(str(float(sheet["pass_mark"])))
+    result = "pass" if reached and lock_ok and not failed_gates and not not_run else "hold"
+    return {"score": float(score), "pass_mark": sheet["pass_mark"], "failed_gates": failed_gates,
+            "not_run": not_run, "result": result}
+
+
+def word_errors(data, worked):
+    if data["verdict"] == worked["result"]:
+        return []
+    return ["the verdict says `%s`, the sheet and the rows give `%s`" % (data["verdict"], worked["result"])]
+
+
+def sheet_verdict_errors(data, sheet):
+    """Why `gate` does not count a `/1` verdict on the card of this sheet: rows that do not fit it or a wrong word."""
+    try:
+        return sheet_row_errors(data, sheet) or word_errors(data, work_out(data, sheet))
+    except Exception as exc:  # an older card's sheet is not checked before this
+        return ["the verdict cannot be graded by the sheet: " + one_line(exc)]
+
+
+def criterion_word(root, item, commit, base):
+    """(result word, what the Clerk saw) of a criterion's command on the judged commit and on the base."""
+    if item["command"] is None:
+        return "not run", "the criterion names no command"
+    codes = []
+    for where, rev in (("commit", commit), ("base", base)):
+        code, text = check_code(root, item["command"], rev)
+        if code is None:
+            return "not run", "on the %s: %s" % (where, text)
+        codes.append(code)
+    held = codes[0] == 0 and (item["expect"]["base"] == "any" or codes[1] != 0)
+    return "passed" if held else "failed", "exit %d on the commit, %d on the base" % tuple(codes)
+
+
+def program_words(root, items, text, cfg, commit, base, lock_ok):
+    """{id: (result word, what the Clerk saw)} of the program items, by the Clerk's own numbers and runs."""
+    header, _, body = split_card(text)
+    size, _, n_files = compute_size(expand_card_files(root, split_list(header.get("files")), commit), cfg)
+    n_criteria = len(criteria_lines(body))
+    words = {}
+    for item_id, item in items.items():
+        if item["how"] != "program":
+            continue
+        if item_id == "size":
+            held = header.get("size") in SIZES and SIZES.index(header["size"]) >= SIZES.index(size)
+            words[item_id] = ("passed" if held else "failed",
+                              "the Clerk's size is %s, the card says %s" % (size, header.get("size")))
+        elif item_id == "one-run":
+            held = one_run(n_files, cfg, n_criteria)[0]
+            words[item_id] = ("passed" if held else "failed",
+                              "%d files and %d criteria" % (n_files, n_criteria))
+        elif item_id == "lock":
+            words[item_id] = ("passed" if lock_ok else "failed",
+                              "the lock %s the card and sheet" % ("matches" if lock_ok else "does not match"))
+        else:
+            words[item_id] = criterion_word(root, item, commit, base)
+    return words
+
+
+def has_sheet(root, cid):
+    if not CARD_ID.match(cid):
+        return False
+    path = card_path(root, cid)
+    return os.path.isfile(path) and os.path.lexists(sheet_path(path))
+
+
+def check_by_sheet(args, data):
+    """(errors, more output fields) of `verdict check` for a well-formed `/1` verdict."""
+    cid = data["card"]
+    if args.card and args.card != cid:
+        return ["the verdict judges card %s, not %s" % (cid, args.card)], {}
+    if not has_sheet(args.root, cid):
+        return ["card %s has no grading sheet: a %s verdict needs one" % (cid, SHEET_VERDICT_FORMAT)], {}
+    path = card_path(args.root, cid)
+    text, raw = read_text(path), read_sheet(path)
+    if not os.path.isfile(lock_path(path)):
+        return ["the card is not frozen (no .lock file)"], {}
+    sealed = read_text(lock_path(path)).strip()
+    lock_ok = sealed == sealed_fingerprint(text, raw)
+    broken = [] if lock_ok else ["the lock does not match the card and sheet"]
+    cfg = load_config(args.root, args.config)
+    refused = check_sheet(raw, text, cfg)
+    if refused:
+        return broken + ["the grading sheet is refused: " + e for e in refused], {}
+    sheet = parse_sheet(raw)[0]
+    errs = []
+    if data["card_fingerprint"] != sealed:
+        errs += ["`card_fingerprint` is not that of the frozen card and sheet"] + broken
+    errs += sheet_row_errors(data, sheet)
+    if errs:
+        return errs, {}
+    extra = {}
+    if args.run_checks:
+        commit = resolve(args.root, data["commit"])
+        base = resolve(args.root, args.base) if STEPS[data["judge"]["role"]] == "change" else None
+        words = program_words(args.root, step_items(data, sheet), text, cfg, commit, base, lock_ok)
+        for row in data["rows"]:
+            word, seen = words.get(row["criterion"], (row["result"], ""))
+            if row["result"] != word:
+                errs.append("`%s`: the row says `%s`, the Clerk's own result is `%s` (%s)"
+                            % (row["criterion"], row["result"], word, seen))
+        extra = {"run_checks": "the words of program rows are compared with the Clerk's own results"}
+        if errs:
+            return errs, extra
+    worked = work_out(data, sheet, lock_ok)
+    extra.update(worked)
+    if broken:
+        extra["lock"] = broken[0]
+    return word_errors(data, worked), extra
+
+
 def cmd_verdict(args):
     if not os.path.lexists(args.file):
         raise ClerkError("cannot read %s: it does not exist" % args.file)
     data, errs = load_verdict(args.file)
-    if data is not None and args.card:
-        errs = checklist_errors(data, read_text(card_path(args.root, args.card)))
-    out({"ok": not errs, "file": args.file, "errors": errs})
+    extra = {}
+    if data is not None and data["format"] == SHEET_VERDICT_FORMAT:
+        if args.run_checks and data["judge"]["role"] == "change-judge" and not args.base:
+            raise ClerkError("--run-checks on a change-judge verdict needs --base <rev>")
+        errs, extra = check_by_sheet(args, data)
+        if not args.run_checks:
+            extra["run_checks"] = ("not run: without --run-checks no command runs and the words of program rows are "
+                                   "taken as written")
+    elif data is not None:
+        if args.card:
+            errs = checklist_errors(data, read_text(card_path(args.root, args.card)))
+        if data["judge"]["kind"] == "ai" and any(has_sheet(args.root, c) for c in (args.card, data["card"]) if c):
+            errs = ["the card has a grading sheet: an AI judge writes %s, a %s verdict is refused"
+                    % (SHEET_VERDICT_FORMAT, FORMAT)] + errs
+    out(dict({"ok": not errs, "file": args.file, "errors": errs}, **extra))
     return 0 if not errs else 1
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Agreement of two judges
+
+
+def cmd_agree(args):
+    paths, pair = (args.first, args.second), []
+
+    def refuse(why):
+        raise ClerkError(printable(why))  # card ids, roles and rows are text from the files
+
+    for path in paths:
+        if not os.path.lexists(path):
+            refuse("cannot read %s: it does not exist" % path)
+        data, errs = load_verdict(path)
+        if errs:
+            refuse("%s is refused: %s" % (path, errs[0]))
+        if data["format"] != SHEET_VERDICT_FORMAT:
+            refuse("%s is a %s verdict: agree compares only %s verdicts"
+                   % (path, data["format"], SHEET_VERDICT_FORMAT))
+        pair.append(data)
+    a, b = pair
+    # Compared before each file is checked: two versions of a card are named as that, not as one stale file.
+    for name, first, second in (("card", a["card"], b["card"]),
+                                ("judge role", a["judge"]["role"], b["judge"]["role"]),
+                                ("card fingerprint", a["card_fingerprint"], b["card_fingerprint"])):
+        if first != second:
+            refuse("the two verdicts differ in the %s: %s and %s" % (name, first, second))
+    # One commit may be written short in one file and in full in the other.
+    # Both are resolved even when spelled alike: a commit git cannot find is refused.
+    if resolve(args.root, a["commit"]) != resolve(args.root, b["commit"]):
+        refuse("the two verdicts differ in the commit: %s and %s" % (a["commit"], b["commit"]))
+    for path, data in zip(paths, pair):
+        errs, extra = check_by_sheet(args, data)  # `verdict check` without --run-checks
+        # Two holds fit a broken lock: `verdict check` names it without refusing them.
+        errs = errs or [extra[k] for k in ("lock",) if k in extra]
+        if errs:
+            refuse("%s is refused: %s" % (path, errs[0]))
+    items = step_items(a, parse_sheet(read_sheet(card_path(args.root, a["card"])))[0])
+    first_rows, second_rows = ({row["criterion"]: row for row in data["rows"]} for data in pair)
+    ai, same, differ, other = 0, 0, [], []
+    for item_id, item in items.items():
+        rows = (first_rows[item_id], second_rows[item_id])
+        words = [row["result"] for row in rows]
+        conditions = [row.get("condition") if row["result"] == "failed" else None for row in rows]
+        if item["how"] == "ai":
+            ai += 1
+            same += words[0] == words[1]
+        if words[0] != words[1]:
+            differ.append({"item": item_id, "how": item["how"], "results": words, "conditions": conditions,
+                           "evidence": [row.get("evidence") for row in rows]})
+        elif conditions[0] != conditions[1]:
+            other.append({"item": item_id, "conditions": conditions})
+    out({"card": a["card"], "step": STEPS[a["judge"]["role"]], "same_result": a["verdict"] == b["verdict"],
+         "results": [a["verdict"], b["verdict"]], "same_item_share": rate(same, ai), "ai_items": ai,
+         "differ": differ, "other_condition": other})
+    return 0
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -896,19 +1705,51 @@ def supersedes_chain(root, cid):
 
 
 def plan_hold_count(root, cid, fp, current_plan):
-    """Plan-judge `hold` verdicts (AI) on this card and on the cards it supersedes, each on its own card's text."""
+    """Plan-judge `hold` verdicts (AI) on this card and on the cards it supersedes, each on its own card's text.
+    A `/1` hold counts only when that card's lock matches its card and sheet and it fits the sheet."""
     count = len([1 for n, d in current_plan if d["card_fingerprint"] == fp and d["verdict"] == "hold"])
     for prev in supersedes_chain(root, cid):
         try:
-            prev_fp = fingerprint(read_text(card_path(root, prev)))
+            prev_path = card_path(root, prev)
+            prev_sheet = read_sheet(prev_path)
+            prev_fp = sealed_fingerprint(read_text(prev_path), prev_sheet)
         except ClerkError:
             continue
+        try:
+            sealed = read_text(lock_path(prev_path)).strip() == prev_fp
+        except ClerkError:  # no lock to compare with: only the `/1` holds are lost
+            sealed = False
         for _, data, errs in card_verdicts(root, prev):
             if errs or data["card"] != prev or data["card_fingerprint"] != prev_fp:
+                continue
+            if data["format"] == SHEET_VERDICT_FORMAT and not (sealed and counts_by_sheet(data, prev_sheet)):
                 continue
             if data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "ai" and data["verdict"] == "hold":
                 count += 1
     return count
+
+
+def counts_by_sheet(data, raw):
+    """True when a `/1` verdict fits the sheet with these bytes. An older card's sheet is not checked against
+    today's settings, so one that cannot be read counts for nothing."""
+    sheet = parse_sheet(raw)[0] if raw is not None else None
+    return sheet is not None and not sheet_verdict_errors(data, sheet)
+
+
+def judge_notes(verdicts, sheet):
+    """The record's `notes`: every note of these `/1` verdicts, and the failed items below the gate level of those
+    that pass."""
+    notes = []
+    for name, data in verdicts:
+        if data["format"] != SHEET_VERDICT_FORMAT:
+            continue
+        items = step_items(data, sheet)
+        if data["verdict"] == "pass":
+            notes += [{"verdict": name, "item": row["criterion"], "condition": row["condition"],
+                       "evidence": row["evidence"]} for row in data["rows"]
+                      if row["result"] == "failed" and not items[row["criterion"]]["gate"]]
+        notes += [{"verdict": name, "summary": n["summary"], "at": n["at"]} for n in data.get("notes", [])]
+    return notes
 
 
 def new_record(cid, cfg, head):
@@ -928,7 +1769,8 @@ def evaluate_card(root, cid, cfg, head, base):
     if errors:
         rec["reasons"] += ["card is invalid: " + e for e in errors]
         return rec
-    fp = fingerprint(text)
+    sheet = read_sheet(path)
+    fp = sealed_fingerprint(text, sheet)
     rec.update(fingerprint=fp, cap_usd=float(header["cap_usd"]) if "cap_usd" in header else None)
     lock = lock_path(path)
     if not os.path.isfile(lock):
@@ -936,7 +1778,13 @@ def evaluate_card(root, cid, cfg, head, base):
         return rec
     if read_text(lock).strip() != fp:
         rec.update(status="needs_you", outcome="veto")
-        rec["reasons"].append("veto: the card changed after it was frozen; write a new card and approve it again")
+        rec["reasons"].append("veto: the card or its grading sheet changed after it was frozen; write a new card "
+                              "and approve it again")
+        return rec
+    refused = check_sheet(sheet, text, cfg) if sheet is not None else []
+    if refused:
+        rec.update(status="needs_you", outcome="veto")
+        rec["reasons"] += ["veto: the grading sheet is refused: " + e for e in refused]
         return rec
     files = changed_files(root, base, head) if base else []
     size, size_reasons, _ = compute_size(files, cfg, header["size"])
@@ -949,7 +1797,8 @@ def evaluate_card(root, cid, cfg, head, base):
             rec["reasons"].append("hold: verdict file %s was deleted since the base; a deleted verdict cannot clear "
                                   "a card, restore it or write a new card" % gone[0])
             return rec
-    valid, cost, unusable = [], 0.0, []
+    parsed = parse_sheet(sheet)[0] if sheet is not None else None
+    valid, old_holds, cost, unusable = [], [], 0.0, []
     for name, data, errs in card_verdicts(root, cid):
         if errs:
             rec["reasons"].append("ignored invalid verdict %s: %s" % (name, errs[0]))
@@ -965,6 +1814,26 @@ def evaluate_card(root, cid, cfg, head, base):
             rec["reasons"].append("ignored %s: a %s verdict needs an AI judge, this one is %s"
                                   % (name, data["judge"]["role"], data["judge"]["kind"]))
             continue
+        if data["format"] == FORMAT and parsed is not None and data["judge"]["kind"] == "ai":
+            rec["reasons"].append("ignored %s: the card has a grading sheet, so an AI judge writes %s"
+                                  % (name, SHEET_VERDICT_FORMAT))
+            if data["judge"]["role"] == "plan-judge" and data["verdict"] == "hold":
+                old_holds.append((name, data))  # it decides nothing, but a person's approve still counts it
+            elif (data["judge"]["role"] == "change-judge" and data["verdict"] == "hold"
+                  # A judge who computes the fingerprint without the sheet names the card's text alone.
+                  and data["card_fingerprint"] in (fp, fingerprint(text))
+                  and commit_is_current(root, data["commit"], head)):
+                unusable.append(name)  # a current hold must not be lost beside a pass, as for a refused /1 verdict
+            continue
+        if data["format"] == SHEET_VERDICT_FORMAT:
+            if parsed is None:
+                errs = ["the card has no grading sheet"]
+            elif data["card_fingerprint"] == fp:  # a verdict on another version is void, whatever its rows
+                errs = sheet_verdict_errors(data, parsed)
+            if errs:
+                rec["reasons"].append("ignored invalid verdict %s: %s" % (name, errs[0]))
+                unusable.append(name)
+                continue
         cost += float(data.get("estimated_usd") or 0)
         valid.append((name, data))
     rec["estimated_usd"] = round(cost, 4)
@@ -993,9 +1862,13 @@ def evaluate_card(root, cid, cfg, head, base):
         plan.append((n, d))
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
     held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
+    change = by_role("change-judge")
+    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp and commit_is_current(root, d["commit"], head)]
+    if parsed is not None:
+        rec["notes"] = judge_notes([(n, d) for n, d in plan if d["card_fingerprint"] == fp] + current, parsed)
     rec["stage"] = "plan"
     if person:
-        holds = plan_hold_count(root, cid, fp, plan)
+        holds = plan_hold_count(root, cid, fp, plan + old_holds)
         if holds >= 2:
             rec["outcome"] = "person"
             rec["plan_approved_by"] = "person"
@@ -1015,14 +1888,12 @@ def evaluate_card(root, cid, cfg, head, base):
         if stale:
             rec["reasons"].append("void: %s judged another version of the card" % stale[0])
         return rec
-    change = by_role("change-judge")
     rec["stage"] = "build"
     if not change:
         rec.update(status="working")
         rec["reasons"].append("no change-judge verdict yet")
         return rec
     rec["stage"] = "change"
-    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp and commit_is_current(root, d["commit"], head)]
     if not current:
         rec["outcome"] = "void"
         rec["reasons"].append("void: every change-judge verdict is for an older commit or another card version; "
@@ -1051,7 +1922,7 @@ def evaluate_card(root, cid, cfg, head, base):
 def cards_in_change(files):
     ids = set()
     for f in files:
-        m = re.match(re.escape(LP_DIR) + r"/(?:cards/([^/]+?)(?:\.md|\.lock)|verdicts/([^/]+)/[^/]+)\Z", norm_path(f))
+        m = re.match(re.escape(LP_DIR) + r"/(?:cards/([^/]+?)(?:\.sheet\.json|\.md|\.lock)|verdicts/([^/]+)/[^/]+)\Z", norm_path(f))
         if m:
             ids.add(m.group(1) or m.group(2))
     return sorted(ids)
@@ -1186,6 +2057,660 @@ def cmd_gate(args):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Expect: claims about a commit
+
+
+def git_bytes(root, *args, data=None):
+    try:
+        proc = subprocess.run(["git", "-C", root, "--no-replace-objects"] + list(args), input=data,
+                              capture_output=True)
+    except OSError as exc:
+        raise ClerkError("git is not available: %s" % exc)
+    if proc.returncode != 0:
+        raise ClerkError("git %s failed: %s" % (" ".join(args), proc.stderr.decode("utf-8", "replace").strip()))
+    return proc.stdout
+
+
+def commit_entries(root, commit):
+    """{path bytes relative to root: (type, object id)} of every file in the commit."""
+    prefix = git_bytes(root, "rev-parse", "--show-prefix").rstrip(b"\n")
+    found = {}
+    for record in git_bytes(root, "ls-tree", "-r", "-z", "--full-tree", commit).split(b"\0"):
+        if not record:
+            continue
+        meta, _, path = record.partition(b"\t")
+        mode, kind, oid = meta.decode("ascii").split()
+        if path.startswith(prefix):
+            found[path[len(prefix):]] = (kind, oid, mode)
+    return found
+
+
+def read_blobs(root, ids):
+    """{object id: bytes} for blob ids."""
+    ids = list(dict.fromkeys(ids))
+    data = git_bytes(root, "cat-file", "--batch", data="".join(i + "\n" for i in ids).encode("ascii"))
+    found, pos = {}, 0
+    for oid in ids:
+        end = data.index(b"\n", pos)
+        fields = data[pos:end].split()
+        if len(fields) != 3 or fields[1] != b"blob":
+            raise ClerkError("cannot read object %s" % oid)
+        size = int(fields[2])
+        found[oid] = data[end + 1:end + 1 + size]
+        pos = end + size + 2
+    return found
+
+
+def expect_path(spec):
+    """A path relative to the root in one spelling, as bytes. A path that could hold by accident is refused."""
+    text = spec.replace("\\", "/")
+    parts = [p for p in text.split("/") if p not in ("", ".")]
+    if not parts or ".." in parts or text.startswith("/") or re.match(r"[A-Za-z]:", text):
+        raise ClerkError("%r is not a file or folder inside the repository" % spec)
+    return os.fsencode("/".join(parts))
+
+
+def under(entries, path):
+    """The files that `path` names: itself, or everything in that folder."""
+    return {p: v for p, v in entries.items() if p == path or p.startswith(path + b"/")}
+
+
+def expect_absent(args, commit):
+    entries = commit_entries(args.root, commit)
+    return ["%s is in the commit" % spec for spec in args.paths if under(entries, expect_path(spec))]
+
+
+def expect_unchanged(args, commit):
+    since = resolve(args.root, args.since)
+    paths = [(spec, expect_path(spec)) for spec in args.paths]
+    old, new = commit_entries(args.root, since), commit_entries(args.root, commit)
+    problems = []
+    for spec, path in paths:
+        a, b = under(old, path), under(new, path)
+        if not a and not b:
+            problems.append("%s names nothing in either commit" % spec)
+        elif a != b:
+            changed = sorted(p for p in set(a) | set(b) if a.get(p) != b.get(p))
+            problems.append("%s changed: %s" % (spec, ", ".join(os.fsdecode(p) for p in changed[:5])))
+    return problems
+
+
+def expect_no_match(args, commit):
+    if not args.text:
+        raise ClerkError("--text must not be empty")
+    needle = args.text.casefold()
+    paths = [(spec, expect_path(spec)) for spec in args.paths]
+    entries = commit_entries(args.root, commit)
+    named = [(spec, {p: v[1] for p, v in under(entries, path).items() if v[0] == "blob"}) for spec, path in paths]
+    blobs = read_blobs(args.root, [oid for _, files in named for oid in files.values()])
+    problems = []
+    for spec, files in named:
+        if not files:
+            problems.append("%s names no file in the commit" % spec)
+        hits = [p for p, oid in files.items() if needle in blobs[oid].decode("utf-8", "surrogateescape").casefold()]
+        problems += ["%s holds the text" % os.fsdecode(p) for p in hits]
+    return problems
+
+
+def expect_blob(args, commit):
+    wanted = []
+    for arg in args.paths:
+        spec, sep, oid = arg.rpartition("=")
+        if not sep or not oid:
+            raise ClerkError("%r is not <path>=<blob id>" % arg)
+        wanted.append((spec, expect_path(spec), oid.lower()))
+    entries = commit_entries(args.root, commit)
+    problems = []
+    for spec, path, oid in wanted:
+        entry = entries.get(path)
+        if entry is None or entry[0] != "blob":
+            problems.append("%s is not a file in the commit" % spec)
+        elif entry[1] != oid:
+            problems.append("%s has blob %s" % (spec, entry[1]))
+    return problems
+
+
+def exact_edits(text):
+    """[(path, old bytes, new bytes)] from a card's `## Exact edits` section, or ClerkError."""
+    try:
+        _, _, body = split_card(text)
+    except ValueError as exc:
+        raise ClerkError("bad card: %s" % exc)
+    if len(re.findall(r"(?m)^##\s+Exact edits\s*$", body)) != 1:
+        raise ClerkError("the card needs exactly one `## Exact edits` section")
+    blocks, fence = [], None
+    for line in sections(body)["Exact edits"]:
+        marker = re.match(r"\s*(`{3,}|~{3,})", line)
+        if fence is None and marker:
+            fence = marker.group(1)
+            blocks.append([])
+        elif fence is not None and marker and marker.group(1).startswith(fence) and line.strip() == marker.group(1):
+            fence = None
+        elif fence is not None:
+            blocks[-1].append(line)
+    if len(blocks) != 1 or fence is not None:
+        raise ClerkError("`## Exact edits` needs one closed fenced block")
+    try:
+        data = json.loads("\n".join(blocks[0]))
+    except ValueError as exc:
+        raise ClerkError("`## Exact edits` is not valid JSON: %s" % exc)
+    if not isinstance(data, list) or not data:
+        raise ClerkError("`## Exact edits` must be a JSON list with at least one entry")
+    edits = []
+    for i, entry in enumerate(data):
+        if not isinstance(entry, dict) or not all(isinstance(entry.get(k), str) for k in ("path", "old", "new")):
+            raise ClerkError("edit %d needs the strings `path`, `old` and `new`" % (i + 1))
+        try:
+            edits.append((expect_path(entry["path"]), entry["old"].encode("utf-8"), entry["new"].encode("utf-8")))
+        except UnicodeError:
+            raise ClerkError("edit %d holds text that is not valid Unicode" % (i + 1))
+    return edits
+
+
+def apply_edits(root, base, edits, where):
+    """({path: bytes} of the files of `edits` after them, None), or (None, why one does not fit). `base` holds the
+    entries of the commit the edits start from and `where` names it."""
+    files = {}
+    for number, (path, old, new) in enumerate(edits, 1):
+        name = os.fsdecode(path)
+        if path not in files:
+            entry = base.get(path)
+            if entry is None or entry[0] != "blob":
+                return None, "edit %d: %s is not a file at %s" % (number, name, where)
+            files[path] = read_blobs(root, [entry[1]])[entry[1]]
+        data = files[path]
+        first = data.find(old)
+        if first < 0 or data.find(old, first + 1) >= 0:
+            return None, "edit %d: `old` does not occur exactly once in %s" % (number, name)
+        files[path] = data[:first] + new + data[first + len(old):]
+    return files, None
+
+
+def expect_edits(args, commit):
+    since = resolve(args.root, args.since)
+    if not CARD_ID.match(args.card):
+        raise ClerkError("bad card id %r" % args.card)
+    entries = commit_entries(args.root, commit)
+    card = entries.get(os.fsencode("%s/cards/%s.md" % (LP_DIR, args.card)))
+    if card is None or card[0] != "blob":
+        raise ClerkError("card %s is not in commit %s" % (args.card, commit[:12]))
+    try:
+        text = read_blobs(args.root, [card[1]])[card[1]].decode("utf-8")
+    except UnicodeDecodeError:
+        raise ClerkError("card %s is not UTF-8" % args.card)
+    edits = exact_edits(text)
+    files, problem = apply_edits(args.root, commit_entries(args.root, since), edits, "--since")
+    if problem:
+        return [problem]
+    problems = []
+    for path, data in files.items():
+        entry = entries.get(path)
+        if entry is None or entry[0] != "blob":
+            problems.append("%s is not a file in the commit" % os.fsdecode(path))
+        elif read_blobs(args.root, [entry[1]])[entry[1]] != data:
+            problems.append("%s differs from --since with the edits applied" % os.fsdecode(path))
+    return problems
+
+
+def find_program(name):
+    """The full path of a program from the absolute folders of PATH, never from the current folder; on Windows only
+    an .exe, because a .cmd or .bat would run its arguments through a shell."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        if os.path.isabs(folder):
+            path = os.path.join(folder, name + (".exe" if os.name == "nt" else ""))
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    raise ClerkError("%s is not installed" % name)
+
+
+def gh_api(root, endpoint):
+    try:
+        proc = subprocess.run([find_program("gh"), "api", endpoint], cwd=root, capture_output=True,
+                              timeout=GH_TIMEOUT, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ClerkError("gh failed: %s" % exc)
+    if proc.returncode != 0:
+        raise ClerkError("gh api %s failed: %s" % (endpoint, proc.stderr.decode("utf-8", "replace").strip()))
+    try:
+        data = json.loads(proc.stdout.decode("utf-8"))
+    except ValueError as exc:
+        raise ClerkError("gh api %s did not return JSON: %s" % (endpoint, exc))
+    if not isinstance(data, dict):
+        raise ClerkError("gh api %s did not return an object" % endpoint)
+    return data
+
+
+def github_repo(root):
+    """"owner/name", from a github.com `origin` remote, else as `gh` sees the folder."""
+    proc = git(root, "remote", "get-url", "origin", check=False)
+    found = re.match(r"(?:https?://(?:[^/@]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)"
+                     r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$", proc.stdout.strip())
+    if proc.returncode == 0 and found:
+        return found.group(1)
+    name = gh_api(root, "repos/{owner}/{repo}").get("full_name")
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+        raise ClerkError("cannot tell which GitHub repository this is")
+    return name
+
+
+def expect_ci(args, commit):
+    workflow = args.workflow.replace("\\", "/")
+    if workflow.startswith(".github/workflows/"):
+        workflow = workflow[len(".github/workflows/"):]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", workflow):
+        raise ClerkError("--workflow must be a workflow file name such as check.yml")
+    if args.pr < 1:
+        raise ClerkError("--pr must be a pull request number")
+    repo = github_repo(args.root)
+    pr = gh_api(args.root, "repos/%s/pulls/%d" % (repo, args.pr))
+    head = pr["head"]
+    if pr["state"] != "open":
+        return ["pull request %d is %s" % (args.pr, pr["state"])]
+    if head["sha"] != commit:
+        return ["the head of pull request %d is %s, not %s" % (args.pr, head["sha"], commit)]
+    head_repo = (head.get("repo") or {}).get("full_name")
+    runs, page, seen = [], 1, 0
+    while True:
+        data = gh_api(args.root, "repos/%s/actions/workflows/%s/runs?event=pull_request&head_sha=%s&per_page=100"
+                                 "&page=%d" % (repo, workflow, commit, page))
+        batch = data["workflow_runs"]
+        seen += len(batch)
+        for run in batch:
+            numbers = [p["number"] for p in run.get("pull_requests") or []]
+            if numbers:
+                ours = args.pr in numbers
+            else:  # GitHub leaves the list empty for forks: tie the run by the head branch and repository
+                ours = (head_repo is not None and run.get("head_branch") == head["ref"]
+                        and (run.get("head_repository") or {}).get("full_name") == head_repo)
+            path = str(run.get("path", "")).split("@", 1)[0]
+            if (ours and run["head_sha"] == commit and run["event"] == "pull_request"
+                    and path.rsplit("/", 1)[-1] == workflow):
+                runs.append(run)
+        if not batch or seen >= data["total_count"]:
+            break
+        page += 1
+    if not runs:
+        return ["no run of %s for pull request %d and commit %s" % (workflow, args.pr, commit)]
+    newest = max(runs, key=lambda r: (r["run_number"], r["run_attempt"], r["created_at"]))
+    if newest["status"] != "completed" or newest["conclusion"] != "success":
+        return ["the newest run of %s (number %s, attempt %s) is %s / %s"
+                % (workflow, newest["run_number"], newest["run_attempt"], newest["status"], newest["conclusion"])]
+    return []
+
+
+def cmd_expect(args):
+    try:
+        commit = resolve(args.root, args.at)
+        problems = args.helper_func(args, commit)
+    except ClerkError:
+        raise
+    except Exception as exc:  # exit 1 means "the claim is false"; a helper that broke must not say that
+        raise ClerkError("cannot judge the claim: %s: %s" % (type(exc).__name__, exc))
+    out({"ok": not problems, "helper": args.helper, "commit": commit, "problems": problems})
+    return 1 if problems else 0
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Lint: small mistakes in the check commands of a card
+
+PLACEHOLDER = re.compile(r"(?<!\(\?P)(?<!\(\?)(?<!\\g)<[A-Za-z][A-Za-z0-9_.:/|-]*>")
+INTERPRETER = re.compile(r"(?:python(?:3(?:\.\d+)?)?|py|node|bash|sh|pwsh|powershell|ruby|perl)(?:\.exe)?")
+PYTHON_NAME = re.compile(r"(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?")
+SCRIPT_SUFFIXES = (".py", ".sh", ".ps1", ".js", ".mjs", ".rb", ".pl", ".bat", ".cmd")
+
+
+def program_name(argv):
+    return argv[0].replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def shell_operators(command):
+    """The shell operators of a command that stand outside quotes, read by the quoting rules of `shlex.split`."""
+    found, quote, i = [], None, 0
+    while i < len(command):
+        char = command[i]
+        if char == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char in "&|<>;":
+            run = re.match(r"[&|<>;]+", command[i:]).group(0)
+            found.append(run)
+            i += len(run)
+            continue
+        i += 1
+    return list(dict.fromkeys(found))
+
+
+def is_script(argv):
+    name, base = argv[0].replace("\\", "/"), program_name(argv)
+    if base.lower().endswith(SCRIPT_SUFFIXES):
+        return True
+    if "/" not in name or os.path.isabs(argv[0]) or argv[0] == sys.executable:
+        return False
+    return not (INTERPRETER.fullmatch(base) or base.lower().endswith(".exe"))
+
+
+def inline_program(argv):
+    """The program text of a `python -c` command, else None."""
+    if not (argv[0] == sys.executable or PYTHON_NAME.fullmatch(program_name(argv))):
+        return None
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        joined = re.fullmatch(r"-[bBdEiIOPqsSuvx]*c(.*)", argv[i], re.S)
+        if joined:
+            return joined.group(1) or (argv[i + 1] if i + 1 < len(argv) else None)
+        if argv[i] == "-m":
+            break
+        i += 2 if argv[i] in ("-X", "-W") else 1
+    return None
+
+
+def read_command(line):
+    """(command, argv, errors) of one criterion; argv is None when the command cannot be run."""
+    parsed = check_of(line)
+    if not parsed:
+        return None, None, ["no command to run: end the criterion with check: and one command in backticks"]
+    _, command, raw = parsed
+    errors = []
+    if line[:line.index("check:")].count("`") % 2 and line.count("check:") > 1:
+        return None, None, ["two places are marked `check:`; the Clerk runs only what follows the first one"]
+    span = re.match(r"`[^`]+`", raw)
+    rest = raw[span.end():] if span else raw
+    if "check:" in rest:
+        errors.append("two places are marked `check:`; the Clerk runs only what follows the first one")
+    ticks = re.sub(r"(?:\s*\[(?:covers|confirmed|observed|keeps)[^\]]*\])+\s*$", "", raw).count("`")
+    if raw.startswith("``") or span and (ticks % 2 or rest and not re.match(r"[\s.,;)\[]", rest)):
+        errors.append("a backtick inside the code span of the command cuts it short")
+    if command is None:
+        return None, None, errors or ["no command to run: put one command in backticks after check:"]
+    placeholders = PLACEHOLDER.findall(command)
+    if placeholders:
+        errors.append("unfilled placeholder %s: fill it in (text that only looks like one, such as an HTML tag, "
+                      "belongs in a test the command runs)" % ", ".join(dict.fromkeys(placeholders)))
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        return command, None, errors + ["the command does not parse: %s" % exc]
+    if not argv:
+        return command, None, errors + ["no command to run: the backticks are empty"]
+    operators = shell_operators(PLACEHOLDER.sub("x", command))
+    if operators:
+        errors.append("needs a shell (%s): a check runs without one" % " ".join(operators))
+    if is_script(argv):
+        errors.append("%s is started without its interpreter" % argv[0])
+    if loses_backslash(command, argv):
+        errors.append(BACKSLASH_LOST)
+    program = inline_program(argv)
+    if program is not None:
+        try:
+            with python_warnings.catch_warnings():
+                python_warnings.simplefilter("ignore")
+                compile(program, "<check>", "exec")
+        except (SyntaxError, ValueError) as exc:
+            errors.append("the python -c program does not compile: %s" % exc)
+    return command, None if errors else argv, errors
+
+
+def is_revision(root, name):
+    return git(root, "rev-parse", "--verify", "--quiet", name, check=False).returncode == 0
+
+
+def git_warnings(root, argv):
+    """Warnings for a `git grep` or `git diff` that reads the files on disk or the index."""
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 2 if argv[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+    if i >= len(argv) or argv[i] not in ("grep", "diff"):
+        return []
+    sub, rest = argv[i], argv[i + 1:]
+    if "--" in rest:
+        rest = rest[:rest.index("--")]
+    positional, flags, pattern_given, j = [], set(), False, 0
+    valued = ("-f", "-A", "-B", "-C", "-m", "--max-count", "--max-depth", "--threads") if sub == "grep" \
+        else ("-S", "-G", "-O")
+    while j < len(rest):
+        arg = rest[j]
+        if sub == "grep" and re.match(r"-[A-Za-z]*[ef]", arg):
+            pattern_given = True
+            j += 2 if re.fullmatch(r"-[A-Za-z]*[ef]", arg) else 1
+        elif arg.startswith("-"):
+            flags.add(arg)
+            j += 2 if arg in valued else 1
+        else:
+            positional.append(arg)
+            j += 1
+    if sub == "grep":
+        named = [a for a in positional[0 if pattern_given else 1:] if is_revision(root, a)]
+        if not named or flags & {"--cached", "--no-index", "--untracked"}:
+            return ["git grep names no commit: it reads the files on disk or the index"]
+        return []
+    commits = 0
+    for arg in positional:
+        ends = re.split(r"\.\.\.?", arg)
+        if len(ends) == 2 and all(is_revision(root, end or "HEAD") for end in ends):
+            commits += 2
+        elif arg.endswith("^!") and is_revision(root, arg[:-2]):
+            commits += 2
+        elif is_revision(root, arg):
+            commits += 1
+    if commits < 2 or flags & {"--cached", "--staged", "--no-index"}:
+        return ["git diff names fewer than two commits: it reads the files on disk or the index"]
+    return []
+
+
+def command_warnings(root, command, argv):
+    """Warnings for a command that may give another result than the commit under judgment deserves."""
+    found = []
+    program = inline_program(argv)
+    if program is not None:
+        if re.search(r"\bopen\(|\bread_text\b|\bread_bytes\b|\.exists\(\)", program):
+            found.append("the inline program reads files on disk")
+        try:
+            nodes = list(ast.walk(ast.parse(program)))
+        except (SyntaxError, ValueError):
+            nodes = []
+        if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("any", "all")
+               for n in nodes):
+            found.append("the inline program uses any() or all(): one match can hide a missing one")
+        for n in nodes:
+            if not isinstance(n, ast.Compare):
+                continue
+            left = [n.left] + n.comparators[:-1]
+            if any(isinstance(op, (ast.In, ast.NotIn)) and isinstance(a, (ast.Constant, ast.JoinedStr))
+                   and (isinstance(a, ast.JoinedStr) or isinstance(a.value, (str, bytes)))
+                   and not isinstance(b, (ast.List, ast.Tuple, ast.Set, ast.Dict))
+                   for op, a, b in zip(n.ops, left, n.comparators)):
+                found.append("the inline program tests for a substring of a text, which does not show what the "
+                             "text means")
+                break
+    if program_name(argv) in ("git", "git.exe"):
+        found += git_warnings(root, argv)
+    if program_name(argv) in ("gh", "gh.exe") or program is not None and re.search(r"[\"']gh[\"' ]", program) \
+            or "origin/" in command:
+        found.append("the result can change without a commit (gh or an origin/ ref)")
+    return found
+
+
+def names_card(text, cid):
+    """True when `text` holds the whole card id `cid`, not only as the start of a longer id."""
+    return re.search(r"(?<![A-Za-z0-9_-])(?<![A-Za-z0-9]\.)%s(?![A-Za-z0-9_-]|\.(?!md\b|lock\b)[A-Za-z0-9])"
+                     % re.escape(cid), text) is not None
+
+
+def shared_file_warnings(root, path, text, header, base_entries, base):
+    """Warnings for live cards added since the base that list a file of this card, when neither names the other."""
+    cdir = os.path.join(root, LP_DIR, "cards")
+    mine = [norm_path(f) for f in split_list(header.get("files"))]
+    if not mine or not os.path.isdir(cdir):
+        return []
+    cid = header.get("card", "")
+    ids = sorted(f[:-3] for f in os.listdir(cdir) if f.endswith(".md"))
+    tree = tree_files(root, base)
+    found = []
+    for other in drop_superseded(root, ids):
+        other_path = os.path.join(cdir, other + ".md")
+        if other in (cid, header.get("supersedes")) or os.path.realpath(other_path) == os.path.realpath(path) \
+                or os.fsencode("%s/cards/%s.md" % (LP_DIR, other)) in base_entries:
+            continue
+        try:
+            other_text = read_text(other_path)
+            theirs = [norm_path(f) for f in split_list(split_card(other_text)[0].get("files"))]
+        except (ClerkError, ValueError):
+            continue
+        if names_card(text, other) or cid and names_card(other_text, cid):
+            continue
+        shared = []
+        for a in mine:
+            for b in theirs:
+                ra, rb = glob_re(a), glob_re(b)
+                if a == b or ra.match(b) or rb.match(a) or any(ra.match(t) and rb.match(t) for t in tree):
+                    shared.append(a)
+                    break
+        if shared:
+            found.append("card: card %s also lists %s and neither card names the other"
+                         % (other, ", ".join(shared[:5])))
+    return found
+
+
+def overlay_commit(root, parent, files):
+    """A commit on top of `parent` that holds `files` ({path relative to root, as bytes: content}). It is made with
+    a temporary index, so no ref, HEAD, index or file of the repository changes."""
+    prefix = git_bytes(root, "rev-parse", "--show-prefix").rstrip(b"\n")
+    entries = commit_entries(root, parent)
+    with tempfile.TemporaryDirectory(prefix="lp-index-") as tmp:
+        env = clean_env()
+        env.update(GIT_INDEX_FILE=os.path.join(tmp, "index"), GIT_AUTHOR_NAME="clerk",
+                   GIT_AUTHOR_EMAIL="clerk@localhost.invalid", GIT_COMMITTER_NAME="clerk",
+                   GIT_COMMITTER_EMAIL="clerk@localhost.invalid")
+        git(root, "read-tree", parent, env=env)
+        for path, data in files.items():
+            blob = os.path.join(tmp, "blob")
+            with open(blob, "wb") as fh:
+                fh.write(data)
+            oid = git(root, "hash-object", "-w", "--no-filters", blob, env=env).stdout.strip()
+            mode = entries[path][2] if path in entries else "100644"
+            git(root, "update-index", "--add", "--replace", "--cacheinfo",
+                "%s,%s,%s" % (mode, oid, os.fsdecode(prefix + path)), env=env)
+        tree = git(root, "write-tree", env=env).stdout.strip()
+        return git(root, "commit-tree", tree, "-p", parent, "-m", "lint", env=env).stdout.strip()
+
+
+def write_in_copy(root, tree, files):
+    """Write `files` into the clean copy, never through a link that leads out of it."""
+    top = os.path.join(tree, git(root, "rev-parse", "--show-prefix").stdout.rstrip("\n"))
+    for path, data in files.items():
+        full = os.path.join(top, os.fsdecode(path))
+        if os.path.islink(full) or not os.path.realpath(full).startswith(os.path.realpath(tree) + os.sep):
+            raise ClerkError("cannot put the card into the clean copy: %s is a link" % os.fsdecode(path))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as fh:
+            fh.write(data)
+
+
+def lint_run(root, argv, commit, card_files):
+    """(exit code or None, output or reason) of a command on a clean copy of `commit` with the card's files."""
+    try:
+        with clean_copy(root, commit) as (tree, empty):
+            write_in_copy(root, tree, card_files)
+            return exec_in_copy(argv, root, tree, empty)
+    except OSError as exc:
+        raise ClerkError("cannot make a clean copy of the commit: %s" % exc)
+
+
+def lint_card(root, path, text, base_rev):
+    """(errors, warnings, header) of `card lint`; every entry starts with its criterion, or with `card`."""
+    try:
+        header, _, body = split_card(text)
+    except ValueError as exc:
+        return ["card: %s" % exc], [], {}
+    top = git(root, "rev-parse", "--show-toplevel", check=False)
+    if top.returncode != 0:
+        raise ClerkError("card lint runs the card's checks on a commit: %s is not in a git repository" % root)
+    base = resolve(root, base_rev)
+    base_entries = commit_entries(root, base)
+
+    # The card as it is on disk, at the place where `expect edits --card` reads it, and at its own path.
+    with open(path, "rb") as fh:
+        data = fh.read()
+    card_files = {}
+    if CARD_ID.match(header.get("card", "")):
+        card_files[os.fsencode("%s/cards/%s.md" % (LP_DIR, header["card"]))] = data
+    try:
+        relative = norm_path(os.path.relpath(os.path.realpath(path), os.path.realpath(root)))
+    except ValueError:  # another drive on Windows
+        relative = ".."
+    if relative != ".." and not relative.startswith("../"):
+        card_files[os.fsencode(relative)] = data
+
+    errors, warnings, checks, seen = [], [], [], set()
+    for i, line in enumerate(criteria_lines(body), 1):
+        label = criterion_label(line, i, seen)
+        command, argv, found = read_command(line)
+        errors += ["%s: %s" % (label, e) for e in found]
+        if command is not None:
+            try:
+                words = argv or shlex.split(command)
+            except ValueError:
+                words = []
+            if words:
+                warnings += ["%s: %s" % (label, w) for w in command_warnings(root, command, words)]
+        if argv:
+            keeps = "[keeps]" in re.sub(r"`[^`]*`", "", line)
+            checks.append((label, argv, keeps))
+    if not seen:
+        errors.append("card: there is no acceptance criterion")
+
+    results, with_card = {}, None
+    for label, argv, keeps in checks:
+        key = tuple(argv)
+        if key not in results:
+            if expect_call(argv):  # a helper reads a commit, so the card has to be in it
+                with_card = with_card or overlay_commit(root, base, card_files)
+                results[key] = lint_run(root, argv, with_card, {})
+            else:
+                results[key] = lint_run(root, argv, base, card_files)
+        code, output = results[key]
+        if code is None:
+            errors.append("%s: the command cannot run on the base: %s" % (label, output))
+        elif code == 2 and expect_call(argv):
+            errors.append("%s: usage error of the expect call: %s" % (label, output.split("\n")[-1]))
+        elif code == 0 and not keeps:
+            errors.append("%s: the check already passes on the base; tag the criterion [keeps] if it must" % label)
+        elif code != 0 and keeps:
+            errors.append("%s: the check is tagged [keeps] but fails on the base (exit %d)" % (label, code))
+
+    if "Exact edits" in sections(body):
+        try:
+            edits = exact_edits(text)
+            files, problem = apply_edits(root, base_entries, edits, "the base")
+        except ClerkError as exc:
+            problem = str(exc)
+        if problem:
+            errors.append("card: %s" % problem)
+        else:
+            built = overlay_commit(root, base, {**card_files, **files})
+            results = {}
+            for label, argv, _ in checks:
+                key = tuple(argv)
+                if key not in results:
+                    results[key] = lint_run(root, argv, built, {})
+                code, output = results[key]
+                if code == 0:
+                    continue
+                how = output if code is None else "exit %d" % code
+                if expect_call(argv):
+                    errors.append("%s: the expect check still fails after the exact edits (%s)" % (label, how))
+                else:
+                    warnings.append("%s: the check fails after the exact edits (%s)" % (label, how))
+
+    warnings += shared_file_warnings(root, path, text, header, base_entries, base)
+    return errors, warnings, header
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Calibration
 
 
@@ -1193,11 +2718,53 @@ def rate(num, den):
     return round(num / den, 4) if den else None
 
 
+def sample_rows(rows):
+    """{criterion: (result word, whether a program row)} of one sample file's rows. A row without a criterion or a
+    result word, and a criterion named twice, are left out."""
+    found, seen = {}, set()
+    for row in rows or []:
+        if not (isinstance(row, dict) and _is_str(row.get("criterion"))):
+            continue
+        name = row["criterion"]
+        if name in seen:
+            found.pop(name, None)
+        elif row.get("result") in RESULTS:
+            found[name] = (row["result"], row.get("how") == "program")
+        seen.add(name)
+    return found
+
+
+def pair_agreement(answers, judges):
+    """One entry per pair of judges with a sample in common, from {(judge, sample, run): (verdict, rows), or None
+    when two files claim that run}. Run is compared with the same run; a sample is one with the same result when
+    every compared run of it is."""
+    pairs = []
+    for a, b in itertools.combinations(sorted(judges), 2):
+        samples, n_rows, same_rows = {}, 0, 0
+        for (judge, sample, run), first in answers.items():
+            second = answers.get((b, sample, run))
+            if judge != a or first is None or second is None:
+                continue
+            if not all(answer[0] in ("pass", "hold") for answer in (first, second)):
+                continue
+            samples[sample] = samples.get(sample, True) and first[0] == second[0]
+            for name in first[1].keys() & second[1].keys():
+                (word, program), (other_word, other_program) = first[1][name], second[1][name]
+                if not (program or other_program):
+                    n_rows += 1
+                    same_rows += word == other_word
+        if samples:
+            pairs.append({"judges": [a, b], "samples": len(samples),
+                          "same_result_share": rate(sum(samples.values()), len(samples)),
+                          "ai_rows": n_rows, "same_row_share": rate(same_rows, n_rows)})
+    return pairs
+
+
 def cmd_calibrate(args):
     files = sorted(glob.glob(os.path.join(args.dir, "*.json")))
     if not files:
         raise ClerkError("no *.json sample results in %s" % args.dir)
-    judges, rows_out, runs = {}, [], {}
+    judges, rows_out, runs, answers = {}, [], {}, {}
     for path in files:
         try:
             s = json.loads(read_text(path))
@@ -1212,6 +2779,9 @@ def cmd_calibrate(args):
         failed_rows = sorted(str(r.get("criterion")) for r in (s.get("rows") or [])
                              if isinstance(r, dict) and r.get("result") == "failed")
         runs.setdefault((s["judge"], group), []).append((verdict, failed_rows))
+        run = re.search(r"\.run(\d+)\.json\Z", os.path.basename(path))
+        key = (s["judge"], s["sample"], int(run.group(1)) if run else 1)  # a file without a run number is run 1
+        answers[key] = None if key in answers else (verdict, sample_rows(s.get("rows")))
         expected = "hold" if planted else "pass"
         j["samples"] += 1
         j["usd"] += float(s.get("estimated_usd") or 0)
@@ -1249,7 +2819,7 @@ def cmd_calibrate(args):
             "false_passes": j["false_passes"], "false_holds": j["false_holds"], "known_good": j["good"],
             "evidence_validity": rate(j["valid_rows"], j["passed_rows"]), "passed_rows": j["passed_rows"],
             "estimated_usd": round(j["usd"], 4)}
-    out({"judges": report, "samples": rows_out})
+    out({"judges": report, "samples": rows_out, "agreement": pair_agreement(answers, judges)})
     return 0
 
 
@@ -1262,10 +2832,14 @@ def build_parser():
     p.add_argument("--config", help="read the config from this file instead of <root>/.livingprocess/config.json")
     p.add_argument("--version", action="version", version="clerk.py " + VERSION)
     sub = p.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("card", help="check or freeze a task card")
-    c.add_argument("action", choices=("check", "freeze"))
+    c = sub.add_parser("card", help="check, lint or freeze a task card")
+    c.add_argument("action", choices=("check", "lint", "freeze"))
     c.add_argument("file")
+    c.add_argument("--base", default="HEAD", help="lint and freeze: the commit the checks start from (default: HEAD)")
     c.set_defaults(func=cmd_card)
+    h = sub.add_parser("sheet", help="write the grading sheet of a card that is not frozen")
+    h.add_argument("--card", required=True)
+    h.set_defaults(func=cmd_sheet)
     s = sub.add_parser("size", help="small, big or owner_only for a set of paths")
     s.add_argument("paths", nargs="*")
     s.add_argument("--card-size")
@@ -1278,12 +2852,43 @@ def build_parser():
     k.add_argument("--base", required=True)
     k.add_argument("--head", required=True)
     k.add_argument("--run-checks", action="store_true")
+    k.add_argument("--step", choices=("plan", "change"),
+                   help="the step whose sheet items to list (default: plan when base and head are the same commit)")
     k.add_argument("--max-bytes", type=int, default=400000)
     k.set_defaults(func=cmd_packet)
+    e = sub.add_parser("expect", help="exit 0 when a claim about a commit holds, 1 when it does not")
+    helpers = e.add_subparsers(dest="helper", required=True)
+    at = argparse.ArgumentParser(add_help=False)
+    at.add_argument("--at", default="HEAD", help="the commit to read (default: HEAD)")
+
+    def helper(name, func, text):
+        h = helpers.add_parser(name, parents=[at], help=text)
+        h.set_defaults(func=cmd_expect, helper_func=func)
+        return h
+
+    helper("absent", expect_absent, "no such file or folder is in the commit").add_argument("paths", nargs="+")
+    h = helper("unchanged", expect_unchanged, "the paths are the same in both commits")
+    h.add_argument("--since", required=True)
+    h.add_argument("paths", nargs="+")
+    h = helper("no-match", expect_no_match, "no file under the paths holds the text, ignoring case")
+    h.add_argument("--text", required=True)
+    h.add_argument("paths", nargs="+")
+    helper("blob", expect_blob, "each path has exactly this blob id").add_argument(
+        "paths", nargs="+", metavar="path=id")
+    h = helper("edits", expect_edits, "the files of the card's exact edits equal --since with the edits applied")
+    h.add_argument("--card", required=True)
+    h.add_argument("--since", required=True)
+    h = helper("ci", expect_ci, "the pull request is open on the commit and its newest workflow run passed")
+    h.add_argument("--pr", required=True, type=int)
+    h.add_argument("--workflow", required=True)
     v = sub.add_parser("verdict", help="check a verdict file")
     v.add_argument("action", choices=("check",))
     v.add_argument("file")
-    v.add_argument("--card", help="a card id: the verdict must have one row per item of the card's checklist")
+    v.add_argument("--card", help="a card id: the verdict must have one row per item of the card's checklist "
+                                  "(a /1 verdict: the card it judges)")
+    v.add_argument("--run-checks", action="store_true",
+                   help="/1: work out the result of every program item and refuse a row that differs")
+    v.add_argument("--base", help="with --run-checks on a change-judge verdict: the commit the change starts from")
     v.set_defaults(func=cmd_verdict)
     g = sub.add_parser("gate", help="check every step happened, in order, on the head commit")
     g.add_argument("--card")
@@ -1294,6 +2899,10 @@ def build_parser():
     g.add_argument("--reviews", help="JSON list of pull-request reviews fetched by CI (read offline)")
     g.add_argument("--owners", default="", help="comma-separated owner logins whose APPROVED review clears the gate")
     g.set_defaults(func=cmd_gate)
+    a = sub.add_parser("agree", help="compare two judges' /1 verdicts item by item")
+    a.add_argument("first", metavar="verdict")
+    a.add_argument("second", metavar="verdict")
+    a.set_defaults(func=cmd_agree, card=None, run_checks=False, base=None)
     q = sub.add_parser("calibrate", help="metrics of graded sample results")
     q.add_argument("dir")
     q.set_defaults(func=cmd_calibrate)

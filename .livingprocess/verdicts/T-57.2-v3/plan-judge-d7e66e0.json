@@ -1,0 +1,149 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.2-v3",
+  "card_fingerprint": "sha256:a84eee050fa8e6e7d6fcbdc7ad9d96d86efe3152b83b50dd7afe950e0440ffd9",
+  "commit": "d7e66e0e8aebaf424a92cd228eac80c7e2b52b4a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "tests.test_living_process_checks.CleanCopyTests (2 named tests)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). Observable: the printed text is the committed one. Today run_check (shared/scripts/clerk.py:526-535) runs with cwd=root, the working folder, so both cases (uncommitted text on disk; an older --head) would fail against the present code; one test per claim."
+    },
+    {
+      "criterion": "AC2",
+      "check": "tests.test_living_process_checks.CleanCopyTests (2 named tests)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). Tried in a scratch repository with core.autocrlf=true: a plain `git worktree add` writes an LF-committed file as CRLF, `git -c core.autocrlf=false worktree add` writes LF and keeps a CRLF-committed file CRLF. So the first test fails when the setting is forgotten, and the second fails when line endings are normalized instead."
+    },
+    {
+      "criterion": "AC3",
+      "check": "tests.test_living_process_checks.CleanCopyTests (2 named tests)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). Four endings are listed (success, failure, program not installed, time limit), each with visible facts: `git worktree list`, the temporary folder, `git status --porcelain`, HEAD. The card's Examples require one subTest per listed case, so a copy left behind in one ending fails."
+    },
+    {
+      "criterion": "AC4",
+      "check": "tests.test_living_process_checks.ExpectTests (3 named tests, one per helper)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). `expect` is not a subcommand yet (build_parser, clerk.py:1145-1186). Each helper has a holding case and named failing cases, including deleted-on-disk but committed, folder and own-path forms, any depth, letter case and unknown paths; reading the disk or listing one folder level fails a named case."
+    },
+    {
+      "criterion": "AC5",
+      "check": "tests.test_living_process_checks.ExpectTests (5 named tests)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). One test each for: commit not disk (card included), exact full blob id and missing path, byte comparison (extra byte, CRLF), `old` not exactly once, and edits applied in order. Each names an input on which a build without that part gives the wrong exit code."
+    },
+    {
+      "criterion": "AC6",
+      "check": "tests.test_living_process_checks.ExpectTests (3 named tests)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). The stand-in `gh` makes the check runnable offline. The accept case and eight refused cases are listed (older green beside newer red, in progress, other pull request, other workflow, other commit, no run, closed or merged, head moved on although the judged commit has a green run); dropping any one condition of the claim turns one refused case into exit 0."
+    },
+    {
+      "criterion": "AC7",
+      "check": "tests.test_living_process_checks.ExpectTests (2 named tests)",
+      "result": "passed",
+      "evidence": "On d7e66e0 the check exits 1 (module tests.test_living_process_checks does not exist: the code is not built yet, the expected state). Every unusable call is listed with its exit code 2, so an implementation that returns 0 or 1 on an empty list, unknown revision, bad Exact edits section or failing `gh` fails. The own-Clerk claim fails if the commit's always-exit-0 clerk.py is run; the older --head clause fails if HEAD is judged instead."
+    },
+    {
+      "criterion": "AC8",
+      "check": "the inline python3 -c program, run through packet --run-checks",
+      "result": "passed",
+      "evidence": "Runs as written: exit 1 on d7e66e0 with return codes [0, 2, 1], only because the new test file is absent; the 133 existing tests pass in 48 s. In a detached scratch worktree the existing tests and the two area tests also pass. There, a tracked tests/test_living_process_checks.py without a manifest entry fails test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped; the regex refuses a script that runs zero tests."
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in the plan, sentence by sentence",
+      "result": "passed",
+      "evidence": "Temporary copy of the exact commit: AC1 (both tests). Outside the repository folder: AC3. core.autocrlf=false: AC2. Removed afterwards, also on failure or time-out: AC3 (four endings). 'The commit under judgment, not the working folder, decides every result': AC1, and AC7 for the helpers on an older --head."
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in the plan, sentence by sentence",
+      "result": "passed",
+      "evidence": "Reads the commit, never the disk: AC4, AC5. One JSON object: AC4, AC5, AC6. Exit 0/1: AC4-AC6; exit 2: AC7. 'An empty list never passes': AC7. absent, unchanged, no-match: AC4. blob, edits: AC5. ci (open, head is the commit, newest run of that workflow, pull request and commit): AC6. The packet's Clerk runs its own copy: AC7 test_packet_runs_its_own_clerk_for_expect."
+    },
+    {
+      "criterion": "D:20",
+      "check": "decision 20 in the plan, sentence by sentence",
+      "result": "passed",
+      "evidence": "JSON list with path, old, new: AC7 (missing, empty, invalid, not a list, entry without a key exits 2). `old` occurs exactly once in the file at that point: AC5 test_edits_refuses_an_old_text_that_is_not_there_exactly_once. Applied in order: AC5 test_edits_are_applied_in_order, including an `old` text that only an earlier edit brings in."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1-AC7",
+      "result": "passed",
+      "evidence": "AC1-AC7 all exercise new behavior of this file and fail on the present file."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC8, tests/test_living_process.py",
+      "result": "passed",
+      "evidence": "In a scratch worktree, a line added to one copy, or to the shared source alone, fails PluginTests.test_materialized_scripts_match_the_source and TestAutoGate.test_clerk_version_0_4_1."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC8, tests/test_living_process.py",
+      "result": "passed",
+      "evidence": "In a scratch worktree, a line added to the installed copy fails TestAutoGate.test_clerk_version_0_4_1 (tests/test_living_process.py:1373-1375 compares the bytes)."
+    },
+    {
+      "criterion": "F:tests/test_living_process_checks.py",
+      "check": "AC1-AC8",
+      "result": "passed",
+      "evidence": "AC1-AC7 name its tests and exit 1 while it is missing; AC8 also runs it as a script and needs `Ran N test` with N >= 1."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC8, FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped",
+      "result": "passed",
+      "evidence": "In a scratch worktree this test fails and names tests/test_living_process_checks.py when the file is tracked and the manifest is unchanged."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC8, tests.test_living_process_checks.FeatureIndexTests.test_the_index_lists_this_test_file",
+      "result": "passed",
+      "evidence": "The index at d7e66e0 (README.md:23) lists only tests/test_living_process.py, so the named test must fail until the new file is added under plugin-living-process."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "The card names two: a check that passes because the disk is right while the commit is wrong (AC1, and AC5 for the helpers) and an empty list that counts as success (AC7 exits 2)."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope, files:",
+      "result": "passed",
+      "evidence": "Both lists are specific and not empty. .github/verification/ is limited to the mapping of the new test file, which matches the two files listed; existing tests, version 0.4.1, formats and other subcommands stay; lint, sheet, /1, skill texts and README are out. Later cards that share clerk.py are named."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-57.2-v3",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-57.2-v3",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 10 files, 8 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of D:14, D:15, D:20 and the six F: items",
+      "result": "passed",
+      "evidence": "Every rule of decisions 14, 15 and 20 and every listed file is named above with a criterion whose check fails without it; no plan or card line was found that no criterion checks. Smaller concerns are notes in `reason`."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "No failed row. Notes, not deciding: (1) The goal holds two changes, the clean copy and the expect helpers; both fit one run by the Clerk's numbers. (2) 'A check's 120-second limit' in Must not change has no check: AC3 needs a shortened limit in its test and no existing test looks at the default, so a test should also assert that the default stays 120. (3) AC4 states the JSON object only for exit 0, and AC7 none for exit 2; print it on exit 1 too, as AC5 and AC6 say. Exit 2 can follow the Clerk's present way, a message on stderr (clerk.py:1190-1195). (4) AC6 relies on a stand-in `gh` the builder writes, so a wrong idea of what the real `gh` prints would not be seen; give it output recorded from a real call and let it refuse unknown arguments. (5) `absent` must not pass because of spelling: normalize `x/`, `./x` and backslashes as norm_path does, since a plain name comparison would call `tools/internal/` absent. (6) The card does not say what `expect edits` does when a named file does not exist at --since; exit 1 or 2, never 0. (7) The docstring of clerk.py says it 'never uses the network', runs checks 'in the repository' and calls git only for reading; update it in this card. (8) .github/verification/probes/registry.py:252 runs only tests/test_living_process.py as the area probe; the card's scope keeps it so, a later card should add the new file. (9) AC8 took about 50 s here against the 120 s limit; keep the new test file short for slower machines."
+}

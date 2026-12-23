@@ -1,0 +1,244 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.12",
+  "card_fingerprint": "sha256:d9eab5d47f650240265650de25c99242ae085d467d6c059365bcc74bc7256313",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Judge skill and verdict reference blob checks",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Writer and maker skills and three agent blob checks",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Conductor skill blob check",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Calibration skill and result-format blob checks",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1. The blob check establishes text identity but misses the arithmetic defect identified below."
+    },
+    {
+      "criterion": "AC5",
+      "check": "README blob after version normalization",
+      "result": "passed",
+      "evidence": "Head exit 0, hash 79c2669abae03ea1766e3162198c6a5513d218b1. Base exit 1, hash f4ff69f4bd8a5674b157bda79cd73f39b05133c7. The expected base result is any."
+    },
+    {
+      "criterion": "AC6",
+      "check": "Fixture and feature index blob checks",
+      "result": "passed",
+      "evidence": "Packet head exit 0; trusted expect helper on base exit 1."
+    },
+    {
+      "criterion": "AC7",
+      "check": "RealSituations.test_the_repository_has_eighteen_fixture_and_twenty_seven_git_situations",
+      "result": "passed",
+      "evidence": "Linux packet head exit 0, one test run. Windows base exit 1 from the module's platform limitation; inspection also confirms the newly named test is absent on the base."
+    },
+    {
+      "criterion": "AC8",
+      "check": "Parallel Clerk test files",
+      "result": "passed",
+      "evidence": "Head exit 0, 39 class runs, 301 tests, no failures. Base exit 1 because the new check test file is absent. Base expectation is any."
+    },
+    {
+      "criterion": "D:3",
+      "check": "Judges cannot invent failure conditions",
+      "result": "passed",
+      "evidence": "judge-plan/SKILL.md:21 and judge-change/SKILL.md:25 explicitly require a listed condition and supporting evidence and direct other findings to notes."
+    },
+    {
+      "criterion": "D:11",
+      "check": "Clerk score decides",
+      "result": "passed",
+      "evidence": "Both judge skills state the weighted scoring rule. shared/references/livingprocess/verdict.md:95 explicitly retains the Clerk's score rule and the distinction concerning judges' own scores."
+    },
+    {
+      "criterion": "D:21",
+      "check": "Correct the text and calibration report",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Decision 21 at doc/plan-57-living-process-grading-sheet.md:291 says 'The sample report of calibrate-judges adds up.' calibrate-judges/SKILL.md:49 reports six total plan-judge runs (three planted and three known-good), but also reports four repeated samples. Four repeated samples require at least eight runs, as demonstrated by the repetition counting at shared/scripts/clerk.py:2733–2739."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+      "check": "Plan judge workflow",
+      "result": "passed",
+      "evidence": "Lines 21–29 explain conditions and program items; lines 33–51 handle absent locks, refused sheets and size --card; lines 65–68 cover legacy cards."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "Change judge workflow",
+      "result": "passed",
+      "evidence": "Lines 25–43 describe conditional grading and program checks; lines 53–69 describe notes, verdict checking and the legacy format."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "Card authoring workflow",
+      "result": "passed",
+      "evidence": "Lines 44–58 put check, lint and sheet before freezing, give the installed Clerk invocation and constrain author edits."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+      "check": "Maker preconditions and notes",
+      "result": "passed",
+      "evidence": "Lines 13–20 permit plan-judge pass or qualifying person approval and prohibit changes to the grading sheet. Lines 59–61 distinguish notes from blocking findings."
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/card-coder.agent.md",
+      "check": "Maker agent preconditions",
+      "result": "passed",
+      "evidence": "Lines 18–25 require build-card preconditions and explicitly allow a person's approve."
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/plan-judge.agent.md",
+      "check": "Plan judge agent",
+      "result": "passed",
+      "evidence": "Lines 18–25 delegate to the grading-sheet workflow; lines 38–40 require evidence, valid conditions and complete rows."
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/change-judge.agent.md",
+      "check": "Change judge agent",
+      "result": "passed",
+      "evidence": "Lines 18–25 require the packet and sheet workflow; lines 36–39 specify evidence, condition and independence rules."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "Conductor recovery and handoffs",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "The card's goal requires the workflow to reach 'no wrong command and no dead end', with a mismatching lock explicitly named in AC1. On a mismatching lock, judge-change/SKILL.md:33 produces a failed lock row; run-living-process/SKILL.md:41–43 sends the hold to the maker and repeats judging. build-card/SKILL.md:17–18 forbids repairing the lock, card or sheet. This path cannot clear the lock failure and the conductor provides no transition to a new card for this case."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/SKILL.md",
+      "check": "Calibration sample report",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "AC4 requires the sample report's numbers to agree. Line 49 gives plan-judge 3 planted runs and 3 known-good runs, yet 4/4 repeated samples. The consistency denominator requires at least 8 runs. The five distinct shared samples at line 52 make that combination impossible as well."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/references/results-format.md",
+      "check": "Calibration file format and agreement",
+      "result": "passed",
+      "evidence": "Lines 25–39 specify how, repetition, judge-specific filenames and the agreement calculation."
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "Sheet and settings explanation",
+      "result": "passed",
+      "evidence": "Lines 59–77 explain the sheet, result, notes and three settings. Version-normalized AC5 hash matches the frozen text."
+    },
+    {
+      "criterion": "F:fixtures/README.md",
+      "check": "Fixture list",
+      "result": "passed",
+      "evidence": "Line 49 names living-process-sheet and the four samples."
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "Feature area list",
+      "result": "passed",
+      "evidence": "Line 22 includes fixtures/living-process-sheet/** and the three Clerk test files."
+    },
+    {
+      "criterion": "F:tests/test_run_eval.py",
+      "check": "Eval situation count",
+      "result": "passed",
+      "evidence": "Lines 1938–1940 assert exactly 18 fixture and 27 git situations. The named test passes in the Linux packet."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against 611623b and 134e081",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Must not change explicitly includes the skills' names and descriptions. Commit 611623b changes the description frontmatter of plugins/living-process/skills/judge-plan/SKILL.md:3, plugins/living-process/skills/judge-change/SKILL.md:3 and plugins/living-process/skills/write-task-card/SKILL.md:3. Both assigned commits were inspected; version changes from 6dcace9 were excluded."
+    },
+    {
+      "criterion": "security",
+      "check": "Assigned skill, agent, reference and test diffs",
+      "result": "passed",
+      "evidence": "Inspected the changed skill and agent instructions, calibration format, README files and tests/test_run_eval.py in 611623b and 134e081. They introduce no executable vulnerability or secret within this card's change."
+    },
+    {
+      "criterion": "intent",
+      "check": "Completeness of decisions 3, 11 and 21",
+      "result": "passed",
+      "evidence": "The requested instructions and deliverables are present across the two assigned commits. Incorrect behavior of particular instructions and the calibration example is graded in the corresponding rows."
+    },
+    {
+      "criterion": "lock",
+      "check": "Frozen card and grading sheet fingerprint",
+      "result": "passed",
+      "evidence": "Packet reports lock matches; .livingprocess/cards/T-57.12.lock contains sha256:d9eab5d47f650240265650de25c99242ae085d467d6c059365bcc74bc7256313."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The judge-change instructions require manually running the commands on the base. For expect helpers, the Clerk instead deliberately invokes its own implementation, at shared/scripts/clerk.py:1033–1038. In this judgment the raw base commands returned exit 2 because the old Clerk has no expect command, while the trusted helper returned exit 1. In a case where the helper's claim is true on the base, the manual procedure can incorrectly report a nonzero base result and require reconciliation during verdict check.",
+      "at": "plugins/living-process/skills/judge-change/SKILL.md:40"
+    },
+    {
+      "summary": "The change judge is instructed to answer every checklist item, but the legacy paragraph requires only acceptance criteria, scope and security. cmd_packet at shared/scripts/clerk.py:1176 emits the legacy plan checklist for either step, including decision, file, size, one-run, failure-case and intent items. The legacy instructions and packet therefore disagree.",
+      "at": "plugins/living-process/skills/judge-change/SKILL.md:35"
+    },
+    {
+      "summary": "The plan judge says to run acceptance checks on the current tree. This can differ from the exact commit and contradicts the clean-copy check procedure in plan decision 14 at doc/plan-57-living-process-grading-sheet.md:250.",
+      "at": "plugins/living-process/skills/judge-plan/SKILL.md:45"
+    },
+    {
+      "summary": "The maker's instruction to confirm every named test fails on the base conflicts with explicitly supported keeps criteria. A correct preservation test is expected to pass before implementation.",
+      "at": "plugins/living-process/skills/build-card/SKILL.md:32"
+    },
+    {
+      "summary": "The maker's preconditions check the existence of a lock and a passing or approving verdict, without explicitly checking that the lock still matches or that the verdict covers that fingerprint. A stale verdict could authorize an unnecessary build that the Clerk subsequently rejects.",
+      "at": "plugins/living-process/skills/build-card/SKILL.md:13"
+    },
+    {
+      "summary": "The missing-verdict recovery assumes that the judge stopped because of an absent lock or refused sheet. A judge process failure or unavailable tool can also produce no verdict; blindly repeating freeze or replacing the card does not address such a failure.",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:37"
+    },
+    {
+      "summary": "The calibration result-format example labels the planted problem as a test passing on the base, yet records AC1 as a passed program item. For an ordinary non-keeps change criterion, the program item must fail in that situation.",
+      "at": "plugins/living-process/skills/calibrate-judges/references/results-format.md:9"
+    },
+    {
+      "summary": "The README's flow says both judges must have passed and none may have held, while its later explanation correctly permits a person's plan-step approval after holds. The shorter flow omits this exception.",
+      "at": "plugins/living-process/README.md:29"
+    },
+    {
+      "summary": "The setup section says changing the pass mark or gates refuses previously sealed cards without qualifying that statement to cards with sheets. Legacy frozen cards have no grading sheet to compare against those settings.",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:74"
+    },
+    {
+      "summary": "The ready-check spelling lists alternatives using literal pipe symbols inside a code span. Taken as a runnable example, it requires a shell and is rejected by card lint, despite the prefix itself being correct.",
+      "at": "plugins/living-process/skills/write-task-card/SKILL.md:49"
+    },
+    {
+      "summary": "The AC4 exact-blob check cannot detect incorrect arithmetic within its prescribed text. The head exit code consequently agrees with the Clerk's program result despite the demonstrated report defect.",
+      "at": ".livingprocess/cards/T-57.12.md:22"
+    },
+    {
+      "summary": "The AC8 keeps command names newly added files and fails on the range base before executing existing tests. The successful Linux head run establishes that the selected tests pass, but the same command is not a working base regression run.",
+      "at": ".livingprocess/cards/T-57.12.md:26"
+    }
+  ],
+  "reason": "Score 15/18 = 0.8333, below 0.9. The scope gate also fails because the assigned commit changes protected skill descriptions. The calibration report remains arithmetically inconsistent, and a mismatching lock leaves the conductor in a recovery loop."
+}

@@ -210,6 +210,18 @@
         "destination": "references/livingprocess/calibration.md"
       },
       {
+        "source": "shared/references/livingprocess/sheet.md",
+        "destination": "references/livingprocess/sheet.md"
+      },
+      {
+        "source": "shared/references/livingprocess/sheet.schema.json",
+        "destination": "references/livingprocess/sheet.schema.json"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict-1.schema.json",
+        "destination": "references/livingprocess/verdict-1.schema.json"
+      },
+      {
         "source": "shared/references/livingprocess/verdict.md",
         "destination": "references/livingprocess/verdict.md"
       },
@@ -223,6 +235,18 @@
       }
     ],
     "living-process/judge-change": [
+      {
+        "source": "shared/references/livingprocess/sheet.md",
+        "destination": "references/livingprocess/sheet.md"
+      },
+      {
+        "source": "shared/references/livingprocess/sheet.schema.json",
+        "destination": "references/livingprocess/sheet.schema.json"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict-1.schema.json",
+        "destination": "references/livingprocess/verdict-1.schema.json"
+      },
       {
         "source": "shared/references/livingprocess/verdict.md",
         "destination": "references/livingprocess/verdict.md"
@@ -238,8 +262,20 @@
     ],
     "living-process/judge-plan": [
       {
+        "source": "shared/references/livingprocess/sheet.md",
+        "destination": "references/livingprocess/sheet.md"
+      },
+      {
+        "source": "shared/references/livingprocess/sheet.schema.json",
+        "destination": "references/livingprocess/sheet.schema.json"
+      },
+      {
         "source": "shared/references/livingprocess/task-card.md",
         "destination": "references/livingprocess/task-card.md"
+      },
+      {
+        "source": "shared/references/livingprocess/verdict-1.schema.json",
+        "destination": "references/livingprocess/verdict-1.schema.json"
       },
       {
         "source": "shared/references/livingprocess/verdict.md",
@@ -256,6 +292,14 @@
     ],
     "living-process/run-living-process": [
       {
+        "source": "shared/references/livingprocess/sheet.md",
+        "destination": "references/livingprocess/sheet.md"
+      },
+      {
+        "source": "shared/references/livingprocess/sheet.schema.json",
+        "destination": "references/livingprocess/sheet.schema.json"
+      },
+      {
         "source": "shared/references/livingprocess/verdict.md",
         "destination": "references/livingprocess/verdict.md"
       },
@@ -265,6 +309,14 @@
       }
     ],
     "living-process/write-task-card": [
+      {
+        "source": "shared/references/livingprocess/sheet.md",
+        "destination": "references/livingprocess/sheet.md"
+      },
+      {
+        "source": "shared/references/livingprocess/sheet.schema.json",
+        "destination": "references/livingprocess/sheet.schema.json"
+      },
       {
         "source": "shared/references/livingprocess/task-card.md",
         "destination": "references/livingprocess/task-card.md"

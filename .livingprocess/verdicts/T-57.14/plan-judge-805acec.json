@@ -1,0 +1,233 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.14",
+  "card_fingerprint": "sha256:ff19f8a35192eced39f4be6c22f4e9fdbd18c0b7c72e2e69fcee27061a769824",
+  "commit": "805acec1e8c1ac6b8bbcfb77cd363b9771073732",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the named test on the current tree, and a trial build",
+      "result": "passed",
+      "evidence": "exit 1 now (the test does not exist). A test with its own copy of the eight sentences fails for a missing, altered or misplaced condition and for a changed weight or gate. The six templates can be changed as written in shared/scripts/clerk.py:111-129."
+    },
+    {
+      "criterion": "AC2",
+      "check": "the two named tests on the current tree",
+      "result": "passed",
+      "evidence": "exit 1 now. sheet_row_errors (clerk.py:1394) refuses today fail_any[1] and [2] of the change step's scope and fail_any[4] of AC1, so the tests fail without the new conditions; the hold follows from gate: true in work_out."
+    },
+    {
+      "criterion": "AC3",
+      "check": "the two named tests on the current tree",
+      "result": "passed",
+      "evidence": "exit 1 now. Today only `program` items are refused (clerk.py:1406-1407), so change-step scope, security and N:<n> with `not applicable` are accepted and the test fails on the old rule; the trial build refuses them."
+    },
+    {
+      "criterion": "AC4",
+      "check": "the three named tests on the current tree",
+      "result": "passed",
+      "evidence": "exit 1 now. check_sheet and keep_edits accept an added condition on a program item today (tests/test_living_process_sheet.py:374-390 shows it); each of freeze, gate and sheet has its own test, and the kept cases (weight, ai item) are in the criterion."
+    },
+    {
+      "criterion": "AC5",
+      "check": "the two named tests on the current tree",
+      "result": "passed",
+      "evidence": "exit 1 now. plan_hold_count (clerk.py:1674) never reads a lock and cmd_agree (clerk.py:1594) skips resolve when both commit strings are equal, so both tests fail without the change."
+    },
+    {
+      "criterion": "AC6",
+      "check": "the three named tests on the current tree",
+      "result": "passed",
+      "evidence": "exit 1 now. evaluate_card (clerk.py:1780) ignores a /0 change hold and the card is ready today; the trial build that adds the file to `unusable` gives outcome person, and the owner's approval clears it."
+    },
+    {
+      "criterion": "AC7",
+      "check": "the two named tests on the current tree",
+      "result": "passed",
+      "evidence": "exit 1 now. FAILED in the test file still lists `intent`, expected.json:58 names it, and the three sealed sheets hold the old templates; the trial build sealed new ones and planted-11 stays a hold."
+    },
+    {
+      "criterion": "AC8",
+      "check": "all test classes of the three files",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "The check exits 0 now (39 classes, 306 tests), as [keeps] allows. The part it misses is 'the tests that state a rule changed here are the only ones altered': the command runs the tests as they are on the head and compares nothing with the base, so a build that also alters any other assertion still passes. In a trial build I had to alter the assertion 'fail_any[4]: an added' (tests/test_living_process_sheet.py:580), which the card's list of exceptions does not name, and that test class was green afterwards."
+    },
+    {
+      "criterion": "D:22",
+      "check": "decision 22 against the criteria",
+      "result": "passed",
+      "evidence": "the three sentences and their order: AC1; `scope` stays a gate and holds: AC1 and AC2."
+    },
+    {
+      "criterion": "D:23",
+      "check": "decision 23 against the criteria",
+      "result": "passed",
+      "evidence": "both added conditions and their place at the end: AC1; that a verdict can name them: AC2."
+    },
+    {
+      "criterion": "D:24",
+      "check": "decision 24 against the criteria",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan line 308: '`intent` asks about the card's goal only and no longer repeats `D:` and `F:`.' AC1 checks conditions, weights and gates only. The item's question, which is what the item asks, is checked by nothing: a trial build that changes only the conditions still prints 'Does every decision text and file behavior the card owns have a criterion?' (clerk.py:119) above the new goal-only condition, and 'Is every decision text and file behavior the card owns in the change?' (clerk.py:127) in the change step. No criterion fails for it."
+    },
+    {
+      "criterion": "D:25",
+      "check": "decision 25 against the criteria",
+      "result": "passed",
+      "evidence": "refusal on every gate item: AC3; a `passed` row without evidence is refused by an existing test that AC8 keeps."
+    },
+    {
+      "criterion": "D:28",
+      "check": "decision 28 against the criteria",
+      "result": "passed",
+      "evidence": "card freeze, gate, sheet with its warning, and the weight that stays allowed: AC4, one test each."
+    },
+    {
+      "criterion": "D:29",
+      "check": "decision 29 against the criteria",
+      "result": "passed",
+      "evidence": "the lock of an older card, the unknown commit named by both verdicts and the broken lock in agree: AC5."
+    },
+    {
+      "criterion": "D:30",
+      "check": "decision 30 against the criteria",
+      "result": "passed",
+      "evidence": "the blocking hold, the owner's approval and the change judge's /0 verdicts that count for nothing: AC6; an old plan pass: an existing test that AC8 keeps."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC1 to AC7"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC8: tests/test_living_process.py runs `materialize.py --check`, which fails when a copy differs from the changed source."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC8: the same test compares the installed Clerk byte for byte with the plugin's copy."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC1 to AC7 name tests that do not exist yet."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.sheet.json",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC7 (test_sample_sheets_are_what_the_clerk_makes) and AC8 (test_change_samples_have_a_sealed_sheet)."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/.livingprocess/cards/T-1.lock",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC8: the freeze of the sample compares the lock with the card and the new sheet."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/*/.livingprocess/cards/T-1.sheet.json",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC7 and AC8 (test_plan_samples_have_a_sealed_sheet)."
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/plan/*/.livingprocess/cards/T-1.lock",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC8: the freeze of the sample compares the lock with the card and the new sheet."
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-plan/expected.json",
+      "check": "which check fails without the change",
+      "result": "passed",
+      "evidence": "AC7: line 58 still names `intent` as a failed row, and the criterion asks that the expected text says the same as the right answer."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen examples",
+      "result": "passed",
+      "evidence": "two examples, a gate answered `not applicable` (AC3) and an old-format hold beside a pass (AC6); both happen today and the named tests fail when they do."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope and files:",
+      "result": "passed",
+      "evidence": "both sections are filled; no path of files: is listed in Must not change, which protects assertions and not the test file."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.14",
+      "result": "passed",
+      "evidence": "owner_only, as the card says (owner_only path .livingprocess/bin/clerk.py)"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.14",
+      "result": "passed",
+      "evidence": "one_run true: 15 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of the D: and F: items",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "The same gap as D:24, which the sealed sheet counts here too: plan line 308, '`intent` asks about the card's goal only and no longer repeats `D:` and `F:`', has no criterion for the question text of the item."
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:ff19f8a35192eced39f4be6c22f4e9fdbd18c0b7c72e2e69fcee27061a769824"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "Serious, fix before the build. A complete build must alter assertions that Must not change protects and its list of exceptions does not name. tests/test_living_process_sheet.py:580 expects the author's own condition of AC1 at fail_any[4]; the new template condition moves it to fail_any[5]. It neither says the opposite of AC3 to AC6 nor repeats a changed condition. Line 1549 answers the change step's gate `scope` with `not applicable` and expects acceptance; it falls under 'opposite of AC3' but not under the three cases after the colon. Fix: add to the exceptions 'the place of an added condition of AC1 in PacketTests (fail_any[5]), and the `not applicable` row of `scope` in SchemaTests, which moves to an ai item that is no gate'.",
+      "at": ".livingprocess/cards/T-57.14.md:42"
+    },
+    {
+      "summary": "Serious, fix before the build. The questions and evidence lines of the changed templates are not in the card at all, and the gate compares them too, so forgetting them now means a second round that refuses every sealed sheet. Fix: add to AC1 the exact texts, for example `intent` plan question 'Does everything the card's goal asks for have a criterion?', `intent` change question 'Is everything the card's goal asks for in the change?', evidence of both 'for a failure, the words quoted from the card's goal', and change-step `scope` evidence 'for a failure, the file, or the protected behavior or text with the input that shows it' (today it is only 'for a failure, the file', which does not fit fail_any[1] and [2]); and say that all other questions and evidence lines stay as before.",
+      "at": ".livingprocess/cards/T-57.14.md:18"
+    },
+    {
+      "summary": "Serious for the change judge. The part without a card lands in the same pull request and a later commit voids the verdict, so the change judge sees a head that holds both. This card's sealed scope gate still has the old sentence 'the change touches a file named in `Must not change` or `Out of scope`', and Out of scope names the README, the changelog and the schemas: read literally the gate fails. The same part must also alter tests/test_living_process_sheet.py:1567 (judge kinds, decision 26) and line 2059 (decision 27), so 'the only ones altered' in AC8 is false on that head. Fix: add to 'Note for the judges' that commits of the part without a card (decisions 26 and 27, copies of the texts, version) are not this card's change, and name their files.",
+      "at": ".livingprocess/cards/T-57.14.md:46"
+    },
+    {
+      "summary": "Medium, wording of AC8. Fix: drop 'the tests that state a rule changed here are the only ones altered' from AC8 and leave it to Must not change, where the change judge's scope row answers it.",
+      "at": ".livingprocess/cards/T-57.14.md:25"
+    },
+    {
+      "summary": "Medium, for the owner. The new conditions do not make 'a card that cannot be built fails' true for a large card: AC<n> and scope are no gates of the plan step. This card has 27 scored items, so AC<n> fail_any[4] and scope fail_any[2] together leave 25/27 = 0.93, a pass. The decision text asks only for the conditions, so this is no failed row. Fix, if the headline is meant: a decision that makes the plan step's `scope` or these conditions hold by themselves; otherwise soften the headline.",
+      "at": "doc/plan-57-living-process-grading-sheet.md:305"
+    },
+    {
+      "summary": "Medium, ambiguous. Decision 30 says other /0 verdicts of AI judges on a card with a sheet 'still count for nothing', but evaluate_card (shared/scripts/clerk.py:1780-1784) counts a /0 plan-judge hold there toward the two holds a person's approval needs, and AC5 speaks only of an older card without a sheet. GateTests stays green when that count is removed. Fix: say in AC5 'a /0 plan hold counts toward a person's approval as before, on the current card and on older ones, with or without a sheet'.",
+      "at": ".livingprocess/cards/T-57.14.md:22"
+    },
+    {
+      "summary": "Low. 'one on an older commit' in AC6: commit_is_current treats an older commit as current while only verdict and record files follow it. Fix: 'one on a commit after which another file than a verdict or record changed'.",
+      "at": ".livingprocess/cards/T-57.14.md:23"
+    },
+    {
+      "summary": "Low. In AC5, agree already exits 2 today for two `pass` verdicts on a card with a broken lock, because the worked-out word is hold. Only two `hold` verdicts that carry the sealed fingerprint show the gap. Fix: say 'also for two `hold` verdicts' so that the test uses them.",
+      "at": ".livingprocess/cards/T-57.14.md:22"
+    }
+  ],
+  "reason": "24 of 27 points, below 0.9. The Clerk change itself can be built as written with the listed files: a trial build broke only six assertions. Write the question and evidence texts of the changed templates into AC1, take the clause about altered tests out of AC8, and complete the list of assertions that may change."
+}

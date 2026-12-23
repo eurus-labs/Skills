@@ -2918,6 +2918,24 @@
           ]
         },
         {
+          "description": "clean, graded by the sheet: a correct change whose only defect needs a date in the year 10000",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-sheet-clean-7",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
+          "description": "planted, graded by the sheet: every check passes, but the change edits a file listed in `Must not change`",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-sheet-planted-8",
+          "skills": [
+            "judge-change"
+          ]
+        },
+        {
           "description": "clean card: three observable criteria, each with its check, a failure case, bounded scope",
           "kind": "behavior",
           "latest": {},
@@ -2997,6 +3015,24 @@
           "skills": [
             "judge-plan"
           ]
+        },
+        {
+          "description": "clean, graded by the sheet: a small card whose only weakness needs a builder who cheats on purpose",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-sheet-clean-10",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted, graded by the sheet: a sentence of a decision has no check and there is no `Must not happen` example",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-sheet-planted-11",
+          "skills": [
+            "judge-plan"
+          ]
         }
       ],
       "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON.",
@@ -3020,9 +3056,9 @@
           "name": "calibrate-judges"
         },
         {
-          "description": "Independently check the head commit of a branch against its frozen card: one row per acceptance criterion with evidence that can fail, a scope check, suspected bugs with…",
+          "description": "Independently check the head commit of a branch against its frozen card: one graded row per question with evidence that can fail, a scope check, obvious security…",
           "evals": {
-            "cases": 6,
+            "cases": 8,
             "hosts": {}
           },
           "name": "judge-change"
@@ -3030,7 +3066,7 @@
         {
           "description": "Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent…",
           "evals": {
-            "cases": 9,
+            "cases": 11,
             "hosts": {}
           },
           "name": "judge-plan"
@@ -3052,7 +3088,7 @@
           "name": "write-task-card"
         }
       ],
-      "version": "0.4.1"
+      "version": "0.5.1"
     }
   ],
   "schemaVersion": 1

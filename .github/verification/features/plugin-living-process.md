@@ -1,6 +1,6 @@
 # Plugin: living-process
 
-The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges` and `run-living-process`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here.
+The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `calibrate-judges` and `run-living-process`. It runs a task card through plan judgement, build and change judgement. The deterministic part is the Clerk, `shared/scripts/clerk.py` (materialized into `plugins/living-process/skills/run-living-process/scripts/clerk.py`), which freezes cards, sizes a change, makes a card's grading sheet, builds a judge's packet, checks verdict files and gates the process. The judges themselves are model work and are not run here.
 
 ## Sub-features
 - write-task-card: writes a card with a goal and acceptance criteria; the Clerk refuses a card with open questions and freezes it with a fingerprint in `<card>.lock`.
@@ -14,9 +14,9 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - Install with `<host> plugin install living-process@<marketplace>`, then ask to write a task card, or to run the living process on a card.
 
 ## Driving it
-- `python3 -B tests/test_living_process.py` builds temporary git repositories and runs the Clerk as a command; no network, no model.
+- `python3 -B tests/test_living_process.py`, `python3 -B tests/test_living_process_checks.py` and `python3 -B tests/test_living_process_sheet.py` build temporary git repositories and run the Clerk; no network, no model.
 - `python3 shared/scripts/clerk.py card check <card>` and `python3 shared/scripts/clerk.py verdict check <verdict.json>` check one card or one verdict file; `python3 shared/scripts/clerk.py gate --card <card>` reports the step state (shadow mode exits 0).
-- `$V run plugin-living-process` runs the test as the area probe; `$V check validate-py312 materialize` prove structure and the materialized copy.
+- `$V run plugin-living-process` runs the three test files as the area probe; `$V check validate-py312 materialize` prove structure and the materialized copy.
 - The behavior of the skills is measured by `plugins/living-process/evals/`, which is never run here without the user's agreement for that run and a named cost ceiling passed with `--max-cost-usd`.
 
 ## Expected behavior
@@ -34,6 +34,10 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - Calibration computes metrics and errors on an empty folder. [confirmed: test tests/test_living_process.py::CalibrateTests.test_empty_folder_is_an_error]
 - The skills are tool-neutral, and the materialized script equals the source. [confirmed: test tests/test_living_process.py::PluginTests.test_materialized_scripts_match_the_source]
 - The plugin's two manifests are identical and shadow is the default mode. [confirmed: test tests/test_living_process.py::PluginTests.test_manifests_are_identical_and_shadow_is_the_default]
+- The grading sheet holds the items of each step, made from the card; `card freeze` seals it with the card. [confirmed: test tests/test_living_process_sheet.py::FreezeTests.test_freeze_makes_and_seals_the_sheet]
+- `card lint` names a criterion that does not give one command. [confirmed: test tests/test_living_process_checks.py::LintTests.test_criterion_without_one_command]
+- The `expect` helpers judge a commit; `expect blob` needs the exact blob id. [confirmed: test tests/test_living_process_checks.py::ExpectTests.test_blob_needs_the_exact_id]
+- `agree` lists and counts the items two judges answered differently. [confirmed: test tests/test_living_process_sheet.py::AgreeTests.test_differing_items_are_listed_and_counted]
 
 ## Suspected bugs
 - None found.

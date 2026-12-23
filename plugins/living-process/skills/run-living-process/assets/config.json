@@ -3,6 +3,7 @@
   "big_max_files": 10,
   "one_run_max_files": 20,
   "one_run_max_criteria": 8,
+  "pass_mark": 0.9,
   "owner_only": [
     ".livingprocess/config.json",
     ".livingprocess/bin/**",

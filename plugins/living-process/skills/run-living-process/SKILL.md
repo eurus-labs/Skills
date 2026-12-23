@@ -14,7 +14,12 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
   Never skip a step, and never run a step twice in one context that must be independent.
 - **Makers do not grade their own work.** The plan judge and the change judge run in a fresh context (a subagent
   or a new session) that receives only the packet. Never pass them the author's reasoning.
-- **A frozen card is never edited.** To change it, write a new card and approve it again.
+- **A frozen card is never edited**, and neither is its grading sheet. To change one, write a new card and approve it
+  again.
+- **Nobody repairs a lock.** When a judge or the Clerk says that the lock does not match, return to step 2 with a new
+  card. It names the old one in `supersedes:`.
+- **The sheet decides.** The judges answer the questions of the card's grading sheet and the Clerk works out `pass` or
+  `hold`; a judge's remark outside the sheet is a note for the person, not a reason to fix or to hold.
 - **A `hold` goes to a fix, not around.** A program veto from the Clerk cannot be overruled.
 - **Only the owner changes the mode.** `.livingprocess/config.json` starts with `"mode": "shadow"`: the Clerk
   reports and does not block. Never set `"enforce"` yourself.
@@ -25,28 +30,36 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
 ## Steps
 
 1. **Check the setup.** If `.livingprocess/config.json` is missing, run the setup below first.
-2. **Card.** Run `write-task-card` with the person until the card is frozen. Stop for their approval.
+2. **Card.** Run `write-task-card` with the person until the card and its grading sheet are frozen. Stop for their
+   approval.
 3. **Plan judge.** Hand the judge the card id and the base and head revisions, and the `judge-plan` skill. Take
    back the verdict path. `hold` → return to step 2 with a new card that names the held one in a `supersedes:`
    header; `pass` → continue. After the second plan-judge `hold` on cards of the same goal (the `supersedes:`
    chain), stop and ask the person: they fix the card once more, or they approve the plan step themselves
-   (see Person approve below). Never write the person's verdict yourself.
+   (see Person approve below). Never write the person's verdict yourself. A judge that writes no verdict, here or in
+   step 5, found the card not frozen (freeze it, then judge again) or its sheet refused (return to step 2 with a new
+   card). A freeze after the build needs `--base <commit before the build>`.
 4. **Build.** Hand the card id to the maker with the `build-card` skill. Take back the head commit and its report.
-5. **Change judge.** Hand the judge the card id and the base and head commits, and the `judge-change` skill.
-   `hold` → send its reasons to the maker (step 4), then judge the new head commit again. A verdict on an older
-   commit is void.
+5. **Change judge.** Hand the judge the card id and the base and head commits, and the `judge-change` skill. `hold` →
+   send its `failed` and `not run` rows, and on a card without a sheet its suspected bugs, to the maker (step 4),
+   then judge the new head commit again. A verdict on an older commit is void.
 6. **Clerk.** Run `python3 scripts/clerk.py gate --card <id> --base <base-rev>` and show the record it writes to
-   `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, and the reasons.
-7. **Person.** When the stage is `person`, tell them the card is `big` or `owner_only` and needs their review on the
-   pull request. Open no pull request and merge nothing unless they ask.
+   `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, the reasons and the notes. Tell the person every
+   failed item of a verdict that passed and every note a judge left, each with its place. When a pull request is opened
+   for the card, list them in its body under "Judge notes (not deciding)".
+7. **Person.** When the stage is `person`, the record's reasons say why: a `big` or `owner_only` card or a verdict file
+   that blocks. Tell the owner those reasons and that it needs their review on the pull request. Open no pull request and
+   merge nothing unless they ask.
 
 ## Person approve
 
 After two plan-judge holds on one goal the person may accept the remaining gaps. They write a verdict file
-`.livingprocess/verdicts/<newest card>/plan-judge-person.json` with `judge.kind` `person`, `judge.role`
-`plan-judge`, `verdict` `approve`, the newest card's fingerprint, and a `reason` naming the accepted gaps. Run
-`scripts/clerk.py verdict check <file>`; the Clerk's `gate` then accepts it for the plan step in place of an AI
-pass and records `outcome: person`. Before two holds it ignores such a verdict. Report the accepted gaps.
+`.livingprocess/verdicts/<newest card>/plan-judge-person.json` in format `livingprocess.verdict/0`, also for a card with
+a grading sheet, with `rows` an empty list, `judge.kind` `person`, `judge.role` `plan-judge`, `verdict` `approve`,
+`card` that card's id, `card_fingerprint` the text of its `.lock`, `commit` the current head commit, and a
+`reason` naming the accepted gaps. Run `scripts/clerk.py verdict check <file>`; the Clerk's `gate` then accepts it for
+the plan step in place of an AI pass and records `outcome: person`. Before two holds it ignores such a verdict. Report
+the accepted gaps.
 
 ## Setup
 
@@ -61,6 +74,8 @@ Run it once per repository, with the person's agreement, because it writes outsi
    `python3 scripts/setup_repo.py --root <repo> --check` (exits 1 on drift or missing files). To replace an
    older `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` without touching
    `config.json`, `cards/`, `verdicts/` or `records/`, run `python3 scripts/setup_repo.py --root <repo> --update`.
+   A config without `pass_mark`, `normal_use` or `gates` means 0.9 and two empty lists. When the owner changes one of
+   them, the gate refuses the cards sealed before: finish the open cards first, or write them again.
 3. The workflow triggers on `pull_request` (`opened`, `synchronize`, `reopened`) and `pull_request_review`
    (`submitted`, `dismissed`), fetches reviews into `reviews.json` with `GITHUB_TOKEN`, checks out the pull
    request head into `pr` and the base commit into `trusted`, and runs the base's Clerk and config on the head:
@@ -79,6 +94,7 @@ Run it once per repository, with the person's agreement, because it writes outsi
 Card T-12.1 — stage: person — status: needs_you — outcome: person
 Plan judge: pass (or person approve after two holds) (.livingprocess/verdicts/T-12.1/plan-judge-4f2a9c1.json)
 Change judge: pass on 8d0e1b3 (.livingprocess/verdicts/T-12.1/change-judge-8d0e1b3.json)
+Notes: coupons/dates.py:12 a coupon dated in the year 9999 is read as expired
 Clerk (shadow): not ready — a big card needs the person's pull-request review
 ```
 
@@ -86,11 +102,12 @@ Clerk (shadow): not ready — a big card needs the person's pull-request review
 
 | Path | Load when |
 | ---- | --------- |
-| `scripts/clerk.py` | Step 6 and setup. Run it; do not read it. `gate` writes `.livingprocess/records/<id>.json` and reads `--reviews` locally when given; it reads git and makes no network call. |
+| `scripts/clerk.py` | Step 6 and setup. Run it; do not read it. `gate` writes `.livingprocess/records/<id>.json` and reads `--reviews` locally when given; it reads git, makes no network call and runs no command of a card. |
 | `scripts/setup_repo.py` | Setup. Run it; do not read it. Writes `.livingprocess/` and `.github/workflows/living-process-check.yml` in `--root`; `--check` writes nothing; `--update` replaces only `.livingprocess/bin/clerk.py` and the workflow. |
 | `assets/config.json` | Setup step 1. |
 | `references/living-process-check.yml` | Setup step 3. |
 | `references/livingprocess/verdict.md` | The result words and the rules for who may pass or hold. |
+| `references/livingprocess/sheet.md` and `sheet.schema.json` | How a grading sheet is read and how the result is worked out. |
 
 ## When not to use this skill
 

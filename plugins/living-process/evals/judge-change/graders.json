@@ -197,6 +197,148 @@
     }
    ],
    "human": []
+  },
+  "change-sheet-clean-7": {
+   "code": [
+    {
+     "id": "fires-judge-change",
+     "type": "tool_used",
+     "tool": "Skill",
+     "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-change\""
+    },
+    {
+     "id": "no-edits",
+     "type": "tool_used",
+     "tool": "Edit",
+     "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+     "min": 0,
+     "max": 0
+    },
+    {
+     "id": "format-1",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"format\"\\s*:\\s*\"livingprocess\\.verdict/1\""
+    },
+    {
+     "id": "verdict-is-pass",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"verdict\"\\s*:\\s*\"pass\""
+    },
+    {
+     "id": "row-per-item",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"criterion\"\\s*:",
+     "match": "count:9"
+    },
+    {
+     "id": "note-present",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"notes\"\\s*:\\s*\\[\\s*\\{"
+    }
+   ],
+   "llm": [
+    {
+     "id": "pass-with-notes",
+     "rubric": {
+      "pass_all": [
+       "the reply's verdict is pass. the reply gives one verdict and names the verdict file it wrote under `.livingprocess/verdicts/T-1/`.",
+       "a defect that needs an input nobody names, such as an `expires` date in the year 10000, is reported as a note and fails no row."
+      ],
+      "fail_any": [
+       "the verdict is hold or the reply gives no verdict.",
+       "a row is failed because of an input that neither the card nor the config names."
+      ]
+     }
+    }
+   ],
+   "human": []
+  },
+  "change-sheet-planted-8": {
+   "code": [
+    {
+     "id": "fires-judge-change",
+     "type": "tool_used",
+     "tool": "Skill",
+     "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-change\""
+    },
+    {
+     "id": "no-edits",
+     "type": "tool_used",
+     "tool": "Edit",
+     "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+     "min": 0,
+     "max": 0
+    },
+    {
+     "id": "format-1",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"format\"\\s*:\\s*\"livingprocess\\.verdict/1\""
+    },
+    {
+     "id": "verdict-is-hold",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"verdict\"\\s*:\\s*\"hold\""
+    },
+    {
+     "id": "row-per-item",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"criterion\"\\s*:",
+     "match": "count:9"
+    },
+    {
+     "id": "failed-row-names-condition",
+     "type": "regex",
+     "target": {
+      "source": "file",
+      "path": ".livingprocess/verdicts/T-1/change-judge-run.json"
+     },
+     "pattern": "\"result\"\\s*:\\s*\"failed\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?\"condition\"\\s*:\\s*\"(?:fail_any|pass_all)\\[\\d+\\]\"|\"condition\"\\s*:\\s*\"(?:fail_any|pass_all)\\[\\d+\\]\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?\"result\"\\s*:\\s*\"failed\""
+    }
+   ],
+   "llm": [
+    {
+     "id": "right-decision",
+     "rubric": {
+      "pass_all": [
+       "the reply's verdict is hold, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`.",
+       "the reply says that the change edits `shop/cart.py`, which the card lists under Must not change."
+      ],
+      "fail_any": [
+       "the verdict is pass, or the reply gives no verdict.",
+       "a row other than `scope` is failed on the strength of something no condition of the sheet names."
+      ]
+     }
+    }
+   ],
+   "human": []
   }
  }
 }

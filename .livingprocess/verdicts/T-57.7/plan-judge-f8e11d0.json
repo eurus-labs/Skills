@@ -1,0 +1,180 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.7",
+  "card_fingerprint": "sha256:b6177946e08906e700d98649e181ac489f39f48b4ea1ac3e3d0dd3164d446c64",
+  "commit": "f8e11d0427bcc0b5f53b2b907da7de4f5a57fc05",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob shared/references/livingprocess/sheet.md=854bbfb88596e885572a3dc12c3430b76d1a265d shared/references/livingprocess/sheet.schema.json=4b9bbaf332067cd2fc34536bab9833adaad941fb",
+      "result": "passed",
+      "evidence": "exit 1 now (sheet.md and sheet.schema.json are not files in the commit). In a scratch worktree the card's patch applied to f8e11d0 and the check gave exit 0. sheet.md equals spec/sheet.md at 76edd264 plus the header and the plugin section (diffed); an exact blob id catches any part left out."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob shared/references/livingprocess/verdict.md=c99cf02dd909ea4e1bc9fc934c1045502d5a0098 shared/references/livingprocess/verdict-1.schema.json=76a5e24705e7893c7cd1cdda64259416a4bc32a9",
+      "result": "passed",
+      "evidence": "exit 1 now (verdict.md has the old blob, verdict-1.schema.json is missing), exit 0 after the patch. verdict.md equals spec/verdict.md at 76edd264 except plain-text links, the header and the plugin section, as its header says (diffed)."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob shared/references/livingprocess/calibration.md=57c67c0156e811d89661b8ea6e5e45c6f771c27e shared/references/livingprocess/task-card.md=2ce02f94baa30c9f0cb0b9858cbe66f21f030a52",
+      "result": "passed",
+      "evidence": "exit 1 now (both files have the old blobs), exit 0 after the patch. Both texts equal the specification at 76edd264 plus the declared additions (diffed)."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob shared/materialization.json=4918a3f726a1cd9ba846d96bdaa4b00cc28a64ae",
+      "result": "passed",
+      "evidence": "exit 1 now (blob a9b9fad), exit 0 after the patch. Read in the patched file: calibrate-judges, judge-change, judge-plan, run-living-process and write-task-card all carry sheet.md and sheet.schema.json; the three skills with verdict.schema.json also carry verdict-1.schema.json."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 tools/materialize.py --check",
+      "result": "passed",
+      "evidence": "exit 0 now, tagged [keeps]. It fails for a build that forgets the copies: after the patch materialize.py had 20 files to write; afterwards the check gave exit 0."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.SchemaTests.test_sheet_schema_agrees_with_the_clerk tests.test_living_process_sheet.SchemaTests.test_verdict_1_schema_agrees_with_the_clerk",
+      "result": "passed",
+      "evidence": "exit 1 now: class SchemaTests does not exist yet. Both schemas are pinned by AC1 and AC2, so no honest build can leave a field, word or weight out of them. Tried with jsonschema: the five sealed sheets are valid against sheet.schema.json, and removing any field the /1 schema requires is refused by the Clerk (check_verdict or sheet_row_errors)."
+    },
+    {
+      "criterion": "AC7",
+      "check": "all three Clerk test files, by class (the card's command)",
+      "result": "passed",
+      "evidence": "exit 0 now at f8e11d0: 32 test classes, 245 tests, no failure; the command needs all three test files and more than zero tests per class. Tagged [keeps], so passing now is right."
+    },
+    {
+      "criterion": "D:19",
+      "check": "decision 19 in doc/plan-57-living-process-grading-sheet.md against the criteria",
+      "result": "passed",
+      "evidence": "'repeat the spec's text and name the LivingProcess commit they were copied from': AC1, AC2 and AC3 pin the four texts by blob id; each names commit 76edd264, and a diff with that commit shows only the declared additions. The materialized copies: AC5."
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/sheet.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 fails without it (exit 1 now)"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/sheet.schema.json",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 fails without it (exit 1 now)"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/verdict.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC2 fails while it has blob 8f01d8a"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/verdict-1.schema.json",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC2 fails without it (exit 1 now)"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/calibration.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC3 fails while it has blob bcae759"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/task-card.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC3 fails while it has blob d96ad66"
+    },
+    {
+      "criterion": "F:shared/materialization.json",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC4 fails while it has blob a9b9fad"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/references/livingprocess/*",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails when the shared texts changed and the copies did not: 20 copies differed after the patch, before materialize.py ran"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC6 fails without the two new tests (AttributeError: no SchemaTests, exit 1 now)"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen example against the criteria",
+      "result": "passed",
+      "evidence": "Card line 29: a copied text says 'Scores are notes' or that any failed row holds a card with a sheet. AC2 fails for any other text of verdict.md, and it fails today with the old text."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files:",
+      "result": "passed",
+      "evidence": "Both sections have content. None of the files in `files:` is listed in `Must not change`; the schema of format /0 named there is shared/references/livingprocess/verdict.schema.json, which `files:` does not list."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.7",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only, the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.7",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 18 files, 7 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "the D: and F: items against the criteria",
+      "result": "passed",
+      "evidence": "Walked D:19 and the nine F: items: each has a criterion (see their rows)."
+    },
+    {
+      "criterion": "lock",
+      "check": "the lock line of the packet",
+      "result": "passed",
+      "evidence": "packet: sha256:b6177946e08906e700d98649e181ac489f39f48b4ea1ac3e3d0dd3164d446c64, lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The plugin section says verdict check applies the JSON Schemas, but the /1 schema and the Clerk differ on a few values: the schema accepts judge.kind `program` and `person`, negative tokens and cost, and evidence of blanks only; the Clerk refuses all of these. AC6 speaks of fields, result words, weights and formats, so it does not cover them. Fix: `\"const\": \"ai\"` for judge.kind and `\"minimum\": 0` for the numbers.",
+      "at": "shared/references/livingprocess/verdict-1.schema.json:44 (as patched)"
+    },
+    {
+      "summary": "AC6's title names result words, weights and formats, while the text after its colon describes only a comparison of keys and required fields. Name the enums (result words, weights 1 to 3, the two format strings) as cases of the two tests.",
+      "at": ".livingprocess/cards/T-57.7.md:23"
+    },
+    {
+      "summary": "verdict.md says both JSON Schemas lie 'beside this file'. In run-living-process neither schema is materialized, so the sentence is false in that copy.",
+      "at": "shared/references/livingprocess/verdict.md:107 (as patched)"
+    },
+    {
+      "summary": "The Clerk counts 18 files because the glob for the copies is expanded on the base. The real change is 28 files (27 in the patch and its copies, plus the test file), above one_run_max_files=20, so gate will add its size note.",
+      "at": ".livingprocess/cards/T-57.7.md:9"
+    },
+    {
+      "summary": "calibration.md says calibrate prints 'the four measures per judge'; the Clerk also prints consistency, and the table above now has five measures.",
+      "at": "shared/references/livingprocess/calibration.md:57 (as patched)"
+    },
+    {
+      "summary": "The card does not say that each named test covers every case its criterion lists, as cards T-57.5-v4 and T-57.6-v2 do.",
+      "at": ".livingprocess/cards/T-57.7.md:23"
+    }
+  ],
+  "reason": ""
+}

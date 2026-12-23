@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LivingProcess grading sheet",
+  "description": "Format livingprocess.sheet/1. clerk.py card freeze and gate also compare the sheet with the card, the templates and the settings: only a weight, and conditions added to an `ai` item, may differ.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "card",
+    "pass_mark",
+    "normal_use",
+    "items"
+  ],
+  "properties": {
+    "format": {
+      "const": "livingprocess.sheet/1"
+    },
+    "card": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pass_mark": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "normal_use": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "step",
+          "how",
+          "question",
+          "pass_all",
+          "fail_any",
+          "evidence",
+          "weight",
+          "gate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "step": {
+            "enum": [
+              "plan",
+              "change"
+            ]
+          },
+          "how": {
+            "enum": [
+              "program",
+              "ai"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "head",
+              "base"
+            ],
+            "properties": {
+              "head": {
+                "const": "0"
+              },
+              "base": {
+                "enum": [
+                  "not 0",
+                  "any"
+                ]
+              }
+            }
+          },
+          "pass_all": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "fail_any": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "weight": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "gate": {
+            "type": "boolean"
+          }
+        },
+        "dependentRequired": {
+          "command": [
+            "expect"
+          ],
+          "expect": [
+            "command"
+          ]
+        }
+      }
+    }
+  }
+}

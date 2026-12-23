@@ -1,0 +1,198 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.8",
+  "card_fingerprint": "sha256:5eddc1b0b99867a0a88e5df67d4fd96329e7c94bc3d1388ad68560485f3bb037",
+  "commit": "f8e11d0427bcc0b5f53b2b907da7de4f5a57fc05",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob plugins/living-process/skills/judge-plan/SKILL.md=a2336735d28b46efd3b1a97c926b9006d47ac8c6 plugins/living-process/skills/judge-change/SKILL.md=42d2a5e38893be18adf49e7932d43d5edeb575f0",
+      "result": "passed",
+      "evidence": "exit 1 now (both files have the old blobs). In a scratch worktree the patch applied after T-57.7 and the check gave exit 0. Each part named in the criterion is in both patched texts: conditions one by one, the broken condition on a failed row, no added condition, notes, the Clerk's program items, the score, verdict check with --run-checks, and a paragraph on a card without a sheet."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob plugins/living-process/skills/write-task-card/SKILL.md=a7341bdf318e498a69b0b419190090f2b8faaf29 plugins/living-process/skills/build-card/SKILL.md=b3526f256b4ef64e5975555f8a91c1a0c1efe4c9",
+      "result": "passed",
+      "evidence": "exit 1 now, exit 0 after the patch. write-task-card has card lint in step 6 and sheet in step 7 before the freeze in step 8, and the weight and added-condition rule; build-card lists .sheet.json under 'Never edit' and says a note is for the person."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob plugins/living-process/skills/run-living-process/SKILL.md=486ccf44b8feb23f20e82f9b7c713c9d0688dbac",
+      "result": "passed",
+      "evidence": "exit 1 now, exit 0 after the patch. Step 6 tells the conductor to show failed items and notes and names 'Judge notes (not deciding)'; the setup part warns that a changed setting refuses cards sealed before."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob plugins/living-process/skills/calibrate-judges/SKILL.md=a5717fd4eda3da03dd2c1d1004eeb2aa19b69e91 plugins/living-process/skills/calibrate-judges/references/results-format.md=64f9ebf853fa3834085636d924378f73dbc56286",
+      "result": "passed",
+      "evidence": "exit 1 now, exit 0 after the patch. The two files name the agreement of a pair, clerk.py agree and rows[].how; same_result_share and same_row_share match pair_agreement in shared/scripts/clerk.py:2544."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob plugins/living-process/agents/plan-judge.agent.md=47ba9f8f1881b3c65dee0399702091609fccb028 plugins/living-process/agents/change-judge.agent.md=6c9b36940025726ad8f4ea72e44d4e5328dd39c5",
+      "result": "passed",
+      "evidence": "exit 1 now, exit 0 after the patch; both agent files name the grading sheet, its conditions and the notes."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 .livingprocess/bin/clerk.py expect blob plugins/living-process/README.md=35c6516270e8d4f40bda2c1eaff15037183ad4da",
+      "result": "passed",
+      "evidence": "exit 1 now, exit 0 after the patch. The README has the sheet, the result and pass_mark, normal_use and gates; its only remaining 'makes no network call' is about setup_repo.py, and it lists all four commands that run a card's checks."
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "exit 0 now, tagged [keeps]; also exit 0 with both patches applied in the scratch worktree"
+    },
+    {
+      "criterion": "AC8",
+      "check": "all three Clerk test files, by class (the card's command)",
+      "result": "passed",
+      "evidence": "exit 0 now at f8e11d0: 32 test classes, 245 tests, no failure; the command needs all three test files and more than zero tests per class. Tagged [keeps], so passing now is right. With both patches applied, SkillTextTests, PluginTests, FixtureTests and TestAutoGate (29 tests) also passed."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in doc/plan-57-living-process-grading-sheet.md against the criteria",
+      "result": "passed",
+      "evidence": "'The judge cannot add conditions', the named condition with evidence and 'any other finding is a note': pinned by AC1 and AC5. 'verdict check refuses a failed row with no condition or with one not on the sheet': AC8 runs VerdictTests.test_a_failed_row_names_a_condition_of_its_item_with_evidence."
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11 in doc/plan-57-living-process-grading-sheet.md against the criteria",
+      "result": "passed",
+      "evidence": "'The Clerk's score decides, a judge's does not' and how the result is worked out: AC1 and AC6 pin the skill and README text, AC8 runs ScoreTests. The changed line itself is in the LivingProcess specification at 76edd264, and its copy verdict.md, with 'A judge's own 1-5 scores stay notes', is pinned by AC2 of card T-57.7."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 fails while it has blob 6815075"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC1 fails while it has blob 22404e8"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC2 fails while it has blob 9879de9"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC2 fails while it has blob e4250a3"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC3 fails while it has blob 67e9609"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/SKILL.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC4 fails while it has blob 7b863e2"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/calibrate-judges/references/results-format.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC4 fails while it has blob 8a2874b"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/plan-judge.agent.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails while it has blob 4095b91"
+    },
+    {
+      "criterion": "F:plugins/living-process/agents/change-judge.agent.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC5 fails while it has blob 684b4c4"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "which criterion fails when this file is left unchanged",
+      "result": "passed",
+      "evidence": "AC6 fails while it has blob 75e80f8"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen example against the criteria",
+      "result": "passed",
+      "evidence": "Card line 30: a judge skill still says that any failed or not run row means hold for a card with a sheet. AC1 fails for any other text and fails today, while both skills say exactly that."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files:",
+      "result": "passed",
+      "evidence": "Both sections have content. `Must not change` names the Clerk, the reference texts of T-57.7, tests, skill names and the version numbers inside the README; none of the ten files is listed there as a file."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-57.8",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only, the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-57.8",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 10 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "the D: and F: items against the criteria",
+      "result": "passed",
+      "evidence": "Walked D:3, D:11 and the ten F: items: each has a criterion (see their rows)."
+    },
+    {
+      "criterion": "lock",
+      "check": "the lock line of the packet",
+      "result": "passed",
+      "evidence": "packet: sha256:5eddc1b0b99867a0a88e5df67d4fd96329e7c94bc3d1388ad68560485f3bb037, lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The text for a change judge on a card without a sheet leads to a refusal. It says 'one row per acceptance criterion plus scope and security' and 'Check it without --run-checks', which leaves step 7's command with --card. Tried on fixtures/living-process/base-t1: with --card T-1 the Clerk refuses that verdict (no row for failure-case, size, one-run, intent; a row for security that is not on the checklist); without --card it is accepted. Before this card step 7 had no --card. Fix: 'Check it with verdict check <file> alone, without --card, --run-checks and --base'.",
+      "at": "plugins/living-process/skills/judge-change/SKILL.md:63 (as patched)"
+    },
+    {
+      "summary": "When the lock does not match, both judge skills tell the judge to take the fingerprint from the packet. The packet prints the fingerprint of the edited card, and verdict check then refuses the file; it accepts the hold only with the fingerprint in the .lock file (tried). Fix: say that in this case card_fingerprint is the one in the lock.",
+      "at": "plugins/living-process/skills/judge-change/SKILL.md:52 and judge-plan/SKILL.md:53 (as patched)"
+    },
+    {
+      "summary": "The patch changes the descriptions of three skills, so catalog.json is out of date until T-57.11: with the patch, tools/build_catalog.py --check gives exit 1. That check is in the verification manifest and in tests/test_build_catalog.py, so CI is red between the two cards. The card leaves the catalog out on purpose; if every card's commit must be green, add catalog.json to this card.",
+      "at": ".livingprocess/cards/T-57.8.md:38"
+    },
+    {
+      "summary": "The README says the Clerk writes the sheet, the lock, the records 'and nothing else'. The Clerk's own docstring says card lint and card freeze also leave unreferenced git objects, and every --run-checks adds and removes a git worktree.",
+      "at": "plugins/living-process/README.md:133 (as patched)"
+    },
+    {
+      "summary": "The README says --run-checks refuses 'a criterion's answer that differs from the Clerk's own run'. That is so for the change step only: in the plan step the AC items are `ai`, and size, one-run and lock are compared.",
+      "at": "plugins/living-process/README.md:67 (as patched)"
+    },
+    {
+      "summary": "The sample report compares plan-judge with plan-judge-b, but its table has no row for plan-judge-b, although calibrate prints one per judge.",
+      "at": "plugins/living-process/skills/calibrate-judges/SKILL.md:49 (as patched)"
+    }
+  ],
+  "reason": ""
+}

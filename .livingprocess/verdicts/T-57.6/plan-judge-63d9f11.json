@@ -1,0 +1,107 @@
+{
+  "format": "livingprocess.verdict/0",
+  "card": "T-57.6",
+  "card_fingerprint": "sha256:3c5d6002513982ff3b0bfdba18f291f43d5d1de1ff074d34bbf17119e2b8f082",
+  "commit": "63d9f11864e556cbe6b3426a8bbc22746b2a8171",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "tests.test_living_process_sheet.AgreeTests: test_same_answers, test_differing_items_are_listed_and_counted, test_program_items_are_left_out",
+      "result": "passed",
+      "evidence": "Exit 1 now (the test module and `agree` are not built yet). Observable JSON output and exit code; one test each for equal answers, differing items with the counts, and program items; the Examples line binds each test to every case the criterion lists, and the first example fixes the arithmetic (9 of 10 = 0.9)."
+    },
+    {
+      "criterion": "AC2",
+      "check": "tests.test_living_process_sheet.AgreeTests.test_two_conditions_for_the_same_failure_are_listed",
+      "result": "passed",
+      "evidence": "Exit 1 now (not built). A build that counts two different conditions as a disagreement, or does not list them under `other_condition`, fails the named test."
+    },
+    {
+      "criterion": "AC3",
+      "check": "tests.test_living_process_sheet.AgreeTests.test_files_that_cannot_be_compared",
+      "result": "passed",
+      "evidence": "Exit 1 now (not built). Exit 2 plus the reason is observable; the six refused cases are listed and the Examples line requires one subTest per case."
+    },
+    {
+      "criterion": "AC4",
+      "check": "tests.test_living_process_sheet.CalibrateTests: test_agreement_of_a_pair, test_runs_and_missing_samples, test_three_judges_give_three_pairs, test_one_judge_has_no_pair",
+      "result": "passed",
+      "evidence": "Exit 1 now (not built). The three numbers, the pairing by run, the left-out rows and samples, and the pair counts for one and three judges each have a named test."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 tests/test_living_process.py",
+      "result": "failed",
+      "reason": "Card line 'Everything `calibrate` printed before is unchanged' is not caught by the named check. The check passes now (133 tests, exit 0, as [keeps] wants), but in a scratch copy, with every Clerk copy regenerated, it still exited 0 after each of these four separate changes to cmd_calibrate: key `known_good` removed; key `planted` removed; key `passed_rows` removed; `judge`, `planted`, `expected` and `verdict` removed from every entry of `samples`. The existing CalibrateTests read only some keys. Second part: 'the existing Clerk tests still pass' - when this card is built these also include tests/test_living_process_checks.py (T-57.2-v3, T-57.3-v2) and the sheet, freeze, verdict, score and gate tests in tests/test_living_process_sheet.py (T-57.4, T-57.5), and the check runs neither file, although `agree` builds on `verdict check`. The copies part is checked: an edited plugin copy, an edited .livingprocess/bin copy and an unregenerated source each gave exit 1. Fix: (1) add a new test, for example CalibrateTests.test_earlier_output_is_unchanged in tests/test_living_process_sheet.py, that compares the whole calibrate output for a fixed set of samples, without the new agreement key, with the literal output of today's Clerk; name it in AC4 or in a criterion of its own without [keeps], because a new test fails on the base; (2) let AC5 run tests/test_living_process.py, tests/test_living_process_checks.py and tests/test_living_process_sheet.py, as T-57.5 AC8 does for two of them, and keep the tag."
+    },
+    {
+      "criterion": "D:17",
+      "check": "decision 17 and the section 'How the plan proves that two judges agree' in the plan",
+      "result": "passed",
+      "evidence": "`agree` item by item: AC1 (both words, conditions, share, final result) and AC2 (named conditions); 'same card, sheet and commit': AC3 refuses another card, fingerprint and commit, and the plan says 'the lock's fingerprint covers both' card and sheet; '`calibrate` reports the same shares per pair of judges': AC4. The plan's own acceptance line, '`clerk.py agree` on two fixture verdicts prints the differing items and the agreement share', supports listing only the differing items."
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "AC1 to AC4",
+      "result": "passed",
+      "evidence": "The named tests need the new `agree` command and the new `calibrate` output; today's parser has no `agree`, so they fail when this file is left unchanged."
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "AC5: python3 tests/test_living_process.py",
+      "result": "passed",
+      "evidence": "In a scratch copy, one line added to judge-plan's copy, and a source changed without regenerating, each made the check exit 1."
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "AC5: python3 tests/test_living_process.py",
+      "result": "passed",
+      "evidence": "In a scratch copy, one line added to the installed Clerk made the check exit 1."
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "AC1 to AC4",
+      "result": "passed",
+      "evidence": "The checks name this file's tests; without them unittest reports an error and exits 1, as it does now."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example, AC3",
+      "result": "passed",
+      "evidence": "'verdicts on two versions of a card are compared as if they answered the same questions' is covered by AC3's cases another card, another card fingerprint and another commit; exit 0 there fails the named test."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change, Out of scope and `files:` read together",
+      "result": "passed",
+      "evidence": "Both sections are specific and not empty; no path in `files:` is under Must not change; the order after T-57.5 is stated, and T-57.4 already gives the new test file its verification area."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-57.6",
+      "result": "passed",
+      "evidence": "Clerk: size owner_only (owner_only path: .livingprocess/bin/clerk.py); the card says owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-57.6",
+      "result": "passed",
+      "evidence": "Clerk: one_run true, 8 files, 5 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "walk of D:17 and the four F: items",
+      "result": "passed",
+      "evidence": "Every sentence of decision 17 and every file has a criterion. The gap found is in the check of AC5, whose criterion text does state the behavior, so it is recorded there and not as a missing criterion."
+    }
+  ],
+  "suspected_bugs": [],
+  "reason": "AC5: its check does not notice when `calibrate` loses keys it prints today, and does not run the tests of the cards built before this one. Add a test that compares the whole earlier output, and run all three test files. Notes, not deciding: (a) AC3 could name 'another sheet' as a case of its own (a card frozen again with an edited sheet), since decision 17 says 'same card, sheet and commit' and T-57.4 does not say outright that the verdict's card_fingerprint covers the sheet. (b) AC2 could say that each `other_condition` entry holds the item id and both conditions. (c) AC1 lists only differing items while the plan section says 'per item, both results and the named conditions'; the plan's acceptance line supports the card. (d) AC4 does not say what counts when a judge's `verdict` is null or when only one of the two judges has a row. (e) references/results-format.md calls `judge` the judge's role and names files `<sample>.json`, so two judges with one role, such as Claude and Codex as plan-judge, need different `judge` names and file names in one folder; the later reference-text card should say so and describe the new row key `how`."
+}
