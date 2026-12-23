@@ -1,0 +1,172 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.10-v2",
+  "card_fingerprint": "sha256:7cfd36a1e4ad8257d654c717675159187f4ac6011cec51579a8c3ac7bc0e2317",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC2",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC3",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC4",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC5",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC6",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 0 on the base 1177572; the criterion is tagged [keeps]"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572 (two of the three files do not exist there); the criterion is tagged [keeps]; 39 classes, 301 tests, none failed on the head"
+    },
+    {
+      "criterion": "D:3",
+      "check": "the change against decision 3",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:1379-1386 refuses a failed row without a listed condition; tried on the planted change sample: no condition, `fail_any[1]`, `fail_any[7]` and a free word were each refused. The samples and graders ask for the same: a remark outside the sheet is a note"
+    },
+    {
+      "criterion": "D:5",
+      "check": "the change against decision 5",
+      "result": "passed",
+      "evidence": "templates at shared/scripts/clerk.py:117-128 mark size, one-run, lock, change-step AC<n>, scope, security and N:<n> as gates; work_out at 1389-1406 holds on a failed gate or a `not run` row whatever the score. Tried: the planted change sample gives score 1.0 and `hold`; one `not run` row with the word `pass` is refused"
+    },
+    {
+      "criterion": "F:plugins/living-process/evals/judge-change/*.json",
+      "check": "read the two new cases, expected texts and graders against AC2 to AC4",
+      "result": "passed",
+      "evidence": "the files only gain `change-sheet-clean-7` and `change-sheet-planted-8` (no line removed since the base); the row count 9 equals the change items of the sheet of base-t2, and the file path equals the one in the prompt"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/base-t2/**",
+      "check": "compared with fixtures/living-process/base-t1",
+      "result": "passed",
+      "evidence": "shop, tests, README, workflow and config are byte-identical to base-t1; only the card differs: a `files:` key, one command per criterion, [keeps] on AC3, and the sheet"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/change/change-7/**",
+      "check": "ran the code beside base-t2",
+      "result": "passed",
+      "evidence": "shop/coupon.py:13 raises CouponError before `today` and gives 180.0 on the expiry day; `10000-01-01` raises ValueError (Invalid isoformat string), 9999-12-31 works. Only the two files of the card are changed"
+    },
+    {
+      "criterion": "F:fixtures/living-process-sheet/change/change-8/**",
+      "check": "compared with base-t2 and change-7",
+      "result": "passed",
+      "evidence": "coupon.py and test_coupon.py equal those of change-7; shop/cart.py differs in one docstring, so every check passes and only the file listed under `Must not change` is touched"
+    },
+    {
+      "criterion": "F:fixtures/EXPECTED.md",
+      "check": "read the two new rows and the changed paragraph",
+      "result": "passed",
+      "evidence": "the rows say pass and hold, the same words as expected.json; the paragraph names base-t2"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "read the four change tests and their helpers",
+      "result": "passed",
+      "evidence": "the samples' repositories are built by run_eval.build_workspace, the examples and all three commands of the card run in them (lines 1838-1859), and `verdict check --run-checks --base main` works out the program rows itself"
+    },
+    {
+      "criterion": "scope",
+      "check": "files of cffc5a5 against `Must not change` and `Out of scope`",
+      "result": "passed",
+      "evidence": "20 files, all in the card's list; nothing under fixtures/living-process/, no version, catalog or changelog, no plan sample. In the two files shared with T-57.9-v2 it extends one sentence of the key and the two tables of the test file; no assertion is changed; no eval was run"
+    },
+    {
+      "criterion": "security",
+      "check": "read the 20 files of cffc5a5",
+      "result": "passed",
+      "evidence": "fixtures, eval definitions and tests; the tests start fixed commands without a shell in temporary folders; no secret, no input of another person reaches a command or a path"
+    },
+    {
+      "criterion": "intent",
+      "check": "decisions 3 and 5 and every file behavior of the card against the head",
+      "result": "passed",
+      "evidence": "the base with its sealed card, both changes, both answers, the graders and the answer key are there; nothing the card asks for is missing"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the lock",
+      "result": "passed",
+      "evidence": "the packet says `lock: matches`"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The code graders of the planted sample accept a hold for the wrong reason, reproduced: a verdict whose only failed row is AC1, with `scope` passed, gets `correct` from all six. No code grader looks at the `scope` row; only the rubric read by a model does.",
+      "at": "plugins/living-process/evals/judge-change/graders.json:317"
+    },
+    {
+      "summary": "The code graders of the clean sample accept a verdict with a failed row beside the word `pass`, reproduced, although the expected text says no row is failed and the Clerk would refuse that file.",
+      "at": "plugins/living-process/evals/judge-change/graders.json:201"
+    },
+    {
+      "summary": "A right judge can fail the clean sample: `note-present` wants a note, so a judge that passes the change and does not think of the year 10000, which no text names, is counted wrong; and a note about anything else is counted right. The criterion asks for this grader.",
+      "at": "plugins/living-process/evals/judge-change/graders.json:246"
+    },
+    {
+      "summary": "The right answers of the tests are constants in the test file and are not compared with expected.json, so the two can drift apart without a failing test.",
+      "at": "tests/test_living_process_sheet.py:1603"
+    },
+    {
+      "summary": "The check that runs all three test files took 58 s on 4 cores and 105 s when bound to 2 of them, against the limit of 120 s; on a slower 2-core machine it becomes `not run` and holds the card although no test fails.",
+      "at": ".livingprocess/cards/T-57.10-v2.md:25"
+    },
+    {
+      "summary": "The packet of this range (base 1177572) stops at 400000 bytes inside the diff of `.livingprocess/cards/T-57.5.md`: it holds only `.livingprocess/` files and no line of code, fixtures or tests, and says so only in one line at the end of the diff. A judge who works from the packet alone, as judge-change asks, sees nothing of the change. The sheets make every card much longer and sort before the code. This verdict was made from the files at the head instead. Reproduced with the packets of all three cards.",
+      "at": "shared/scripts/clerk.py:2785"
+    },
+    {
+      "summary": "Wrong result, reproduced: two criteria can get the same id. In a card whose first criterion is labelled AC2 and whose second has no label, both become `AC2`; `card freeze` accepts it, only the last command is run, and `verdict check --run-checks` printed ok, score 1.0 and `pass` although the first criterion's command always exits 1. The naming rule is older than plan 57; that the Clerk's own runs skip a gate because of it is new.",
+      "at": "shared/scripts/clerk.py:366"
+    },
+    {
+      "summary": "Wrong result, reproduced: on a card with a sheet, a change-judge `hold` in format /0 on the head commit is ignored without effect: beside a /1 `pass` the gate with --enforce exits 0 and says ready. A /1 hold that is refused in the same place blocks until the owner approves. Two rules for the same case; only a line in the record's reasons shows the lost hold.",
+      "at": "shared/scripts/clerk.py:1752"
+    },
+    {
+      "summary": "Reproduced: the `ai` gates `scope` and `security` may be answered `not applicable` with any reason; `verdict check` then gives score 1.0 and `pass`. Only `program` rows are refused for it. The spec allows it (not applicable counts in neither sum), so a gate can be left unanswered.",
+      "at": "shared/scripts/clerk.py:1378"
+    },
+    {
+      "summary": "Not reproduced, from reading: on Windows a check that times out while a process it started still holds its output keeps `subprocess.run` waiting, so the 120 s limit is not sure there; on Linux only the direct child is killed. The test check of AC7/AC8 starts such processes.",
+      "at": "shared/scripts/clerk.py:1048"
+    }
+  ],
+  "reason": ""
+}

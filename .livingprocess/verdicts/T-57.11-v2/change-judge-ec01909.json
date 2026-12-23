@@ -1,0 +1,227 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-57.11-v2",
+  "card_fingerprint": "sha256:77a4693fc012588e1e9404e7d24e62986f9e4542b12cac17a3005816762fa455",
+  "commit": "ec019091e0905130610426dc40ba6fb52b1bdc61",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC2",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC3",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC4",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572"
+    },
+    {
+      "criterion": "AC5",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 0 on the base 1177572; the criterion is tagged [keeps]"
+    },
+    {
+      "criterion": "AC6",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "failed",
+      "condition": "pass_all[1]",
+      "evidence": "`python3 tools/build_catalog.py --check` gives exit 0 on ec01909 and exit 0 on the base 1177572 (`catalog.json is up to date`); the sheet expects `not 0` on the base and the criterion is not tagged [keeps]"
+    },
+    {
+      "criterion": "AC7",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 0 on the base 1177572; the criterion is tagged [keeps]"
+    },
+    {
+      "criterion": "AC8",
+      "check": "the Clerk's run of the criterion's command",
+      "result": "passed",
+      "evidence": "exit 0 on ec01909, exit 1 on the base 1177572 (two of the three files do not exist there); the criterion is tagged [keeps]; 39 classes, 301 tests, none failed on the head"
+    },
+    {
+      "criterion": "D:10",
+      "check": "the change against decision 10",
+      "result": "passed",
+      "evidence": "all seven clerk.py files print `clerk.py 0.5.0` and the plugin's manifests say 0.5.0; in a tree of the base, setup_repo.py --check said MISMATCH (0.4.1 against 0.5.0), --update replaced only .livingprocess/bin/clerk.py, and --check then exited 0"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "the commit 6dcace9 changes only the comment line and `VERSION`; `--version` prints `clerk.py 0.5.0`"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "ran `--version` on each copy",
+      "result": "passed",
+      "evidence": "five copies, each prints `clerk.py 0.5.0`; they differ from the source only by the generated banner"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "ran `--version` and setup_repo.py --check",
+      "result": "passed",
+      "evidence": "prints `clerk.py 0.5.0`; the check says OK for the Clerk and the workflow"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "line 4 says 0.5.0; nothing else changed"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "line 4 says 0.5.0; nothing else changed"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "line 69: `version` of living-process is 0.5.0; no other plugin's entry and no marketplace version changed"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "line 69: `version` of living-process is 0.5.0; no other plugin's entry and no marketplace version changed"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "version 0.5.0 at line 2975, the four new samples, the new counts 8 and 11 and the new judge-change description; build_catalog.py --check exits 0 on the head"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "read lines 7 and 132 and searched for old numbers",
+      "result": "passed",
+      "evidence": "both say 0.5.0; no 0.4.0 or 0.4.1 is left"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "the entry at lines 19-26 against the whole list of AC4",
+      "result": "passed",
+      "evidence": "one entry under [Unreleased] names plan 57, `living-process` 0.5.0, the grading sheet, verdict format `/1`, `pass_mark`, `normal_use`, `gates`, `card lint`, `expect`, `agree`, and tells the owner of a repository that is already set up to run `setup_repo.py --update`; its other sentences agree with the code"
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "read lines 11-13",
+      "result": "passed",
+      "evidence": "the three rows that named 0.4.1 say 0.5.0; no other word changed"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "read the diff of the commit",
+      "result": "passed",
+      "evidence": "two tests renamed and the number changed; every assertion is otherwise the same, also the one that forbids 0.4.0 in the README"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "the test at lines 2020-2030 against the whole list of AC4",
+      "result": "passed",
+      "evidence": "it asks for exactly one entry with plan 57 under [Unreleased] and for each name of the list: version, sheet, `/1`, the three settings, `card lint`, `expect`, `agree` and the update command; it fails on the base"
+    },
+    {
+      "criterion": "scope",
+      "check": "files of 6dcace9 against `Must not change` and `Out of scope`",
+      "result": "passed",
+      "evidence": "17 files, all in the card's list; the Clerk's code is unchanged but for the number, no other plugin's version and not the marketplace's own version changed, and in tests only the number; it is built on 134e081, the commit of T-57.12; no other repository is touched"
+    },
+    {
+      "criterion": "security",
+      "check": "read the 17 files of 6dcace9",
+      "result": "passed",
+      "evidence": "version numbers, generated catalog, documentation, a changelog entry and one test that reads a file; no new code path, no secret"
+    },
+    {
+      "criterion": "intent",
+      "check": "decision 10 and every file behavior of the card against the head",
+      "result": "passed",
+      "evidence": "the number is 0.5.0 in every place the card names and the changelog says what changed; a search of the repository finds 0.4.1 only in the changelog's history sentence, plans, cards and verdicts"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the lock",
+      "result": "passed",
+      "evidence": "the packet says `lock: matches`"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "About the failed AC6: the criterion says `with the new descriptions and samples of the cards before this one`, and its check does fail on the commit before this card (134e081: `catalog.json is out of date`, exit 1). It cannot fail on 1177572, where the catalog fits its own tree. So on this base the row fails for any build of this card; the catalog itself is right on the head.",
+      "at": ".livingprocess/cards/T-57.11-v2.md:24"
+    },
+    {
+      "summary": "Reproduced: the changelog test looks only under [Unreleased]. When the marketplace is released and the entries move under a version heading, as the released sections of the file show, the test fails (0 entries, 1 wanted) and breaks the suite until it is edited.",
+      "at": "tests/test_living_process_sheet.py:2023"
+    },
+    {
+      "summary": "The changelog test does not look for the words `verdict format` or for the owner: `/1` and the bare command are enough, so an entry that does not tell the owner of an installed repository to run it would pass. The entry does say it.",
+      "at": "tests/test_living_process_sheet.py:2027"
+    },
+    {
+      "summary": "The check that runs all three test files took 58 s on 4 cores and 105 s when bound to 2 of them, against the limit of 120 s; on a slower 2-core machine it becomes `not run` and holds the card although no test fails.",
+      "at": ".livingprocess/cards/T-57.11-v2.md:26"
+    },
+    {
+      "summary": "Wrong result, reproduced: two criteria can get the same id. In a card whose first criterion is labelled AC2 and whose second has no label, both become `AC2`; `card freeze` accepts it, only the last command is run, and `verdict check --run-checks` printed ok, score 1.0 and `pass` although the first criterion's command always exits 1. The naming rule is older than plan 57; that the Clerk's own runs skip a gate because of it is new.",
+      "at": "shared/scripts/clerk.py:366"
+    },
+    {
+      "summary": "Wrong result, reproduced: on a card with a sheet, a change-judge `hold` in format /0 on the head commit is ignored without effect: beside a /1 `pass` the gate with --enforce exits 0 and says ready. A /1 hold that is refused in the same place blocks until the owner approves. Two rules for the same case; only a line in the record's reasons shows the lost hold.",
+      "at": "shared/scripts/clerk.py:1752"
+    },
+    {
+      "summary": "Possible bypass by a pull request, reproduced: the gate accepts a new card frozen without a sheet (lock of the card alone, /0 verdicts) even when the trusted config lists `gates`: enforce exits 0 and ready, with no row for the repository gate, `security` or `scope`. Decision 8 wants old cards to keep their meaning; nothing tells an old card from a new one. The verdict files of a pull request are not proof of who wrote them anyway, as the README says.",
+      "at": "shared/scripts/clerk.py:1719"
+    },
+    {
+      "summary": "Reproduced: the `ai` gates `scope` and `security` may be answered `not applicable` with any reason; `verdict check` then gives score 1.0 and `pass`. Only `program` rows are refused for it. The spec allows it (not applicable counts in neither sum), so a gate can be left unanswered.",
+      "at": "shared/scripts/clerk.py:1378"
+    },
+    {
+      "summary": "The packet of this range (base 1177572) stops at 400000 bytes inside the diff of `.livingprocess/cards/T-57.5.md`: it holds only `.livingprocess/` files and no line of code, fixtures or tests, and says so only in one line at the end of the diff. A judge who works from the packet alone, as judge-change asks, sees nothing of the change. The sheets make every card much longer and sort before the code. This verdict was made from the files at the head instead. Reproduced with the packets of all three cards.",
+      "at": "shared/scripts/clerk.py:2785"
+    },
+    {
+      "summary": "Crash, reproduced with PYTHONIOENCODING=cp1252: `packet` ends in a UnicodeEncodeError when the card or the diff holds a character outside the console's code page, such as the arrow in fixtures/living-process/base-t1's card. On Windows this hits a packet redirected to a file. The Clerk at the base does the same.",
+      "at": "shared/scripts/clerk.py:1196"
+    },
+    {
+      "summary": "Reproduced: two verdicts with a very large `estimated_usd` (1.7e308 each) add up to infinity and the gate prints and records `Infinity`, which is not JSON for a strict reader. No result changes.",
+      "at": "shared/scripts/clerk.py:1769"
+    },
+    {
+      "summary": "Reproduced: a verdict file with the key `verdict` twice (`hold`, then `pass`) is accepted and the last one counts, while a sheet with a doubled key is refused.",
+      "at": "shared/scripts/clerk.py:1328"
+    },
+    {
+      "summary": "Not reproduced, from reading: on Windows a check that times out while a process it started still holds its output keeps `subprocess.run` waiting, so the 120 s limit is not sure there; on Linux only the direct child is killed. The test check of AC7/AC8 starts such processes.",
+      "at": "shared/scripts/clerk.py:1048"
+    }
+  ],
+  "reason": "The gate AC6 failed: its check already passes on the base 1177572, where the sheet expects it to fail. Every other row passed."
+}
