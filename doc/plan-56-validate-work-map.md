@@ -346,6 +346,8 @@ Found by the second change judging and left as they are, with the owner's agreem
   `/tmp` on macOS are links.
 - The picture draws a gap once when two pull requests of a problem have the same gap text. The table under the picture
   shows both.
+- The script pairs backticks line by line. When a code span starts on one line and ends on the next, a comment opener
+  between two backticks of that next line can be read as literal text, so a `verify` block hidden after it would count.
 - The behavior evals have not been run with a model: that costs money and needs the owner's yes.
 
 ## Open questions
