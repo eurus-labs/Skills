@@ -2513,7 +2513,7 @@ class OutcomeCardTests(Verdicts):
                     self.assertIn(path, part)
                 self.assertEqual(size(keep)[1], 1)
                 out = gate()
-                self.assertFalse(out["records"][0]["ready"], out)
+                self.assertEqual((out["records"][0]["stage"], out["records"][0]["ready"]), ("change", False), out)
                 if path.startswith(".livingprocess/"):
                     self.assertIn("an owner_only file changed: %s; a person must approve" % path, out["notes"])
                     self.assertEqual(size(keep)[0], "owner_only")
