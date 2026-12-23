@@ -6,7 +6,8 @@
 A check may take 120 seconds, which the Clerk's tests run one after another do not fit. Exits 0 only when every class
 passed and every named file ran at least one test (a skipped test did not run). Exits 1 when a test fails or a file
 does not exist, cannot be imported or ran no test, and names what failed with the end of its output; 2 without a
-file. A class without a test is left out. Standard library only; writes only to a temporary folder of its own.
+file. A class without a test is left out. A traceback comes after the output, so that nothing a test prints, however
+late, hides it. Standard library only; writes only to a temporary folder of its own.
 """
 
 import importlib.util
@@ -15,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import traceback
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -59,35 +61,44 @@ class Result(unittest.TextTestResult):
 
 
 def child(report, path, name=None):
-    """In a process of its own: list the classes of `path` that have a test, or run the class `name`."""
-    module = load(path)
-    if name is None:
-        found = {value: key for key, value in vars(module).items()
-                 if isinstance(value, type) and issubclass(value, unittest.TestCase)
-                 and unittest.defaultTestLoader.getTestCaseNames(value)}
-        answer, ok = [(key, len(unittest.defaultTestLoader.getTestCaseNames(value)))
-                      for value, key in found.items()], True
-    else:
-        suite = unittest.defaultTestLoader.loadTestsFromTestCase(getattr(module, name))
-        result = unittest.TextTestRunner(resultclass=Result).run(suite)
-        answer, ok = result.ran, result.wasSuccessful()
+    """In a process of its own: list the classes of `path` that have a test, or run the class `name`. Writes the
+    answer and the tracebacks to `report`: in the output, a buffered or late print could follow them."""
+    answer, why = None, []
+    try:
+        module = load(path)
+        if name is None:
+            found = {value: key for key, value in vars(module).items()
+                     if isinstance(value, type) and issubclass(value, unittest.TestCase)
+                     and unittest.defaultTestLoader.getTestCaseNames(value)}
+            answer = [(key, len(unittest.defaultTestLoader.getTestCaseNames(value))) for value, key in found.items()]
+        else:
+            suite = unittest.defaultTestLoader.loadTestsFromTestCase(getattr(module, name))
+            result = unittest.TextTestRunner(resultclass=Result).run(suite)
+            why = ["%s\n%s" % (test, text[-TAIL:]) for test, text in result.errors + result.failures]
+            why += ["%s\nunexpected success" % test for test in result.unexpectedSuccesses]
+            if result.wasSuccessful():
+                answer = result.ran
+    except BaseException:  # an import that ends the process is a failure too
+        why = [traceback.format_exc()[-TAIL:]]
     with open(report, "w", encoding="utf-8") as fh:
-        json.dump(answer, fh)
-    return 0 if ok else 1
+        json.dump([answer, why], fh)
+    return 1 if answer is None else 0
 
 
 def start(folder, number, path, name=None):
-    """(what the child reported, or None when it failed; the end of its output)"""
+    """(what the child reported, or None when it failed; the end of its output, then its tracebacks)"""
     report = os.path.join(folder, "%d.json" % number)
     argv = [sys.executable, "-B", os.path.abspath(__file__), "--child", report, path] + ([name] if name else [])
     proc = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-    answer = None
-    # A test that ends the process with exit 0 leaves no report: that is a failure too.
-    if proc.returncode == 0 and os.path.isfile(report):
+    answer, why = None, []
+    # A test that ends the process leaves no report: that is a failure too, even with exit 0.
+    if os.path.isfile(report):
         with open(report, encoding="utf-8") as fh:
-            answer = json.load(fh)
-    return answer, proc.stdout.decode("utf-8", "replace")[-TAIL:]
+            answer, why = json.load(fh)
+    if proc.returncode != 0:
+        answer = None
+    return answer, "\n".join([proc.stdout.decode("utf-8", "replace")[-TAIL:]] + why)
 
 
 def main(argv):

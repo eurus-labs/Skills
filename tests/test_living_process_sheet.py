@@ -3205,13 +3205,24 @@ class B(unittest.TestCase):
             "test_empty.py": head + "class Nothing(unittest.TestCase):\n    pass\n",
             "test_skipped.py": head + one % ("Skipped", "self.skipTest('no')"),
             "test_exits.py": head + one % ("Exits", "os._exit(0)"),
+            # What prints after the traceback, or is written out after it, does not take its place.
+            "test_atexit.py": head + one % ("Late", "import atexit, sys; atexit.register(sys.stderr.write, 'y' * 5000); "
+                                                    "self.fail('boom-atexit')"),
+            "test_child.py": head + one % ("Child", "import subprocess, sys; subprocess.Popen([sys.executable, '-c', "
+                                                    "'import time; time.sleep(1); print(\"z\" * 5000)']); "
+                                                    "raise ValueError('boom-child')"),
+            "test_noisy_import.py": head + "print('w' * 5000)\nraise RuntimeError('no-import-789')\n",
         }
         for name, text in files.items():
             lp.spit(os.path.join(folder, name), text)
 
+        # A child's stdout must be buffered, as it is where the caller sets no PYTHONUNBUFFERED.
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+
         def script(*names):
             proc = subprocess.run([sys.executable, "-B", os.path.join(lp.REPO, "tools", "run_test_classes.py"),
-                                   *names], cwd=folder, capture_output=True, text=True, timeout=100)
+                                   *names], cwd=folder, capture_output=True, text=True, timeout=100,
+                                  env=env)
             return proc.returncode, proc.stdout + proc.stderr
 
         code, out = script("test_meet.py", "test_good.py")
@@ -3222,7 +3233,10 @@ class B(unittest.TestCase):
                               ("test_missing.py", ("test_missing.py", "does not exist")),
                               ("test_empty.py", ("test_empty.py: ran no test",)),
                               ("test_skipped.py", ("test_skipped.py: ran no test",)),
-                              ("test_exits.py", ("test_exits.py::Exits",))):
+                              ("test_exits.py", ("test_exits.py::Exits",)),
+                              ("test_atexit.py", ("test_atexit.py::Late", "boom-atexit")),
+                              ("test_child.py", ("test_child.py::Child", "boom-child")),
+                              ("test_noisy_import.py", ("cannot be imported", "no-import-789"))):
             with self.subTest(file=name):
                 # A good file beside it does not hide the failure.
                 code, out = script("test_good.py", name)
