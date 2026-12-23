@@ -19,7 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **`ask-owner`: short questions to the owner** (plan 58; `living-process` 0.6.0, the Clerk stays 0.5.1): the new
   `ask-owner` skill puts a question to the owner as one ask file with a problem, a context and the decision, within
   word limits. Its script has three commands: `lint` refuses an ask that is too long or incomplete, `text` makes a chat
-  message of at most 15 lines and `html` writes one page without JavaScript. Ask files and pages stay outside the
+  message of at most 15 lines and `html` writes one page without JavaScript. For a plan or a new design,
+  `html --picture <steps.json>` adds an optional picture of boxes and arrows that is read step by step. Ask files and pages stay outside the
   repository, and where the status board is installed the question shows there. `run-living-process` asks through
   `ask-owner` and asks "Could a script do this?" before each step, proposing a script or skill that is created only
   after the owner agrees.

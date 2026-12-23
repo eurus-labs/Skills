@@ -3,9 +3,10 @@
 
     ask_page.py lint <ask.md>   # exit 0 and print nothing, or exit 1 with one line per broken rule
     ask_page.py text <ask.md>   # print the chat message; refuses what lint refuses
-    ask_page.py html <ask.md> [-o <page.html>]   # write the page and print its path; refuses what lint refuses
+    ask_page.py html <ask.md> [-o <page.html>] [--picture <steps.json>]
+                                                # write the page and print its path; refuses what lint refuses
 
-Standard library only, Python 3.12+. Reads the one file it is given and makes no network call. Only `html`
+Standard library only, Python 3.12+. Reads the files it is given and makes no network call. Only `html`
 writes a file: the page at -o/--out, or in a new temporary folder.
 """
 
@@ -302,8 +303,22 @@ def blocks(lines):
     return result
 
 
-def page(ask):
-    """The whole page: level 1 open, then one closed block per Details heading. No script, nothing loaded."""
+def picture_module():
+    """step_picture.py from the folder of this script, wherever the script is started from."""
+    folder, keep = os.path.dirname(os.path.realpath(__file__)), sys.dont_write_bytecode
+    sys.path.insert(0, folder)
+    sys.dont_write_bytecode = True      # no __pycache__ in the installed skill
+    try:
+        import step_picture
+    finally:
+        sys.path.remove(folder)
+        sys.dont_write_bytecode = keep
+    return step_picture
+
+
+def page(ask, picture=None):
+    """The whole page: level 1 open, then the picture if there is one and one closed block per Details heading.
+    No script, nothing loaded."""
     header, text = ask["header"], ask["text"]
     tiles = [(name, value, note) for key, name, value, note in (
         ("cost_usd", "Cost", "$%s" % header.get("cost_usd"), ""),
@@ -312,8 +327,11 @@ def page(ask):
     # No lang attribute: an ask may be written in any language.
     out = ["<!DOCTYPE html>", "<html>", "<head>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
-           "<title>%s</title>" % clean(header["title"]), "<style>%s</style>" % STYLE, "</head>", "<body>",
-           "<main>", '<div class="level1">', "<h1>%s</h1>" % clean(header["title"]),
+           "<title>%s</title>" % clean(header["title"]), "<style>%s</style>" % STYLE]
+    if picture:
+        steps = picture_module()
+        out.append("<style>%s</style>" % steps.STYLE)
+    out += ["</head>", "<body>", "<main>", '<div class="level1">', "<h1>%s</h1>" % clean(header["title"]),
            '<section class="box problem">', "<h2>Problem</h2>", "<p>%s</p>" % clean(text["Problem"]), "</section>",
            '<section class="box context">', "<h2>Context</h2>", "<p>%s</p>" % clean(text["Context"])]
     if tiles:
@@ -329,6 +347,8 @@ def page(ask):
         out.append('<li class="opt%s">%s<p><strong>%s. %s</strong>%s%s</p></li>'
                    % (" rec" if recommended else "", mark, number, clean(label), DASH, clean(consequence)))
     out += ["</ol>", '<p class="why"><strong>Why:</strong> %s</p>' % clean(text["Why"]), "</section>", "</div>"]
+    if picture:
+        out += steps.block(picture)
     for heading, parts in blocks(ask["details"]):
         out += ["<details>", "<summary>%s</summary>" % clean(heading)]
         for code, part in parts:
@@ -338,7 +358,7 @@ def page(ask):
     return "\n".join(out + ["</main>", "</body>", "</html>"]) + "\n"
 
 
-def save(ask_path, content, out):
+def save(ask_path, content, out, picture_path=None):
     """Write the page and return its path. The old page stays whole unless the new one is complete."""
     made = None
     if out is None:
@@ -352,6 +372,8 @@ def save(ask_path, content, out):
         # samefile also sees through a symlink, a hard link and another spelling of the path.
         if os.path.samefile(ask_path, out):
             raise ValueError("output: is the ask itself")
+        if picture_path is not None and os.path.samefile(picture_path, out):
+            raise ValueError("output: is the picture file")
         if not os.path.isfile(out):
             raise ValueError("output: is not a file")
     temporary = os.path.join(os.path.dirname(out), ".ask-%s.tmp" % os.urandom(8).hex())
@@ -378,9 +400,12 @@ def main(argv=None):
     parser.add_argument("command", choices=("lint", "text", "html"))
     parser.add_argument("ask", help="the ask file (Markdown with a header)")
     parser.add_argument("-o", "--out", help="html only: the page to write (default: in a new temporary folder)")
+    parser.add_argument("--picture", help="html only: a step-by-step picture (JSON) to add to the page")
     args = parser.parse_args(argv)
     if args.out is not None and args.command != "html":
         parser.error("-o/--out is only for html")
+    if args.picture is not None and args.command != "html":
+        parser.error("--picture is only for html")
     ask, problems = load(args.ask)
     if problems:
         write(sys.stderr, "\n".join(problems))
@@ -389,7 +414,8 @@ def main(argv=None):
         write(sys.stdout, message(ask))
     elif args.command == "html":
         try:
-            path = save(args.ask, page(ask), args.out)
+            picture = None if args.picture is None else picture_module().load(args.picture)
+            path = save(args.ask, page(ask, picture), args.out, args.picture)
         except ValueError as exc:
             write(sys.stderr, str(exc))
             return 1

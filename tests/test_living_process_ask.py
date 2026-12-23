@@ -7,8 +7,10 @@ is written with escapes, because the repository holds English only.
     python3 tests/test_living_process_ask.py
 """
 
+import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import math
 import os
@@ -798,6 +800,505 @@ class SkillTextTests(unittest.TestCase):
             self.assertEqual(other, set(), path)
 
 
+PICTURE_REFERENCE = os.path.join(SKILL, "references", "step-picture.md")
+# The page of the longest fixture as the build before the picture wrote it.
+PAGE_WITHOUT_PICTURE = "c8d834d390859a06d784b58cfc3cc5f94a870efb4d5f0c8e512c3b47160e8075"
+SPOTS = [(x, y) for x in range(3) for y in range(3)]
+WIDEST = ["W" * 14, "M" * 14, "WWWWWWW WWWWWW", "\u6ce8" * 14, "M W M W M W MW", "\U0001f600" * 14, "\ufdfd" * 14]
+
+
+def box(name, x, y, **more):
+    return dict({"id": name, "label": name.upper(), "x": x, "y": y}, **more)
+
+
+def a_step(**more):
+    return dict({"name": "Before", "title": "One title", "text": "One line of text."}, **more)
+
+
+def a_picture(**changes):
+    data = {"boxes": [box("a", 0, 0), box("b", 1, 0, shape="document"), box("c", 1, 1, shape="store")],
+            "arrows": [{"from": "a", "to": "b"}, {"from": "b", "to": "c"}],
+            "steps": [a_step(active=[["a", "b"]], states={"c": "hidden"}),
+                      a_step(name="After", title="Two", states={"b": "new", "c": "good", "a": "bad"})]}
+    data.update(changes)
+    return data
+
+
+def draw(data, content=None, command="html", extra=()):
+    """(exit code, page or None, stderr lines) of `html --picture` on a picture (or on `content` as typed)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        source, picture, out = (os.path.join(tmp, name) for name in ("ask.md", "steps.json", "page.html"))
+        with open(source, "w", encoding="utf-8") as fh:
+            fh.write(ask(TILES))
+        if content is None:
+            content = json.dumps(data).encode("utf-8")
+        if content is not False:    # False: the picture file is missing
+            with open(picture, "wb") as fh:
+                fh.write(content)
+        code, _, errors = run_html(source, "-o", out, "--picture", picture, *extra)
+        return code, read(out) if os.path.exists(out) else None, errors
+
+
+def load_pictures():
+    spec = importlib.util.spec_from_file_location("step_picture", os.path.join(SKILL, "scripts", "step_picture.py"))
+    module = importlib.util.module_from_spec(spec)
+    with mock.patch.object(sys, "dont_write_bytecode", True):
+        spec.loader.exec_module(module)
+    return module
+
+
+def drawn(data):
+    """The closed block of a picture as a tree, without starting the script."""
+    module = load_pictures()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "steps.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        return Tree("\n".join(module.block(module.load(path)))).root
+
+
+def with_class(root, name):
+    return [node for node in root.walk() if name in node.classes()]
+
+
+def extent(group):
+    """(left, top, right, bottom) of everything a box draws."""
+    xs, ys = [], []
+    for node in group.walk():
+        attrs = node.attrs
+        if node.tag == "polygon":
+            for point in attrs["points"].split():
+                x, y = point.split(",")
+                xs.append(float(x))
+                ys.append(float(y))
+        elif node.tag == "rect":
+            xs += [float(attrs["x"]), float(attrs["x"]) + float(attrs["width"])]
+            ys += [float(attrs["y"]), float(attrs["y"]) + float(attrs["height"])]
+        elif node.tag == "circle":
+            x, y = (float(v) for v in re.findall(r"[\d.]+", attrs["transform"]))
+            xs += [x - float(attrs["r"]), x + float(attrs["r"])]
+            ys += [y - float(attrs["r"]), y + float(attrs["r"])]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def runs_into(line, area):
+    """Does a drawn line have a point inside the area? Sampled, apart from the script's own arithmetic."""
+    x1, y1, x2, y2 = (float(line.attrs[name]) for name in ("x1", "y1", "x2", "y2"))
+    return any(area[0] < x1 + (x2 - x1) * t / 400 < area[2] and area[1] < y1 + (y2 - y1) * t / 400 < area[3]
+               for t in range(401))
+
+
+def view(svg):
+    return [float(v) for v in svg.attrs["viewbox"].split()]
+
+
+class PictureTests(unittest.TestCase):
+    def page_of(self, data):
+        code, page, errors = draw(data)
+        self.assertEqual((code, errors), (0, []))
+        return page
+
+    def test_picture_is_the_first_closed_block(self):
+        page = self.page_of(a_picture())
+        found = Tree(page).root.find("details")
+        self.assertEqual([d.find("summary")[0].text() for d in found], ["Step by step", "Details"])
+        self.assertNotIn("open", found[0].attrs)
+        self.assertEqual(len(found[0].find("svg")), 2)
+        # Level 1 is the one of the page without a picture, and still fits a phone.
+        plain = make_page(ask(TILES))[1]
+        level = re.compile(r'<div class="level1">.*?</div>\n(?=<details>)', re.S)
+        self.assertEqual(level.search(page)[0], level.search(plain)[0])
+        self.assertLessEqual(level_one_bottom(page), 844)
+        # Taking the picture's style and block away leaves the page without a picture.
+        rest = re.sub(r"\n<style>\n\.pic\{.*?</style>", "", page, flags=re.S)
+        rest = re.sub(r"<details>\n<summary>Step by step</summary>.*?</details>\n", "", rest, flags=re.S)
+        self.assertEqual(rest, plain)
+
+    def test_each_step_has_its_own_drawing(self):
+        sections = drawn(a_picture()).find("section")
+        self.assertEqual([len(s.find("svg")) for s in sections], [1, 1])
+        for section, step in zip(sections, a_picture()["steps"]):
+            self.assertEqual(section.find("h2")[0].text(), step["title"])
+            self.assertIn(step["text"], section.text())
+        before, after = (s.find("svg")[0] for s in sections)
+        # Before: c is hidden, and with it its arrow; a to b moves.
+        self.assertEqual([t.text() for t in before.find("text")], ["A", "B"])
+        self.assertEqual([n.classes() for n in with_class(before, "arrow")], [["arrow", "on"]])
+        self.assertEqual([n.classes()[1] for n in with_class(before, "node")], ["normal", "normal"])
+        self.assertEqual([t.text() for t in after.find("text")], ["A", "B", "C"])
+        self.assertEqual([n.classes() for n in with_class(after, "arrow")], [["arrow"], ["arrow"]])
+        self.assertEqual([n.classes()[1] for n in with_class(after, "node")], ["bad", "new", "good"])
+        # A state shows as a sign as well as a colour, each its own.
+        signs = {n.classes()[1]: [m.attrs["d"] for m in with_class(n, "mark")] for n in with_class(after, "node")}
+        self.assertEqual(len({tuple(v) for v in signs.values()}), 3)
+        self.assertTrue(all(len(v) == 1 for v in signs.values()), signs)
+        self.assertEqual(with_class(before, "mark"), [])
+        # Every drawing says in words what it shows.
+        self.assertEqual((before.attrs["role"], before.attrs["aria-label"]),
+                         ("img", "Drawing. Boxes: A, B. Arrows: A to B (moving)."))
+        self.assertEqual(after.attrs["aria-label"],
+                         "Drawing. Boxes: A (bad), B (new), C (good). Arrows: A to B, B to C.")
+        # Three shapes are three drawings.
+        shapes = [tuple(len(p.attrs["points"].split()) for p in n.find("polygon")) for n in with_class(after, "node")]
+        self.assertEqual(len(set(shapes)), 3)
+
+    def test_page_without_a_picture_is_unchanged(self):
+        code, page, errors = make_page(read(FIXTURE))
+        self.assertEqual((code, errors), (0, []))
+        self.assertEqual(hashlib.sha256(page.encode("utf-8")).hexdigest(), PAGE_WITHOUT_PICTURE)
+        self.assertEqual(load_script().page(load_script().load(FIXTURE)[0]), page)
+
+    def test_every_step_can_be_reached_without_a_script(self):
+        steps = [a_step(name="Name %d" % k) for k in range(1, 7)]
+        page = self.page_of(a_picture(steps=steps))
+        root = Tree(page).root
+        for node in root.walk():
+            self.assertNotIn(node.tag, ("script", "img", "link", "iframe", "object", "embed", "image", "use"))
+            for name, value in node.attrs.items():
+                self.assertFalse(name.startswith("on") or name in ("src", "style", "tabindex"), name)
+                if name == "href":
+                    self.assertRegex(value, r"^#step[1-6]$")
+        self.assertNotRegex(page, r"url\(|@import|@font-face")
+        sections = root.find("section")[-6:]
+        self.assertEqual([s.attrs["id"] for s in sections], ["step%d" % k for k in range(1, 7)])
+        for here, section in enumerate(sections, 1):
+            numbers = section.find("nav")[0].find("a")
+            self.assertEqual([a.attrs["href"] for a in numbers], ["#step%d" % k for k in range(1, 7)])
+            # Each number has its step's name, seen or read aloud.
+            self.assertEqual([a.text() for a in numbers], ["%d Name %d" % (k, k) for k in range(1, 7)])
+            self.assertEqual([a.attrs.get("aria-current") for a in numbers].index("step"), here - 1)
+            move = {a.text().strip("\u2190\u2192 "): a.attrs["href"] for a in with_class(section, "move")[0].find("a")}
+            expected = {"Back": "#step%d" % (here - 1), "Next": "#step%d" % (here + 1)}
+            if here == 1:
+                del expected["Back"]
+            if here == 6:
+                del expected["Next"]
+            self.assertEqual(move, expected)
+        # The first step shows at once; a followed link shows its step instead.
+        css = root.find("style")[1].text()
+        for rule in (".pic section{display:none;", ".pic section.s1{display:block}",
+                     ".pic section:target{display:block}", ".pic:has(:target) section.s1:not(:target){display:none}"):
+            self.assertIn(rule, css)
+        self.assertEqual(sections[0].classes(), ["s1"])
+        self.assertIn(".pic a:focus-visible{outline:", css)
+
+    def test_reduced_motion_is_respected(self):
+        css = Tree(self.page_of(a_picture())).root.find("style")[1].text()
+        self.assertEqual(re.findall(r"animation:[^;}]+", css),
+                         ["animation:move 0.8s linear infinite", "animation:none"])
+        reduced = css.split("@media (prefers-reduced-motion:reduce){", 1)[1]
+        self.assertIn(".arrow.on line{animation:none}", reduced)
+        # Standing still, a moving arrow still differs from the others.
+        self.assertIn(".arrow.on line{stroke:#1d4f91;stroke-width:3.5;stroke-dasharray:8 5;", css)
+
+    def test_colours_of_text_reach_contrast(self):
+        css = load_pictures().STYLE
+        for pair in (("#1f1d1a", "#ffffff"), ("#ffffff", "#1f1d1a"), ("#5f5a52", "#f3ece2")):
+            low, high = sorted(map(luminance, pair))
+            self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5, pair)
+        self.assertEqual(set(re.findall(r"(?<![-\w])color:(#\w+)", css)), {"#1f1d1a", "#ffffff", "#5f5a52"})
+        self.assertIn(".draw text{font:700 13px system-ui,sans-serif;fill:#1f1d1a;", css)
+        self.assertIn(".chip{fill:#ffffff;", css)
+
+    def test_each_broken_picture_is_refused(self):
+        def changed(*path_and_value):
+            *path, value = path_and_value
+            data = a_picture()
+            here = data
+            for key in path[:-1]:
+                here = here[key]
+            if value is Ellipsis:
+                del here[path[-1]]
+            else:
+                here[path[-1]] = value
+            return data
+
+        def raw(old, new):
+            return json.dumps(a_picture()).replace(old, new, 1).encode("utf-8")
+
+        full = [box("n%d" % i, x, y) for i, (x, y) in enumerate(SPOTS)]
+        ring = [{"from": full[i]["id"], "to": full[j]["id"]}
+                for i, j in ((0, 1), (1, 0), (0, 3), (3, 0), (1, 2), (2, 1), (3, 4), (4, 3), (1, 3), (3, 1), (2, 4))]
+        cases = [
+            ("boxes: 8 entries, 1 to 7", changed("boxes", full[:8])),
+            ("boxes: 0 entries", changed("boxes", [])),
+            ("steps: 7 entries, 2 to 6", changed("steps", [a_step()] * 7)),
+            ("steps: 1 entries", changed("steps", [a_step()])),
+            ("arrows: 11 entries, 0 to 10", a_picture(boxes=full[:6], arrows=ring)),
+            ("top level: unknown field 'title'", changed("title", "x")),
+            ("boxes[0]: unknown field 'colour'", changed("boxes", 0, "colour", "red")),
+            ("arrows[0]: unknown field 'label'", changed("arrows", 0, "label", "x")),
+            ("steps[0]: unknown field 'badges'", changed("steps", 0, "badges", [])),
+            ("boxes[1]: two boxes are on the spot x 0, y 0", changed("boxes", 1, "x", 0)),
+            ("boxes[1].id: two boxes have the id 'a'", changed("boxes", 1, "id", "a")),
+            ("boxes[0].x: must be 0, 1 or 2", changed("boxes", 0, "x", 3)),
+            ("boxes[0].y: must be 0, 1 or 2", changed("boxes", 0, "y", -1)),
+            ("boxes[0].x: must be 0, 1 or 2", changed("boxes", 0, "x", True)),
+            ("boxes[0].x: must be 0, 1 or 2", changed("boxes", 0, "x", 1.0)),
+            ("boxes[0].x: must be 0, 1 or 2", changed("boxes", 0, "x", "0")),
+            ("boxes[0].label: 15 characters, at most 14", changed("boxes", 0, "label", "x" * 15)),
+            ("steps[0].name: 13 characters, at most 12", changed("steps", 0, "name", "x" * 13)),
+            ("steps[0].title: 9 words, at most 8", changed("steps", 0, "title", many(9))),
+            ("steps[0].text: 31 words, at most 30", changed("steps", 0, "text", many(31))),
+            ("boxes[0].shape: must be one of", changed("boxes", 0, "shape", "person")),
+            ("boxes[0].shape: must be one of", changed("boxes", 0, "shape", ["box"])),
+            ("arrows[0].from: unknown box 'z'", changed("arrows", 0, "from", "z")),
+            ("arrows[0].to: unknown box 'z'", changed("arrows", 0, "to", "z")),
+            ("arrows[0].to: must be a string", changed("arrows", 0, "to", 1)),
+            ("arrows[1]: a second arrow from 'a' to 'b'", changed("arrows", 1, {"from": "a", "to": "b"})),
+            ("arrows[0]: an arrow goes from the box 'a' to itself", changed("arrows", 0, "to", "a")),
+            ("steps[0].states: unknown box 'C'", changed("steps", 0, "states", {"C": "new"})),
+            ("steps[0].states: the state of 'a' must be one of", changed("steps", 0, "states", {"a": "old"})),
+            ("steps[0].states: the state of 'a' must be one of", changed("steps", 0, "states", {"a": 1})),
+            ("steps[0].states: must be an object", changed("steps", 0, "states", [])),
+            ("steps[0].active: unknown box 'z'", changed("steps", 0, "active", [["a", "z"]])),
+            ("steps[0].active: no arrow from 'b' to 'a'", changed("steps", 0, "active", [["b", "a"]])),
+            ("steps[0].active: the arrow from 'b' to 'c' has a hidden end",
+             changed("steps", 0, "active", [["b", "c"]])),
+            ("steps[0].active: must be a list", changed("steps", 0, "active", "a")),
+            ("steps[0].active: an entry must be [from, to]", changed("steps", 0, "active", ["ab"])),
+            ("steps[0].active: an entry must be [from, to]", changed("steps", 0, "active", [["a"]])),
+            ("top level: must be an object", []),
+            ("boxes: must be a list", changed("boxes", "a")),
+            ("arrows: must be a list", changed("arrows", {})),
+            ("steps: must be a list", changed("steps", "ab")),
+            ("boxes[0]: must be an object", changed("boxes", 0, "a")),
+            ("arrows[0]: must be an object", changed("arrows", 0, ["a", "b"])),
+            ("steps[0]: must be an object", changed("steps", 0, None)),
+        ]
+        cases += [("top level: missing field %s" % key, changed(key, ...)) for key in ("boxes", "arrows", "steps")]
+        cases += [("boxes[0]: missing field %s" % k, changed("boxes", 0, k, ...)) for k in ("id", "label", "x", "y")]
+        cases += [("arrows[0]: missing field %s" % k, changed("arrows", 0, k, ...)) for k in ("from", "to")]
+        cases += [("steps[0]: missing field %s" % k, changed("steps", 0, k, ...)) for k in ("name", "title", "text")]
+        for where, path in (("boxes[0].id", ("boxes", 0, "id")), ("boxes[0].label", ("boxes", 0, "label")),
+                            ("steps[0].name", ("steps", 0, "name")), ("steps[0].title", ("steps", 0, "title")),
+                            ("steps[0].text", ("steps", 0, "text"))):
+            cases.append((where + ": is empty", changed(*path, "")))
+            cases.append((where + ": is empty", changed(*path, " \x00\t")))
+            cases.append((where + ": must be a string", changed(*path, ["x"])))
+        cases = [(needle, json.dumps(data).encode("utf-8")) for needle, data in cases]
+        cases += [
+            ("file: is not strict JSON (NaN)", raw('"x": 0', '"x": NaN')),
+            ("file: is not strict JSON (Infinity)", raw('"x": 0', '"x": Infinity')),
+            ("file: is not strict JSON (line 1)", raw("}", "},")),
+            ("file: is not strict JSON", b""),
+            ("file: is not strict JSON", raw('"x": 0', '"x": ' + "1" * 5000)),
+            ("file: repeated key 'x'", raw('"x": 0', '"x": 0, "x": 0')),
+            ("file: repeated key 'c'", raw('"c": "hidden"', '"c": "hidden", "c": "new"')),
+            ("file: is nested too deeply", b"[" * 100000 + b"]" * 100000),
+            ("file: is not UTF-8", raw('"A"', '"A"').replace(b'"A"', b'"\xff"')),
+            ("file: cannot be read", False),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source, out, picture = (os.path.join(tmp, name) for name in ("ask.md", "page.html", "steps.json"))
+            for path, text in ((source, ask()), (out, "old")):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            for needle, content in cases:
+                with self.subTest(needle, content=(content or b"")[:80]):
+                    if content is False:
+                        os.remove(picture)
+                    else:
+                        with open(picture, "wb") as fh:
+                            fh.write(content)
+                    code, printed, errors = run_html(source, "-o", out, "--picture", picture)
+                    self.assertEqual((code, printed, len(errors)), (1, "", 1), errors)
+                    self.assertTrue(errors[0].startswith("picture: "), errors)
+                    self.assertIn(needle, errors[0])
+                    self.assertEqual(read(out), "old")
+            self.assertEqual(sorted(os.listdir(tmp)), ["ask.md", "page.html"])
+        self.assertEqual(draw(None, content=False)[:2], (1, None))
+
+    def test_seven_boxes_and_six_steps_pass(self):
+        boxes = [box("n%d" % i, x, y) for i, (x, y) in enumerate(SPOTS[:7])]
+        boxes[0]["label"] = "x" * 14
+        arrows = [{"from": "n%d" % i, "to": "n%d" % j}
+                  for i, j in ((0, 1), (1, 0), (0, 3), (3, 0), (1, 2), (2, 1), (3, 4), (4, 3), (1, 4), (4, 1))]
+        step = a_step(name="x" * 12, title=many(8), text=many(30))
+        page = self.page_of({"boxes": boxes, "arrows": arrows, "steps": [step] * 6})
+        self.assertEqual(len(Tree(page).root.find("svg")), 6)
+        self.page_of({"boxes": boxes[:1], "arrows": [], "steps": [a_step()] * 2})
+        code, page, errors = draw(None, content=b"\xef\xbb\xbf" + json.dumps(a_picture()).encode("utf-8"))
+        self.assertEqual((code, errors), (0, []))
+
+    def test_nothing_overlaps_on_any_seven_spots(self):
+        module = load_pictures()
+        choices = list(itertools.combinations(SPOTS, 7))
+        self.assertEqual(len(choices), 36)
+        for spots in choices:
+            boxes = [box("n%d" % i, x, y, label=WIDEST[i], shape=("box", "document", "store")[i % 3])
+                     for i, (x, y) in enumerate(spots)]
+            steps = [a_step(states={"n%d" % i: ("new", "good", "bad")[i % 3] for i in range(7)})] * 2
+            svg = drawn({"boxes": boxes, "arrows": [], "steps": steps}).find("svg")[0]
+            _, _, wide, high = view(svg)
+            areas = [extent(group) for group in with_class(svg, "node")]
+            self.assertEqual(len(areas), 7)
+            for area in areas:
+                self.assertTrue(area[0] >= 0 and area[1] >= 0 and area[2] <= wide and area[3] <= high, (spots, area))
+            for a, b in itertools.combinations(areas, 2):
+                self.assertFalse(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3], (spots, a, b))
+            # Each line of a label stays in its frame: by its fitted length, else by its estimated width.
+            for group in with_class(svg, "node"):
+                frame = float(group.find("rect")[0].attrs["width"])
+                lines = group.find("text")
+                self.assertIn(len(lines), (1, 2))
+                for text in lines:
+                    length = float(text.attrs.get("textlength", 0)) or module.width(text.text())
+                    self.assertLessEqual(length, frame - 7.9, text.text())
+                    # A bold W is at most about 1.11 of the type size wide, and an M less.
+                    if set(text.text()) <= set("WM"):
+                        self.assertLessEqual(len(text.text()) * 13 * 1.11, frame + 0.5, text.text())
+                self.assertEqual("".join(t.text() for t in lines).replace(" ", ""),
+                                 next(b["label"] for b, g in zip(boxes, with_class(svg, "node")) if g is group)
+                                 .replace(" ", ""))
+        self.assertEqual(module.wrap("Clerk checks"), ["Clerk", "checks"])
+        self.assertEqual(module.wrap("Coder"), ["Coder"])
+        # A label of one long word is never cut between a letter and its mark.
+        for pair in ("\u0e01\u0e33", "\u0905\u093f"):
+            self.assertEqual([line[0] for line in module.wrap(pair * 7)], [pair[0]] * 2)
+
+    def test_arrow_through_a_box_is_refused(self):
+        rows = [[(x, y) for x in range(3)] for y in range(3)]
+        lines = rows + [list(column) for column in zip(*rows)] + [[(0, 0), (1, 1), (2, 2)], [(2, 0), (1, 1), (0, 2)]]
+        for first, middle, last in lines:
+            for start, end in ((first, last), (last, first)):
+                data = {"boxes": [box("from", *start), box("mid", *middle), box("to", *end)],
+                        "arrows": [{"from": "from", "to": "to"}], "steps": [a_step()] * 2}
+                with self.subTest((start, end)):
+                    with self.assertRaises(ValueError) as caught:
+                        drawn(data)
+                    self.assertEqual(str(caught.exception), "picture: arrows[0]: the arrow from 'from' to 'to' runs "
+                                     "through the box 'mid'; choose another spot for one of them")
+        code, page, errors = draw(data)
+        self.assertEqual((code, page, len(errors)), (1, None, 1), errors)
+        # Neighbours, straight or diagonal, are always joined, both ways, whatever stands around them; and no
+        # accepted arrow is drawn through another box.
+        for start, end in itertools.permutations(SPOTS, 2):
+            near = max(abs(start[0] - end[0]), abs(start[1] - end[1])) == 1
+            for third in [spot for spot in SPOTS if spot not in (start, end)]:
+                data = {"boxes": [box("a", *start, label="W" * 14), box("b", *end, label="W" * 14),
+                                  box("c", *third, label="W" * 14)],
+                        "arrows": [{"from": "a", "to": "b"}, {"from": "b", "to": "a"}], "steps": [a_step()] * 2}
+                try:
+                    svg = drawn(data).find("svg")[0]
+                except ValueError:
+                    self.assertFalse(near, (start, end, third))
+                    continue
+                other = extent(with_class(svg, "node")[2])
+                for line in svg.find("line"):
+                    self.assertFalse(runs_into(line, other), (start, end, third))
+                    ends = [float(line.attrs[name]) for name in ("x1", "y1", "x2", "y2")]
+                    self.assertGreater(math.dist(ends[:2], ends[2:]), 20, (start, end))
+                    _, _, wide, high = view(svg)
+                    self.assertTrue(0 <= min(ends[0::2]) and max(ends[0::2]) <= wide, ends)
+                    self.assertTrue(0 <= min(ends[1::2]) and max(ends[1::2]) <= high, ends)
+
+    def test_text_is_readable_on_a_phone(self):
+        page = self.page_of(a_picture())
+        plain, css = (node.text() for node in Tree(page).root.find("style"))
+        rules = dict(css_rules(plain))
+        room = 390 - 2 * sides(rules["body"]["padding"])[1]
+        picture = dict(css_rules(re.sub(r"@keyframes[^{]*\{[^{}]*\{[^{}]*\}\}", "", css)))
+        self.assertEqual((picture[".draw"]["width"], picture[".draw"]["height"]), ("100%", "auto"))
+        room -= 2 * px(picture[".draw"]["border"].split()[0])
+        # Nothing around the drawing takes room from its sides.
+        for selector in (".pic", ".pic section"):
+            self.assertIn(picture[selector].get("margin", "0").split()[-1], ("0", "auto"))
+            self.assertNotIn("padding", picture[selector])
+        self.assertNotIn("padding", rules.get("details", {}))
+        size = float(re.search(r"(\d+)px", picture[".draw text"]["font"])[1])
+        for svg in Tree(page).root.find("svg"):
+            self.assertGreaterEqual(size * room / view(svg)[2], 11)
+            self.assertEqual([n for n in svg.walk() if "font-size" in n.attrs], [])
+
+    def test_text_is_escaped(self):
+        odd = '<b>&"\'</b>'
+        data = a_picture()
+        data["boxes"][0].update(id=odd, label=odd + "\x1b\u202e\ud800\x00")
+        data["arrows"][0]["from"] = odd
+        for step in data["steps"]:
+            step.update(name=odd, title=odd + "\x1b", text="</details><script>x()</script>\x07\n" + odd)
+        data["steps"][0]["active"] = [[odd, "b"]]
+        data["steps"][1]["states"] = {odd: "bad"}
+        page = self.page_of(data)
+        root = Tree(page).root
+        self.assertEqual((root.find("b"), root.find("script"), len(root.find("details"))), ([], [], 2))
+        for bad in ("\x1b", "\u202e", "\x00", "\x07"):
+            self.assertNotIn(bad, page)
+        first = root.find("section")[-2]
+        self.assertEqual("".join(t.text() for t in with_class(first, "node")[0].find("text")), odd)
+        self.assertEqual(first.find("h2")[0].text(), odd)
+        self.assertEqual(first.find("p")[0].text(), "</details><script>x()</script> " + odd)
+        self.assertEqual(first.find("a")[0].text(), "1 " + odd)
+        self.assertIn(odd + " to B (moving)", first.find("svg")[0].attrs["aria-label"])
+        # An id is never written, so it cannot become an id, a class or a selector of the page.
+        data = a_picture()
+        for name, part in zip(("zz-first", "zz-second", "zz-third"), data["boxes"]):
+            part["id"], part["label"] = name, "L"
+        data.update(arrows=[{"from": "zz-first", "to": "zz-second"}],
+                    steps=[a_step(states={"zz-third": "new"}, active=[["zz-first", "zz-second"]])] * 2)
+        self.assertNotIn("zz-", self.page_of(data))
+        # A name from the file is quoted in the one line of a refusal.
+        data["boxes"][0]["id"] = "a\nb\x1b[2J"
+        code, page, errors = draw(data)
+        self.assertEqual((code, page, len(errors)), (1, None, 1), errors)
+        self.assertNotIn("\x1b", errors[0])
+
+    def test_picture_option_is_only_for_html_and_never_the_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, picture = os.path.join(tmp, "ask.md"), os.path.join(tmp, "steps.json")
+            for path, text in ((source, ask()), (picture, json.dumps(a_picture()))):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            for command in ("lint", "text"):
+                proc = subprocess.run([sys.executable, "-B", SCRIPT, command, source, "--picture", picture],
+                                      capture_output=True, text=True)
+                self.assertEqual((proc.returncode, proc.stdout), (2, ""))
+                self.assertIn("--picture is only for html", proc.stderr)
+            self.assertEqual(run_html(source, "-o", picture, "--picture", picture),
+                             (1, "", ["output: is the picture file"]))
+            self.assertEqual(json.loads(read(picture)), a_picture())
+            # Started from another folder, without -B: the module is found and no __pycache__ appears.
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+            proc = subprocess.run([sys.executable, os.path.relpath(SCRIPT, tmp), "html", "ask.md", "-o", "p.html",
+                                   "--picture", "steps.json"], cwd=tmp, env=env, capture_output=True, text=True)
+            self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+            self.assertFalse(os.path.exists(os.path.join(SKILL, "scripts", "__pycache__")))
+
+    def test_skill_says_when_a_picture_helps(self):
+        text = " ".join(read(SKILL, "SKILL.md").split())
+        for needle in ("A step-by-step picture is optional, for plans and new designs only, and never required for a "
+                       "card.", "references/step-picture.md", "--picture <steps.json>"):
+            self.assertIn(needle, text)
+
+    def test_reference_and_script_agree(self):
+        module = load_pictures()
+        text = read(PICTURE_REFERENCE)
+        rows = {(where, field): (required, value) for where, field, required, value in re.findall(
+            r"^\| (\w+) \| (`[^|]+?) \| (yes|no) \| (.*?) \|$", text, re.M)}
+        fields = {("top", "`boxes`"), ("top", "`arrows`"), ("top", "`steps`"), ("box", "`id`"), ("box", "`label`"),
+                  ("box", "`x`, `y`"), ("box", "`shape`"), ("arrow", "`from`, `to`"), ("step", "`name`"),
+                  ("step", "`title`"), ("step", "`text`"), ("step", "`states`"), ("step", "`active`")}
+        self.assertEqual(set(rows), fields)
+        self.assertEqual({key for key, row in rows.items() if row[0] == "no"},
+                         {("box", "`shape`"), ("step", "`states`"), ("step", "`active`")})
+        for key, limit in (("boxes", module.BOXES), ("arrows", module.ARROWS), ("steps", module.STEPS)):
+            self.assertIn("%d to %d" % limit, rows["top", "`%s`" % key][1])
+        for key, limit in ((("box", "`label`"), "%d characters" % module.LABEL_LIMIT),
+                           (("step", "`name`"), "%d characters" % module.NAME_LIMIT),
+                           (("step", "`title`"), "%d words" % module.TITLE_LIMIT),
+                           (("step", "`text`"), "%d words" % module.TEXT_LIMIT)):
+            self.assertIn("at most " + limit, rows[key][1])
+        self.assertEqual(re.findall(r"`(\w+)`", rows["box", "`shape`"][1]), list(module.SHAPES))
+        self.assertEqual(re.findall(r"`(\w+)`", rows["step", "`states`"][1]), list(module.STATES))
+        self.assertEqual(module.SPOTS, (0, 1, 2))
+        self.assertIn("each 0, 1 or 2", rows["box", "`x`, `y`"][1])
+        self.assertEqual(re.findall(r"^\| `(\w+)` \|", text.split("## States", 1)[1], re.M), list(module.STATES))
+        example = json.loads(text.split("```json\n", 1)[1].split("\n```", 1)[0])
+        page = self.page_of(example)
+        self.assertEqual(len(Tree(page).root.find("svg")), len(example["steps"]))
+
+
 class ReleaseTests(unittest.TestCase):
     def test_every_list_names_the_new_skill(self):
         does = "a short message or a one-screen page"
@@ -831,6 +1332,13 @@ class ReleaseTests(unittest.TestCase):
                        "Could a script do this?"):
             with self.subTest(needle):
                 self.assertIn(needle, entries[0])
+
+    def test_picture_is_named_in_readme_and_changelog(self):
+        readme = read(PLUGIN, "README.md").split("\n## Skills\n", 1)[1]
+        self.assertIn("--picture", next(e for e in readme.split("\n- ") if e.startswith("**`ask-owner`**")))
+        text = read(REPO, "CHANGELOG.md").split("## [Unreleased]", 1)[1].split("\n## ", 1)[0]
+        entry = next(e for e in re.split(r"\n(?=- |### )", text) if "plan 58" in e)
+        self.assertIn("--picture <steps.json>", " ".join(entry.split()))
 
 
 if __name__ == "__main__":

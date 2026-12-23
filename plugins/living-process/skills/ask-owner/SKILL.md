@@ -38,6 +38,8 @@ This skill does not decide which questions go to the owner.
    `python3 scripts/ask_page.py html <ask.md> -o <page.html>` (`--out` is the same as `-o`; without either it
    writes into a new temporary folder). It prints the path. Write the page outside the repository. A relative
    link in it is followed from the folder of the page, not of the ask, so prefer `https://` links.
+   A step-by-step picture is optional, for plans and new designs only, and never required for a card. To add one,
+   read `references/step-picture.md`, write its JSON file beside the ask and add `--picture <steps.json>`.
 6. **Send the output** of `text` to the person instead of free prose, with the page or its path when you made
    one, and wait for the answer. The page has no script and no buttons: the person answers in the chat.
 7. **Only where the status board is installed,** show the question there too, as soon as it is sent.
@@ -79,7 +81,8 @@ Cost: $0 | Risk: low (no gate changes) | Scope: inside
 | Path | Load when |
 | ---- | --------- |
 | `references/ask-format.md` | Step 1: before writing an ask. |
-| `scripts/ask_page.py` | Steps 3 to 5. Run it; do not read it. It needs Python 3.12+, reads the ask file and uses no network. `html` writes only the page, at `-o` or in a new temporary folder; `lint` and `text` write no file. |
+| `references/step-picture.md` | Step 5, only when a plan or a new design gets a picture: before writing its file. |
+| `scripts/ask_page.py` | Steps 3 to 5. Run it; do not read it. It needs Python 3.12+, reads the ask file and, with `--picture`, the picture file (drawn by `scripts/step_picture.py`) and uses no network. `html` writes only the page, at `-o` or in a new temporary folder; `lint` and `text` write no file. |
 
 ## Conventions
 

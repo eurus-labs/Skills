@@ -44,7 +44,7 @@ Claude Code:
   sheet (criteria, decisions, files, scope, obvious security problems), other findings as notes with file and line.
 - **`run-living-process`** — the conductor: order, stops for the person, the Clerk, repository setup.
 - **`ask-owner`** — puts a question to the owner as a short ask that a program checks, sent as a short message or a
-  one-screen page.
+  one-screen page. For a plan or a new design, `html --picture <steps.json>` adds an optional step-by-step picture.
 - **`calibrate-judges`** — measure the judges on samples with planted problems; estimates the cost and asks before
   any real run.
 
