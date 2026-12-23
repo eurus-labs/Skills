@@ -45,6 +45,8 @@ The evidence for ODD itself is one task and mixed. The owner chose on 23 Dec to 
      that leaves out part of the criterion's own text would still pass it".
    - `AC<n>` gets condition 5: "two honest readings of the criterion want different results and nothing on the card says
      which".
+   - Condition 2 of the plan step's `scope` becomes "a complete build must change a file that `Must not change` protects",
+     because `files:` is only the expected area (Decision 7).
 
    Rejected: a lower pass mark, because it would also let real gaps through.
 4. **The judge of the change looks at the tests instead.** The change step gets one new item, `checks`, answered by the
@@ -158,11 +160,11 @@ In: five cards, one pull request per repository. T-62.1 is built first, because 
 
 | Card | Decisions | What changes |
 | --- | --- | --- |
-| T-62.1 LivingProcess | 2 to 7, 13 to 16 | Principles 1 to 4 and 6, `CONFORMANCE.md`, `spec/task-card.md`, `spec/sheet.md` |
+| T-62.1 LivingProcess | 2 to 7, 12 to 16 | Principles 1 to 4, 6 and 8, `CONFORMANCE.md`, `spec/task-card.md`, `spec/sheet.md` |
 | T-62.2 Clerk rules | 3, 4, 6, 7, 9 | Templates and log folder in `clerk.py` and its copies, the installed copy, the sealed samples, the test script, tests |
-| T-62.3 Clerk tools | 10, 11, 14 | The packet and the `undo` command in `clerk.py`, its copies and tests |
-| T-62.4 `living-process` texts | 2 to 7, 10 to 16 | `write-task-card`, `judge-plan`, `judge-change`, `build-card`, `run-living-process`, the three agents, the copied spec files, README |
-| T-62.5 `reasoning` texts and release | 2, 5 to 7, 12 to 16 | `write-plan` and its template, `coder-handoff`, README, versions, marketplaces, catalog, changelog |
+| T-62.3 Clerk tools | 10, 11, 14, 15 | The packet and the `undo` command in `clerk.py`, its copies and tests |
+| T-62.4 `living-process` texts | 2 to 7, 10 to 16 | `write-task-card`, `judge-plan`, `judge-change`, `build-card`, `run-living-process`, the three agents, the copied spec files |
+| T-62.5 `reasoning` texts and release | 2, 5 to 7, 12 to 16 | `write-plan` and its template, `coder-handoff`, both READMEs, versions, marketplaces, catalog, changelog |
 
 All five change the gate or the judges' rules, so the strong tier judges these cards.
 
