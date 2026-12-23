@@ -3847,6 +3847,14 @@ class PacketAndUndoFixTests(Verdicts):
         shown = diff_part(case.packet())
         self.assertIn("These files do not have the same mode: a.py 100644, b.py 100755", shown)
         self.assertIn('The next diff is the change of: "c, d.py"\n', shown)
+        # A mode that both files had before is no part of the change.
+        case = Range(self, {card_file("T-1"): outcome_card(), "a.py": "n = 1\n", "b.py": "n = 1\n"}, {})
+        os.chmod(case.repo.path("b.py"), 0o755)
+        case.base = lp.commit(case.root, "mode")
+        lp.spit(case.repo.path("a.py"), "n = 2\n")
+        lp.spit(case.repo.path("b.py"), "n = 2\n")
+        case.head = lp.commit(case.root, "change")
+        self.assertNotIn("same mode", diff_part(case.packet()))
 
     def test_a_group_with_an_unlisted_file_comes_first(self):
         paths = ["a_mine.py", "b_mine.py", "z.py"]

@@ -1222,7 +1222,7 @@ def change_lines(root, base, head, cid, text, max_bytes):
     for _, paths, diff, _ in shown:
         head_line = "The next diff is the change of: " + ", ".join(map(shown_name, paths))
         modes = [found[p]["modes"][1] if found[p]["modes"][1] != "000000" else found[p]["modes"][0] for p in paths]
-        if len(set(modes)) > 1:
+        if len(set(modes)) > 1 and found[paths[0]]["status"] != "M":  # a mode that was set before is no change
             head_line += "\nThese files do not have the same mode: " + ", ".join(
                 "%s %s" % (shown_name(p), mode) for p, mode in zip(paths, modes))
         lines += text_block(head_line)
