@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Run the test classes of the named test files at the same time, each in its own process.
+
+    python3 tools/run_test_classes.py <test file>...
+
+A check may take 120 seconds, which the Clerk's tests run one after another do not fit. Exits 0 only when every class
+passed and every named file ran at least one test (a skipped test did not run). Exits 1 when a test fails or a file
+does not exist, cannot be imported or ran no test, and names what failed with the end of its output; 2 without a
+file. A class without a test is left out. Standard library only; writes only to a temporary folder of its own.
+"""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+TAIL = 2000  # characters of a failed process's output that are shown
+
+
+def load(path):
+    """The test file as a module, imported as `python3 <file>` and `-m unittest` would find its neighbors."""
+    sys.path[0:1] = [os.path.dirname(path), os.getcwd()]
+    name = os.path.splitext(os.path.basename(path))[0]
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def child(report, path, name=None):
+    """In a process of its own: list the classes of `path` that have a test, or run the class `name`."""
+    module = load(path)
+    if name is None:
+        found = {value: key for key, value in vars(module).items()
+                 if isinstance(value, type) and issubclass(value, unittest.TestCase)
+                 and unittest.defaultTestLoader.getTestCaseNames(value)}
+        answer, ok = list(found.values()), True
+    else:
+        suite = unittest.defaultTestLoader.loadTestsFromTestCase(getattr(module, name))
+        result = unittest.TextTestRunner().run(suite)
+        answer, ok = result.testsRun - len(result.skipped), result.wasSuccessful()
+    with open(report, "w", encoding="utf-8") as fh:
+        json.dump(answer, fh)
+    return 0 if ok else 1
+
+
+def start(folder, number, path, name=None):
+    """(what the child reported, or None when it failed; the end of its output)"""
+    report = os.path.join(folder, "%d.json" % number)
+    argv = [sys.executable, "-B", os.path.abspath(__file__), "--child", report, path] + ([name] if name else [])
+    proc = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    answer = None
+    # A test that ends the process with exit 0 leaves no report: that is a failure too.
+    if proc.returncode == 0 and os.path.isfile(report):
+        with open(report, encoding="utf-8") as fh:
+            answer = json.load(fh)
+    return answer, proc.stdout.decode("utf-8", "replace")[-TAIL:]
+
+
+def main(argv):
+    if argv[:1] == ["--child"]:
+        return child(*argv[1:])
+    if not argv:
+        print("usage: run_test_classes.py <test file>...", file=sys.stderr)
+        return 2
+    sys.stdout.reconfigure(errors="replace")
+    failed, ran, broken = [], dict.fromkeys(argv, 0), set()
+    with tempfile.TemporaryDirectory(prefix="test-classes-") as folder, \
+            ThreadPoolExecutor(max(4, os.cpu_count() or 1)) as pool:
+        listed = {}
+        for number, path in enumerate(ran):
+            if os.path.isfile(path):
+                listed[path] = pool.submit(start, folder, number, os.path.abspath(path))
+            else:
+                failed.append((path, "does not exist"))
+                broken.add(path)
+        jobs = []
+        for path, job in listed.items():
+            names, output = job.result()
+            if names is None:
+                failed.append((path, "cannot be imported\n" + output))
+                broken.add(path)
+            jobs += [(path, name) for name in names or []]
+        runs = [pool.submit(start, folder, len(ran) + number, os.path.abspath(path), name)
+                for number, (path, name) in enumerate(jobs)]
+        for (path, name), job in zip(jobs, runs):
+            count, output = job.result()
+            if count is None:
+                failed.append(("%s::%s" % (path, name), "failed\n" + output))
+                broken.add(path)
+            else:
+                ran[path] += count
+    # A file that is already named is not named again for having no test.
+    failed += [(path, "ran no test") for path, count in ran.items() if not count and path not in broken]
+    for what, why in failed:
+        print("FAILED %s: %s" % (what, why.rstrip()))
+    print("%d classes, %d tests ran in the classes that passed; failed: %s"
+          % (len(jobs), sum(ran.values()), ", ".join(what for what, _ in failed) or "nothing"))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
