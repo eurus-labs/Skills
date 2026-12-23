@@ -15,6 +15,7 @@ is shown. An answer that cannot be understood is "could not be read", never `pas
 
 import argparse
 import base64
+import bisect
 import codecs
 import datetime
 import html
@@ -59,7 +60,7 @@ HEAD_SHA = re.compile(r"[0-9a-fA-F]{40}\Z")
 TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 FENCE = re.compile(r"([ \t]*)(`{3,}|~{3,})(.*)\Z")     # any indentation: a fence inside a list item
 COMMENT = re.compile(r" {0,3}<!--")
-DEEP_COMMENT = re.compile(r"[ \t]+<!--")     # deeper than a comment block: in a list item, or literal code
+COMMENT_TOKEN = re.compile(r"\\[\\`]|`+|<!--")     # an escape, a run of backticks or an opener
 MARKERS = re.compile(r"[ \t]*(?:(?:>|(?:[-*+]|[0-9]{1,9}[.)])(?=[ \t]))[ \t]*)+")     # of quotes and lists
 PROBLEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 CARD_FILE = re.compile(r"\.livingprocess/cards/([^/]+)\.md\Z")
@@ -117,6 +118,36 @@ def split_lines(text):
     return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
 
+def comment_open(line, is_open):
+    """Whether an HTML comment is open after `line`. An opener inside an inline code span is literal text."""
+    at = 0
+    if is_open:
+        end = line.find("-->")
+        if end < 0:
+            return True
+        at = end + 3
+    if "<!--" not in line:
+        return False
+    runs = {}                # where the backtick runs of each length start: only one of them closes a span
+    for run in re.finditer("`+", line):
+        runs.setdefault(len(run.group()), []).append(run.start())
+    while True:
+        token = COMMENT_TOKEN.search(line, at)
+        if not token:
+            return False
+        at = token.end()
+        if token.group() == "<!--":
+            end = line.find("-->", at)
+            if end < 0:
+                return True
+            at = end + 3
+        elif token.group()[0] == "`":
+            starts = runs.get(len(token.group()), [])     # none for a run cut short by an escape
+            closer = bisect.bisect_left(starts, at)
+            if closer < len(starts):
+                at = starts[closer] + len(token.group())
+
+
 def markdown_parts(text):
     """(kind, text, hidden) for each part of a Markdown text.
 
@@ -124,14 +155,16 @@ def markdown_parts(text):
     block the text ends in. A fence may be indented by spaces and tabs, which are taken off its content. It
     closes only with its own character, at least as long, and nothing but spaces and tabs after it.
     Outside a fence, the lines of an HTML comment block are none of these: it starts where a line starts with
-    `<!--` and ends with the line that holds `-->`, or with the text. After a `<!--` indented further, which
-    may also be literal code, a block is `hidden` until `-->`.
+    `<!--` and ends with the line that holds `-->`, or with the text. A `<!--` anywhere else that its line
+    does not close (indented further, or after other text) may hide what follows, so a block after it is
+    `hidden` until `-->`.
     """
     fence, indent, body, comment, shadow, hidden = "", "", [], False, False, False
     for line in split_lines(text):
         if not fence:
             opened = None if comment else COMMENT.match(line)
             if comment or opened:
+                shadow = comment_open(line, comment or shadow)     # `<!-- a --> <!--` is still open
                 comment = "-->" not in line[opened.end() if opened else 0:]
                 continue
         mark = FENCE.match(line)
@@ -139,9 +172,7 @@ def markdown_parts(text):
             if mark and not (mark.group(2)[0] == "`" and "`" in mark.group(3)):
                 indent, fence, body, hidden = mark.group(1), mark.group(2), [], shadow
                 continue
-            deep = DEEP_COMMENT.match(line)
-            if deep or shadow:
-                shadow = "-->" not in line[deep.end() if deep else 0:]
+            shadow = comment_open(line, shadow)
             yield "line", line, False
         elif mark and mark.group(2).startswith(fence) and not mark.group(3).strip(" \t"):
             fence = ""

@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
@@ -741,6 +742,36 @@ class TestEvidence(Case):
         self.assert_a_commented_block_is_no_proof(head)
         self.assert_no_layout_hides_a_later_failure(head)
         self.assert_a_broken_last_block_is_no_proof(head)
+        self.assert_a_mid_line_opener_hides(head)
+
+    def assert_a_mid_line_opener_hides(self, head):
+        def block(word):
+            return "```json\n%s\n```\n" % json.dumps({"verdict": word, "change": {"head": head}})
+
+        good = block("verified")
+        for opener in ("<div><!--", "text <!--", "<!-- a --> <!--", "<!--\nx\n--> <!--", "text <!--\n--> and <!--",
+                       "`a` <!--", "` <!--", "`` <!-- `", "\\`<!--\\`"):
+            with self.subTest(opener=opener):
+                self.assertEqual(work_map.verify_block(opener + "\n" + good + "-->\n", head), "")
+                self.assertEqual(work_map.verify_block(opener + "\n" + block("failed"), head), "failed")
+                later = good + opener + "\n" + block("verification incomplete")
+                self.assertEqual(work_map.verify_block(later, head), "")
+        for before in ("Write `<!--` first.", "Write ``<!--`` first.", "```a ` <!-- ```b", "text <!-- x -->",
+                       "text <!--\nx -->", "<div><!--\n<!-- x -->", "a `b` <!-- ` --> c"):
+            with self.subTest(before=before):
+                self.assertEqual(work_map.verify_block(before + "\n" + good, head), "verified")
+        link = self.evidence(judged=False, body="<div><!--\n" + good + "-->\n").one("R7")
+        self.assertEqual(link["result"], NOT_RUN, link)
+        for unit in ("`", "<!--", "`a", "<!---->", "\\`"):
+            with self.subTest(long=unit):
+                line = (unit * 65000)[:65000]
+                start = time.monotonic()
+                work_map.verify_block("x " + line + "\n" + good, head)
+                self.assertLess(time.monotonic() - start, 1)
+        ticks = " ".join("`" * n for n in range(1, 360))       # no run has a closer
+        start = time.monotonic()
+        work_map.verify_block(ticks + " <!--\n" + good, head)
+        self.assertLess(time.monotonic() - start, 1)
 
     def assert_no_layout_hides_a_later_failure(self, head):
         def fenced(word, pad="", close="```", first=None):
