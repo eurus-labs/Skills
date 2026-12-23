@@ -302,14 +302,18 @@ the cards sealed before it.
     1: "a behavior or text that `Must not change` protects is different after the change, for an input, event or
     environment that the card, the plan or `normal_use` names";
     2: "the change made for this card does something that `Out of scope` leaves out".
-23. **A card that cannot be built fails.** Two conditions are added at the end of their lists in the plan step. `AC<n>`
+    Its evidence line is "for a failure, the file, or the protected behavior or text with the input that shows it".
+23. **A judge can fail a card for not being buildable.** Two conditions are added at the end of their lists in the plan step. `AC<n>`
     gets 4: "a complete and honest build would still fail the check". `scope` gets 2: "a complete build must change a file
-    that `files:` leaves out or `Must not change` protects".
+    that `files:` leaves out or `Must not change` protects". These items are no gates: on a large card they cost points and
+    may still leave a `pass`, and then the person sees them as failed items.
 24. **One gap costs one item.** `intent` asks about the card's goal only and no longer repeats `D:` and `F:`. Its
     condition is, in the plan step, "something the card's goal asks for has no criterion", and in the change step,
     "something the card's goal asks for is missing from the change". The plan step's `D:<id>` condition becomes "a sentence
     of the decision that asks for something is checked by no criterion, and the card does not name the other card that
-    checks it".
+    checks it". The question of `intent` becomes "Does everything the card's goal asks for have a criterion?" and "Is
+    everything the card's goal asks for in the change?", its evidence line in both steps "for a failure, the words quoted
+    from the card's goal".
 25. **A gate is never `not applicable`.** The Clerk refuses such a row on an `ai` gate, as it already does on a `program`
     item. A judge who finds nothing to object to answers `passed` and says what was looked at.
 26. **A person's approval stays in format `/0`,** also on a card with a sheet. The Clerk already accepts it; the
@@ -326,7 +330,8 @@ the cards sealed before it.
     same one, and a card whose lock does not match.
 30. **A current hold in the old format blocks.** On a card with a sheet, a change judge's `/0` `hold` on the current card
     and commit makes the card wait for the owner's approval, as a refused `/1` verdict does. Other `/0` verdicts of AI
-    judges on such a card still count for nothing.
+    judges on such a card still count for nothing, except that a plan judge's `/0` `hold` counts toward a person's approval
+    of the plan step, as before.
 
 ## Scope
 
