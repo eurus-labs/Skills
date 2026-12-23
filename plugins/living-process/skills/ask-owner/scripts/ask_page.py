@@ -11,7 +11,6 @@ writes a file: the page at -o/--out, or in a new temporary folder.
 """
 
 import argparse
-import math
 import os
 import re
 import sys
@@ -29,6 +28,8 @@ CONSEQUENCE_LIMIT = 25
 LEVEL_1_LIMIT = 150
 MIN_OPTIONS, MAX_OPTIONS = 2, 4
 DASH = " \u2014 "
+# Characters that turn the reading direction; the joiners of emoji and of some scripts are not among them.
+DIRECTION = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 
 # A phone first: one column, 390 px wide. tests/test_living_process_ask.py estimates the height of level 1
 # from these rules, so keep the selectors to one tag or one class.
@@ -68,11 +69,29 @@ h1{grid-column:1/-1}
 }
 """
 LINK = re.compile(r"\[([^\[\]]*)\]\(((?:[^()]|\([^()]*\))*)\)")
-FENCE = re.compile(r" {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+# After the marks of a fence at most one word, a language name; "~~~ Never tested ~~~" is prose.
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(?=\s*[^\s`~]*\s*$)")
+# What a Markdown chat would read as markup.
+MARKDOWN = re.compile(r"_+|[\\`*~<\[\]]|&(?=#?\w+;)")
 
 
 def words(text):
     return len(text.split())
+
+
+def visible(text):
+    return any(not c.isspace() and unicodedata.category(c) not in ("Cc", "Cf") for c in text)
+
+
+def kept(c):
+    """A character of the ask as the message and the page get it: no control character, no direction turn."""
+    if c in "\n\t":
+        return c
+    if c in DIRECTION:
+        return ""
+    if unicodedata.category(c) == "Cc":
+        return " " if c.isspace() else ""
+    return c
 
 
 def read_ask(path):
@@ -84,7 +103,7 @@ def read_ask(path):
         raise ValueError("file: cannot be read (%s)" % exc.strerror) from None
     except UnicodeDecodeError:
         raise ValueError("file: is not UTF-8") from None
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    lines = "".join(map(kept, text.replace("\r\n", "\n").replace("\r", "\n"))).split("\n")
     marks = [i for i, line in enumerate(lines) if line.rstrip() == "---"]
     if len(marks) < 2 or marks[0] != 0:
         raise ValueError("header: the file must start with a header between two --- lines")
@@ -105,8 +124,9 @@ def parse_header(lines, problems):
         elif key in header:
             problems.append("header: key %s is repeated" % ascii(key))
         else:
-            # "# " starts a comment. A title is kept whole, and "#12" is not a comment anywhere.
-            header[key] = value if key == "title" else re.split(r"(?:^|\s+)#(?:\s|$)", value)[0]
+            # "# " at the start of a value or after two spaces starts a comment. A title is kept whole.
+            value = value if key == "title" else re.split(r"(?:^|\s{2,})#(?:\s|$)", value)[0]
+            header[key] = value if visible(value) else ""
     return header
 
 
@@ -118,12 +138,8 @@ def check_header(header, problems):
         if key in header and header[key] not in allowed and (header[key] or key not in REQUIRED_KEYS):
             problems.append("header: %s must be one of %s" % (key, ", ".join(allowed)))
     if "cost_usd" in header:
-        try:
-            cost = float(header["cost_usd"])
-        except ValueError:
-            cost = -1.0
-        if not (math.isfinite(cost) and cost >= 0):
-            problems.append("header: cost_usd must be a number of 0 or more")
+        if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", header["cost_usd"]):
+            problems.append("header: cost_usd must be digits with an optional decimal part, such as 0, 5 or 12.50")
     if "risk_note" in header:
         if not header["risk_note"]:
             problems.append("header: risk_note is empty")
@@ -156,7 +172,7 @@ def parse_sections(lines, problems):
     for name in SECTIONS:
         if name not in found:
             problems.append("%s: section is missing" % name)
-        elif not "".join(found[name]).strip():
+        elif not visible("".join(found[name])):
             problems.append("%s: section is empty" % name)
     known = [name for name in order if name]
     if known != sorted(known, key=SECTIONS.index):
@@ -167,14 +183,14 @@ def parse_sections(lines, problems):
 def parse_options(lines, problems):
     """[(number, label, consequence)] of the numbered lines."""
     options = []
-    for line in filter(str.strip, lines):
+    for line in filter(visible, lines):
         match = re.match(r"\s*([0-9]+)\.\s+(.*?)\s*$", line)
         if not match:
             problems.append("Options: a line is not `number. label \u2014 consequence`")
             continue
         number, rest = match.groups()
         label, dash, consequence = rest.partition(DASH)
-        if not (dash and label.strip() and consequence.strip()):
+        if not (dash and visible(label) and visible(consequence)):
             problems.append("Options: option %s is not `label \u2014 consequence`" % number)
             label, consequence = rest, ""
         options.append((number, label.strip(), consequence.strip()))
@@ -197,7 +213,7 @@ def load(path):
             problems.append("%s: %d words, at most %d" % (name, words(text[name]), limit))
 
     options = parse_options(sections.get("Options", []), problems)
-    if "".join(sections.get("Options", [])).strip():
+    if visible("".join(sections.get("Options", []))):
         if not MIN_OPTIONS <= len(options) <= MAX_OPTIONS:
             problems.append("Options: %d options, %d to %d are allowed" % (len(options), MIN_OPTIONS, MAX_OPTIONS))
         numbers = [number for number, _, _ in options]
@@ -218,6 +234,18 @@ def load(path):
     return {"header": header, "text": text, "options": options, "details": sections.get("Details", [])}, problems
 
 
+def markdown(text):
+    """The ask's words so that a Markdown chat shows them as typed."""
+    def escaped(match):
+        found = match[0]
+        before, after = text[match.start() - 1:match.start()], text[match.end():match.end() + 1]
+        if found[0] == "_" and before.isalnum() and after.isalnum():
+            return found        # inside a word, as in a file name, it is no markup
+        return "".join("\\" + c for c in found)
+
+    return MARKDOWN.sub(escaped, text)
+
+
 def message(ask):
     """The chat message as Markdown: at most 15 lines."""
     header, text = ask["header"], ask["text"]
@@ -225,27 +253,20 @@ def message(ask):
     if "cost_usd" in header:
         tiles.append("Cost: $%s" % header["cost_usd"])
     if "risk" in header:
-        note = " (%s)" % header["risk_note"] if "risk_note" in header else ""
+        note = " (%s)" % markdown(header["risk_note"]) if "risk_note" in header else ""
         tiles.append("Risk: " + header["risk"] + note)
     if "scope" in header:
         tiles.append("Scope: " + header["scope"])
-    lines = ["**%s**" % header["title"], "", "**Problem:** " + text["Problem"], "",
-             "**Context:** " + text["Context"], ""]
+    lines = ["**%s**" % markdown(header["title"]), "", "**Problem:** " + markdown(text["Problem"]), "",
+             "**Context:** " + markdown(text["Context"]), ""]
     if tiles:
         lines += [" | ".join(tiles), ""]
     lines.append("**Your decision**")
     for number, label, consequence in ask["options"]:
         mark = " **(recommended)**" if number == header["recommended"] else ""
-        lines.append(number + ". " + label + DASH + consequence + mark)
-    lines += ["", "**Why:** " + text["Why"]]
-    # Control characters from the file must not reach a terminal or a chat.
-    return "\n".join("".join(c for c in " ".join(line.split()) if unicodedata.category(c) != "Cc")
-                     for line in lines)
-
-
-def clean(text):
-    """Text from the ask, safe inside the page: no control characters but line breaks and tabs, no markup."""
-    return escape("".join(c for c in text if c in "\n\t" or unicodedata.category(c) != "Cc"))
+        lines.append(number + ". " + markdown(label) + DASH + markdown(consequence) + mark)
+    lines += ["", "**Why:** " + markdown(text["Why"])]
+    return "\n".join(" ".join(line.split()) for line in lines)
 
 
 def safe_address(address):
@@ -263,10 +284,10 @@ def linked(text):
     for match in LINK.finditer(text):
         label, address = match.groups()
         if safe_address(address):
-            out += [clean(text[done:match.start()]),
-                    '<a href="%s">%s</a>' % (escape(address), clean(label.strip() or address))]
+            out += [escape(text[done:match.start()]),
+                    '<a href="%s">%s</a>' % (escape(address), escape(label.strip() or address))]
             done = match.end()
-    return "".join(out) + clean(text[done:])
+    return "".join(out) + escape(text[done:])
 
 
 def blocks(lines):
@@ -327,39 +348,39 @@ def page(ask, picture=None):
     # No lang attribute: an ask may be written in any language.
     out = ["<!DOCTYPE html>", "<html>", "<head>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
-           "<title>%s</title>" % clean(header["title"]), "<style>%s</style>" % STYLE]
+           "<title>%s</title>" % escape(header["title"]), "<style>%s</style>" % STYLE]
     if picture:
         steps = picture_module()
         out.append("<style>%s</style>" % steps.STYLE)
-    out += ["</head>", "<body>", "<main>", '<div class="level1">', "<h1>%s</h1>" % clean(header["title"]),
-           '<section class="box problem">', "<h2>Problem</h2>", "<p>%s</p>" % clean(text["Problem"]), "</section>",
-           '<section class="box context">', "<h2>Context</h2>", "<p>%s</p>" % clean(text["Context"])]
+    out += ["</head>", "<body>", "<main>", '<div class="level1">', "<h1>%s</h1>" % escape(header["title"]),
+           '<section class="box problem">', "<h2>Problem</h2>", "<p>%s</p>" % escape(text["Problem"]), "</section>",
+           '<section class="box context">', "<h2>Context</h2>", "<p>%s</p>" % escape(text["Context"])]
     if tiles:
         out.append('<ul class="tiles">')
         for name, value, note in tiles:
-            note = "<p>%s</p>" % clean(note) if note else ""
-            out.append('<li class="tile"><p>%s</p><p class="value">%s</p>%s</li>' % (name, clean(value), note))
+            note = "<p>%s</p>" % escape(note) if note else ""
+            out.append('<li class="tile"><p>%s</p><p class="value">%s</p>%s</li>' % (name, escape(value), note))
         out.append("</ul>")
     out += ["</section>", '<section class="box decision">', "<h2>Your decision</h2>", '<ol class="opts">']
     for number, label, consequence in ask["options"]:
         recommended = number == header["recommended"]
         mark = '<p class="mark">Recommended</p>' if recommended else ""
         out.append('<li class="opt%s">%s<p><strong>%s. %s</strong>%s%s</p></li>'
-                   % (" rec" if recommended else "", mark, number, clean(label), DASH, clean(consequence)))
-    out += ["</ol>", '<p class="why"><strong>Why:</strong> %s</p>' % clean(text["Why"]), "</section>", "</div>"]
+                   % (" rec" if recommended else "", mark, number, escape(label), DASH, escape(consequence)))
+    out += ["</ol>", '<p class="why"><strong>Why:</strong> %s</p>' % escape(text["Why"]), "</section>", "</div>"]
     if picture:
         out += steps.block(picture)
     for heading, parts in blocks(ask["details"]):
-        out += ["<details>", "<summary>%s</summary>" % clean(heading)]
+        out += ["<details>", "<summary>%s</summary>" % escape(heading)]
         for code, part in parts:
             # A newline right after <pre> is dropped by the browser, so one is added for it to drop.
-            out.append("<pre>\n%s</pre>" % clean(part) if code else '<div class="text">%s</div>' % linked(part))
+            out.append("<pre>\n%s</pre>" % escape(part) if code else '<div class="text">%s</div>' % linked(part))
         out.append("</details>")
     return "\n".join(out + ["</main>", "</body>", "</html>"]) + "\n"
 
 
 def save(ask_path, content, out, picture_path=None):
-    """Write the page and return its path. The old page stays whole unless the new one is complete."""
+    """Write the page and return its absolute path. The old page stays whole unless the new one is complete."""
     made = None
     if out is None:
         made = tempfile.mkdtemp(prefix="ask-")
@@ -376,6 +397,10 @@ def save(ask_path, content, out, picture_path=None):
             raise ValueError("output: is the picture file")
         if not os.path.isfile(out):
             raise ValueError("output: is not a file")
+        with open(out, "rb") as fh:
+            old = fh.read()
+        if old and not old.removeprefix(b"\xef\xbb\xbf").lstrip().lower().startswith(b"<!doctype html"):
+            raise ValueError("output: is not an HTML page, so it is not replaced")
     temporary = os.path.join(os.path.dirname(out), ".ask-%s.tmp" % os.urandom(8).hex())
     try:
         with open(temporary, "xb") as fh:
@@ -387,7 +412,7 @@ def save(ask_path, content, out, picture_path=None):
             os.remove(temporary)
         if made:
             os.rmdir(made)
-    return out
+    return os.path.join(os.getcwd(), out)       # absolute, so that it can be used from any folder
 
 
 def write(stream, text):

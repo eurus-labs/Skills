@@ -73,5 +73,7 @@ same `x + y` are side by side.
 ## When it is refused
 
 The script prints one line that names the place of the first problem, exits 1 and writes no page. An arrow that
-would run through the drawing of a third box is refused too: choose another spot for one of the three boxes. An
-arrow between neighbouring spots, straight or diagonal, is always drawn.
+would run through the drawing of a third box is refused too, when at least one step shows both ends of the arrow and
+that box together: choose another spot for one of the three boxes. An arrow is drawn in every step that shows both
+its ends, so hiding the third box helps only when it is hidden in all of those steps. An arrow between neighbouring
+spots, straight or diagonal, is always drawn.

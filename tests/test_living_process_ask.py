@@ -630,7 +630,8 @@ class HtmlTests(unittest.TestCase):
 
     def test_failed_write_leaves_no_half_page(self):
         script = load_script()
-        out = self.put("page.html", "old")
+        old = "<!DOCTYPE html>old"
+        out = self.put("page.html", old)
 
         def half(path, mode="r", *args, **kwargs):
             fh = open(path, mode, *args, **kwargs)
@@ -654,12 +655,12 @@ class HtmlTests(unittest.TestCase):
                 self.assertEqual(script.main(["html", self.source]), 1)
         printed, errors = [s.buffer.getvalue().decode("utf-8") for s in streams]
         self.assertEqual((printed, errors), ("", "output: cannot be written (No space left on device)\n" * 2))
-        self.assertEqual(read(out), "old")
+        self.assertEqual(read(out), old)
         self.assertEqual(sorted(os.listdir(self.tmp)), ["ask.md", "page.html"])
         failure = KeyboardInterrupt()
         with mock.patch.object(script, "open", half, create=True), self.assertRaises(KeyboardInterrupt):
             script.main(["html", self.source, "-o", out])
-        self.assertEqual(read(out), "old")
+        self.assertEqual(read(out), old)
         self.assertEqual(sorted(os.listdir(self.tmp)), ["ask.md", "page.html"])
 
     def test_longest_fixture_is_at_the_limit(self):
@@ -687,6 +688,123 @@ class HtmlTests(unittest.TestCase):
         index = read(verification, "features", "README.md")
         line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-living-process]"))
         self.assertIn("`%s`" % name, line)
+
+
+class ShownAsTypedTests(unittest.TestCase):
+    def text_of(self, content):
+        code, out, errors = run("text", content)
+        self.assertEqual((code, errors), (0, []), content)
+        return out.rstrip("\n").split("\n")
+
+    def assert_refused(self, content, needle):
+        code, out, lines = run("lint", content)
+        self.assertEqual((code, out), (1, ""), (content, lines))
+        self.assertTrue(any(needle in line for line in lines), (needle, lines))
+
+    def test_markup_in_every_value_is_shown_as_typed(self):
+        typed = "a\\b `c` *d* ~~e~~ <!-- f --> <g> [h](i) _j_ __k__ &lt; &#60; &#x3C;"
+        shown = ("a\\\\b \\`c\\` \\*d\\* \\~\\~e\\~\\~ \\<!-- f --> \\<g> \\[h\\](i) \\_j\\_ \\_\\_k\\_\\_ "
+                 "\\&lt; \\&#60; \\&#x3C;")
+        lines = self.text_of(ask({"title": typed, "risk": "low", "risk_note": typed},
+                                 {"Problem": typed, "Context": typed, "Why": typed,
+                                  "Options": "1. %s %s %s\n2. No %s waits" % (typed, DASH, typed, DASH)}))
+        for line in ("**%s**" % shown, "**Problem:** " + shown, "**Context:** " + shown, "**Why:** " + shown,
+                     "Risk: low (%s)" % shown, "1. %s %s %s **(recommended)**" % (shown, DASH, shown)):
+            self.assertIn(line, lines)
+
+    def test_an_ordinary_ask_prints_as_typed(self):
+        plain = "Run ask_page.py on my__file: R&D, a & b; 5 > 3 (C# #12) | 100% $5!"
+        self.assertEqual(self.text_of(ask(body={"Problem": plain})), [
+            "**Merge the fix?**", "", "**Problem:** " + plain, "", "**Context:** You approved the card.", "",
+            "**Your decision**", "1. Choice %s it ships **(recommended)**" % DASH,
+            "2. Choice %s it waits" % DASH, "", "**Why:** It is small."])
+
+    def test_prose_between_fence_marks_opens_no_block(self):
+        script = load_script()
+        for prose in ("~~~ Rollback was never tested ~~~", "``` two words", "~~~text~~~", "~~~ a`b"):
+            with self.subTest(prose):
+                found = script.blocks([prose, "### Next", "[a](b.md)"])
+                self.assertEqual([heading for heading, _ in found], ["Details", "Next"])
+                self.assertEqual(found[0][1], [(False, prose)])
+        for fence in ("```", "~~~~", "``` python", "~~~c++  "):
+            with self.subTest(fence):
+                found = script.blocks([fence, "### code", fence.split()[0][:4 if "~~~~" in fence else 3]])
+                self.assertEqual(found, [("Details", [(True, "### code")])])
+
+    def test_a_comment_needs_two_spaces(self):
+        note = "see issue # 12 it is not reversible"
+        self.assertIn("Risk: low (%s)" % note, self.text_of(ask({"risk": "low", "risk_note": note})))
+        lines = self.text_of(ask({"risk": "low  # one", "risk_note": "kept # here\t # gone", "scope": "new \t# x",
+                                  "title": "Keep  # this?"}))
+        self.assertIn("Risk: low (kept # here) | Scope: new", lines)
+        self.assertIn("**Keep # this?**", lines)
+        self.assert_refused(ask({"kind": "merge # plan"}), "kind must be one of")
+        self.assertIn("after two or more spaces", " ".join(read(SKILL, "references", "ask-format.md").split()))
+
+    def test_direction_and_control_characters_reach_nobody(self):
+        turns = "".join(map(chr, [0x61C, 0x200E, 0x200F] + list(range(0x202A, 0x202F)) + list(range(0x2066, 0x206A))))
+        odd = "x%s\x1b\x07y\u200dz" % turns
+        content = ask({"title": odd, "risk": "low", "risk_note": odd},
+                      {"Problem": odd, "Context": odd, "Why": odd,
+                       "Options": "1. %s %s %s\n2. No %s waits" % (odd, DASH, odd, DASH),
+                       "Details": "### %s\n%s\n```\n%s\n```\n[%s](a%s.md)" % (odd, odd, odd, odd, turns)})
+        message = "\n".join(self.text_of(content))
+        code, page, errors = make_page(content)
+        self.assertEqual((code, errors), (0, []))
+        for shown in (message, page):
+            self.assertIn("xy\u200dz", shown)
+            self.assertEqual([c for c in turns + "\x1b\x07" if c in shown], [])
+        self.assertEqual(Tree(page).root.find("a")[0].attrs["href"], "a.md")
+
+    def test_a_value_with_nothing_visible_is_refused(self):
+        for blank in ("\u200b", "\u2060 \u00a0\ufeff", "\x00\u202e", "\u200d"):
+            with self.subTest(ascii(blank)):
+                self.assert_refused(ask({"title": blank}), "header: title is missing")
+                self.assert_refused(ask({"risk": "low", "risk_note": blank}), "header: risk_note is empty")
+                for name in ORDER:
+                    self.assert_refused(ask(body={name: blank}), "%s: section is empty" % name)
+                for line in ("1. %s %s ships" % (blank, DASH), "1. Yes %s %s" % (DASH, blank)):
+                    self.assert_refused(ask(body={"Options": line + "\n2. No %s waits" % DASH}), "option 1 is not")
+
+    def test_cost_is_plain_digits(self):
+        for cost in ("0", "5", "12.50", "007"):
+            self.assertIn("Cost: $" + cost, self.text_of(ask({"cost_usd": cost})))
+        for cost in ("1_000", "-0", "+1", "1e3", "5.", ".5", "1,5", "\u0665", "\uff15", "inf"):
+            with self.subTest(ascii(cost)):
+                self.assert_refused(ask({"cost_usd": cost}), "cost_usd must be")
+
+
+class OutputFileTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = os.path.realpath(folder.name)
+        self.source = os.path.join(self.tmp, "ask.md")
+        with open(self.source, "w", encoding="utf-8") as fh:
+            fh.write(ask())
+
+    def test_only_an_empty_file_or_a_page_is_replaced(self):
+        out = os.path.join(self.tmp, "out")
+        for old in (b"notes", b"<html>", b" ", b"x<!doctype html>", b"\xff\xfe"):
+            with self.subTest(old):
+                with open(out, "wb") as fh:
+                    fh.write(old)
+                self.assertEqual(run_html(self.source, "-o", out),
+                                 (1, "", ["output: is not an HTML page, so it is not replaced"]))
+                with open(out, "rb") as fh:
+                    self.assertEqual(fh.read(), old)
+        for old in (b"", b"<!DOCTYPE html>", b"\xef\xbb\xbf \r\n\t<!doctype HTML><p>"):
+            with self.subTest(old):
+                with open(out, "wb") as fh:
+                    fh.write(old)
+                self.assertEqual(run_html(self.source, "-o", out)[0], 0)
+                self.assertIn("Merge the fix?", read(out))
+        self.assertIn("only when that file is empty or an HTML page", " ".join(read(SKILL, "SKILL.md").split()))
+
+    def test_the_printed_path_is_absolute(self):
+        proc = subprocess.run([sys.executable, "-B", SCRIPT, "html", "ask.md", "-o", "page.html"], cwd=self.tmp,
+                              capture_output=True, text=True)
+        self.assertEqual((proc.returncode, proc.stdout), (0, os.path.join(self.tmp, "page.html") + "\n"))
 
 
 class SkillTextTests(unittest.TestCase):
@@ -768,6 +886,26 @@ class SkillTextTests(unittest.TestCase):
         self.assertEqual(answered["--state"], "done")
         self.assertEqual((answered["--source"], answered["--id"]), (asked["--source"], asked["--id"]))
         self.assertIn("When the person has answered", steps)
+
+    def test_board_title_is_safe_for_a_shell(self):
+        text = " ".join(read(SKILL, "SKILL.md").split())
+        self.assertIn("The `<title>` here is a few plain words without quotes, backticks, `$` or `\\`, "
+                      "because a shell reads those.", text)
+
+    def test_board_line_comes_between_sending_and_waiting(self):
+        steps = " ".join(read(SKILL, "SKILL.md").split("## Steps", 1)[1].split("\n## ", 1)[0].split())
+        places = [steps.index(part) for part in ("**Send the output**", "--state needs_you", "Wait for the answer",
+                                                 "--state done")]
+        self.assertEqual(places, sorted(places), steps)
+        self.assertNotIn("wait for the answer", steps)
+
+    def test_index_repeats_the_summary_of_the_area(self):
+        verification = os.path.join(REPO, ".github", "verification")
+        areas = json.loads(read(verification, "manifest.json"))["areas"]
+        summary = next(a for a in areas if a["name"] == "plugin-living-process")["summary"]
+        index = read(verification, "features", "README.md")
+        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-living-process]"))
+        self.assertTrue(line.endswith(" \u2014 " + summary), line)
 
     def conductor(self):
         return read(PLUGIN, "skills", "run-living-process", "SKILL.md")
@@ -1108,6 +1246,19 @@ class PictureTests(unittest.TestCase):
                     self.assertEqual(read(out), "old")
             self.assertEqual(sorted(os.listdir(tmp)), ["ask.md", "page.html"])
         self.assertEqual(draw(None, content=False)[:2], (1, None))
+
+    def test_a_box_never_shown_with_both_ends_blocks_no_arrow(self):
+        def picture(*hidden):
+            return {"boxes": [box("a", 0, 0), box("b", 1, 1), box("c", 2, 2)], "arrows": [{"from": "a", "to": "c"}],
+                    "steps": [a_step(states={name: "hidden"} if name else {}) for name in hidden]}
+
+        for hidden in (("b", "b"), ("b", "a"), ("c", "b")):
+            with self.subTest(hidden):
+                self.assertEqual(len(drawn(picture(*hidden)).find("svg")), 2)
+        for hidden in (("b", ""), ("", "a")):
+            with self.subTest(hidden), self.assertRaises(ValueError):
+                drawn(picture(*hidden))
+        self.assertIn("at least one step shows both ends", " ".join(read(PICTURE_REFERENCE).split()))
 
     def test_seven_boxes_and_six_steps_pass(self):
         boxes = [box("n%d" % i, x, y) for i, (x, y) in enumerate(SPOTS[:7])]

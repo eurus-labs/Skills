@@ -36,16 +36,19 @@ This skill does not decide which questions go to the owner.
 5. **Make a page when** `## Details` holds more than the person should get in a message, such as an explanation,
    code or several links, or when they ask for a page:
    `python3 scripts/ask_page.py html <ask.md> -o <page.html>` (`--out` is the same as `-o`; without either it
-   writes into a new temporary folder). It prints the path. Write the page outside the repository. A relative
+   writes into a new temporary folder). It prints the absolute path. It replaces an existing file only when that
+   file is empty or an HTML page. Write the page outside the repository. A relative
    link in it is followed from the folder of the page, not of the ask, so prefer `https://` links.
    A step-by-step picture is optional, for plans and new designs only, and never required for a card. To add one,
    read `references/step-picture.md`, write its JSON file beside the ask and add `--picture <steps.json>`.
 6. **Send the output** of `text` to the person instead of free prose, with the page or its path when you made
-   one, and wait for the answer. The page has no script and no buttons: the person answers in the chat.
+   one. The page has no script and no buttons: the person answers in the chat.
 7. **Only where the status board is installed,** show the question there too, as soon as it is sent.
    Make the page (step 5) if there is none, then write one line:
    `board.py set --source <one of the sources that board.py set --help lists> --id <ask id> --title "<title>" --state needs_you --link <page.html>`.
-   When the person has answered, set that line to done, with the same source and id:
+   The `<title>` here is a few plain words without quotes, backticks, `$` or `\`, because a shell reads those.
+8. **Wait for the answer.** When the person has answered, set the board line of step 7, if you wrote one, to done,
+   with the same source, id and title:
    `board.py set --source <one of the sources that board.py set --help lists> --id <ask id> --title "<title>" --state done`.
 
 ## Hard rules

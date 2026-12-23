@@ -50,12 +50,13 @@ The expiry date is compared with today before the discount is added.
 | `kind` | yes | `plan`, `card`, `scope`, `money`, `security`, `merge`, `other` |
 | `title` | yes | the question in a few words |
 | `recommended` | yes | number of the recommended option |
-| `cost_usd` | no | estimated cost of saying yes, a number of 0 or more |
+| `cost_usd` | no | estimated cost of saying yes: digits with an optional decimal part, such as 0, 5 or 12.50 |
 | `risk` | no | `low`, `medium`, `high` |
 | `risk_note` | no | a few words beside the risk; needs `risk` |
 | `scope` | no | `inside`, `outside`, `new`: compared with what is already approved |
 
-No other key is allowed and none is given twice. A `#` followed by a space starts a comment, except in `title`.
+No other key is allowed and none is given twice. A `#` followed by a space starts a comment when it stands at the
+beginning of the value or after two or more spaces. A `title` is always kept whole.
 
 ## Sections
 

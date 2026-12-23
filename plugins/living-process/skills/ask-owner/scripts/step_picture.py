@@ -214,7 +214,9 @@ def load(path):
     for number, pair in enumerate(arrows):
         line = segment(boxes, arrows, pair)
         for other, box in boxes.items():
-            if other not in pair and crosses(line, point(box, 0)):
+            # Only a step that shows both ends and the third box draws the arrow through it.
+            together = any(all(step["states"].get(name) != "hidden" for name in pair + (other,)) for step in steps)
+            if other not in pair and together and crosses(line, point(box, 0)):
                 fail("arrows[%d]" % number, "the arrow from %s to %s runs through the box %s; choose another spot "
                      "for one of them" % (ascii(pair[0]), ascii(pair[1]), ascii(other)))
     return {"boxes": boxes, "arrows": arrows, "steps": steps}
