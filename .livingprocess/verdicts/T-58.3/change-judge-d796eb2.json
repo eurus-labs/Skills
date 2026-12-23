@@ -1,0 +1,214 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.3",
+  "card_fingerprint": "sha256:ac5f822bcd8dd54ba85caa5d21498f2ff0c54f0a0c96b054244b01563eb4a11c",
+  "commit": "d796eb28b35aad25ea6f2c68a285bb78364e068b",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_ask.SkillTextTests.test_asks_stay_outside_the_repository",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_ask.SkillTextTests.test_board_line_has_every_required_option",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_ask.SkillTextTests.test_script_question_comes_before_each_step",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_ask.SkillTextTests.test_the_conductor_asks_through_ask_owner",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_living_process_version_0_6_0",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_ask.ReleaseTests.test_every_list_names_the_new_skill tests.test_living_process_ask.ReleaseTests.test_changelog_entry_of_0_6_0",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 1 on the base"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_build_catalog.Repository.test_the_catalog_lists_every_plugin_and_skill_on_disk tests.test_build_catalog.Repository.test_the_committed_catalog_is_current tests.test_living_process.PluginTests.test_materialized_scripts_match_the_source",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 0 (any allowed) on the base"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "exit 0 on the head, 0 (any allowed) on the base"
+    },
+    {
+      "criterion": "D:5",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "SKILL.md hard rule keeps asks and pages outside the repository, in a temporary folder unless named, never committed; ask_page.py:365 uses mkdtemp by default and --out sets another"
+    },
+    {
+      "criterion": "D:7",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "SKILL.md:45-49 only where the board is installed, state needs_you with --link; the options match `board.py set --help` of LivingAgent at 40a3285 (source, id, title, state required); no LivingAgent file is in the branch"
+    },
+    {
+      "criterion": "D:8",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "run-living-process/SKILL.md, last hard rule, has each part of the decision: before each step, three or more times or mechanical, script or skill, ask of kind other, nothing created before the owner agrees"
+    },
+    {
+      "criterion": "D:9",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "the base holds plugin and Clerk 0.5.1 (plans 55 and 57 merged); plugin 0.6.0 is one minor version up; main came into the branch before the first card's build"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/skills/ask-owner/SKILL.md: read: its ask_page.py commands were run, and the board line was compared with `board.py set --help`, not run; nothing against the goal or a criterion"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/skills/run-living-process/SKILL.md: read the diff: two rules added, no line removed; the steps named (2, 3, 7, setup) are those that ask the person"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/.claude-plugin/plugin.json: read the diff: ./skills/ask-owner/ is added, version 0.6.0, the description names the skill; both copies are the same"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/.github/plugin/plugin.json: read the diff: ./skills/ask-owner/ is added, version 0.6.0, the description names the skill; both copies are the same"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": ".claude-plugin/marketplace.json: read the diff: only the version 0.6.0 and the sentence about ask-owner; both copies are the same"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": ".github/plugin/marketplace.json: read the diff: only the version 0.6.0 and the sentence about ask-owner; both copies are the same"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "catalog.json: read the diff: ask-owner is listed and the version is 0.6.0, what tools' build gives (test_the_committed_catalog_is_current passes)"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "plugins/living-process/README.md: read the diff: plugin 0.6.0 beside Clerk 0.5.1 and one line for ask-owner, true to what it does"
+    },
+    {
+      "criterion": "F:README.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "README.md: read the diff: the living-process row names ask-owner and what it does"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "CHANGELOG.md: read the diff: one entry of plan 58 under Unreleased, true to what the scripts do"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": ".github/verification/manifest.json: read the diff: the new test file and the fixture are owned by plugin-living-process and the summary names ask-owner"
+    },
+    {
+      "criterion": "F:.github/verification/features/plugin-living-process.md",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": ".github/verification/features/plugin-living-process.md: read the diff: ask-owner, its commands and its test command; the two new expected behaviors name tests that exist and pass"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "tests/test_living_process.py: read the diff: the version test now pins 0.6.0 with the same assertions, and two more for the Clerk's number"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "tests/test_living_process_ask.py: read the tests the criteria name: each compares real output or text and all fail on the base; no network, temporary folders only"
+    },
+    {
+      "criterion": "scope",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "the build commit changes the 14 files of the card; run-living-process gains two rules and loses no line; shared/, .livingprocess/bin and config.json are unchanged; only the version assertions changed, others were added; no table of which questions go to the owner; the rest of the branch diff is the work of the sibling cards"
+    },
+    {
+      "criterion": "security",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "read the texts, manifests and the two test files: no code besides tests, no secret. The quoting of the title in the board line is a note: the session writes the title itself"
+    },
+    {
+      "criterion": "intent",
+      "check": "the diff against the sheet's conditions",
+      "result": "passed",
+      "evidence": "the conductor asks through ask-owner, the script rule is there, and 0.6.0 is in the manifests, marketplaces, catalog and README"
+    },
+    {
+      "criterion": "lock",
+      "check": "the Clerk's packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:ac5f822bcd8dd54ba85caa5d21498f2ff0c54f0a0c96b054244b01563eb4a11c"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "security (low, CWE-78): step 7 puts the title between double quotes in a shell line. Followed literally with a title such as 'Merge the `clerk.py` change?', the shell runs what stands between the backticks or in $(...). The title is written by the session itself",
+      "at": "plugins/living-process/skills/ask-owner/SKILL.md:47"
+    },
+    {
+      "summary": "minor: step 6 says to wait for the answer, and step 7, after it, says to show the question on the board as soon as it is sent. A session that follows the numbers writes the board line after the answer",
+      "at": "plugins/living-process/skills/ask-owner/SKILL.md:43"
+    },
+    {
+      "summary": "minor: `html -o page.html` prints the path as given, so a relative one goes to --link, and the board shows it as plain text with no folder; the text does not ask for a full path",
+      "at": "plugins/living-process/skills/ask-owner/SKILL.md:47"
+    },
+    {
+      "summary": "minor: the plan says the branch is rebased on main; main was merged into it instead, before the first of these cards was built. The base is the same and holds 0.5.1",
+      "at": "doc/plan-58-living-process-ask-pages.md:54"
+    }
+  ],
+  "reason": ""
+}

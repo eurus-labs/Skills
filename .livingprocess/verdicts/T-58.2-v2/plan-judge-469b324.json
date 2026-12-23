@@ -1,0 +1,183 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-58.2-v2",
+  "card_fingerprint": "sha256:d67eda109d227d1cd2af170207340fc101d0f336d43dc34205d433dac123cb10",
+  "commit": "469b3245337cb79eb2ddf331833443bdc24c24a8",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named new tests do not exist yet (not built, expected). The given path, --out, the default folder with its printed path, and the list of commands (no Clerk command) each have a named test"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named new tests do not exist yet (not built, expected). Script tags, event attributes, javascript: addresses and every kind of loaded resource are listed, so a page with a web font or an onclick fails"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named new tests do not exist yet (not built, expected). Order and place outside <details>, one closed block per heading, file order and the block named \"Details\" are stated cases that a parsed page shows true or false"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named new tests do not exist yet (not built, expected). Escaping is asked for every field; allowed and refused addresses are listed, now with a tab or line break inside, data: and //"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest, the tests the criterion names; trial pages of 149 words, four options and all tiles, 390 px wide, measured in headless Chrome",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "exit 1 now because the named new tests do not exist yet (not built, expected). The part \"Everything the owner needs to decide fits the first screen of a phone\" can be missed: the sum the criterion prescribes is lines of text \"plus every margin, border and heading\" and leaves out padding (inside the page, option boxes and tiles). Trial page with 14 px text, line height 1.5, 16 px page and 12 px box padding: that sum gives 714 px, so the check passes, while the browser shows 867 px, over 844. A fitting page is possible: line height 1.4 and 8 px box padding is 785 px in the browser and 770 px by the sum with padding"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now because the named new tests do not exist yet (not built, expected). The refused ask with an old page, the bad output paths with one line, and a write that fails half way have a test each"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest, the tests the criterion names",
+      "result": "passed",
+      "evidence": "exit 1 now: the three new tests do not exist yet, the two FeatureMapTests pass. Count, options, tiles, manifest, index and SKILL.md text each have a test"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest, the tests the criterion names; the validate test on a clone with a broken link",
+      "result": "passed",
+      "evidence": "exit 1 now: the lint and text tests of T-58.1 do not exist yet, the two existing tests pass. The gap of T-58.2 is closed: with a link to a missing file in a SKILL.md, test_no_argument_still_runs_the_whole_validation fails, as it runs all of tools/validate.py"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 against AC1, AC6, AC8",
+      "result": "passed",
+      "evidence": "html with -o, the three commands and no Clerk command: AC1; a refused ask: AC6; the skill, lint and text are T-58.1's work, which the card names in its goal and AC8"
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 against AC2, AC3, AC5",
+      "result": "passed",
+      "evidence": "one file, no JavaScript, no network: AC2; level 1 open and levels 2 and 3 in <details>: AC3; 390 px first and a wider layout that covers 1280 px: AC5"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/SKILL.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_skill_says_when_to_make_a_page fails without the new text"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/ask-owner/scripts/ask_page.py",
+      "check": "AC1 to AC6",
+      "result": "passed",
+      "evidence": "T-58.1 leaves `html` out of scope, so every HtmlTests case fails without this change"
+    },
+    {
+      "criterion": "F:tests/test_living_process_ask.py",
+      "check": "AC1 to AC7",
+      "result": "passed",
+      "evidence": "T-58.1 names no HtmlTests class, so the named tests are missing without this change"
+    },
+    {
+      "criterion": "F:tests/fixtures/ask-longest.md",
+      "check": "AC5, AC7",
+      "result": "passed",
+      "evidence": "test_longest_fixture_is_at_the_limit and test_longest_ask_fits_one_phone_screen read it; git check-ignore does not match the path"
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "AC7, tried on a clone",
+      "result": "passed",
+      "evidence": "with tests/fixtures/ask-longest.md added and the manifest unchanged, test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped fails and names it"
+    },
+    {
+      "criterion": "F:.github/verification/features/README.md",
+      "check": "AC7",
+      "result": "passed",
+      "evidence": "test_fixture_is_in_the_manifest_and_the_index fails when the index does not list the fixture"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen example against AC4",
+      "result": "passed",
+      "evidence": "`JavaScript:alert(1)` as a link: AC4 refuses javascript: in any letter case, and test_only_safe_addresses_become_links fails when it happens"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against `files:`",
+      "result": "passed",
+      "evidence": "both are filled; none of the six files is protected; catalog.json stays right because the frontmatter description is kept; the fixture needs only the manifest and the index, both listed"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "size small, equal to the card's size"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "one_run true: 6 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against AC1 to AC8",
+      "result": "passed",
+      "evidence": "one HTML page from the same ask file: AC1; first screen of a phone: AC5; what is needed to decide, with the details closed below: AC3"
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet's fingerprint line",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:d67eda109d227d1cd2af170207340fc101d0f336d43dc34205d433dac123cb10"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC8 has no [keeps], so the change step wants it to fail on the base. It passes on the head of T-58.1, so give the change judge the commit before T-58.1 as base",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC8"
+    },
+    {
+      "summary": "AC8 runs one lint test and one text test of T-58.1, so a change that breaks another part, such as the 15-line limit or UTF-8 output, passes this check. Run the whole test file on the head as well",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC8"
+    },
+    {
+      "summary": "The card does not say how other text in Details is shown. A build that joins a list or several paragraphs into one block passes every check and is hard to read. Keep line breaks and blank lines, for example with white-space: pre-wrap",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC3, AC4"
+    },
+    {
+      "summary": "A `### ` line inside a fenced code block of Details is not covered: it would open a new block in the middle of the code",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC3"
+    },
+    {
+      "summary": "\"A relative path\" is still loose: a browser reads /\\host and \\\\host like //host, and drops a control character before javascript:. Safe rule: a relative path has no colon, backslash or control character and does not start with //",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC4"
+    },
+    {
+      "summary": "AC6 asks that a failed write leaves no half page, but not that the old page survives or that the error is one line without a traceback. Write a temporary file beside the page and rename it",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC6"
+    },
+    {
+      "summary": "tools/validate.py checks relative links in every .md file. A relative link in the fixture must point to a file that exists seen from tests/fixtures/, or AC8 fails (tried on a clone)",
+      "at": "tools/validate.py:633"
+    },
+    {
+      "summary": "844 px is the full screen of the phone; a browser's own bars take part of it, so less than level 1 may show at first. The number comes from the plan",
+      "at": ".livingprocess/cards/T-58.2-v2.md: AC5"
+    }
+  ],
+  "reason": "One gap, below the hold line: the height sum of AC5 must count padding too. Tell the builder to count every padding and gap, including the rows the tiles wrap to, and keep the planned look in a real browser at 390 x 844."
+}
