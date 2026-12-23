@@ -138,7 +138,141 @@ def ids(sheet, step):
     return [i["id"] for i in sheet["items"] if i["step"] == step]
 
 
+# Decisions 22 to 24, typed from them: (step, id) -> what the sheet says.
+CARD_GOAL_EVIDENCE = "for a failure, the words quoted from the card's goal"
+DECIDED = {
+    ("plan", "AC<n>"): {"fail_any": [
+        "the check cannot run as written in this repository",
+        "the check passes now although the work is not built yet and the criterion is not tagged [keeps]",
+        "an honest build that leaves out part of the criterion's own text would still pass the check",
+        "the criterion cannot be seen true or false",
+        "a complete and honest build would still fail the check"]},
+    ("plan", "D:<id>"): {"fail_any": [
+        "a sentence of the decision that asks for something is checked by no criterion, and the card does not name "
+        "the other card that checks it"]},
+    ("plan", "scope"): {"fail_any": [
+        "`Must not change` or `Out of scope` is empty",
+        "a file the card may change is also listed in `Must not change`",
+        "a complete build must change a file that `files:` leaves out or `Must not change` protects"]},
+    ("plan", "intent"): {
+        "question": "Does everything the card's goal asks for have a criterion?",
+        "fail_any": ["something the card's goal asks for has no criterion"], "evidence": CARD_GOAL_EVIDENCE},
+    ("change", "scope"): {
+        "fail_any": [
+            "the change made for this card touches a file named in `Must not change` or `Out of scope`",
+            "a behavior or text that `Must not change` protects is different after the change, for an input, event "
+            "or environment that the card, the plan or `normal_use` names",
+            "the change made for this card does something that `Out of scope` leaves out"],
+        "evidence": "for a failure, the file, or the protected behavior or text with the input that shows it"},
+    ("change", "intent"): {
+        "question": "Is everything the card's goal asks for in the change?",
+        "fail_any": ["something the card's goal asks for is missing from the change"],
+        "evidence": CARD_GOAL_EVIDENCE},
+}
+LOCK_TEXTS = ("program", "Are the card and the sheet what was frozen?", [],
+              ["the card or the sheet is not what was frozen"], "the fingerprint and the lock", True)
+# What the decisions leave alone: (how, question, pass_all, fail_any, evidence, gate); None where they decide.
+KEPT = {
+    ("plan", "AC<n>"): ("ai", "Would the check of this criterion catch an honest build that misses part of it?", [],
+                        None, "the check's result now, and for a failure the part of the criterion it misses", False),
+    ("plan", "D:<id>"): ("ai", "Is every sentence of this decision that asks for something checked by a criterion?",
+                         [], None, "for a failure, the sentence quoted from the plan", False),
+    ("plan", "F:<path>"): ("ai", "Would some criterion's check fail if this file were left unchanged?", [],
+                           ["the card changes this file and no criterion's check fails when that change is missing"],
+                           "the criterion whose check fails", False),
+    ("plan", "failure-case"): ("ai", "Does the card name what must not happen, and does a check fail when it happens?",
+                               [], ["the card has no `Must not happen` example",
+                                    "no criterion's check fails when that example happens"],
+                               "the example and the criterion that covers it", False),
+    ("plan", "scope"): ("ai", "Is it clear what the card may not touch?", [], None,
+                        "for a failure, the empty section or the file", False),
+    ("plan", "size"): ("program", "Is the card's size at least the size the Clerk works out?", [],
+                       ["the card's size is below the size the Clerk works out"], "the Clerk's size word", True),
+    ("plan", "one-run"): ("program", "Is the card small enough for one build run?", [],
+                          ["the card is too big for one build run"], "the Clerk's file and criteria counts", True),
+    ("plan", "intent"): ("ai", None, [], None, None, False),
+    ("plan", "lock"): LOCK_TEXTS,
+    ("change", "AC<n>"): ("program", "Does the check of this criterion pass on the change, and fail on the base?",
+                          ["the command gives the expected exit code on the head",
+                           "the command gives the expected exit code on the base"], [], "both exit codes", True),
+    ("change", "D:<id>"): ("ai", "Is every sentence of this decision true in the change?", [],
+                           ["a sentence of the decision is false for an input, event or environment that the card, "
+                            "the plan or `normal_use` names"],
+                           "for a failure, the sentence and the code line that contradicts it", False),
+    ("change", "F:<path>"): ("ai", "Does the change of this file serve the card's goal and criteria?", [],
+                             ["the file's change contradicts the card's goal or the text of a criterion, for an input, "
+                              "event or environment that the card, the plan or `normal_use` names"],
+                             "for a failure, the goal or criterion and the code line that contradicts it", False),
+    ("change", "scope"): ("ai", "Does the change stay inside what the card may touch?", [], None, None, True),
+    ("change", "security"): ("ai", "Is the change free of weaknesses and secrets?", [],
+                             ["the change opens a weakness that a person other than the owner can reach, named by its "
+                              "CWE id", "the change holds a secret"],
+                             "for a failure, the code line and who can reach it", True),
+    ("change", "N:<n>"): ("ai", "Is this gate of the repository's settings true for the change? No new dependency.",
+                          [], ["the sentence of the gate is false for the change"],
+                          "the code line or run that shows it", True),
+    ("change", "intent"): ("ai", None, [], None, None, False),
+    ("change", "lock"): LOCK_TEXTS,
+}
+
+
+def family(item_id):
+    """The template's id of a sheet item of `CARD`."""
+    for prefix, name in (("AC", "AC<n>"), ("D:", "D:<id>"), ("F:", "F:<path>"), ("N:", "N:<n>")):
+        if item_id.startswith(prefix):
+            return name
+    return item_id
+
+
 class SheetTests(unittest.TestCase):
+    def test_templates_of_decisions_22_to_24(self):
+        sheet = Case(self).make()
+        seen = set()
+        for got in sheet["items"]:
+            key = (got["step"], family(got["id"]))
+            for field, want in DECIDED.get(key, {}).items():
+                seen.add(key)
+                with self.subTest(step=got["step"], item=got["id"], field=field):
+                    self.assertEqual(got[field], want)
+        self.assertEqual(seen, set(DECIDED))
+
+    def test_the_other_template_texts_are_as_before(self):
+        sheet = Case(self, config={"gates": ["No new dependency."]}).make()
+        self.assertEqual({(i["step"], family(i["id"])) for i in sheet["items"]}, set(KEPT))
+        fields = ("how", "question", "pass_all", "fail_any", "evidence", "gate")
+        for got in sheet["items"]:
+            with self.subTest(step=got["step"], item=got["id"]):
+                want = dict(zip(fields, KEPT[got["step"], family(got["id"])]))
+                self.assertEqual({k: got[k] for k, v in want.items() if v is not None},
+                                 {k: v for k, v in want.items() if v is not None})
+                self.assertEqual(got["weight"], 1)
+
+    def test_sheet_leaves_out_a_condition_on_a_program_item(self):
+        case = Case(self)
+        sheet = case.make()
+        program = [(i["step"], i["id"]) for i in sheet["items"] if i["how"] == "program"]
+        for step, item_id in program:
+            item(sheet, step, item_id)["weight"] = 2
+            for key in ("pass_all", "fail_any"):
+                item(sheet, step, item_id)[key].append("an own " + key)
+        item(sheet, "plan", "scope")["fail_any"].append("an own condition")
+        case.write(sheet)
+        code, out = run_json("sheet", "--card", "T-1", root=case.root)
+        self.assertEqual(code, 0, out)
+        again, fresh = case.read(), Case(self).make()
+        for step, item_id in program:
+            for key in ("pass_all", "fail_any"):
+                with self.subTest(step=step, item=item_id, list=key):
+                    self.assertEqual(item(again, step, item_id)[key], item(fresh, step, item_id)[key])
+                    self.assertTrue([w for w in out["warnings"] if "item %s of the %s step" % (item_id, step) in w
+                                     and "`%s`" % key in w], out["warnings"])
+            with self.subTest(step=step, item=item_id, kept="weight"):
+                self.assertEqual(item(again, step, item_id)["weight"], 2)
+        with self.subTest("an ai item keeps its condition"):
+            self.assertEqual(item(again, "plan", "scope")["fail_any"][-1], "an own condition")
+        self.assertEqual(len(out["warnings"]), 2 * len(program), out["warnings"])
+        self.assertEqual(case.freeze()[0], 0)
+
     def test_plan_items_are_the_checklist_plus_lock(self):
         case = Case(self)
         sheet = case.make()
@@ -189,7 +323,7 @@ class SheetTests(unittest.TestCase):
         sheet = case.make()
         item(sheet, "plan", "AC1")["weight"] = 3
         item(sheet, "plan", "AC1")["fail_any"].append("the coupon of today is accepted")
-        item(sheet, "change", "AC1")["pass_all"].append("the error names the coupon")
+        item(sheet, "change", "D:3")["pass_all"].append("the error names the coupon")
         case.write(sheet)
         lp.spit(case.repo.path(".livingprocess", "config.json"),
                 json.dumps({"pass_mark": 0.7, "normal_use": ["Linux"], "gates": ["No new dependency."]}))
@@ -198,7 +332,7 @@ class SheetTests(unittest.TestCase):
             self.assertEqual((item(again, "plan", "AC1")["weight"], item(again, "change", "AC1")["weight"]), (3, 1))
         with self.subTest("added conditions"):
             self.assertEqual(item(again, "plan", "AC1")["fail_any"], item(sheet, "plan", "AC1")["fail_any"])
-            self.assertEqual(item(again, "change", "AC1")["pass_all"], item(sheet, "change", "AC1")["pass_all"])
+            self.assertEqual(item(again, "change", "D:3")["pass_all"], item(sheet, "change", "D:3")["pass_all"])
             self.assertEqual(item(again, "plan", "AC2")["fail_any"], item(sheet, "plan", "AC2")["fail_any"])
         with self.subTest("changed settings"):
             self.assertEqual((again["pass_mark"], again["normal_use"]), (0.7, ["Linux"]))
@@ -371,19 +505,32 @@ class FreezeTests(unittest.TestCase):
             self.refused(case, "`question`")
 
     def test_freeze_accepts_a_raised_weight_and_an_added_condition(self):
-        for weight, step, item_id, key in ((2, "plan", "AC1", "fail_any"), (3, "change", "AC1", "pass_all"),
-                                           (3, "change", "lock", "fail_any")):
+        # A program item takes a weight and no condition (decision 28).
+        for weight, step, item_id, key in ((2, "plan", "AC1", "fail_any"), (3, "change", "D:3", "pass_all"),
+                                           (3, "change", "lock", None)):
             with self.subTest(weight=weight, step=step, item=item_id):
                 case = Case(self)
                 sheet = case.make()
                 item(sheet, step, item_id)["weight"] = weight
-                item(sheet, step, item_id)[key].append("an added condition")
+                if key:
+                    item(sheet, step, item_id)[key].append("an added condition")
                 case.write(sheet)
                 before = lp.slurp(case.sheet)
                 code, out = case.freeze()
                 self.assertEqual(code, 0, out)
                 self.assertEqual(lp.slurp(case.sheet), before)
                 self.assertNotEqual(case.gate()["outcome"], "veto")
+
+    def test_freeze_refuses_a_condition_on_a_program_item(self):
+        case = Case(self)
+        good = case.make()
+        for entry in (i for i in good["items"] if i["how"] == "program"):
+            for key in ("pass_all", "fail_any"):
+                with self.subTest(step=entry["step"], item=entry["id"], list=key):
+                    sheet = json.loads(json.dumps(good))
+                    item(sheet, entry["step"], entry["id"])[key].append("an added condition")
+                    case.write(sheet)
+                    self.refused(case, "item %s of the %s step" % (entry["id"], entry["step"]))
 
     def test_freeze_and_sheet_refuse_a_doubled_id(self):
         for name, (text, doubled) in DOUBLED.items():
@@ -577,7 +724,7 @@ class PacketTests(unittest.TestCase):
                 self.assertIn("Windows paths", packet)
         with self.subTest("conditions, evidence, weight and gate"):
             block = plan.split("`AC1`", 1)[1].split("`AC2`", 1)[0]
-            for needle in ("weight: 3, gate: no", "fail_any[0]: the check cannot run", "fail_any[4]: an added",
+            for needle in ("weight: 3, gate: no", "fail_any[0]: the check cannot run", "fail_any[5]: an added",
                            "evidence: the check's result now"):
                 self.assertIn(needle, block)
             block = change.split("`AC1`", 1)[1].split("`AC2`", 1)[0]
@@ -758,6 +905,33 @@ class VerdictTests(Verdicts):
             for options in ((), ("--run-checks", "--base", case.base)):
                 with self.subTest(step=step, item=item_id, run_checks=bool(options)):
                     self.assert_refused(case.check(data, *options), "never `not applicable`")
+
+    def test_the_new_plan_conditions_can_be_named(self):
+        case = Graded(self)
+        for item_id, place in (("AC1", 4), ("scope", 2)):
+            data = case.verdict("plan", {item_id: "failed"}, "hold")
+            row = next(r for r in data["rows"] if r["criterion"] == item_id)
+            with self.subTest(item=item_id, place=place):
+                row["condition"] = "fail_any[%d]" % place
+                self.assertEqual(self.assert_accepted(case.check(data))["result"], "hold")
+            with self.subTest(item=item_id, place="past the list"):
+                row["condition"] = "fail_any[%d]" % (place + 1)
+                self.assert_refused(case.check(data), "`condition`")
+
+    def test_a_gate_is_never_not_applicable(self):
+        case = Graded(self, config={"gates": ["No new dependency."]})
+        gates = [(i["step"], i["id"]) for i in case.read()["items"] if i["gate"]]
+        self.assertEqual(gates, [("plan", "size"), ("plan", "one-run"), ("plan", "lock")] + [
+            ("change", i) for i in ("AC1", "AC2", "AC3", "scope", "security", "N:1", "lock")])
+        for step, item_id in gates:
+            with self.subTest(step=step, item=item_id):
+                self.assert_refused(case.check(case.verdict(step, {item_id: "not applicable"})),
+                                    "`%s`" % item_id)
+                self.assert_refused(case.check(case.verdict(step, {item_id: "not applicable"})),
+                                    "never `not applicable`")
+        for entry in (i for i in case.read()["items"] if not i["gate"]):
+            with self.subTest(step=entry["step"], no_gate=entry["id"]):
+                self.assert_accepted(case.check(case.verdict(entry["step"], {entry["id"]: "not applicable"})))
 
     def test_another_role_or_card_is_refused(self):
         case = Graded(self)
@@ -1129,10 +1303,173 @@ class GateTests(Verdicts):
             record = self.gate(case)
             self.assertFalse(record["ready"], record)
             self.assertIn("no plan-judge verdict", " ".join(record["reasons"]))
-        with self.subTest("gate: an old hold decides nothing"):
+        with self.subTest("gate: a current old hold of the change is not lost"):
             self.put(case, "plan.json", case.verdict("plan"))
             self.put(case, "change.json", case.verdict("change"))
             self.put(case, "old.json", old("change-judge", "hold"))
+            self.assertFalse(self.gate(case)["ready"])
+
+    def test_a_broken_protected_behavior_holds(self):
+        case = Graded(self)
+        self.put(case, "plan.json", case.verdict("plan"))
+        for place in (1, 2):
+            with self.subTest(condition="fail_any[%d]" % place):
+                data = case.verdict("change", {"scope": "failed"}, "hold")
+                next(r for r in data["rows"] if r["criterion"] == "scope")["condition"] = "fail_any[%d]" % place
+                out = self.assert_accepted(case.check(data))
+                self.assertEqual((out["result"], out["failed_gates"]), ("hold", ["scope"]))
+                self.put(case, "change.json", data)
+                record = self.gate(case)
+                self.assertEqual((record["outcome"], record["ready"]), ("hold", False), record)
+
+    def test_a_gate_answered_not_applicable_leaves_the_card_not_ready(self):
+        case = Graded(self, config={"gates": ["No new dependency."]})
+        good = {step: case.verdict(step) for step in ("plan", "change")}
+        for step, data in good.items():
+            self.put(case, step + ".json", data)
+        self.assert_ready(case)
+        for entry in (i for i in case.read()["items"] if i["gate"]):
+            step = entry["step"]
+            with self.subTest(step=step, item=entry["id"]):
+                self.put(case, step + ".json", case.verdict(step, {entry["id"]: "not applicable"}))
+                record = self.gate(case)
+                self.assertFalse(record["ready"], record)
+                self.assertIn("never `not applicable`", " ".join(record["reasons"]))
+                self.put(case, step + ".json", good[step])
+
+    def test_gate_refuses_a_sealed_condition_on_a_program_item(self):
+        case = Case(self)
+        good = case.make()
+        for entry in (i for i in good["items"] if i["how"] == "program"):
+            for key in ("pass_all", "fail_any"):
+                with self.subTest(step=entry["step"], item=entry["id"], list=key):
+                    sheet = json.loads(json.dumps(good))
+                    item(sheet, entry["step"], entry["id"])[key].append("an added condition")
+                    case.seal(sheet)
+                    record = case.gate()
+                    self.assertEqual((record["outcome"], record["ready"]), ("veto", False), record)
+                    needle = "item %s of the %s step: `%s`" % (entry["id"], entry["step"], key)
+                    self.assertIn(needle, " | ".join(record["reasons"]))
+
+    def person(self, cid, fp, head):
+        data = lp.verdict(cid, fp, head, "plan-judge", "approve", rows=[])
+        data["judge"] = {"role": "plan-judge", "kind": "person"}
+        data["reason"] = "accepted gaps"
+        return data
+
+    def break_lock(self, path, how):
+        os.remove(path)
+        if how == "of another content":
+            lp.spit(path, "sha256:" + "0" * 64 + "\n")
+        elif how == "unreadable":
+            os.makedirs(path)
+
+    def test_a_hold_on_an_older_card_needs_its_lock(self):
+        for how in ("matching", "missing", "of another content", "unreadable", "older than the sheet"):
+            with self.subTest(lock=how):
+                case = Graded(self)
+                older = case.verdict("plan", {"size": "failed"}, "hold")
+                first_sheet, first_lock = case.sheet, case.lock
+                second = case.repo.path(".livingprocess", "cards", "T-2.md")
+                lp.spit(second, WORK_CARD.replace("card: T-1", "card: T-2").replace(
+                    "status: waiting\n", "status: waiting\nsupersedes: T-1\n"))
+                self.assertEqual(run("card", "freeze", second, root=case.root)[0], 0)
+                head = lp.commit(case.root, "second card")
+                fp = lp.slurp(second[:-3] + ".lock").strip()
+                if how == "older than the sheet":  # the verdict names the new bytes, the lock the old ones
+                    sheet = case.read()
+                    item(sheet, "plan", "D:3")["weight"] = 2
+                    case.write(sheet)
+                    older["card_fingerprint"] = clerk.sealed_fingerprint(WORK_CARD, clerk.read_sheet(case.card))
+                elif how != "matching":
+                    self.break_lock(first_lock, how)
+                self.assertTrue(os.path.isfile(first_sheet))
+                self.put(case, "hold.json", older)
+                case.card, case.sheet = second, second[:-3] + ".sheet.json"
+                hold = case.verdict("plan", {"size": "failed"}, "hold", card="T-2", card_fingerprint=fp, commit=head)
+                self.put(case, "hold.json", hold, "T-2")
+                self.put(case, "person.json", self.person("T-2", fp, head), "T-2")
+                record = self.gate(case, "T-2")
+                self.assertEqual(record.get("plan_approved_by"), "person" if how == "matching" else None, record)
+
+    def test_an_old_format_plan_hold_still_counts_for_a_person(self):
+        for sheet in (True, False):
+            for how in ("matching", "missing", "unreadable"):
+                with self.subTest(sheet=sheet, older_lock=how):
+                    repo = lp.Repo(self)
+                    second = lp.CARD.replace("card: T-1", "card: T-2").replace(
+                        "status: waiting\n", "status: waiting\nsupersedes: T-1\n")
+                    cards = {}
+                    for cid, text in (("T-1", lp.CARD), ("T-2", second)):
+                        path = repo.path(".livingprocess", "cards", cid + ".md")
+                        if sheet:
+                            lp.spit(path, text)
+                            self.assertEqual(run("card", "freeze", path, root=repo.root)[0], 0)
+                        else:
+                            repo.add_card(text, cid)
+                        cards[cid] = (path, lp.slurp(path[:-3] + ".lock").strip())
+                    head = lp.commit(repo.root, "cards")
+                    for cid, (path, fp) in cards.items():
+                        repo.write_verdict("hold.json", lp.verdict(cid, fp, head, "plan-judge", "hold"), cid)
+                    repo.write_verdict("person.json", self.person("T-2", cards["T-2"][1], head), "T-2")
+                    if how != "matching":
+                        self.break_lock(cards["T-1"][0][:-3] + ".lock", how)
+                    record = run_json("gate", "--card", "T-2", root=repo.root)[1]["records"][0]
+                    self.assertEqual(record.get("plan_approved_by"), "person", record)
+
+    def passed_with_old(self):
+        """A card that is ready by its /1 verdicts, and a maker of a /0 change verdict beside them."""
+        case = Graded(self)
+        for step in ("plan", "change"):
+            self.put(case, step + ".json", case.verdict(step))
+        self.assert_ready(case)
+
+        def old(word, fp=case.fp, commit=case.head):
+            return lp.verdict("T-1", fp, commit, "change-judge", word)
+
+        return case, old
+
+    def enforced(self, case, *extra):
+        code, out = run_json("gate", "--card", "T-1", "--base", case.base, "--enforce", *extra, root=case.root)
+        return code, out["records"][0]
+
+    def assert_blocked(self, case):
+        record = self.gate(case)
+        self.assertFalse(record["ready"], record)
+        self.assertIn("(.livingprocess/verdicts/T-1/old.json)", " ".join(record["reasons"]))
+        code, record = self.enforced(case)
+        self.assertEqual((code, record["outcome"], record["ready"]), (1, "person", False), record)
+
+    def test_a_current_old_format_change_hold_blocks(self):
+        case, old = self.passed_with_old()
+        self.put(case, "old.json", old("hold"))
+        with self.subTest("on the head"):
+            self.assert_blocked(case)
+        with self.subTest("the verdicts committed after the judged commit"):
+            self.assertNotEqual(lp.commit(case.root, "verdicts"), case.head)
+            self.assert_blocked(case)
+
+    def test_the_owners_approval_clears_an_old_format_change_hold(self):
+        case, old = self.passed_with_old()
+        self.put(case, "old.json", old("hold"))
+        self.assertEqual(self.enforced(case)[0], 1)
+        reviews = case.repo.path("reviews.json")
+        lp.spit(reviews, json.dumps([{"state": "APPROVED", "commit_id": case.head, "user": {"login": "alice"}}]))
+        code, record = self.enforced(case, "--reviews", reviews, "--owners", "alice")
+        self.assertEqual((code, record["ready"]), (0, True), record)
+
+    def test_other_old_format_change_verdicts_change_nothing(self):
+        case, old = self.passed_with_old()
+        for name, data in (("a pass", old("pass")),
+                           ("a hold on another card version", old("hold", fp="sha256:" + "0" * 64))):
+            with self.subTest(name):
+                self.put(case, "old.json", data)
+                self.assert_ready(case)
+        with self.subTest("a hold on a commit after which the code changed"):
+            lp.spit(case.repo.path("shop", "new.py"), "Y = 3\n")
+            head = lp.commit(case.root, "more work")
+            self.put(case, "change.json", case.verdict("change", commit=head))
+            self.put(case, "old.json", old("hold"))
             self.assert_ready(case)
 
     def test_a_person_can_still_approve_the_plan(self):
@@ -1304,6 +1641,33 @@ class AgreeTests(unittest.TestCase):
         with self.subTest("another result word is not listed here"):
             out = self.compared(case, second, case.verdict("plan", {"D:3": "failed"}))
             self.assertEqual(([e["item"] for e in out["differ"]], out["other_condition"]), (["AC1"], []))
+
+    def test_an_unknown_commit_or_a_broken_lock_is_refused(self):
+        def refused(case, data, needle):
+            code, out, err = self.agree(case, data, data)
+            self.assertEqual((code, out), (2, ""), err)
+            self.assertTrue(err.startswith("clerk: "), err)
+            self.assertIn(needle, err)
+
+        case = self.graded()
+        for commit in ("0" * 40, "deadbeef"):
+            with self.subTest("both name a commit that git cannot find", commit=commit):
+                refused(case, case.verdict("plan", commit=commit), "cannot resolve")
+        for name in ("the card changed", "the sheet changed", "the lock changed"):
+            for word, results in (("pass", {}), ("hold", {"D:3": "failed", "scope": "failed"})):
+                with self.subTest(name, verdicts=word):
+                    case = self.graded()
+                    data = case.verdict("plan", results, word)
+                    if name == "the card changed":
+                        lp.spit(case.card, lp.slurp(case.card).replace("Expired coupons are rejected.", "Changed."))
+                    elif name == "the sheet changed":
+                        sheet = case.read()
+                        item(sheet, "plan", "D:3")["weight"] = 2
+                        case.write(sheet)
+                    else:
+                        lp.spit(case.lock, "sha256:" + "0" * 64 + "\n")
+                        data["card_fingerprint"] = "sha256:" + "0" * 64
+                    refused(case, data, "lock does not match" if word == "hold" else "refused")
 
     def test_files_that_cannot_be_compared(self):
         case = self.graded()
@@ -1546,7 +1910,7 @@ class SchemaTests(Verdicts):
         judge, row, note = props["judge"], props["rows"]["items"], props["notes"]["items"]
         forbidden = [k for k, v in props.items() if v is False]
 
-        data = case.verdict("change", {"D:3": "failed", "scope": "not applicable", "AC3": "not run"}, "hold",
+        data = case.verdict("change", {"D:3": "failed", "intent": "not applicable", "AC3": "not run"}, "hold",
                             notes=[{"summary": "a doubt", "at": "shop/new.py:1"}], reason="one failed",
                             tokens={"input": 1, "output": 1}, estimated_usd=0.5)
         data["judge"].update(model="m", tool="t")
@@ -1641,8 +2005,7 @@ SENTENCES = {
 FAILED = {
     "plan-sheet-planted-11": {
         "D:2": "no criterion checks: The error message names the code as the person typed it.",
-        "failure-case": "`## Examples` has no `Must not happen` case",
-        "intent": "decision 2: The error message names the code as the person typed it."},
+        "failure-case": "`## Examples` has no `Must not happen` case"},
     "change-sheet-planted-8": {"scope": "shop/cart.py is changed; the card lists it under `Must not change`"}}
 NOTES = {
     "plan-sheet-clean-10": {"summary": "A builder could hard-code the values that the two checks use.",
@@ -1820,6 +2183,41 @@ class EvalSampleTests(Verdicts):
 
     def test_plan_graders_refuse_a_wrong_verdict(self):
         self.graders_refuse(PLAN_SAMPLES)
+
+    def test_planted_11_costs_one_item_per_gap(self):
+        data, out = self.accepted("plan-sheet-planted-11", PLAN_SAMPLES)
+        words = {r["criterion"]: r["result"] for r in data["rows"]}
+        self.assertEqual([i for i, word in words.items() if word == "failed"], ["D:2", "failure-case"])
+        self.assertEqual((words["intent"], out["result"]), ("passed", "hold"))
+        expected = json.loads(lp.slurp(os.path.join(EVALS, "judge-plan", "expected.json")))
+        text = expected["cases"]["plan-sheet-planted-11"]["expected"]
+        self.assertIn("Reports hold", text)
+        self.assertIn("The failed rows are `D:2` and `failure-case`", text)
+        self.assertIn("`intent` passes", text)
+
+    def test_sample_sheets_are_what_the_clerk_makes(self):
+        samples = dict(PLAN_SAMPLES, **CHANGE_SAMPLES)
+        for case_id, (_, _, word) in samples.items():
+            with self.subTest(sample=case_id):
+                root = self.workspace(case_id, samples)
+                card = os.path.join(root, ".livingprocess", "cards", "T-1.md")
+                paths = (card[:-3] + ".sheet.json", card[:-3] + ".lock")
+                sealed = []
+                for path in paths:
+                    with open(path, "rb") as fh:
+                        sealed.append(fh.read().replace(b"\r\n", b"\n"))
+                    os.remove(path)
+                self.assertEqual(run_json("sheet", "--card", "T-1", root=root)[0], 0)
+                self.assert_accepted_freeze(run_json("card", "freeze", card, root=root))
+                for path, want in zip(paths, sealed):
+                    with open(path, "rb") as fh:
+                        self.assertEqual(fh.read(), want, os.path.basename(path))
+                with open(paths[0], encoding="utf-8") as fh:
+                    made = json.load(fh)
+                for step in ("plan", "change"):
+                    with self.subTest(sample=case_id, step=step):
+                        self.assertEqual(item(made, step, "intent")["fail_any"], DECIDED[step, "intent"]["fail_any"])
+                self.assertEqual(self.accepted(case_id, samples)[1]["result"], word)
 
     def test_area_probe_runs_every_clerk_test_file(self):
         path = os.path.join(HARNESS, "probes", "registry.py")
