@@ -75,7 +75,7 @@ Use Problem → Design → Predict → Build → Validate → Learn.
 - Choose by total cost (tokens, retries, and waiting), not by the model's tier. Split the work into parts first, then choose a model for each part.
 - Use three roles. The strongest reasoning model is the default for anything that needs judgment: design, planning, review, choosing between options, licenses, and synthesis. An engineer model, cheaper and good at code, writes code and builds what the plan says. A cheap worker model takes a part only when it is all of: mechanical (follows a template, no judgment), fully specified (clear input, an output template, a way to check it), and large (many repetitions).
 - Fall back on failure: after 3 failed worker runs, give the part to the engineer model; after 2 failed engineer runs, stop and ask the user. The reasoning model writes code only when the user says so.
-- When proposing work, name the model chosen for each part and why.
+- When proposing work, name the model and reasoning effort chosen for each part and why. `.livingprocess/model-choice.md` lists them per tier and vendor; where it and a rule here differ, the rule wins.
 
 ## Validate and Report
 
