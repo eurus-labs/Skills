@@ -1,0 +1,151 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.7",
+  "card_fingerprint": "sha256:2b01ee5c351f9dfeb0570ee9e772652a350c91dd0bc19382b791f41d721193d0",
+  "commit": "0d9bccfe6d4fadd62d1a9ea2900d6da8718cb974",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_no_coder_judges_its_own_work",
+      "result": "failed",
+      "condition": "fail_any[5]",
+      "evidence": "exit 1 now (test not written). 'whether the run changed anything under `.livingprocess/` other than its log. If it did, the review fails' has two honest readings. First reading, by the word 'anything': a coder run that updates the installed Clerk `.livingprocess/bin/clerk.py` fails the review. Then the build of this very card fails, because AC8 wants Clerk 0.6.1 in every file that names it and tests/test_living_process_sheet.py:3731 wants the installed copy equal to the source, and so does every run of T-62.6, whose `files:` lists that file. Second reading, by the purpose in the first sentence and by the coder prompt in coder-handoff ('Never edit any task card, `.lock` file, `.livingprocess/config.json`, verdict, or record'): only those files fail the review and the installed Clerk may change. Nothing on the card says which"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_fix_run_has_one_end",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. The text to be true is visible in coder-handoff: today step 1 sends an `approved` branch without a running coder to a new dispatch and rule 4 sends it to the table of step 6, so a build that leaves out the later session or the unfinished run differs from the criterion"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_blocking_notes_are_fixed",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. Today run-living-process says a note is 'not a reason to fix or to hold' and build-card 'fix it only when they ask', against coder-handoff and the README, so the criterion is false now and can be seen true. For the lock, decision 15 (a broken lock counts as a wrong result), AC2 (what blocks goes to the user) and 'nobody edits a lock' together say which answer is meant"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_every_waiting_case_gets_its_pull_request",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. The three texts list four cases today; the two new ones are named exactly, and the unusable verdict file is a real state: evaluate_card in shared/scripts/clerk.py:2680 gives stage `person` for it. What still stops is named too"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_what_follows_a_first_hold",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. Today write-task-card says 'frozen once approved' and 'Freeze only an approved card' beside 'Cards are frozen while the plan is a `draft`', and write-plan step 9 names only the second hold, so both halves are false now and can be seen true"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_a_turned_rule_is_noticed",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. Six turned rules, two ways to put them in, two files and at least two sentences each make it countable; a build that tries fewer differs from the criterion"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_copies_and_reasons_follow_the_rules",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. The copies name commits a56cabc and 670316d today, and the gate says 'so fix it, then judge again' (shared/scripts/clerk.py:2677), so each part is false now; the text of T-62.8 is fixed by blob ids on that card"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_the_repair_is_released",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet, so only the test's name is given, which is no gap. The versions are 0.6.0, 0.7.0 and 0.9.0 today; the three new numbers are exact, and `python3 tools/validate.py` runs here and says OK"
+    },
+    {
+      "criterion": "D:13",
+      "check": "decision 13 in the plan against the criteria",
+      "result": "passed",
+      "evidence": "AC4 covers the small change without a card, the marked part, and what is never small; the card names T-62.4 and T-62.5 for the rest"
+    },
+    {
+      "criterion": "D:14",
+      "check": "decision 14 in the plan against the criteria",
+      "result": "passed",
+      "evidence": "AC5 covers the first hold and the second judging; the second hold and the `program` row are in T-62.4 AC1 and AC5 and T-62.5 AC4, which the card names; the packet's open rows are tested by test_packet_lists_the_open_rows_of_a_held_card, which T-62.6 AC8 runs, and the card names T-62.6 for the packet"
+    },
+    {
+      "criterion": "D:15",
+      "check": "decision 15 in the plan against the criteria",
+      "result": "passed",
+      "evidence": "AC1, AC2, AC3, AC4, AC6 and AC7 cover the one judging, the one fix run, what blocks and the waiting cases; the owner's review that clears the gate is tested by a test that T-62.4 AC8 and T-62.5 AC8 run, and the card names both"
+    },
+    {
+      "criterion": "D:16",
+      "check": "decision 16 in the plan against the criteria",
+      "result": "passed",
+      "evidence": "AC5 covers which card needs an approval and when it is frozen, AC6 that no text merges without the owner's yes; the four things, the list in the pull request and the stuck agent are in T-62.4 AC5 and T-62.5 AC5 and AC7, which the card names"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "the Must not happen example",
+      "result": "passed",
+      "evidence": "a sentence such as 'then ask a fresh judge until one passes the change' stands in a skill and every test stays green; AC6 asks for a red test for a sentence that asks a judge again after the final judging, added or put in the rule's place"
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against the criteria",
+      "result": "passed",
+      "evidence": "both sections are filled; Must not change protects behavior and the sheet's templates, and names no file that a criterion needs to change; AC7 changes the wording of a gate reason, not a stage or an outcome"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk.py size --card T-62.7",
+      "result": "passed",
+      "evidence": "owner_only, the card's own size"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk.py size --card T-62.7",
+      "result": "passed",
+      "evidence": "one_run true: 15 files, 8 criteria"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against the criteria",
+      "result": "passed",
+      "evidence": "'always asks an independent final judge': AC1, and in the conductor, which has no rule that skips the judge, step 5 stays and AC6 guards it; 'fixes what blocks exactly once': AC2, AC3, AC6; 'knows what comes next in every case': AC2, AC4, AC5; 'no second rule that says the opposite': AC3 to AC7; built after T-62.6 and with the text of T-62.8: AC7"
+    },
+    {
+      "criterion": "lock",
+      "check": "clerk.py packet and verdict check",
+      "result": "passed",
+      "evidence": "the fingerprint of card and sheet equals T-62.7.lock"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "'They also give one answer to a broken lock' does not write the answer down. The builder has to join decision 15, AC2 and run-living-process ('return to step 2 with a new card'). Say it: nobody repairs the lock; after the final judge it goes to the user, and the way out is a new card that names the old one",
+      "at": ".livingprocess/cards/T-62.7.md:20"
+    },
+    {
+      "summary": "A fix run that returns at `approved` with nothing open that blocks is not named: AC2 opens no pull request before `implemented`, starts no run, and sends the user only 'what is open and blocks'. Count the unfinished run itself as something that blocks",
+      "at": ".livingprocess/cards/T-62.7.md:19"
+    },
+    {
+      "summary": "AC1 and AC2 name only `coder-handoff`, the goal also the conductor. A `change-judge` file that the maker commits in a fix run under run-living-process would name the new head and could make the gate ready; one sentence in step 5 would close it",
+      "at": ".livingprocess/cards/T-62.7.md:18"
+    },
+    {
+      "summary": "The text tests of AC6 could be fitted to the sentences they try. The judge of the change should put in sentences of its own",
+      "at": ".livingprocess/cards/T-62.7.md:23"
+    },
+    {
+      "summary": "`T-62.4 and T-62.5 built` the rest of decisions 13 to 16 leaves out T-62.3, whose AC7 and AC8 built the open rows in the packet and the owner's review that clears the gate",
+      "at": ".livingprocess/cards/T-62.7.md:42"
+    },
+    {
+      "summary": "The real change will be about 40 files, more than the 15 the Clerk counts: the Clerk's seven copies, about 14 copied spec files, manifests, marketplaces, .github/verification/features/plugin-living-process.md and doc/living-process-gate-setup.md. Most are generated, and the gate only adds a note above 20",
+      "at": ".livingprocess/cards/T-62.7.md:9"
+    }
+  ],
+  "reason": "Passes with one failed item. AC1 makes the review fail for anything a coder changes under .livingprocess/ except its log, which also hits the installed Clerk that this card and T-62.6 have to update. Fix: name what a coder may never change (cards, sheets, locks, config, verdicts, records) and say that the installed Clerk may change when the card asks for it."
+}

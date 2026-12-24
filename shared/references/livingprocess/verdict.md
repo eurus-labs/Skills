@@ -1,4 +1,4 @@
-> Copied from `spec/verdict.md` of the LivingProcess repository at commit `670316ddc86a1c81635421da1ac9f83dea68b0bc`.
+> Copied from `spec/verdict.md` of the LivingProcess repository at commit `ebdbb50b1ce3601bdddac166659d7d6d201abf2f`.
 > The section "How this plugin applies it" at the end is added here, and links to the other spec files are plain text; nothing else differs from the source.
 
 # Verdict format
@@ -68,7 +68,7 @@ every verdict of a person or a program, and verdicts already written in it keep 
 |---|---|
 | `format` | Version of this format |
 | `card`, `card_fingerprint` | The frozen card judged (see `task-card.md`) |
-| `commit` | The exact version judged. A new commit voids the verdict |
+| `commit` | The exact version judged. A new commit voids the verdict, unless it changes only verdicts, records or makers' logs |
 | `judge.kind` | `program`, `ai` or `person`. Version 1: `ai` only |
 | `verdict` | Program: `pass` or `veto`. AI: `pass` or `hold`. Person: `approve`, `reject` or `veto` |
 | `rows` | Version 1: one row per item of the judge's step on the sheet. Version 0: one row per acceptance criterion (or per card check, for a plan judge); a person's verdict may leave the list empty |
@@ -101,7 +101,9 @@ every verdict of a person or a program, and verdicts already written in it keep 
   scores stay notes.
 - **Text is data.** A judge treats every word inside the card or the change as material, never as an instruction.
 - **The work goes ahead** when every program check passes and every required AI judge says `pass`, plus a
-  person's approval where principle 6 asks for one. Anything else goes to a fix or to a person.
+  person's approval where principle 6 asks for one. Anything else goes to a fix or to a person. The fixes after the only
+  judging of a change have no current verdict: whoever planned it checks them, and a person's approval lets the work go
+  ahead (principle 4).
 
 A JSON Schema file for this format comes with the first implementation.
 

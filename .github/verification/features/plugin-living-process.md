@@ -9,7 +9,7 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - judge-change: a judge verdicts the diff on the head commit.
 - calibrate-judges: computes metrics from graded sample results.
 - run-living-process: drives the whole flow and the `clerk.py gate` check, in shadow mode by default.
-- outcome cards (Clerk 0.6.0): a card holds the result and the limits, and the change step has the gate `checks`; `clerk.py undo` runs the new tests on the old code and undoes each changed piece; the builder keeps a log in `.livingprocess/logs/` that no judge sees; the packet shows a repeated diff once and names other cards' files.
+- outcome cards (Clerk 0.6.1): a card holds the result and the limits, and the change step has the gate `checks`; `clerk.py undo` runs the new tests on the old code and undoes each changed piece; the builder keeps a log in `.livingprocess/logs/` that no judge sees; the packet shows a repeated diff once and names other cards' files.
 - lighter rules: a small, low-risk change needs no card, at most two judging rounds, one fix run after the final judge, and each step names a tier, never a model. The gate refuses the cards whose sheets an older Clerk sealed; `setup_repo.py --update` installs the new Clerk.
 - ask-owner: puts a question to the owner as a short ask, sent as a short message or a one-screen page: `ask_page.py lint` refuses an ask that is too long or incomplete, `ask_page.py text` turns a good one into a chat message of at most 15 lines, and `ask_page.py html` writes a page with what is needed to decide on the first screen and the details closed below it.
 

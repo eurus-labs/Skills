@@ -1,0 +1,185 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.6",
+  "card_fingerprint": "sha256:8d55fea499d95a226ccda93f8123a2e6dac6c1e257ad220c1e2e1d8364ce7297",
+  "commit": "86fb8ce7da4f2d086ca7508d0a6e0649fdb6b721",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_packet_names_a_carriage_return",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_only_verdict_files_stay_away_from_the_judge",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_leaves_out_checks_that_read_a_commit",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_runs_the_old_script_for_other_tests",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_knows_which_files_are_tests",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_names_skipped_tests",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_no_failing_test_is_left_out",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/run_test_classes.py (the four Clerk test files)",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce (51 classes, 471 tests), exit 0 on the base (50 classes, 456 tests)"
+    },
+    {
+      "criterion": "D:9",
+      "check": "the change against decision 9",
+      "result": "passed",
+      "evidence": "tools/run_test_classes.py keeps its call and exit codes; on eleven odd files compared with python3 -m unittest it was green on a failing file only for two suites that swap private parts of unittest (note)"
+    },
+    {
+      "criterion": "D:10",
+      "check": "the change against decision 10",
+      "result": "passed",
+      "evidence": "packets of a repository with 12 changed files (carriage returns, U+240D, copies, odd names) and of odd names, a submodule and a symlink under verdicts/: every file is shown or named; shared/scripts/clerk.py:1020, 1105, 1115, 1178"
+    },
+    {
+      "criterion": "D:11",
+      "check": "the change against decision 11",
+      "result": "passed",
+      "evidence": "undo run on 11 small repositories: new tests go on the old code, pieces are undone one by one, checks that read a commit are left out; shared/scripts/clerk.py:1760. A gap with unittest's -p, which no input of the card names, is a note"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "the diff against goal and AC1 to AC6",
+      "result": "passed",
+      "evidence": "the inputs the card names were tried by hand and gave the wanted result: x.py after a pass voids and is shown, expect blob leaves the piece not tried, pytest spec and discover -s checks alone put the new test on the old code (clerk.py:1410, 1461)"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "same text as the shared Clerk",
+      "result": "passed",
+      "evidence": "python3 tools/materialize.py --check: all copies up to date; test_clerk_version_0_6_1 compares the installed copy, green in AC8"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "same text as the shared Clerk",
+      "result": "passed",
+      "evidence": "python3 tools/materialize.py --check: all copies up to date"
+    },
+    {
+      "criterion": "F:tools/run_test_classes.py",
+      "check": "the diff against AC7",
+      "result": "passed",
+      "evidence": "runTest, a test added by load_tests, FunctionTestCase, a doctest suite, two classes of one name, a raising load_tests and a failing tearDownModule all give exit 1, as python3 -m unittest does; tools/run_test_classes.py:65"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "the diff against goal and criteria",
+      "result": "passed",
+      "evidence": "one test for each of AC1 to AC7 in AfterReviewTests; the weak one is counted under checks"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "the diff against goal and criteria",
+      "result": "passed",
+      "evidence": "README.md:46-70 states the rules chosen for tests, skipped tests, checks that read a commit and hidden files, as the plan judge's notes asked"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "the diff against goal and criteria",
+      "result": "passed",
+      "evidence": "SKILL.md:77 adds that a skipped test and a check that reads a commit show nothing about the change; the field names are those undo prints"
+    },
+    {
+      "criterion": "intent",
+      "check": "the goal against the change",
+      "result": "passed",
+      "evidence": "'hides nothing from the judge': AC1, AC2; 'never call something tested that nobody tested': AC3 to AC7; each was seen working on the inputs the card names. The plan judge's open row (AC6, two readings) is settled: every skipped test is listed by its own name beside the run's own row, tested by test_undo_names_skipped_tests"
+    },
+    {
+      "criterion": "checks",
+      "check": "each new check, with its criterion broken in a copy",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "AC5's text: 'New tests in a folder that the check hands to the runner, such as `python3 -m pytest spec` or `python3 -m unittest discover -s checks`, are put on the old code.' Broken in a copy: runner_targets (clerk.py:1410) hands over no folder of pytest and none of discover except the root. A card with only one of those two checks then no longer gets its new test on the old code, and an empty test there is listed as failing on the old code, so as real. test_undo_knows_which_files_are_tests still gives exit 0. Why: its card also holds `python3 -m unittest discover` (tests/test_living_process_sheet.py:4430), which hands over the whole repository, and lines 4445 and 4451 ask only for 'failing', which a missing test file gives too. pytest alone broken: exit 0 as well. The other checks notice what was broken, exit 1 each: AC1 (sign, words in either step, line ends), AC2 (name, letter case, symlink, records, size, currency, deleted verdict, 10 breaks), AC3 (expect, git, name, reason), AC4 (2 breaks), AC5 (-k of unittest, discover as a whole, product module), AC6 (class, module, subtests, pytest, 7 breaks), AC7 (old listing, own suite). Not noticed: a skip in setUpModule and a pytest module skipped as a whole (AC6), pytest's -k (AC5)."
+    },
+    {
+      "criterion": "scope",
+      "check": "files and behavior against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "no template, condition, score, stage, outcome or config key differs in the Clerk's diff; a commit of .json verdicts, records and logs keeps a verdict current; Windows line ends show as before; undo and packet keep their field names. Texts of other skills, versions and changelog belong to T-62.7 on the same branch"
+    },
+    {
+      "criterion": "security",
+      "check": "the diff read for injection, paths, disabled checks and secrets",
+      "result": "passed",
+      "evidence": "read: shared/scripts/clerk.py, tools/run_test_classes.py, the tests. git paths go in as :(literal) after --, the skip report is JSON read from the copy's own temporary folder, the hook takes its variables out of the environment; no shell, no secret. The change closes two ways to hide a file (CWE-451)"
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the lock",
+      "result": "passed",
+      "evidence": "lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "Wrong result: with unittest's -p, changed product code vanishes from undo. `python3 -m unittest discover -s shop -p price.py` (or -p '*.py') with a changed shop/price.py that holds code and tests gives total 0 and an empty not_undone; the old Clerk counted it as a piece and noticed it. Every file that matches -p is taken for a pure test file.",
+      "at": "shared/scripts/clerk.py:1798"
+    },
+    {
+      "summary": "Smaller: the README says that a handed file outside the three folders and not named like a test 'may hold product code and is named under pieces.not_undone'; a file matched by -p is not.",
+      "at": "plugins/living-process/README.md:59"
+    },
+    {
+      "summary": "Wrong result on an input the card does not name: `git rev-parse HEAD:a.py`, `git archive HEAD a.py`, `git blame HEAD -- a.py`, `git merge-base` and `git ls-files` do not read the working copy either, but count as evidence, and the changed piece is listed as unnoticed. The README lists what is recognised without saying that other git commands are not.",
+      "at": "shared/scripts/clerk.py:3587"
+    },
+    {
+      "summary": "Smaller: whether a module holds product code is told by its name only. A changed shop/test_kit.py that is product code, under `python3 -m unittest discover`, is neither a piece nor named; the old Clerk listed it as unnoticed. The README states the rule.",
+      "at": "shared/scripts/clerk.py:1798"
+    },
+    {
+      "summary": "Smaller: a load_tests that puts its own `run` on a plain suite object, or a suite class that overrides a private hook such as _handleClassSetUp, is not refused: the script exits 0 where python3 -m unittest exits 1.",
+      "at": "tools/run_test_classes.py:69"
+    },
+    {
+      "summary": "Smaller, not new: in the packet of the plan step a `.gitattributes` line `*.py binary` still turns a changed text into 'Binary files differ', so its carriage return is not named; the change step shows it.",
+      "at": "shared/scripts/clerk.py:2250"
+    },
+    {
+      "summary": "Smaller: `git show :a.py` reads the index, and the reason says it reads a commit.",
+      "at": "shared/scripts/clerk.py:3589"
+    }
+  ],
+  "reason": "The test of AC5 still passes when new tests in a folder handed to the runner, both named examples, are not put on the old code."
+}
