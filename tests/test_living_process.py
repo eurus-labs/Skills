@@ -29,6 +29,9 @@ CLERK = os.path.join(REPO, "shared", "scripts", "clerk.py")
 FIXTURES = os.path.join(REPO, "fixtures", "living-process")
 PLUGIN = os.path.join(REPO, "plugins", "living-process")
 MATERIALIZED = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "clerk.py")
+REPO_CONFIG = os.path.join(REPO, ".livingprocess", "config.json")
+# What this repository's own settings must keep, whatever else its owner chooses.
+PROTECTED_PATHS = (".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md")
 GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
@@ -178,6 +181,16 @@ class Repo:
     def record(self, *extra):
         code, out = self.gate(*extra)
         return code, out["records"][0]
+
+
+def check_repository_config(test, path):
+    """This repository's settings: any that the Clerk accepts, with the protected paths still `owner_only`."""
+    spec = importlib.util.spec_from_file_location("clerk_of_the_settings", CLERK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    owner_only = module.load_config(REPO, path)["owner_only"]
+    for protected in PROTECTED_PATHS:
+        test.assertIn(protected, owner_only, "owner_only lacks %s" % protected)
 
 
 class FingerprintTests(unittest.TestCase):
@@ -408,6 +421,107 @@ class GateTests(unittest.TestCase):
         _, rec = repo.record()
         self.assertTrue(rec["ready"], rec)
         return repo, fp, sha
+
+    def merge_main(self, repo, drop=()):
+        """Merge main into the current branch; the files in `drop` are removed inside the merge commit."""
+        git(repo.root, "merge", "-q", "--no-ff", "--no-commit", "main")
+        for name in drop:
+            os.remove(repo.path(".livingprocess", "verdicts", "T-1", name))
+        return commit(repo.root, "merge main")
+
+    def advance_main(self, repo, files=(), remove=()):
+        """A commit on main that writes `files` and removes `remove`, then back to the branch `feature`."""
+        git(repo.root, "checkout", "-q", "main")
+        for name, text in files:
+            spit(repo.path(*name.split("/")), text)
+        for name in remove:
+            os.remove(repo.path(*name.split("/")))
+        sha = commit(repo.root, "chore: main moves")
+        git(repo.root, "checkout", "-q", "feature")
+        return sha
+
+    def assert_held(self, repo, name, bases):
+        for base in bases:
+            with self.subTest(base=base):
+                code, out = clerk_json("gate", "--card", "T-1", "--base", base, "--enforce", root=repo.root)
+                rec = out["records"][0]
+                self.assertEqual((code, rec["outcome"], rec["ready"]), (1, "hold", False), rec)
+                self.assertTrue(any(name in r and "was deleted" in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_verdict_deleted_in_a_merge_holds(self):
+        with self.subTest("a hold of the pull request, dropped while the base is merged in"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha, "hold")
+            commit(repo.root, "chore: held")
+            tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            name = "change-judge-%s.json" % sha[:7]
+            merged = self.merge_main(repo, drop=[name])
+            self.judge_change(repo, fp, merged)
+            self.assert_held(repo, name, (tip, repo.base))
+        with self.subTest("a verdict that was already on the base"):
+            repo, fp = self.ready_repo()
+            head = git(repo.root, "rev-parse", "HEAD")
+            repo.write_verdict("plan-judge-old.json", verdict("T-1", fp, head, "plan-judge", "hold"))
+            old = commit(repo.root, "chore: held on main")
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            spit(repo.path("shop", "coupon.py"), "def apply():\n    return 1\n")
+            commit(repo.root, "feat: build")
+            tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            merged = self.merge_main(repo, drop=["plan-judge-old.json"])
+            self.judge_plan(repo, fp)
+            self.judge_change(repo, fp, merged)
+            self.assert_held(repo, "plan-judge-old.json", (tip, old))
+        with self.subTest("a plain deletion on the branch before the base is merged in"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha, "hold")
+            commit(repo.root, "chore: held")
+            name = "change-judge-%s.json" % sha[:7]
+            os.remove(repo.path(".livingprocess", "verdicts", "T-1", name))
+            commit(repo.root, "chore: drop the hold")
+            tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            merged = self.merge_main(repo)
+            self.judge_change(repo, fp, merged)
+            self.assert_held(repo, name, (tip, repo.base))
+        with self.subTest("no base: a merge that drops a hold voids the pass beside it"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha)
+            repo.write_verdict("change-judge-hold.json", verdict("T-1", fp, sha, "change-judge", "hold"))
+            commit(repo.root, "chore: verdicts")
+            self.advance_main(repo, [(".livingprocess/verdicts/T-2/a.json", "{}")])
+            self.merge_main(repo, drop=["change-judge-hold.json"])
+            rec = clerk_json("gate", "--card", "T-1", root=repo.root)[1]["records"][0]
+            self.assertEqual((rec["outcome"], rec["ready"]), ("void", False), rec)
+
+    def test_merging_the_base_keeps_a_ready_card_ready(self):
+        other = ".livingprocess/verdicts/T-%d/%s.json"
+        for label, added, removed in (
+            ("other cards got verdict files", [other % (2, "a"), other % (3, "b")], []),
+            ("the base removed a verdict file of another card", [other % (3, "b")], [other % (2, "old")]),
+        ):
+            with self.subTest(label):
+                repo, fp = self.ready_repo()
+                spit(repo.path(*(other % (2, "old")).split("/")), "{}")
+                fork = commit(repo.root, "chore: a verdict of another card")
+                git(repo.root, "checkout", "-q", "-b", "feature")
+                self.judge_plan(repo, fp)
+                sha = self.build(repo)
+                self.judge_change(repo, fp, sha)
+                commit(repo.root, "chore: verdicts")
+                self.advance_main(repo, [(name, "{}") for name in added])
+                tip = self.advance_main(repo, remove=removed) if removed else git(repo.root, "rev-parse", "main")
+                self.merge_main(repo)
+                for base in (tip, fork):
+                    code, out = clerk_json("gate", "--card", "T-1", "--base", base, "--enforce", root=repo.root)
+                    self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True), (base, out))
 
     def test_hidden_broken_verdict_blocks(self):
         for name in (".hidden.json", ".Hidden.JSON"):
@@ -1617,24 +1731,74 @@ class TestAutoGate(unittest.TestCase):
             self.assertIn(needle, readme, needle)
 
     def test_skills_shadow_mode(self):
-        cfg_path = os.path.join(REPO, ".livingprocess", "config.json")
         clerk_dst = os.path.join(REPO, ".livingprocess", "bin", "clerk.py")
         wf_dst = os.path.join(REPO, ".github", "workflows", "living-process-check.yml")
-        src_cfg = os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")
         src_wf = os.path.join(PLUGIN, "skills", "run-living-process", "references", "living-process-check.yml")
         setup = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "setup_repo.py")
-        self.assertTrue(os.path.isfile(cfg_path), cfg_path)
         self.assertTrue(os.path.isfile(clerk_dst), clerk_dst)
         self.assertTrue(os.path.isfile(wf_dst), wf_dst)
-        cfg = json.loads(slurp(cfg_path))
-        self.assertEqual(cfg["mode"], "shadow")
-        self.assertEqual(slurp(cfg_path), slurp(src_cfg))
+        check_repository_config(self, REPO_CONFIG)
         self.assertIn("# clerk-version: 0.6.1", slurp(clerk_dst))
         self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
         self.assertEqual(slurp(wf_dst), slurp(src_wf))
         proc = subprocess.run([sys.executable, "-B", setup, "--check", "--root", REPO],
                               capture_output=True, text=True, env=dict(os.environ, **GIT_ENV))
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def settings_checks(self, change):
+        """Run both tests that read this repository's settings on a copy of them that `change` has altered. Returns
+        {test name: passed}."""
+        with mock.patch.object(sys, "path", [os.path.join(REPO, "tests")] + sys.path):
+            sheet = importlib.import_module("test_living_process_sheet")  # here, because it imports this module
+        data = json.loads(slurp(REPO_CONFIG))
+        change(data)
+        folder = tempfile.mkdtemp(prefix="lp-config-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        copy = os.path.join(folder, "config.json")
+        spit(copy, json.dumps(data))
+        results = {}
+        with mock.patch.dict(globals(), REPO_CONFIG=copy), mock.patch.object(sheet.lp, "REPO_CONFIG", copy):
+            for case in (TestAutoGate("test_skills_shadow_mode"),
+                         sheet.SettingsTests("test_this_repository_has_pass_mark_0_9_and_no_gate")):
+                result = unittest.TestResult()
+                case.run(result)
+                self.assertEqual((result.testsRun, result.skipped), (1, []), case.id())
+                results[case._testMethodName] = result.wasSuccessful()
+        return results
+
+    def test_owner_may_change_settings(self):
+        for change in (
+            {},
+            {"mode": "enforce"},
+            {"mode": "enforce", "pass_mark": 1},
+            {"pass_mark": 0.5},
+            {"normal_use": ["Windows paths"]},
+            {"gates": ["No new dependency."]},
+            {"big_max_files": 3, "one_run_max_files": 5, "one_run_max_criteria": 4, "check_granularity": "any",
+             "big": ["shared/**"], "owner_only": list(PROTECTED_PATHS) + ["LICENSE"]},
+        ):
+            with self.subTest(change=change):
+                passed = self.settings_checks(lambda data: data.update(change))
+                self.assertEqual(set(passed.values()), {True}, passed)
+
+    def test_protected_paths_stay_owner_only(self):
+        for path in PROTECTED_PATHS:
+            with self.subTest(missing=path):
+                passed = self.settings_checks(
+                    lambda data: data.update(owner_only=[p for p in PROTECTED_PATHS if p != path]))
+                self.assertEqual(set(passed.values()), {False}, passed)
+
+    def test_judges_use_the_repository_clerk(self):
+        rule = ("**Use the repository's Clerk.** When the repository has `.livingprocess/bin/clerk.py`, run it in "
+                "place of `scripts/clerk.py` in every command this skill names, because it is the Clerk that checks "
+                "the pull request. When that Clerk does not know a command this skill names, stop and ask for "
+                "`setup_repo.py --update`; do not run the command with another copy.")
+        for name in ("judge-plan", "judge-change", "write-task-card"):
+            with self.subTest(skill=name):
+                text = slurp(os.path.join(PLUGIN, "skills", name, "SKILL.md"))
+                rules = text.split("\n## Hard rules\n", 1)[1].split("\n## ", 1)[0]
+                bullets = [" ".join(b.split()) for b in re.split(r"(?m)^- ", rules)]
+                self.assertIn(rule, bullets)
 
     def test_gate_setup_guide(self):
         guide_path = os.path.join(REPO, "doc", "living-process-gate-setup.md")

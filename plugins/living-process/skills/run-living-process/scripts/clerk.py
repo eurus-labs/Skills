@@ -2726,8 +2726,9 @@ def cmd_agree(args):
 # Gate
 
 
-def commit_is_current(root, commit, head):
-    """True when `commit` is `head`, or only verdicts, records and logs changed from it to `head`."""
+def commit_is_current(root, commit, head, cid):
+    """True when `commit` is `head`, or only verdicts, records and logs changed from it to `head` and no verdict
+    file of the card `cid` was deleted on the way."""
     proc = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}", check=False)
     if proc.returncode != 0:
         return False
@@ -2740,18 +2741,58 @@ def commit_is_current(root, commit, head):
     hidden = hidden_among(root, files, full, head)
     if not all(f in hidden for f in files):
         return False
-    return not deleted_verdicts(root, full, head)
+    return not deleted_verdicts(root, full, head, cid)
 
 
-def deleted_verdicts(root, base, head):
-    """The verdict files that any commit in `base..head` deleted, or turned into something that is no regular file,
-    even ones added and removed inside that range."""
-    log = git(root, *DIFF_CONFIG, "log", "--diff-filter=DT", "--raw", "--no-abbrev", "--no-renames", "--no-relative",
-              "--no-show-signature", "--ignore-submodules=none", "--format=", "-z", "%s..%s" % (base, head), "--",
-              LP_DIR + "/verdicts", binary=True).stdout
+def deleted_verdicts(root, base, head, cid):
+    """The verdict files of the card `cid` that a commit in `base..head` deleted, or turned into something that is
+    no regular file, even ones added and removed inside that range. A merge commit counts for what it removed
+    itself (see `removed_by_merge`), so merging the base branch in does not count the base's own deletions."""
+    log = git(root, *DIFF_CONFIG, "log", "--no-merges", "--full-history", "--diff-filter=DT", "--raw", "--no-abbrev",
+              "--no-renames", "--no-relative", "--no-show-signature", "--ignore-submodules=none", "--format=", "-z",
+              "%s..%s" % (base, head), "--", LP_DIR + "/verdicts", binary=True).stdout
     found = re.findall(rb":(\d{6}) \d{6} [0-9a-f]+ [0-9a-f]+ [DT]\0([^\0]*)\0", log)
-    paths = (path.decode("utf-8", "replace") for mode, path in found if mode.decode("ascii") in REGULAR)
-    return sorted({p for p in paths if is_verdict_name(p)})
+    paths = {path.decode("utf-8", "replace") for mode, path in found if mode.decode("ascii") in REGULAR}
+    for line in git(root, "rev-list", "--min-parents=2", "--parents", "%s..%s" % (base, head)).stdout.splitlines():
+        merge, *parents = line.split()
+        paths |= removed_by_merge(root, merge, parents)
+    own = "%s%s/" % (VERDICTS_DIR, cid)
+    return sorted(p for p in paths if is_verdict_name(p) and norm_path(p).startswith(own))
+
+
+def verdict_blobs(root, rev):
+    """{path: blob id} of the regular files under the verdicts folder in the commit `rev`."""
+    listed = git(root, "ls-tree", "-r", "-z", "--full-name", rev, "--", LP_DIR + "/verdicts", binary=True).stdout
+    found = {}
+    for record in listed.split(b"\0"):
+        meta, _, path = record.partition(b"\t")
+        if meta:
+            mode, _, blob = meta.decode("ascii").split()
+            if mode in REGULAR:
+                found[path.decode("utf-8", "replace")] = blob
+    return found
+
+
+def removed_by_merge(root, merge, parents):
+    """The verdict files that a parent of `merge` holds and `merge` does not, unless another parent's side had
+    removed them: that parent lacks the file and a merge base of the two holds it exactly as the first one does.
+    The commits of that side answer for that removal."""
+    result = verdict_blobs(root, merge)
+    trees = [verdict_blobs(root, p) for p in parents]
+    removed = set()
+    for i, tree in enumerate(trees):
+        for path, blob in tree.items():
+            if path in result:
+                continue
+            for j, other in enumerate(trees):
+                if j == i or path in other:
+                    continue
+                bases = git(root, "merge-base", "--all", parents[i], parents[j], check=False).stdout.split()
+                if any(verdict_blobs(root, base).get(path) == blob for base in bases):
+                    break
+            else:
+                removed.add(path)
+    return removed
 
 
 def commit_in_history(root, commit, head):
@@ -2868,8 +2909,7 @@ def evaluate_card(root, cid, cfg, head, base):
     size, size_reasons, _ = compute_size(files, cfg, header["size"], hidden)
     rec["size"] = size
     if base:
-        gone = [f for f in deleted_verdicts(root, base, head)
-                if norm_path(f).startswith("%s%s/" % (VERDICTS_DIR, cid))]
+        gone = deleted_verdicts(root, base, head, cid)
         if gone:
             rec.update(status="working", stage="plan", outcome="hold")
             rec["reasons"].append("hold: verdict file %s was deleted since the base; a deleted verdict cannot clear "
@@ -2900,7 +2940,7 @@ def evaluate_card(root, cid, cfg, head, base):
             elif (data["judge"]["role"] == "change-judge" and data["verdict"] == "hold"
                   # A judge who computes the fingerprint without the sheet names the card's text alone.
                   and data["card_fingerprint"] in (fp, fingerprint(text))
-                  and commit_is_current(root, data["commit"], head)):
+                  and commit_is_current(root, data["commit"], head, cid)):
                 unusable.append(name)  # a current hold must not be lost beside a pass, as for a refused /1 verdict
             continue
         if data["format"] == SHEET_VERDICT_FORMAT:
@@ -2941,7 +2981,8 @@ def evaluate_card(root, cid, cfg, head, base):
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
     held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
     change = by_role("change-judge")
-    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp and commit_is_current(root, d["commit"], head)]
+    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp
+               and commit_is_current(root, d["commit"], head, cid)]
     if parsed is not None:
         rec["notes"] = judge_notes([(n, d) for n, d in plan if d["card_fingerprint"] == fp] + current, parsed)
     rec["stage"] = "plan"
