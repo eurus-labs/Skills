@@ -126,6 +126,9 @@ sheet. Whoever runs the process picks the model that fills a tier.
 The gate refuses the cards whose sheets an older Clerk sealed. Finish the open cards first, or write them again,
 and run `setup_repo.py --update` to install this Clerk.
 
+`run-living-process` conducts the order from the main session and sets a repository up with
+`scripts/setup_repo.py` (`.livingprocess/`, `bin/clerk.py`, and the GitHub Actions workflow).
+
 ## Copying the model table
 
 `setup_repo.py --root <repo> --model-table <file>` keeps one table of models the same in several repositories. It
@@ -134,9 +137,6 @@ the Clerk and the workflow included. With `--check` it writes nothing and exits 
 `<file>`, byte for byte, or is missing. It cannot be used with `--update`. It makes no network call and opens no pull
 request: whoever runs it does. The copy is in `.livingprocess/`, so the gate reports that a person must approve a
 change of it.
-
-`run-living-process` conducts the order from the main session and sets a repository up with
-`scripts/setup_repo.py` (`.livingprocess/`, `bin/clerk.py`, and the GitHub Actions workflow).
 
 ## Skills
 
