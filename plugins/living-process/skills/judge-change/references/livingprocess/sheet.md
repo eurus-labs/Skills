@@ -166,5 +166,6 @@ Failed items of a `pass`, and all notes, are recorded and shown to the person wh
 - The templates are a constant in `clerk.py`. `gate` compares every sealed sheet with them and with the settings, so a
   new pass mark, a new gate or a new template text makes the gate refuse the cards sealed before it: finish or write
   those cards again.
-- A card frozen without a sheet needs none and takes `livingprocess.verdict/0` verdicts.
+- A card frozen without a sheet takes `livingprocess.verdict/0` verdicts. When the settings name `gates`, a new such
+  card is not ready: `gate` with a base asks for a sheet unless the card and its lock are unchanged on that base.
 - The JSON Schema is `sheet.schema.json` beside this file.

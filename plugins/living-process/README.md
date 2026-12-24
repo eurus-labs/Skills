@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.7.2 (Clerk 0.6.1) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.8.0 (Clerk 0.6.2) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -24,13 +24,22 @@ Claude Code:
 1. `write-task-card` — write the card with the person, make its grading sheet and freeze both
    (`.livingprocess/cards/<id>.md`, `.sheet.json` and `.lock`).
 2. `judge-plan` — an independent judge checks the card and writes a verdict; at most two judging rounds.
+   `judge-plan`, `judge-change` and `write-task-card` run `.livingprocess/bin/clerk.py` when the repository has it,
+   and ask for `setup_repo.py --update` when that Clerk does not know a command.
 3. `build-card` — the maker builds the card on a branch and keeps a log.
 4. `judge-change` — a second independent judge checks the head commit against the card, once, then one fix run.
 5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both
    judges passed, and the change verdict is for the head commit. It reads every entry of
    `.livingprocess/verdicts/<id>/` whose name ends in `.json`, in any letter case, names that start with a dot
-   included, and ignores other names. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a
-   card that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
+   included, and ignores other names. A verdict file in a folder below that one is a file that cannot be used, so
+   the card needs the owner's review. One directly in `.livingprocess/verdicts/` belongs to no card: the gate is not
+   ready while the change adds or changes it. A verdict file of a card that a commit of the change deleted, a merge
+   commit included, holds that card, also when nothing else of the card differs; restoring the file does not clear
+   it, a new card that supersedes it or the owner's approving review does. Give `--base` and `--changed-since` the
+   current commit of the base branch: with an older one, such as the commit the branch started from, what the base
+   deleted since and the branch merged in counts too. Only the card's own verdict files count against its judged
+   commit. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a card that another card in
+   the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 
 ## Results, not steps
@@ -179,7 +188,12 @@ and all notes are kept in the card's record and shown to the person.
 The owner sets three keys in `.livingprocess/config.json`: `pass_mark` (0.9 when it is not set), `normal_use` (sentences
 naming the inputs and environments of ordinary use) and `gates` (sentences that must be true for every change). Changing
 one makes the gate refuse the cards sealed before it. A card frozen without a sheet keeps the earlier rule: any `failed`
-or `not run` row holds.
+or `not run` row holds. When the settings name `gates`, a new card without a sheet is not ready: `gate` with a base
+asks for a sheet unless the card and its lock are unchanged on that base.
+
+A person's `reject` or `veto` in a verdict file on the frozen version of a card keeps that card from being ready,
+whatever the other verdict files say. Only a new version of the card or the owner's approving review of the head commit
+clears it.
 
 `clerk.py card lint` finds small mistakes in a card's checks before a judge sees them, and `clerk.py expect` gives ready
 checks for common claims. `clerk.py agree <verdict> <verdict>` shows where two judges answered the same sheet
@@ -238,7 +252,7 @@ makes the gate report that a person must approve.
 
 ## Notes
 
-- `clerk.py` (0.6.1) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+- `clerk.py` (0.6.2) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.sheet.json`, `<card>.lock`, `.livingprocess/records/` and no other file of the repository. It uses the
   network in one place: a check that calls `expect ci` reads GitHub through `gh api`. `card lint`, `card freeze` on a
   card with `plan:`, `undo`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,

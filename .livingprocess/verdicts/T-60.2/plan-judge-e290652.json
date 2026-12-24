@@ -1,0 +1,122 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-60.2",
+  "card_fingerprint": "sha256:55f090aa1334334f3f6f8f609db24057c7c36d5aacfea9e495942bf61a141f3c",
+  "commit": "e2906529edf1af9ba939cd135ca286085742f68a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_a_persons_no_holds_the_card",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Tried in a temporary clone on a ready card: a person's reject and veto, each with the roles plan-judge, change-judge and owner, all pass `verdict check` and all leave the card ready today. With a trial change of evaluate_card all six hold the card and the reason names the file, and the 456 existing living-process tests still pass. `whatever the other verdict files say` settles the case of a person's approve beside a no."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_a_persons_no_on_another_version_is_void",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Tried with a no on another fingerprint and a no for card T-2 in T-1's folder: the card stays ready, today and with the trial change. A build that forgets the fingerprint or the card name would hold it, so the text is seen true or false."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_owner_review_clears_a_persons_no",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Tried with the trial change: with an APPROVED review of the head commit by a listed owner the gate says ready true after a person's veto. No conflict with AC1: AC1 speaks of the other verdict files, and a review is not one."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_new_card_without_a_sheet_is_not_ready_with_gates",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Tried: with one gate in the settings and two passes, an added card without a sheet is ready today. With a trial rule (no sheet, gates set, card file not on the base) it is not ready and the reason says the sheet is missing. No existing test breaks; those that set gates use cards with a sheet."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_other_cards_without_a_sheet_stay_valid",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Both parts are cases of their own: no gate, and a card file that is on the base. Tried with the trial change: the card without a sheet stays ready in both. A build that asks a sheet of every card fails it."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_verdict_text_says_a_persons_no_counts",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. shared/references/livingprocess/verdict.md:117 says today that the Clerk ignores reject and veto, so a text test fails before the work. The line stands in the section that this plugin adds, so it may change without touching the copied specification."
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 in the plan",
+      "result": "passed",
+      "evidence": "`holds that version of the card, whatever the other verdict files say`: AC1. `Only a new version of the card ... clears it`: AC2. `or the owner's approving review of the head commit`: AC3. Deleting the file does not clear it either: the gate already holds a card with a deleted verdict file."
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 in the plan",
+      "result": "passed",
+      "evidence": "`When the repository's settings name gates, a new card needs a grading sheet`: AC4. The rejected wider rule, asking it of every card, is guarded by AC5."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "The example is `the gate says ready while a person's veto stands on this version of the card`. Tried: today's Clerk does that, and AC1 names a test of this case."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both are filled. The trial build changed only the Clerk, its copies and verdict.md; the approve of the plan step, the keys of the gate's output and the sheet templates stayed as they are, and their tests pass."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "The Clerk says owner_only (.livingprocess/bin/clerk.py); the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "14 files, 6 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against the criteria",
+      "result": "passed",
+      "evidence": "`When a person says no to a card, the gate says no too`: AC1. `a card cannot get around the gates that the owner wrote`: AC4 for a card that the pull request adds; the card's AC5 says on purpose that a card already on the base stays valid."
+    },
+    {
+      "criterion": "lock",
+      "check": "card, sheet and lock",
+      "result": "passed",
+      "evidence": "The packet says lock: matches, sha256:55f090aa1334"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "One way around the gates stays open. Tried, today and with the trial change: with a gate in the settings, a pull request rewrites the text of an old card without a sheet that is on the base, writes a new lock by hand and gets two passes; the gate says ready. AC5 allows it as written. Cheap fix: count a card as already on the base only when its text or lock is the same there; otherwise put it under the plan's Known limits.",
+      "at": ".livingprocess/cards/T-60.2.md:22"
+    },
+    {
+      "summary": "Three of the six tests (AC2, AC3, AC5) will pass on the old code too, because they guard what works today. They cannot be tagged [keeps] while the tests do not exist on the base. The judge of the change should expect them in undo's list of tests that pass on the old code.",
+      "at": ".livingprocess/cards/T-60.2.md:19"
+    },
+    {
+      "summary": "A builder may copy the conditions of a person's approve to the no: role plan-judge, a reason, a commit in the history of head. AC1 says any valid verdict file, so the AC1 test should include another role, a no without a reason and a no whose commit is not in the history.",
+      "at": "shared/scripts/clerk.py:2583"
+    },
+    {
+      "summary": "In AC3 `the gate ready` is the gate's top-level answer. In the trial build the card's own record stayed ready false after the owner's review, because cmd_gate clears a record only at stage and outcome `person`. A plan-judge hold behaves the same today, so this is no conflict; the builder should choose it knowingly.",
+      "at": "shared/scripts/clerk.py:2791"
+    },
+    {
+      "summary": "`gate --card <id>` without --base cannot know whether the card is new, and neither AC4 nor AC5 says what happens then. The pull-request check always gives a base.",
+      "at": ".livingprocess/cards/T-60.2.md:21"
+    }
+  ],
+  "reason": "Ready to build: a trial build met every criterion together, and no existing test contradicts them."
+}

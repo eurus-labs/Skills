@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# clerk-version: 0.6.1
+# clerk-version: 0.6.2
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -29,7 +29,18 @@ settings; run again before the freeze it keeps the weights and the added conditi
 folder makes the sheet when there is none, refuses one that differs from the templates and settings in more than
 weights and conditions added to `ai` items (a program item takes none), and seals card and sheet in one lock. `gate`
 checks a sealed sheet the same way.
-A card frozen without a sheet keeps its lock.
+A card frozen without a sheet keeps its lock. When the settings name `gates`, `gate` with a base does not take such a
+card as ready unless its card text and lock are unchanged on that base, because only a sheet carries the gates to the
+judges; without a base it cannot tell which card is new and does not ask.
+
+A verdict file stands directly in `.livingprocess/verdicts/<id>/`. One in a folder below it is a file of that card
+that cannot be used; one directly in `.livingprocess/verdicts/` belongs to no card, and with a base the gate is not
+ready while the change adds or changes one. With `--changed-since`, a card whose verdict file was deleted since the
+base is gated also when nothing else of it differs; give the current commit of the base branch.
+
+A person's `reject` or `veto` in a verdict file on the frozen version of a card keeps it from being ready, whatever the
+other verdict files say. A new version of the card clears it, and so does the owner's approving review of the head
+commit. Before a change judge's verdict the record says stage `card`, after one stage `person`.
 
 On a card with a sheet an AI judge writes `livingprocess.verdict/1`: one row per item of its step, a `condition` of
 the item on every `failed` row, and `notes` for findings outside the sheet. The Clerk works out `pass` or `hold` from
@@ -90,6 +101,7 @@ import contextlib
 import difflib
 import fnmatch
 import fractions
+import functools
 import glob
 import hashlib
 import io
@@ -110,7 +122,7 @@ import time
 import warnings as python_warnings
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}
@@ -2452,17 +2464,23 @@ def load_verdict(path):
 
 
 def card_verdicts(root, cid):
-    """(name, verdict or None, errors) of every verdict file of a card: each entry of its verdict folder whose name
-    ends in `.json`, in any letter case, a name that starts with a dot included."""
+    """(name, verdict or None, errors) of every verdict file of a card: each entry under its verdict folder whose name
+    ends in `.json`, in any letter case, a name that starts with a dot included. Only one directly in the folder can be
+    used. One below it, and a linked folder, which is not followed, are reported as unusable, never passed over."""
     folder = os.path.join(root, LP_DIR, "verdicts", cid)
-    try:
-        names = os.listdir(folder)
-    except OSError:  # no folder that can be listed: no verdicts
-        return
-    for name in sorted(n for n in names if n.lower().endswith(".json")):
-        path = os.path.join(folder, name)
-        data, errs = load_verdict(path)
-        yield os.path.relpath(path, root).replace(os.sep, "/"), data, errs
+    found = []
+    for where, dirs, files in os.walk(folder):  # a folder that cannot be listed holds no verdicts
+        linked = [n for n in dirs if os.path.islink(os.path.join(where, n))]
+        found += [os.path.join(where, n) for n in set(dirs + files) if n.lower().endswith(".json") or n in linked]
+    for path in sorted(found):
+        name = os.path.relpath(path, root).replace(os.sep, "/")
+        if os.path.dirname(path) != folder:
+            data, errs = None, ["a verdict file stands directly in %s%s/, not in a folder below it" % (VERDICTS_DIR, cid)]
+        elif os.path.islink(path) and os.path.isdir(path):
+            data, errs = None, ["a linked folder is not followed"]
+        else:
+            data, errs = load_verdict(path)
+        yield name, data, errs
 
 
 def checklist_errors(data, text):
@@ -2723,8 +2741,9 @@ def cmd_agree(args):
 # Gate
 
 
-def commit_is_current(root, commit, head):
-    """True when `commit` is `head`, or only verdicts, records and logs changed from it to `head`."""
+def commit_is_current(root, commit, head, cid=None):
+    """True when `commit` is `head`, or only verdicts, records and logs changed from it to `head` and no verdict
+    file of the card `cid` (of any card without one) was deleted on the way."""
     proc = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}", check=False)
     if proc.returncode != 0:
         return False
@@ -2737,18 +2756,68 @@ def commit_is_current(root, commit, head):
     hidden = hidden_among(root, files, full, head)
     if not all(f in hidden for f in files):
         return False
-    return not deleted_verdicts(root, full, head)
+    return not deleted_verdicts(root, full, head, cid)
 
 
-def deleted_verdicts(root, base, head):
-    """The verdict files that any commit in `base..head` deleted, or turned into something that is no regular file,
-    even ones added and removed inside that range."""
-    log = git(root, *DIFF_CONFIG, "log", "--diff-filter=DT", "--raw", "--no-abbrev", "--no-renames", "--no-relative",
-              "--no-show-signature", "--ignore-submodules=none", "--format=", "-z", "%s..%s" % (base, head), "--",
-              LP_DIR + "/verdicts", binary=True).stdout
+def deleted_verdicts(root, base, head, cid=None):
+    """The verdict files of the card `cid`, or of every card without one, that a commit in `base..head` deleted, or
+    turned into something that is no regular file, even ones added and removed inside that range. A merge commit
+    counts for what it removed itself (see `removed_by_merge`), so merging the base branch in does not count the
+    base's own deletions when `base` is that branch's current commit."""
+    own = VERDICTS_DIR if cid is None else "%s%s/" % (VERDICTS_DIR, cid)
+    return sorted(p for p in dropped_in_range(root, base, head) if is_verdict_name(p) and norm_path(p).startswith(own))
+
+
+# The three caches below are keyed by full commit ids, which name the same content for the whole run.
+@functools.lru_cache(maxsize=None)
+def dropped_in_range(root, base, head):
+    """The paths under the verdicts folder that a commit in `base..head` deleted or turned into no regular file."""
+    log = git(root, *DIFF_CONFIG, "log", "--no-merges", "--full-history", "--diff-filter=DT", "--raw", "--no-abbrev",
+              "--no-renames", "--no-relative", "--no-show-signature", "--ignore-submodules=none", "--format=", "-z",
+              "%s..%s" % (base, head), "--", LP_DIR + "/verdicts", binary=True).stdout
     found = re.findall(rb":(\d{6}) \d{6} [0-9a-f]+ [0-9a-f]+ [DT]\0([^\0]*)\0", log)
-    paths = (path.decode("utf-8", "replace") for mode, path in found if mode.decode("ascii") in REGULAR)
-    return sorted({p for p in paths if is_verdict_name(p)})
+    paths = {path.decode("utf-8", "replace") for mode, path in found if mode.decode("ascii") in REGULAR}
+    for line in git(root, "rev-list", "--min-parents=2", "--parents", "%s..%s" % (base, head)).stdout.splitlines():
+        merge, *parents = line.split()
+        paths |= removed_by_merge(root, merge, tuple(parents))
+    return frozenset(paths)
+
+
+@functools.lru_cache(maxsize=None)
+def verdict_blobs(root, rev):
+    """{path: blob id} of the regular files under the verdicts folder in the commit `rev`. Do not change it."""
+    listed = git(root, "ls-tree", "-r", "-z", "--full-name", rev, "--", LP_DIR + "/verdicts", binary=True).stdout
+    found = {}
+    for record in listed.split(b"\0"):
+        meta, _, path = record.partition(b"\t")
+        if meta:
+            mode, _, blob = meta.decode("ascii").split()
+            if mode in REGULAR:
+                found[path.decode("utf-8", "replace")] = blob
+    return found
+
+
+@functools.lru_cache(maxsize=None)
+def removed_by_merge(root, merge, parents):
+    """The verdict files that a parent of `merge` holds and `merge` does not, unless another parent's side had
+    removed them: that parent lacks the file and a merge base of the two holds it exactly as the first one does.
+    The commits of that side answer for that removal. Each pair of parents is compared once, for all files."""
+    result = verdict_blobs(root, merge)
+    trees = [verdict_blobs(root, p) for p in parents]
+    removed = set()
+    for i, tree in enumerate(trees):
+        missing = set(tree) - set(result)
+        excused = set()
+        for j, other in enumerate(trees):
+            gone = {p for p in missing - excused if p not in other}
+            if j == i or not gone:
+                continue
+            bases = git(root, "merge-base", "--all", parents[i], parents[j], check=False).stdout.split()
+            for base in bases:
+                held = verdict_blobs(root, base)
+                excused |= {p for p in gone if held.get(p) == tree[p]}
+        removed |= missing - excused
+    return frozenset(removed)
 
 
 def commit_in_history(root, commit, head):
@@ -2826,6 +2895,28 @@ def judge_notes(verdicts, sheet):
     return notes
 
 
+def persons_noes(root, cid, prints):
+    """(name, verdict) of the valid verdict files in which a person says no to the card `cid` under one of the
+    fingerprints `prints`."""
+    return [(name, data) for name, data, errs in card_verdicts(root, cid)
+            if not errs and data["card"] == cid and says_no(data) and data["card_fingerprint"] in prints]
+
+
+def says_no(data):
+    return data["judge"]["kind"] == "person" and data["verdict"] in ("reject", "veto")
+
+
+def unchanged_on_base(root, cid, base, fp):
+    """True when the commit `base` already holds the card `cid` with the text and the lock that it has now, both of
+    the fingerprint `fp`."""
+    found = [git(root, "cat-file", "blob", "%s:./%s/cards/%s%s" % (base, LP_DIR, cid, end), check=False, binary=True)
+             for end in (".md", ".lock")]
+    if any(proc.returncode for proc in found):
+        return False
+    card, lock = (proc.stdout.decode("utf-8", "replace") for proc in found)
+    return fingerprint(card) == fp and lock.strip() == fp
+
+
 def new_record(cid, cfg, head):
     return {"card": cid, "status": "waiting", "stage": "card", "outcome": "pending", "ready": False,
             "reasons": [], "head": head, "mode": cfg["mode"]}
@@ -2834,6 +2925,11 @@ def new_record(cid, cfg, head):
 def evaluate_card(root, cid, cfg, head, base):
     rec = new_record(cid, cfg, head)
     path = card_path(root, cid)
+    # Said first, so that a record that ends early, also one whose card file is gone, names them too.
+    gone = deleted_verdicts(root, base, head, cid) if base else []
+    rec["reasons"] += ["hold: verdict file %s was deleted since the base; a deleted verdict cannot clear a card, and "
+                       "restoring the file does not either: write a new card that names this one in `supersedes:`, or "
+                       "get the owner's approving review of the head commit" % name for name in gone]
     if not os.path.isfile(path):
         why = "is not a regular file" if os.path.lexists(path) else "does not exist"
         rec["reasons"].append("card file .livingprocess/cards/%s.md %s" % (cid, why))
@@ -2860,18 +2956,26 @@ def evaluate_card(root, cid, cfg, head, base):
         rec.update(status="needs_you", outcome="veto")
         rec["reasons"] += ["veto: the grading sheet is refused: " + e for e in refused]
         return rec
+    # A judge who computes the fingerprint without the sheet names the card's text alone.
+    noes = persons_noes(root, cid, (fp, fingerprint(text)))
+    for name, data in noes:
+        why = str(data.get("reason") or "").strip()
+        rec["reasons"].append("hold: a person said no to this card (%s: %s)%s; only a new version of the card or the "
+                              "owner's approving review of the head commit clears it"
+                              % (name, data["verdict"], ": " + why if why else ""))
+    if sheet is None and cfg["gates"] and base and not unchanged_on_base(root, cid, base, fp):
+        rec.update(status="needs_you", outcome="hold")
+        rec["reasons"].append("the grading sheet is missing: the settings name gates, which only a sheet carries to the "
+                              "judges; write a new card that names this one in `supersedes:`, so that `card freeze` "
+                              "makes its sheet")
+        return rec
     files = changed_files(root, base, head) if base else []
     hidden = hidden_among(root, files, base, head)
     size, size_reasons, _ = compute_size(files, cfg, header["size"], hidden)
     rec["size"] = size
-    if base:
-        gone = [f for f in deleted_verdicts(root, base, head)
-                if norm_path(f).startswith("%s%s/" % (VERDICTS_DIR, cid))]
-        if gone:
-            rec.update(status="working", stage="plan", outcome="hold")
-            rec["reasons"].append("hold: verdict file %s was deleted since the base; a deleted verdict cannot clear "
-                                  "a card, restore it or write a new card" % gone[0])
-            return rec
+    if gone:
+        rec.update(status="working", stage="plan", outcome="hold")
+        return rec
     parsed = parse_sheet(sheet)[0] if sheet is not None else None
     valid, old_holds, cost, unusable = [], [], 0.0, []
     for name, data, errs in card_verdicts(root, cid):
@@ -2881,6 +2985,10 @@ def evaluate_card(root, cid, cfg, head, base):
             continue
         if data["card"] != cid:
             rec["reasons"].append("ignored %s: it judges card %s" % (name, data["card"]))
+            continue
+        if says_no(data):
+            if name not in [n for n, _ in noes]:
+                rec["reasons"].append("void: %s says no to another version of the card" % name)
             continue
         person_plan = (data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "person"
                        and data["verdict"] == "approve")
@@ -2897,7 +3005,7 @@ def evaluate_card(root, cid, cfg, head, base):
             elif (data["judge"]["role"] == "change-judge" and data["verdict"] == "hold"
                   # A judge who computes the fingerprint without the sheet names the card's text alone.
                   and data["card_fingerprint"] in (fp, fingerprint(text))
-                  and commit_is_current(root, data["commit"], head)):
+                  and commit_is_current(root, data["commit"], head, cid)):
                 unusable.append(name)  # a current hold must not be lost beside a pass, as for a refused /1 verdict
             continue
         if data["format"] == SHEET_VERDICT_FORMAT:
@@ -2938,9 +3046,16 @@ def evaluate_card(root, cid, cfg, head, base):
     plan_ok = [d for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] == "pass"]
     held = [n for n, d in plan if d["card_fingerprint"] == fp and d["verdict"] != "pass"]
     change = by_role("change-judge")
-    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp and commit_is_current(root, d["commit"], head)]
+    current = [(n, d) for n, d in change if d["card_fingerprint"] == fp
+               and commit_is_current(root, d["commit"], head, cid)]
     if parsed is not None:
         rec["notes"] = judge_notes([(n, d) for n, d in plan if d["card_fingerprint"] == fp] + current, parsed)
+    if noes:  # here, so that the record holds the judges' notes
+        # Before a change is judged, stage `card` stops the hand-off. After it, only the owner's review is left, and
+        # that clears a record of stage and outcome `person`.
+        built = any(d["card_fingerprint"] == fp for _, d in change)
+        rec.update(status="needs_you", stage="person" if built else "card", outcome="person" if built else "hold")
+        return rec
     rec["stage"] = "plan"
     if person:
         holds = plan_hold_count(root, cid, fp, plan + old_holds)
@@ -2998,7 +3113,8 @@ def evaluate_card(root, cid, cfg, head, base):
 def cards_in_change(files):
     ids = set()
     for f in files:
-        m = re.match(re.escape(LP_DIR) + r"/(?:cards/([^/]+?)(?:\.sheet\.json|\.md|\.lock)|verdicts/([^/]+)/[^/]+)\Z", norm_path(f))
+        m = re.match(re.escape(LP_DIR) + r"/(?:cards/([^/]+?)(?:\.sheet\.json|\.md|\.lock)|verdicts/([^/]+)/.+)\Z",
+                     norm_path(f), re.DOTALL)
         if m:
             ids.add(m.group(1) or m.group(2))
     return sorted(ids)
@@ -3072,11 +3188,21 @@ def cmd_gate(args):
             msg = "an owner_only file changed: %s; a person must approve" % norm_path(f)
             notes.append(msg)
             blocking.append(msg)
+        # A verdict file directly in the verdicts folder belongs to no card, so no record would name it.
+        present = git_paths(root, *PLAIN_DIFF, "--name-only", "--no-renames", "--diff-filter=d", "-z",
+                            "%s...%s" % (base, head))
+        for f in present:
+            if is_verdict_name(f) and posixpath.dirname(norm_path(f)) + "/" == VERDICTS_DIR:
+                msg = ("a verdict file that belongs to no card: %s; a verdict file stands in %s<id>/; a person must "
+                       "approve" % (norm_path(f), VERDICTS_DIR))
+                notes.append(msg)
+                blocking.append(msg)
     if args.card:
         card_path(root, args.card)  # a bad --card is a usage error
         ids = [args.card]
     elif args.changed_since:
-        ids = cards_in_change(files)
+        # A card whose verdict file was added or dropped on the way may differ in nothing else.
+        ids = cards_in_change(files + deleted_verdicts(root, base, head))
         if not ids and any(not norm_path(f).startswith(LP_DIR + "/") for f in files):
             msg = "the change names no task card: add .livingprocess/cards/<id>.md"
             notes.append(msg)
@@ -3128,7 +3254,8 @@ def cmd_gate(args):
         ready = not blocking and all(r["ready"] for r in records)
     result = {"mode": "enforce" if enforce else "shadow", "head": head, "ready": ready, "notes": notes,
               "records": records}
-    if not ready and any(n.startswith("an owner_only file changed") for n in blocking):
+    if not ready and any(n.startswith(("an owner_only file changed", "a verdict file that belongs to no card"))
+                         for n in blocking):
         result["status"] = "needs_you"
     out(result)
     return 1 if enforce and not ready else 0
