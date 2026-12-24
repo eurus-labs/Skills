@@ -2388,21 +2388,28 @@ class ModelTableTests(unittest.TestCase):
         row = next(line for line in resources.splitlines() if line.startswith("| `scripts/setup_repo.py`"))
         readme = slurp(os.path.join(PLUGIN, "README.md"))
         guide = slurp(os.path.join(REPO, "doc", "living-process-gate-setup.md"))
+
+        def sections(document):
+            return "\n## ".join(s for s in document.split("\n## ") if "--model-table" in s)
+
+        # The text that must say what the mode does, the words that say it reads the given file, and the wider
+        # text, the whole item, row or section, that must hold no name.
         texts = {
-            "--help": help_text,
-            "setup section": item[item.index("--model-table"):],
-            "resource table": row[row.index("--model-table"):],
-            "README": "\n\n".join(p for p in readme.split("\n\n") if "--model-table" in p),
-            "gate setup guide": "\n## ".join(s for s in guide.split("\n## ") if "--model-table" in s),
+            "--help": (help_text, "reads file", help_text),
+            "setup section": (item[item.index("--model-table"):], "reads <file>", item),
+            "resource table": (row[row.index("--model-table"):], "reads that file", row),
+            "README": ("\n\n".join(p for p in readme.split("\n\n") if "--model-table" in p), "reads <file>",
+                       sections(readme)),
+            "gate setup guide": (sections(guide), "reads <file>", sections(guide)),
         }
         names = self.names_of_models()
-        for where, text in texts.items():
+        for where, (text, reads, named) in texts.items():
             flat = " ".join(text.replace("`", "").split()).lower()
             with self.subTest(where):
-                for needle in ("--model-table", "reads", "writes only", self.TABLE, "--check", "writes nothing",
+                for needle in ("--model-table", reads, "writes only", self.TABLE, "--check", "writes nothing",
                                "no network call", "no pull request"):
-                    self.assertIn(needle, flat, needle)
-                self.assertEqual(names.findall(text), [])
+                    self.assertIn(needle.lower(), flat, needle)
+                self.assertEqual(names.findall(named), [])
 
     def test_the_mode_is_released(self):
         for folder in (".claude-plugin", os.path.join(".github", "plugin")):
