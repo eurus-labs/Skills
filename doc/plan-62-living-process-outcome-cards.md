@@ -234,7 +234,7 @@ repositories do what the Decisions already say. Branch `fix/living-process-after
 | --- | --- | --- |
 | T-62.6 | Two ways to hide code from the packet; `undo` and the test script call things tested that nobody tested | 9, 10, 11 |
 | T-62.7 | A coder could commit the final verdict on its own work; the hand-off and conductor skills contradict each other on notes, on an unfinished fix run and on which cases wait for the owner | 13 to 16 |
-| T-62.8 | The LivingProcess text contradicts itself on logs, on freezing and on the `checks` item (card in that repository) | 3, 4, 6, 7, 15, 16 |
+| T-62.9 | The LivingProcess text contradicts itself on logs, on freezing and on the `checks` item (card in that repository) | 3, 4, 6, 7, 15, 16 |
 
 ## Risks
 
