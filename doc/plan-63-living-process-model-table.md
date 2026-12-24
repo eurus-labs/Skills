@@ -41,6 +41,8 @@ points to it, and one command copies it or reports an old copy. It works with an
 9. **Two parts.** Part 1 is text only and starts at approval. Part 2 changes code and waits until the open repair of
    the Clerk (`fix/living-process-after-final-review`) is merged. If Part 2 is never built, Part 1 still works: the copy
    is then made with a plain file copy.
+10. **Skills holds a copy too,** although the repository is public (the owner, 24 Dec). The table has only public model
+    names. Rejected: leaving Skills out, because an agent that works there would not see the table.
 
 ### The table
 
@@ -181,5 +183,4 @@ Part 2:
 
 ## Open questions
 
-- May Skills, a public repository, hold a copy? Recommended: yes. The table holds only public model names and no
-  secret. If not, Skills gets neither the copy nor the pointer.
+None.
