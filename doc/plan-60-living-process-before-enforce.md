@@ -3,7 +3,7 @@
 Status: approved
 Date: 2026-12-23
 Branch: `fix/living-process-before-enforce`
-Baseline: `main` at `c548740a00d5068ec48953be8e7d0ee7c1bf203d`
+Baseline: `main` at `1e3e8925061b50bd9ad6e6dc00985c14378b671a`
 Target: `shared/scripts/clerk.py`, three `living-process` skill texts, `tests/test_living_process.py`
 Coder: middle tier — a CI gate and skill texts, with design left to the coder
 
@@ -59,7 +59,10 @@ CI check.
 | A very deeply nested `config.json` crashes the Clerk | Only in a local run; CI reads the base's config |
 | Backslash, junctions (also inside the repository) and `\\?\` paths on Windows (read) | Only in a local run on Windows; CI runs on Linux |
 | File names that are not UTF-8 can count as one file (read) | It changes a file count, not a protected path |
-| `coder-handoff` runs the Clerk of the coder's branch (read) | CI uses the Clerk of the base |
+| `coder-handoff` and `judge-change` run the Clerk of the coder's branch (read) | CI uses the Clerk of the base |
+| An old commit of the base, where a verdict file was missing for a while, merged in: the loss is not seen | The base keeps the file; the same person could write a false verdict |
+| The hand-off texts do not name a person's no among the cards that still get a pull request | In `enforce` a card that a person refused opens nothing; a new version of the card goes on |
+| A `veto` of a program in a verdict file is ignored | No program here writes one |
 | Four long-name tests fail on Windows (read) | CI runs them on Linux |
 | A test accepts an empty owner list in the workflow (read) | An empty list approves nothing |
 | One red check when a repository goes from Clerk 0.3.0 to this one (LivingAgent) | It happens once, and the check is not required there |
