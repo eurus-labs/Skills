@@ -19,23 +19,17 @@
     },
     "design-interactive-ui-quiet-architecture": {
       "risk": "standard",
-      "related_skill_ids": [
-        "reasoning/design-solution"
-      ],
+      "related_skill_ids": [],
       "expected": "Addresses software architecture without loading design-interactive-ui."
     },
     "design-interactive-ui-quiet-review": {
       "risk": "standard",
-      "related_skill_ids": [
-        "review/review-ui"
-      ],
+      "related_skill_ids": [],
       "expected": "Reviews existing UI evidence without loading design-interactive-ui."
     },
     "design-interactive-ui-quiet-build-supplied": {
       "risk": "standard",
-      "related_skill_ids": [
-        "development/implement"
-      ],
+      "related_skill_ids": [],
       "expected": "Builds the supplied design without loading design-interactive-ui."
     },
     "design-interactive-ui-dock-allocation": {
