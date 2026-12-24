@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.7.1 (Clerk 0.6.1) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.7.2 (Clerk 0.6.1) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -125,6 +125,15 @@ sheet. Whoever runs the process picks the model that fills a tier.
 
 The gate refuses the cards whose sheets an older Clerk sealed. Finish the open cards first, or write them again,
 and run `setup_repo.py --update` to install this Clerk.
+
+## Copying the model table
+
+`setup_repo.py --root <repo> --model-table <file>` keeps one table of models the same in several repositories. It
+reads `<file>`, a local file, and writes only `.livingprocess/model-choice.md` in `<repo>`: no other file changes,
+the Clerk and the workflow included. With `--check` it writes nothing and exits 1 when that copy differs from
+`<file>`, byte for byte, or is missing. It cannot be used with `--update`. It makes no network call and opens no pull
+request: whoever runs it does. The copy is in `.livingprocess/`, so the gate reports that a person must approve a
+change of it.
 
 `run-living-process` conducts the order from the main session and sets a repository up with
 `scripts/setup_repo.py` (`.livingprocess/`, `bin/clerk.py`, and the GitHub Actions workflow).

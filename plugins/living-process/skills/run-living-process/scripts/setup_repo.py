@@ -2,17 +2,24 @@
 """Set up, check, or update the LivingProcess gate files in a repository.
 
 Standard library only, Python 3.12+. Writes only inside --root (writes nothing with --check).
-Makes no network call. Setup and --update write nothing when a path they would create or write, or a folder
-between --root and it, is a symlink, or resolves outside --root.
+Makes no network call. Setup, --update and --model-table write nothing when a path they would create or write,
+or a folder between --root and it, is a symlink, or resolves outside --root.
+
+--model-table is a mode of its own: it reads the given file and writes only .livingprocess/model-choice.md.
+It opens no pull request.
 
     setup_repo.py --root <repo>           # create files and folders; refuse to overwrite a different file
     setup_repo.py --root <repo> --check   # write nothing; exit 1 when clerk.py or workflow differs or is missing
     setup_repo.py --root <repo> --update  # replace clerk.py and workflow; never touch config/cards/verdicts/records
+    setup_repo.py --root <repo> --model-table <file>          # copy <file> over the model table
+    setup_repo.py --root <repo> --model-table <file> --check  # write nothing; exit 1 when the copy differs or is missing
 """
 
 import argparse
+import contextlib
 import os
 import re
+import stat
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +29,7 @@ CONFIG_REL = LP_DIR + "/config.json"
 CLERK_REL = LP_DIR + "/bin/clerk.py"
 WORKFLOW_REL = ".github/workflows/living-process-check.yml"
 DIRS = (LP_DIR + "/cards", LP_DIR + "/verdicts", LP_DIR + "/records")
+TABLE_REL = LP_DIR + "/model-choice.md"
 VERSION_RE = re.compile(rb"#\s*clerk-version:\s*(\S+)")
 
 SOURCES = {
@@ -66,14 +74,15 @@ def target_path(root, rel):
     return os.path.join(root, *rel.split("/"))
 
 
-def unsafe_paths(root):
-    """(rel, problem) for every path setup may create or write, and every folder above it, that leaves --root.
+def unsafe_paths(root, targets):
+    """(rel, problem) for every path of targets (those a mode may create or write), and every folder above it,
+    that leaves --root.
 
     A symlink is refused even when it points inside the root; the resolved-path test also catches what is not
     a symlink but still leads elsewhere, such as a Windows directory junction.
     """
     rels = set()
-    for rel in tuple(SOURCES) + DIRS:
+    for rel in targets:
         parts = rel.split("/")
         rels.update("/".join(parts[:n]) for n in range(1, len(parts) + 1))
     base = os.path.normcase(os.path.realpath(root))
@@ -165,13 +174,110 @@ def setup_repo(root, sources):
     return 0
 
 
+def shown(path):
+    """A path the caller gave, on one line and with forward slashes."""
+    return " ".join(path.replace(os.sep, "/").splitlines())
+
+
+def fail(code, message):
+    print("setup_repo: %s" % message, file=sys.stderr)
+    return code
+
+
+def refuse(problems):
+    for rel, problem in problems:
+        print("REFUSED %s: %s; nothing was written" % (rel, problem))
+    return 1
+
+
+def replace_file(path, data):
+    """Write data to a new file beside path and move it over path: path keeps its old bytes or gets all of data.
+
+    The folder of path is made when it is missing, and removed again when the write fails.
+    """
+    folder = os.path.dirname(path)
+    temp = "%s.%s.tmp" % (path, os.urandom(8).hex())
+    made = done = False
+    try:
+        if not os.path.isdir(folder):
+            os.mkdir(folder)
+            made = True
+        with open(temp, "xb") as fh:
+            fh.write(data)
+        if os.path.isfile(path):
+            os.chmod(temp, stat.S_IMODE(os.stat(path).st_mode))
+        os.replace(temp, path)
+        done = True
+    finally:
+        if not done:
+            with contextlib.suppress(OSError):
+                os.remove(temp)
+            if made:
+                with contextlib.suppress(OSError):
+                    os.rmdir(folder)
+
+
+def model_table(root, source, check):
+    """--model-table: copy the file source over the table in root, or with check only compare the two."""
+    if not source:
+        return fail(2, "--model-table needs a file, got an empty text")
+    try:
+        wanted = read_bytes(source)
+    except OSError as exc:
+        return fail(2, "cannot read %s: %s" % (shown(source), exc.strerror))
+    if wanted is None:
+        why = "is not a file" if os.path.exists(source) else "does not exist"
+        return fail(2, "the model table %s: %s" % (why, shown(source)))
+    if not wanted:
+        return fail(2, "the model table is empty: %s" % shown(source))
+    path = target_path(root, TABLE_REL)
+    if not check:
+        problems = unsafe_paths(root, (TABLE_REL,))
+        folder = target_path(root, LP_DIR)
+        if not problems and os.path.exists(folder) and not os.path.isdir(folder):
+            problems = [(LP_DIR, "is not a folder")]
+        if not problems and os.path.exists(path) and not os.path.isfile(path):
+            problems = [(TABLE_REL, "is not a file")]
+        if problems:
+            return refuse(problems)
+    try:
+        current = read_bytes(path)
+    except OSError as exc:
+        return fail(2 if check else 1, "cannot read %s: %s" % (TABLE_REL, exc.strerror))
+    if check:
+        if current is None:
+            print("MISSING %s" % TABLE_REL)
+        elif current != wanted:
+            print("MISMATCH %s (differs from the given table)" % TABLE_REL)
+        else:
+            print("OK %s" % TABLE_REL)
+        return 0 if current == wanted else 1
+    if current == wanted:
+        print("unchanged %s" % TABLE_REL)
+        return 0
+    try:
+        # Moving a file over a read-only one works on some systems, so a read-only copy is refused here.
+        if current is not None and not (os.access(path, os.W_OK) and os.stat(path).st_mode & 0o222):
+            return refuse([(TABLE_REL, "is read-only")])
+        replace_file(path, wanted)
+    except OSError as exc:
+        return fail(1, "cannot write %s: %s" % (TABLE_REL, exc.strerror))
+    print("%s %s" % ("created" if current is None else "updated", TABLE_REL))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="setup_repo.py", description=__doc__.split("\n")[0])
     p.add_argument("--root", default=".", help="repository root (default: the current folder)")
     p.add_argument("--check", action="store_true",
-                   help="write nothing; exit 1 when clerk.py or workflow differs from the plugin copy")
+                   help="write nothing; exit 1 when clerk.py or workflow differs from the plugin copy, or with "
+                        "--model-table when the copy of the table differs or is missing")
     p.add_argument("--update", action="store_true",
                    help="replace clerk.py and workflow; never touch config.json, cards/, verdicts/, or records/")
+    p.add_argument("--model-table", metavar="FILE",
+                   help="copy a model table: reads FILE and writes only .livingprocess/model-choice.md in --root; "
+                        "with --check writes nothing and exits 1 when the copy differs or is missing; not with "
+                        "--update; makes no network call and opens no pull request")
     return p
 
 
@@ -180,20 +286,22 @@ def main(argv=None):
     if args.check and args.update:
         print("setup_repo: --check and --update cannot be used together", file=sys.stderr)
         return 2
+    if args.model_table is not None and args.update:
+        return fail(2, "--model-table and --update cannot be used together")
     root = os.path.abspath(args.root)
     if not os.path.isdir(root):
         print("setup_repo: root directory does not exist: %s" % root, file=sys.stderr)
         return 2
+    if args.model_table is not None:
+        return model_table(root, args.model_table, args.check)
     sources = load_sources()
     if sources is None:
         return 2
     if args.check:
         return check_repo(root, sources)
-    unsafe = unsafe_paths(root)
+    unsafe = unsafe_paths(root, tuple(SOURCES) + DIRS)
     if unsafe:
-        for rel, problem in unsafe:
-            print("REFUSED %s: %s; nothing was written" % (rel, problem))
-        return 1
+        return refuse(unsafe)
     if args.update:
         return update_repo(root, sources)
     return setup_repo(root, sources)
