@@ -2404,6 +2404,552 @@ class TestSetupSymlink(unittest.TestCase):
                     self.assertEqual(self.snapshot(tmp), before)
 
 
+# Runs a script with an audit hook, and writes the name of every event that starts a program or uses the network.
+WATCH = """import runpy, sys
+log, sys.argv = sys.argv[1], sys.argv[2:]
+STARTS = ("subprocess.", "os.system", "os.exec", "os.fork", "os.spawn", "os.posix_spawn", "os.startfile",
+          "pty.spawn", "_winapi.CreateProcess", "socket.", "urllib.", "http.client.", "ftplib.", "smtplib.")
+
+def hook(name, args):
+    if name.startswith(STARTS):
+        with open(log, "a") as fh:
+            fh.write(name + "\\\\n")
+
+sys.addaudithook(hook)
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+class ModelTableTests(unittest.TestCase):
+    """Plan 63 part 2: setup_repo.py --model-table copies the model table into a repository, or checks the copy."""
+
+    SETUP = TestSetupSymlink.SETUP
+    SOURCES = TestSetupSymlink.SOURCES
+    TABLE = ".livingprocess/model-choice.md"
+    CLERK_AT = ".livingprocess/bin/clerk.py"
+    WORKFLOW_AT = ".github/workflows/living-process-check.yml"
+    # A carriage return, a letter outside ASCII and no line break at the end: only a copy of the bytes keeps them.
+    NEW = b"# Model choice\r\nrow one\n\xc3\xa9 the last line"
+    OLD = b"# Model choice\nlast month\n"
+    STATES = ("empty", "installed", "old", "other-config", "no-workflow", "linked .github outside",
+              "linked .github inside", "linked config")
+
+    path = TestSetupSymlink.path
+    link = TestSetupSymlink.link
+    snapshot = TestSetupSymlink.snapshot
+
+    def put(self, path, data):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+
+    def get(self, path):
+        with open(path, "rb") as fh:
+            return fh.read()
+
+    def folder(self):
+        tmp = tempfile.mkdtemp(prefix="lp-table-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        return tmp
+
+    def repo(self, state="empty", table=None):
+        """(temp folder, root, source). The source holds NEW; `table` is the copy the root already has."""
+        tmp = self.folder()
+        root, source = os.path.join(tmp, "root"), os.path.join(tmp, "new.md")
+        os.makedirs(root)
+        self.put(source, self.NEW)
+        if state in ("installed", "old", "other-config", "no-workflow"):
+            self.assertEqual(self.run_setup(root).returncode, 0)
+        if state == "old":
+            self.put(self.path(root, self.CLERK_AT), b"#!/usr/bin/env python3\n# clerk-version: 0.3.0\n")
+            self.put(self.path(root, self.WORKFLOW_AT), b"# old workflow\n")
+        if state == "other-config":
+            self.put(self.path(root, ".livingprocess/config.json"), b'{"mode": "enforce"}\n')
+        if state == "no-workflow":
+            os.remove(self.path(root, self.WORKFLOW_AT))
+        if state.startswith("linked .github"):
+            real = os.path.join(tmp if state.endswith("outside") else root, "real-github")
+            self.put(os.path.join(real, "keep.txt"), b"keep\n")
+            self.link(real, os.path.join(root, ".github"), is_dir=True)
+        if state == "linked config":
+            self.put(os.path.join(tmp, "real-config"), b"{}\n")
+            self.link(os.path.join(tmp, "real-config"), self.path(root, ".livingprocess/config.json"))
+        if table is not None:
+            self.put(self.path(root, self.TABLE), table)
+        return tmp, root, source
+
+    def run_setup(self, root, *args, **kwargs):
+        return subprocess.run([sys.executable, "-B", self.SETUP, "--root", root, *args],
+                              capture_output=True, text=True, **kwargs)
+
+    def still(self, tmp):
+        """Sets every time to one long ago and returns the tree with the times: then any write at all shows."""
+        for dirpath, dirnames, filenames in os.walk(tmp, topdown=False):
+            for name in dirnames + filenames:
+                path = os.path.join(dirpath, name)
+                if not os.path.islink(path):
+                    os.utime(path, (1000000000, 1000000000))
+        return self.timed(tmp)
+
+    def timed(self, tmp):
+        return {rel: entry + (os.lstat(os.path.join(tmp, rel)).st_mtime_ns,)
+                for rel, entry in self.snapshot(tmp).items()}
+
+    def assert_one_line(self, proc, codes, names):
+        said = proc.stdout + proc.stderr
+        self.assertIn(proc.returncode, codes, said)
+        self.assertNotIn("Traceback", said)
+        self.assertEqual(len(said.strip().splitlines()), 1, said)
+        self.assertIn(names, said)
+
+    def load(self):
+        spec = importlib.util.spec_from_file_location("setup_repo_model_table", self.SETUP)
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            spec.loader.exec_module(module)
+        return module
+
+    def in_process(self, module, root, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = module.main(["--root", root, *args])
+        return subprocess.CompletedProcess(args, code, out.getvalue(), err.getvalue())
+
+    def test_copies_only_the_table(self):
+        rel = os.path.join("root", ".livingprocess", "model-choice.md")
+        folder = os.path.join("root", ".livingprocess")
+        for state in self.STATES:
+            for before_table, word in ((None, "created"), (self.OLD, "updated"), (self.NEW, "unchanged")):
+                with self.subTest(state=state, table=word):
+                    tmp, root, source = self.repo(state, before_table)
+                    before = self.still(tmp)
+                    proc = self.run_setup(root, "--model-table", source)
+                    self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                    self.assertEqual(proc.stdout, "%s %s\n" % (word, self.TABLE))
+                    self.assertEqual(proc.stderr, "")
+                    self.assertEqual(self.get(self.path(root, self.TABLE)), self.NEW)
+                    after = self.timed(tmp)
+                    if word == "unchanged":
+                        self.assertEqual(after, before)
+                        continue
+                    # Only the table, and the folder that holds it, differ: no other entry appears or changes.
+                    changed = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
+                    self.assertIn(rel, changed)
+                    # A new folder also sets the time of the root that now holds it.
+                    self.assertLessEqual(changed, {rel, folder} | (set() if folder in before else {"root"}))
+                    self.assertEqual(after[folder][0], "dir")
+        with self.subTest("the mode of the file"):
+            tmp, root, source = self.repo()
+            plain = os.path.join(tmp, "plain")
+            self.put(plain, b"x")
+            self.assertEqual(self.run_setup(root, "--model-table", source).returncode, 0)
+            table = self.path(root, self.TABLE)
+            self.assertEqual(os.stat(table).st_mode, os.stat(plain).st_mode)
+            os.chmod(table, 0o640)
+            mode = os.stat(table).st_mode
+            self.put(source, self.OLD)
+            self.assertEqual(self.run_setup(root, "--model-table", source).returncode, 0)
+            self.assertEqual((os.stat(table).st_mode, self.get(table)), (mode, self.OLD))
+        with self.subTest("a path from the current folder, not from --root"):
+            tmp, root, source = self.repo()
+            proc = self.run_setup(root, "--model-table", "new.md", cwd=tmp)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(self.get(self.path(root, self.TABLE)), self.NEW)
+        with self.subTest("the source is the copy itself"):
+            tmp, root, source = self.repo(table=self.OLD)
+            before = self.still(tmp)
+            proc = self.run_setup(root, "--model-table", self.path(root, self.TABLE))
+            self.assertEqual((proc.returncode, proc.stdout), (0, "unchanged %s\n" % self.TABLE), proc.stderr)
+            self.assertEqual(self.timed(tmp), before)
+
+    def test_check_finds_an_old_or_missing_copy(self):
+        cases = ((self.NEW, 0, "OK"), (self.OLD, 1, "MISMATCH"), (self.NEW + b"\n", 1, "MISMATCH"),
+                 (self.NEW.replace(b"\r\n", b"\n"), 1, "MISMATCH"), (b"", 1, "MISMATCH"), (None, 1, "MISSING"))
+        for state in self.STATES:
+            for table, code, word in cases:
+                with self.subTest(state=state, table=table):
+                    tmp, root, source = self.repo(state, table)
+                    before = self.still(tmp)
+                    proc = self.run_setup(root, "--model-table", source, "--check")
+                    self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+                    self.assertEqual(len(proc.stdout.splitlines()), 1, proc.stdout)
+                    self.assertTrue(proc.stdout.startswith("%s %s" % (word, self.TABLE)), proc.stdout)
+                    self.assertEqual(proc.stderr, "")
+                    self.assertEqual(self.timed(tmp), before)
+        for linked in ("file", "folder"):
+            for content, code, word in ((self.NEW, 0, "OK"), (self.OLD, 1, "MISMATCH")):
+                with self.subTest("reads through a link", linked=linked, word=word):
+                    tmp, root, source = self.repo()
+                    real = os.path.join(tmp, "elsewhere")
+                    self.put(os.path.join(real, "model-choice.md"), content)
+                    if linked == "file":
+                        self.link(os.path.join(real, "model-choice.md"), self.path(root, self.TABLE))
+                    else:
+                        self.link(real, os.path.join(root, ".livingprocess"), is_dir=True)
+                    before = self.still(tmp)
+                    proc = self.run_setup(root, "--model-table", source, "--check")
+                    self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+                    self.assertTrue(proc.stdout.startswith("%s %s" % (word, self.TABLE)), proc.stdout)
+                    self.assertEqual(self.timed(tmp), before)
+        with self.subTest("check, copy, check"):
+            tmp, root, source = self.repo(table=self.OLD)
+            codes = [self.run_setup(root, "--model-table", source, *extra).returncode
+                     for extra in (("--check",), (), ("--check",))]
+            self.assertEqual(codes, [1, 0, 0])
+
+    def test_refuses_a_bad_source_and_update(self):
+        for state, table in (("empty", None), ("installed", self.OLD), ("old", self.OLD)):
+            tmp, root, source = self.repo(state, table)
+            empty, folder = os.path.join(tmp, "empty.md"), os.path.join(tmp, "a-folder")
+            misspelled = os.path.join(tmp, "nwe.md")
+            self.put(empty, b"")
+            os.makedirs(folder)
+            # (arguments, what the line names, why)
+            cases = [(("--model-table", misspelled), "nwe.md", "does not exist"),
+                     (("--model-table", folder), "a-folder", "is not a file"),
+                     (("--model-table", empty), "empty.md", "is empty"),
+                     (("--model-table", ""), "--model-table", "empty text"),
+                     (("--model-table=",), "--model-table", "empty text"),
+                     (("--model-table", source, "--update"), "--update", "cannot be used together"),
+                     (("--update", "--model-table", ""), "--update", "cannot be used together"),
+                     (("--model-table", source, "--check", "--update"), "--update", "cannot be used together")]
+            cases += [(args + ("--check",), names, why) for args, names, why in cases[:5]]
+            for args, names, why in cases:
+                with self.subTest(state=state, args=args):
+                    before = self.still(tmp)
+                    proc = self.run_setup(root, *args)
+                    self.assert_one_line(proc, (2,), names)
+                    self.assertIn(why, proc.stderr)
+                    self.assertEqual(proc.stdout, "")
+                    self.assertEqual(self.timed(tmp), before)
+
+    def test_refuses_a_link(self):
+        for rel in (".livingprocess", self.TABLE):
+            for where in ("inside", "outside", "dangling"):
+                for content in (self.OLD, self.NEW):
+                    with self.subTest(path=rel, link=where, content=content):
+                        tmp, root, source = self.repo()
+                        real = os.path.join(root if where == "inside" else os.path.join(tmp, "outside"), "real")
+                        is_dir = rel == ".livingprocess"
+                        if where != "dangling":
+                            self.put(os.path.join(real, "model-choice.md") if is_dir else real, content)
+                        self.link(real, self.path(root, rel), is_dir=is_dir)
+                        before = self.still(tmp)
+                        proc = self.run_setup(root, "--model-table", source)
+                        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                        self.assertIn("REFUSED %s: is a symlink; nothing was written" % rel, proc.stdout)
+                        self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+                        self.assertEqual(self.timed(tmp), before)
+        module = self.load()
+        realpath = os.path.realpath
+        for rel in (".livingprocess", self.TABLE):
+            with self.subTest("resolves outside", path=rel):
+                tmp, root, source = self.repo("installed", self.OLD)
+                moved = self.path(root, rel)
+
+                def fake(path, *args, **kwargs):
+                    if os.fspath(path) == moved:
+                        return os.path.join(realpath(tmp), "elsewhere")
+                    return realpath(path, *args, **kwargs)
+
+                before = self.still(tmp)
+                with mock.patch("os.path.realpath", fake):
+                    proc = self.in_process(module, root, "--model-table", source)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn("REFUSED %s: resolves outside --root" % rel, proc.stdout)
+                self.assertEqual(self.timed(tmp), before)
+        for what, rel in (("a folder at the target", self.TABLE), ("a file at the folder", ".livingprocess")):
+            with self.subTest(what):
+                tmp, root, source = self.repo()
+                if rel == self.TABLE:
+                    self.put(os.path.join(self.path(root, rel), "keep.txt"), b"keep\n")
+                else:
+                    self.put(self.path(root, rel), b"keep\n")
+                before = self.still(tmp)
+                proc = self.run_setup(root, "--model-table", source)
+                self.assert_one_line(proc, (1, 2), rel)
+                self.assertEqual(self.timed(tmp), before)
+
+    def test_a_failed_read_or_write_keeps_the_old_copy(self):
+        module = self.load()
+        real_open = open
+
+        class HalfWritten:
+            """A file that takes half of what it is given and then fails."""
+
+            def __init__(self, fh, error):
+                self.fh, self.error = fh, error
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self.fh.close()
+
+            def write(self, data):
+                self.fh.write(data[:len(data) // 2])
+                self.fh.flush()
+                raise self.error
+
+        def failing_write(error):
+            def opened(path, mode="r", *args, **kwargs):
+                fh = real_open(path, mode, *args, **kwargs)
+                return HalfWritten(fh, error) if set(mode) & set("wxa+") else fh
+            return mock.patch.object(module, "open", opened, create=True)
+
+        def unreadable(which):
+            def opened(path, mode="r", *args, **kwargs):
+                if os.fspath(path) == which and mode == "rb":
+                    raise PermissionError(13, "Permission denied", path)
+                return real_open(path, mode, *args, **kwargs)
+            return mock.patch.object(module, "open", opened, create=True)
+
+        full = OSError(28, "No space left on device")
+        refused = PermissionError(13, "Permission denied")
+        for table in (self.OLD, None):
+            for what, failure in (("half written", lambda: failing_write(full)),
+                                  ("no move", lambda: mock.patch("os.replace", side_effect=refused)),
+                                  ("no folder", lambda: mock.patch("os.mkdir", side_effect=refused))):
+                if what == "no folder" and table is not None:
+                    continue
+                with self.subTest(what, table=table):
+                    tmp, root, source = self.repo(table=table)
+                    before = self.snapshot(tmp)
+                    with failure():
+                        proc = self.in_process(module, root, "--model-table", source)
+                    self.assert_one_line(proc, (1,), self.TABLE)
+                    self.assertEqual(self.snapshot(tmp), before)
+            with self.subTest("stopped by Ctrl+C", table=table):
+                tmp, root, source = self.repo(table=table)
+                before = self.snapshot(tmp)
+                with failing_write(KeyboardInterrupt()), self.assertRaises(KeyboardInterrupt):
+                    self.in_process(module, root, "--model-table", source)
+                self.assertEqual(self.snapshot(tmp), before)
+        for extra in ((), ("--check",)):
+            with self.subTest("the source cannot be read", extra=extra):
+                tmp, root, source = self.repo(table=self.OLD)
+                before = self.still(tmp)
+                with unreadable(source):
+                    proc = self.in_process(module, root, "--model-table", source, *extra)
+                self.assert_one_line(proc, (2,), "new.md")
+                self.assertEqual(self.timed(tmp), before)
+            with self.subTest("the copy cannot be read", extra=extra):
+                tmp, root, source = self.repo(table=self.OLD)
+                before = self.still(tmp)
+                with unreadable(self.path(root, self.TABLE)):
+                    proc = self.in_process(module, root, "--model-table", source, *extra)
+                self.assert_one_line(proc, (1, 2), self.TABLE)
+                self.assertEqual(self.timed(tmp), before)
+        for what in ("marked read-only", "not writable for this user"):
+            with self.subTest(what):
+                tmp, root, source = self.repo(table=self.OLD)
+                table = self.path(root, self.TABLE)
+                if what == "marked read-only":
+                    os.chmod(table, 0o444)
+                    self.addCleanup(os.chmod, table, 0o644)
+                before = self.still(tmp)
+                real_access = os.access
+
+                def access(path, mode, **kwargs):
+                    if what != "marked read-only" and os.fspath(path) == table:
+                        return False
+                    return real_access(path, mode, **kwargs)
+
+                with mock.patch("os.access", access):
+                    proc = self.in_process(module, root, "--model-table", source)
+                self.assert_one_line(proc, (1,), self.TABLE)
+                self.assertEqual(self.timed(tmp), before)
+                with mock.patch("os.access", access):
+                    proc = self.in_process(module, root, "--model-table", source, "--check")
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+
+    def names_of_models(self):
+        """Vendor and model names: a fixed list, and every name in the copy of the table in this repository."""
+        words = {"anthropic", "claude", "fable", "mythos", "opus", "sonnet", "haiku", "openai", "gpt", "codex",
+                 "google", "gemini", "gemma", "carbon", "neon", "helium", "hydrogen", "astra", "sol", "terra", "luna",
+                 "llama", "mistral", "mixtral", "grok", "deepseek", "qwen", "kimi", "antigravity"}
+        rows = [line.split("|")[1:-1] for line in slurp(os.path.join(REPO, ".livingprocess", "model-choice.md"))
+                .split("## The table", 1)[1].split("\n## ", 1)[0].splitlines() if line.startswith("|")]
+        for row in rows[2:]:
+            for cell in row[2:]:
+                words.update(w.lower() for w in re.findall(r"[A-Za-z]{3,}", cell.split(",")[0]))
+        self.assertGreaterEqual(words, {"opus", "carbon", "astra"})
+        return re.compile(r"\b(?:chat)?(%s)(?![a-z])" % "|".join(sorted(words)), re.I)
+
+    def test_the_mode_is_described(self):
+        helped = subprocess.run([sys.executable, "-B", self.SETUP, "--help"], capture_output=True, text=True,
+                                env=dict(os.environ, COLUMNS="1000"))
+        self.assertEqual(helped.returncode, 0, helped.stderr)
+        help_text = helped.stdout[helped.stdout.index("\n  --model-table"):]
+        help_text = re.split(r"\n  (?=-)", help_text[1:])[0]
+        skill = slurp(os.path.join(PLUGIN, "skills", "run-living-process", "SKILL.md"))
+        setup = skill.split("\n## Setup\n", 1)[1].split("\n## ", 1)[0]
+        item = next(i for i in re.split(r"(?m)^(?=\d\. )", setup) if "--model-table" in i)
+        resources = skill.split("\n## Bundled resources\n", 1)[1].split("\n## ", 1)[0]
+        row = next(line for line in resources.splitlines() if line.startswith("| `scripts/setup_repo.py`"))
+        readme = slurp(os.path.join(PLUGIN, "README.md"))
+        guide = slurp(os.path.join(REPO, "doc", "living-process-gate-setup.md"))
+
+        def sections(document):
+            return "\n## ".join(s for s in document.split("\n## ") if "--model-table" in s)
+
+        # The text that must say what the mode does, the words that say it reads the given file, and the wider
+        # text, the whole item, row or section, that must hold no name.
+        texts = {
+            "--help": (help_text, "reads file", help_text),
+            "setup section": (item[item.index("--model-table"):], "reads <file>", item),
+            "resource table": (row[row.index("--model-table"):], "reads that file", row),
+            "README": ("\n\n".join(p for p in readme.split("\n\n") if "--model-table" in p), "reads <file>",
+                       sections(readme)),
+            "gate setup guide": (sections(guide), "reads <file>", sections(guide)),
+        }
+        names = self.names_of_models()
+        for where, (text, reads, named) in texts.items():
+            flat = " ".join(text.replace("`", "").split()).lower()
+            with self.subTest(where):
+                for needle in ("--model-table", reads, "writes only", self.TABLE, "--check", "writes nothing",
+                               "no network call", "no pull request"):
+                    self.assertIn(needle.lower(), flat, needle)
+                self.assertEqual(names.findall(named), [])
+
+    def test_the_mode_is_released(self):
+        for folder in (".claude-plugin", os.path.join(".github", "plugin")):
+            data = json.loads(slurp(os.path.join(PLUGIN, folder, "plugin.json")))
+            self.assertEqual(data["version"], "0.8.0", folder)
+        for path in ((".claude-plugin", "marketplace.json"), (".github", "plugin", "marketplace.json"),
+                     ("catalog.json",)):
+            data = json.loads(slurp(os.path.join(REPO, *path)))
+            entry = next(p for p in data["plugins"] if p["name"] == "living-process")
+            self.assertEqual(entry["version"], "0.8.0", path)
+        self.assertEqual(re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1), "0.6.2")
+        readme = slurp(os.path.join(PLUGIN, "README.md"))
+        self.assertIn("Version 0.8.0 (Clerk 0.6.2)", readme)
+        self.assertNotIn("0.7.1", readme)
+        self.assertNotIn("0.7.2", readme)
+        log = slurp(os.path.join(REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        entries = [" ".join(e.split()) for e in re.split(r"\n(?=- |### )", log) if "`living-process` 0.7.2" in e]
+        self.assertEqual(len(entries), 1)
+        for needle in ("Clerk 0.6.1", "--model-table", self.TABLE, "--check"):
+            self.assertIn(needle, entries[0])
+        proc = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "validate.py")],
+                              capture_output=True, text=True, timeout=120)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_other_modes_behave_as_before(self):
+        # Every line and code below is what setup_repo.py printed before --model-table existed.
+        clerk_number = re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1)
+        checklist = [
+            "Owner settings checklist:",
+            '1. Confirm .livingprocess/config.json starts with "mode": "shadow"; change it to "enforce" only after '
+            "one pull request shows the expected record.",
+            "2. Set repository variable LP_OWNER_LOGINS (comma-separated logins) so owner approvals of the head "
+            "commit clear the gate.",
+            "3. Mark living-process-check / clerk as a required status check in branch protection or ruleset.",
+            "4. Add a CODEOWNERS entry with required code-owner review for .github/workflows/**, "
+            ".livingprocess/config.json, and .livingprocess/bin/**.",
+        ]
+        folders = [".livingprocess/cards", ".livingprocess/verdicts", ".livingprocess/records"]
+        config, clerk_at, workflow = ".livingprocess/config.json", self.CLERK_AT, self.WORKFLOW_AT
+        refused = ("REFUSED %s: exists with different content (use --update for clerk.py and workflow; config.json "
+                   "is never overwritten)")
+        installed = ["unchanged %s/" % f for f in folders] + ["unchanged %s" % f for f in (config, clerk_at, workflow)]
+        unchanged = ["unchanged %s" % clerk_at, "unchanged %s" % workflow]
+        checked = ["OK %s" % clerk_at, "OK %s" % workflow]
+        # (state, mode): the lines, the exit code and the files that the run writes.
+        expected = {
+            ("empty", ()): (["created %s/" % f for f in folders]
+                            + ["created %s" % f for f in (config, clerk_at, workflow)] + checklist, 0,
+                            (config, clerk_at, workflow)),
+            ("empty", ("--check",)): (["MISSING %s" % clerk_at, "MISSING %s" % workflow], 1, ()),
+            ("empty", ("--update",)): (["created %s" % clerk_at, "created %s" % workflow] + checklist, 0,
+                                       (clerk_at, workflow)),
+            ("installed", ()): (installed + checklist, 0, ()),
+            ("installed", ("--check",)): (checked, 0, ()),
+            ("installed", ("--update",)): (unchanged + checklist, 0, ()),
+            ("old", ()): ([refused % clerk_at, refused % workflow], 1, ()),
+            ("old", ("--check",)): (["MISMATCH %s (found version 0.3.0; plugin version %s)" % (clerk_at, clerk_number),
+                                     "MISMATCH %s (differs from plugin template)" % workflow], 1, ()),
+            ("old", ("--update",)): (["updated %s" % clerk_at, "updated %s" % workflow] + checklist, 0,
+                                     (clerk_at, workflow)),
+            ("other-config", ()): ([refused % config], 1, ()),
+            ("other-config", ("--check",)): (checked, 0, ()),
+            ("other-config", ("--update",)): (unchanged + checklist, 0, ()),
+        }
+        for (state, mode), (lines, code, written) in expected.items():
+            for table in (None, "file", "link"):
+                with self.subTest(state=state, mode=mode, table=table):
+                    tmp, root, source = self.repo(state, self.OLD if table == "file" else None)
+                    if table == "link":
+                        self.put(os.path.join(tmp, "their-table"), self.OLD)
+                        self.link(os.path.join(tmp, "their-table"), self.path(root, self.TABLE))
+                    before = self.snapshot(tmp)
+                    proc = self.run_setup(root, *mode)
+                    self.assertEqual((proc.returncode, proc.stderr), (code, ""), proc.stdout)
+                    self.assertEqual(proc.stdout, "".join(line + "\n" for line in lines))
+                    after = self.snapshot(tmp)
+                    changed = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
+                    want = {os.path.join("root", *rel.split("/")) for rel in written}
+                    if code == 0 and mode != ("--check",):
+                        made = list(written) + (folders if not mode else [])
+                        for rel in made:
+                            parts = ["root"] + rel.split("/")
+                            want.update(os.path.join(*parts[:n]) for n in range(2, len(parts) + (rel in folders)))
+                        want -= {name for name in want if name in before and before[name][0] == "dir"}
+                    self.assertEqual(changed, want)
+                    for rel in written:
+                        self.assertEqual(self.get(self.path(root, rel)), self.get(self.SOURCES[rel]), rel)
+                    if clerk_at in written and os.name != "nt":
+                        self.assertEqual(stat.S_IMODE(os.stat(self.path(root, clerk_at)).st_mode), 0o755)
+        with self.subTest("--check reads through a link"):
+            tmp, root, source = self.repo("installed")
+            for rel in (clerk_at, workflow):
+                real = os.path.join(tmp, os.path.basename(rel))
+                shutil.move(self.path(root, rel), real)
+                self.link(real, self.path(root, rel))
+            proc = self.run_setup(root, "--check")
+            self.assertEqual((proc.returncode, proc.stdout), (0, "".join(line + "\n" for line in checked)))
+        with self.subTest("the two refusals of the command line"):
+            tmp, root, source = self.repo()
+            proc = self.run_setup(root, "--check", "--update")
+            self.assertEqual((proc.returncode, proc.stdout, proc.stderr),
+                             (2, "", "setup_repo: --check and --update cannot be used together\n"))
+            proc = self.run_setup(os.path.join(tmp, "nowhere"))
+            self.assertEqual((proc.returncode, proc.stdout), (2, ""))
+            self.assertIn("setup_repo: root directory does not exist: ", proc.stderr)
+
+    def test_starts_nothing_and_stays_offline(self):
+        tmp = self.folder()
+        watch = os.path.join(tmp, "watch.py")
+        spit(watch, WATCH)
+
+        def watched(script, *args):
+            log = os.path.join(tmp, "events")
+            spit(log, "")
+            proc = subprocess.run([sys.executable, "-B", watch, log, script, *args], capture_output=True, text=True)
+            return proc, slurp(log).split()
+
+        # The watch itself: it sees a script that starts a program, and one that opens a socket.
+        for name, code in (("runs.py", "import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'pass'])\n"),
+                           ("shell.py", "import os\nos.system('exit 0')\n"),
+                           ("talks.py", "import socket\nsocket.socket().close()\n")):
+            with self.subTest("the watch sees", script=name):
+                spit(os.path.join(tmp, name), code)
+                proc, events = watched(os.path.join(tmp, name))
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertTrue(events, proc.stderr)
+        for state, table, check, code, word in (
+                ("empty", None, False, 0, "created"), ("old", self.OLD, False, 0, "updated"),
+                ("installed", self.NEW, False, 0, "unchanged"), ("installed", self.NEW, True, 0, "OK"),
+                ("old", self.OLD, True, 1, "MISMATCH"), ("empty", None, True, 1, "MISSING")):
+            with self.subTest(state=state, word=word):
+                _, root, source = self.repo(state, table)
+                args = ("--root", root, "--model-table", source) + (("--check",) if check else ())
+                proc, events = watched(self.SETUP, *args)
+                self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+                self.assertTrue(proc.stdout.startswith(word + " "), proc.stdout)
+                self.assertEqual(events, [])
+
+
 class PluginTests(unittest.TestCase):
     def test_skills_are_tool_neutral(self):
         pattern = re.compile(r"claude|anthropic|copilot|opus|sonnet|haiku", re.I)

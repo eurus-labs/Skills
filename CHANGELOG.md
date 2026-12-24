@@ -20,6 +20,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   does not know a command. This repository's tests accept every setting the Clerk accepts, so the owner can turn on
   `enforce`, and still require the four `owner_only` paths. Sheets sealed by Clerk 0.6.0 and 0.6.1 stay valid.
 
+- **One command copies the model table** (plan 63; `living-process` 0.7.2, Clerk 0.6.1):
+  `setup_repo.py --root <repo> --model-table <file>` copies a local file to `.livingprocess/model-choice.md` and
+  changes nothing else in the repository. With `--check` it writes nothing and exits 1 when that copy differs or is
+  missing. It cannot be used with `--update`, makes no network call and opens no pull request.
+
 - **Repairs after the review of the lighter rules** (`living-process` 0.7.1, Clerk 0.6.1, `reasoning` 0.9.1): a
   verdict of the final judge counts only when the planning session committed it, and a coder run that changes a
   card, a sheet, a lock, the config, a verdict or a record fails the review. The one fix run has one end. A note

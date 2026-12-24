@@ -133,6 +133,15 @@ and run `setup_repo.py --update` to install this Clerk.
 `run-living-process` conducts the order from the main session and sets a repository up with
 `scripts/setup_repo.py` (`.livingprocess/`, `bin/clerk.py`, and the GitHub Actions workflow).
 
+## Copying the model table
+
+`setup_repo.py --root <repo> --model-table <file>` keeps one table of models the same in several repositories. It
+reads `<file>`, a local file, and writes only `.livingprocess/model-choice.md` in `<repo>`: no other file changes,
+the Clerk and the workflow included. With `--check` it writes nothing and exits 1 when that copy differs from
+`<file>`, byte for byte, or is missing. It cannot be used with `--update`. It makes no network call and opens no pull
+request: whoever runs it does. The copy is in `.livingprocess/`, so the gate reports that a person must approve a
+change of it.
+
 ## Skills
 
 - **`write-task-card`** — write a card in the LivingProcess format with the person, work out its size, check it is small enough for one build run, freeze it.
