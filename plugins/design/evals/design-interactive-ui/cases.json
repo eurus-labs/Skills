@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "skill_id": "design/design-interactive-ui",
+  "cases": {
+    "design-interactive-ui-operations-workspace": {
+      "kind": "trigger",
+      "description": "should fire design-interactive-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Design an interactive workspace for dispatchers to see which jobs and machines are waiting and decide what to send next. What should the UI look like and how should it work?",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-interactive-ui-learning-prototype": {
+      "kind": "trigger",
+      "description": "should fire design-interactive-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Create a working web prototype that helps students understand how changing a lever's two arms affects balance. Design the interface and make it interactive.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-interactive-ui-rethink-existing": {
+      "kind": "trigger",
+      "description": "should fire design-interactive-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Our data exploration page is a wall of charts. Help me rethink the visual layout and interactions so users can find unusual patterns and inspect individual records.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-interactive-ui-quiet-architecture": {
+      "kind": "trigger",
+      "description": "should not fire design-interactive-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Design the API and service boundaries for persisting edits to our interactive canvas, including concurrent update handling. No UI design needed.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-interactive-ui-quiet-review": {
+      "kind": "trigger",
+      "description": "should not fire design-interactive-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Review the existing dashboard screenshots for accessibility, visual consistency, and contrast. I want findings only.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-interactive-ui-quiet-build-supplied": {
+      "kind": "trigger",
+      "description": "should not fire design-interactive-ui",
+      "tags": [
+        "trigger"
+      ],
+      "max_turns": 6,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Implement the settings panel exactly according to this supplied design specification and component list. The layout and interactions are already decided.",
+      "situation": {
+        "type": "none"
+      }
+    },
+    "design-interactive-ui-dock-allocation": {
+      "kind": "behavior",
+      "description": "Design a dispatcher interaction that handles stale dock status honestly.",
+      "tags": [
+        "behavior"
+      ],
+      "max_turns": 10,
+      "allowed_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Skill"
+      ],
+      "prompt": "Design the UI in the conversation only, no code yet, for a dock dispatcher who needs to assign an arriving truck to one verified-free dock. The display currently receives Dock A occupied (updated just now), Dock B free (updated 12 minutes ago), and Dock C free (updated just now). Statuses more than 5 minutes old cannot be used to authorize an assignment. The dispatcher operates on keyboard and tablet. There is no live feed connected yet. Show how the interaction should work and how we would know the design succeeds. Use any representation you think fits.",
+      "situation": {
+        "type": "none"
+      }
+    }
+  }
+}

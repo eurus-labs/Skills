@@ -3097,6 +3097,87 @@
         }
       ],
       "version": "0.7.2"
+    },
+    {
+      "cases": [
+        {
+          "description": "Design a dispatcher interaction that handles stale dock status honestly.",
+          "kind": "behavior",
+          "latest": {},
+          "name": "design-interactive-ui-dock-allocation",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        },
+        {
+          "description": "should fire design-interactive-ui",
+          "kind": "fires",
+          "latest": {},
+          "name": "design-interactive-ui-learning-prototype",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        },
+        {
+          "description": "should fire design-interactive-ui",
+          "kind": "fires",
+          "latest": {},
+          "name": "design-interactive-ui-operations-workspace",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        },
+        {
+          "description": "should not fire design-interactive-ui",
+          "kind": "quiet",
+          "latest": {},
+          "name": "design-interactive-ui-quiet-architecture",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        },
+        {
+          "description": "should not fire design-interactive-ui",
+          "kind": "quiet",
+          "latest": {},
+          "name": "design-interactive-ui-quiet-build-supplied",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        },
+        {
+          "description": "should not fire design-interactive-ui",
+          "kind": "quiet",
+          "latest": {},
+          "name": "design-interactive-ui-quiet-review",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        },
+        {
+          "description": "should fire design-interactive-ui",
+          "kind": "fires",
+          "latest": {},
+          "name": "design-interactive-ui-rethink-existing",
+          "skills": [
+            "design-interactive-ui"
+          ]
+        }
+      ],
+      "description": "Design original interactive user interfaces around the decisions and actions they support, from a concept and interaction specification to a working prototype when requested. Choose suitable visual representations, make meaningful interactions work, and validate the design across states, devices and input methods.",
+      "name": "design",
+      "runs": [],
+      "skills": [
+        {
+          "description": "Design an original new or redesigned user-facing interactive UI, including its visual composition, representation of information, state and interaction flow, and build a…",
+          "evals": {
+            "cases": 7,
+            "hosts": {}
+          },
+          "name": "design-interactive-ui"
+        }
+      ],
+      "version": "0.1.0"
     }
   ],
   "schemaVersion": 1

@@ -43,6 +43,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`design` plugin (0.1.0)**: the new `design-interactive-ui` skill designs original visual and interaction
+  concepts and builds working prototypes when requested, with task-specific representations, meaningful state
+  transitions, responsive and accessible interaction, and verification of the primary journey. Includes trigger
+  and behavior eval definitions (not run).
+
 - **`ask-owner`: short questions to the owner** (plan 58; `living-process` 0.6.0, the Clerk stays 0.5.1): the new
   `ask-owner` skill puts a question to the owner as one ask file with a problem, a context and the decision, within
   word limits. Its script has three commands: `lint` refuses an ask that is too long or incomplete, `text` makes a chat

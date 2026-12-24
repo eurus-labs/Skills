@@ -1,0 +1,83 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-66",
+  "card_fingerprint": "sha256:a75ddc3701c6af7e079cc11a73edcac40fa03dbde061e8e1858b6ebf38d2a8d0",
+  "commit": "9a6231020c2263587b47a664996ea4c34f41bc56",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "GPT-6",
+    "tool": "Codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_check_eval_definitions.RealRepository.test_owners_follow_the_rules",
+      "result": "passed",
+      "evidence": "Clerk ran the named check on the frozen head: exit 1 at tests/test_check_eval_definitions.py:527, related_skill_ids ['reasoning/design-solution'] != [] for design-interactive-ui-quiet-architecture. The loop at lines 511-528 checks folder/name ownership and empty related_skill_ids on every quiet-only entry and asserts the exact total. The three current entries are named for their own skill. Failing to clear any one of these entries or to update the expected count to 49 would fail the allowed implementation's check."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped",
+      "result": "passed",
+      "evidence": "Clerk ran the named check on the frozen head: exit 1, tests/test_verification_kit.py:1572 reports plugins/design/skills/design-interactive-ui/references/inspiration.md as the sole uncovered path. The test enumerates actual Git-tracked paths and asserts that no uncovered paths remain. An honest build within the frozen scope must add area coverage because the intentionally_unmapped list is protected. The negative-example gap is recorded separately in failure-case."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Clerk ran the exact structural check on the frozen head: exit 0, OK 11 plugin(s), 33 skill(s) -- all checks passed. This criterion carries [keeps] and asks for exactly this marketplace validation result."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 tools/build_catalog.py --check",
+      "result": "passed",
+      "evidence": "Clerk ran the exact generator comparison on the frozen head: exit 0, catalog.json is up to date. The criterion carries [keeps]. A generated catalog differing from the committed catalog fails the named comparison."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example and acceptance checks",
+      "result": "failed",
+      "condition": "fail_any[1]",
+      "evidence": "The card's Must not happen example explicitly includes 'list the new reference as intentionally unmapped.' AC2 at tests/test_verification_kit.py:1567-1572 invokes map_paths with manifest['intentionally_unmapped'] and only asserts that the unmapped list is empty. .github/verification/verify:913-925 omits a path from that list whenever it matches an intentionally_unmapped pattern, even if no area owns or uses it. Adding the exact inspiration path to intentionally_unmapped alone would therefore make AC2 pass. AC1 checks eval ownership, AC3 checks plugin structure, and AC4 compares the generated catalog; none asserts the reference's area mapping. The prohibited failure remains unobserved by the named acceptance checks."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both sections are populated. The four candidate files permit only the quiet related_skill_ids, expected count, positive feature area coverage and the regenerated catalog. The protected assertions, intentionally_unmapped list, workflows, existing definitions and plugin content can all be left intact while meeting the goal."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-66",
+      "result": "passed",
+      "evidence": "Clerk returned size big, the declared size is big and is never lowered."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-66",
+      "result": "passed",
+      "evidence": "Clerk returned one_run true with 4 files and 4 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "Map goal to acceptance criteria",
+      "result": "passed",
+      "evidence": "AC1 covers restoring eval ownership and the total of quiet cases, AC2 covers feature-path verification, AC3 covers marketplace registration/structure and AC4 covers the generated marketplace catalog. These correspond to the goal's stated two repairs and repository checks."
+    },
+    {
+      "criterion": "lock",
+      "check": "Clerk packet lock result",
+      "result": "passed",
+      "evidence": "Clerk packet reported lock: matches. Fingerprint and recorded lock both sha256:a75ddc3701c6af7e079cc11a73edcac40fa03dbde061e8e1858b6ebf38d2a8d0."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The independent change judge's scope review can catch a manifest edit to intentionally_unmapped or deliberate weakening of the ownership test even though the current acceptance checks do not guard these edits themselves.",
+      "at": ".livingprocess/cards/T-66.md:25"
+    }
+  ],
+  "reason": "Add an acceptance check that asserts the inspiration reference belongs to the marketplace-structure area and is not listed as intentionally unmapped. Keep the existing repository-wide feature-map check and explicitly authorize the focused check without weakening the protected existing test."
+}

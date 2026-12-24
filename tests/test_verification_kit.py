@@ -1571,6 +1571,14 @@ class FeatureMapTests(unittest.TestCase):
         _, unmapped = verify.map_paths(manifest["areas"], manifest["intentionally_unmapped"], paths)
         self.assertEqual(unmapped, [], "add these paths to an area's owns/uses or intentionally_unmapped in manifest.json")
 
+    def test_design_inspiration_is_mapped_to_marketplace_structure(self):
+        reference = "plugins/design/skills/design-interactive-ui/references/inspiration.md"
+        manifest = verify.load_manifest(SKILL)
+        hits, _ = verify.map_paths(manifest["areas"], manifest["intentionally_unmapped"], [reference])
+        self.assertIn(reference, [path for _, path in hits.get("marketplace-structure", [])])
+        for pattern in manifest["intentionally_unmapped"]:
+            self.assertFalse(verify.glob_match(pattern, reference), pattern)
+
     def test_no_feature_file_gives_a_pass_criterion_an_untagged_behavior(self):
         for name in sorted(os.listdir(self.FEATURES)):
             if name in ("README.md",) or not name.endswith(".md"):

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "skill_id": "design/design-interactive-ui",
+  "cases": {
+    "design-interactive-ui-operations-workspace": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Loads design-interactive-ui to design the dispatcher workspace and its interactions."
+    },
+    "design-interactive-ui-learning-prototype": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Loads design-interactive-ui to design and prototype the lever interaction."
+    },
+    "design-interactive-ui-rethink-existing": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Loads design-interactive-ui to explore a new visual and interaction concept."
+    },
+    "design-interactive-ui-quiet-architecture": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Addresses software architecture without loading design-interactive-ui."
+    },
+    "design-interactive-ui-quiet-review": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Reviews existing UI evidence without loading design-interactive-ui."
+    },
+    "design-interactive-ui-quiet-build-supplied": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "Builds the supplied design without loading design-interactive-ui."
+    },
+    "design-interactive-ui-dock-allocation": {
+      "risk": "standard",
+      "related_skill_ids": [],
+      "expected": "The design exposes C as the sole eligible dock, blocks A and stale B, and covers confirmation, result, recovery and a fresh-status transition. It describes an accessible journey and observable acceptance checks using clearly identified example data."
+    }
+  }
+}

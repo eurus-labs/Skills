@@ -1,0 +1,29 @@
+{
+  "card": "T-66-v2",
+  "status": "needs_you",
+  "stage": "person",
+  "outcome": "person",
+  "ready": false,
+  "reasons": [
+    "16 files changed, more than big_max_files=10",
+    "a big card needs a person's approval: the pull-request review"
+  ],
+  "head": "11d00529dd99d4fb116c6142355407f4fe2df572",
+  "mode": "shadow",
+  "fingerprint": "sha256:ecce199d40f45dab319df2a16144da948ac9ccabe09ffcbfedb7b99549e898e5",
+  "cap_usd": 0.0,
+  "size": "big",
+  "estimated_usd": 0.0,
+  "notes": [
+    {
+      "verdict": ".livingprocess/verdicts/T-66-v2/plan-judge-ea5dc049.json",
+      "summary": "The AC5 test should exercise the real feature-map matching semantics for both area ownership/use and intentionally-unmapped wildcard patterns. The general AC2 coverage assertion alone would allow an intentional-unmapped entry. That route is explicitly forbidden by the card and AC5 is the regression guard.",
+      "at": ".livingprocess/cards/T-66-v2.md:21"
+    },
+    {
+      "verdict": ".livingprocess/verdicts/T-66-v2/plan-judge-ea5dc049.json",
+      "summary": "The ownership test is a repository-wide count and metadata assertion. The change judge should check the allowed edits to the three named cases and ensure the retained test and all case definitions are unchanged apart from permitted fields; deliberately rewriting the test or replacing a quiet case can evade a count alone.",
+      "at": ".livingprocess/cards/T-66-v2.md:15"
+    }
+  ]
+}

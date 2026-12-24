@@ -236,7 +236,8 @@
         "plugins/*/.github/plugin/plugin.json",
         "plugins/*/.claude-plugin/plugin.json",
         "plugins/*/README.md",
-        "plugins/*/skills/*/SKILL.md"
+        "plugins/*/skills/*/SKILL.md",
+        "plugins/design/skills/design-interactive-ui/references/inspiration.md"
       ]
     },
     {
