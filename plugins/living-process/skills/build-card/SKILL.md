@@ -16,8 +16,12 @@ It never judges its own work.
   accepted gaps); or the card was held twice (two `plan-judge` holds on cards of this goal, the `supersedes:` chain)
   and the failed and not-run rows of the second hold are handed to you as required work, each gap with a test you
   write. Refuse any other card without a pass or a person's approval, and say which is missing.
-- **Never edit** the card, its `.lock`, its `.sheet.json`, `.livingprocess/config.json`, or any file under `.livingprocess/verdicts/`
-  or `.livingprocess/records/`. A wrong or ambiguous card is reported back, not repaired; it needs a new card.
+- **Never edit** the card, its `.lock`, its `.sheet.json`, `.livingprocess/config.json`, or any file under
+  `.livingprocess/verdicts/` or `.livingprocess/records/`; change `.livingprocess/bin/clerk.py` only when the card
+  asks to refresh the installed Clerk. A wrong or ambiguous card is reported back, not repaired; it needs a new card.
+- **Nobody repairs a lock.** Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new
+  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken lock
+  counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.
 - **Stay inside the limits.** Touch nothing listed under `Must not change` or `Out of scope`. A needed change there
   is reported, not made. `files:` is the expected area: you may change another file when the result needs it and no
   limit protects it, and log it.
@@ -68,6 +72,6 @@ Outside the card (not touched): the same rule exists in cart.py
 
 ## Conventions
 
-- When a judge holds the change, fix in new commits what holds it: the `failed` and `not run` rows, and on a card
-  without a grading sheet the suspected bugs; never edit the judge's verdict. A note is for the person: fix it only when
-  they ask.
+- After the change judge, fix in new commits the `failed` and `not run` rows, on a card without a grading sheet the
+  suspected bugs, and every note that names a security problem, possible data loss or a wrong result; never edit the
+  judge's verdict. Any other note is for the person and is listed in the pull request.
