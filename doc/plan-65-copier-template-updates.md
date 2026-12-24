@@ -1,6 +1,6 @@
 # Plan 65 — Let repositories take later Template changes with Copier
 
-Status: draft
+Status: approved
 Date: 2026-12-24
 Branch: `docs/copier-updates-plan` here for the plan; `feat/copier-template-updates` (pull request 3) in Template; `docs/copier-updates-note` in `.github`
 Baseline: Template `main` at `776908055e9498a329d84b25624d43be96f717d1` plus pull request 4 (`75a33572c681604b6042d852c1aca239faa540c5`); Skills `main` at `c548740a00d5068ec48953be8e7d0ee7c1bf203d`
