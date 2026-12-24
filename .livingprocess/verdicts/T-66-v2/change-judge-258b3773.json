@@ -1,0 +1,107 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-66-v2",
+  "card_fingerprint": "sha256:ecce199d40f45dab319df2a16144da948ac9ccabe09ffcbfedb7b99549e898e5",
+  "commit": "258b3773f722247f2de6d2b6669ad52eb20dbcb8",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "GPT-6",
+    "tool": "Codex"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "Clerk packet ownership test",
+      "result": "passed",
+      "evidence": "Head 258b3773f722247f2de6d2b6669ad52eb20dbcb8 exit 0 (1 test OK); base bf03f296fb6976c16407432f1eec2456b844027c exit 1, assertion on design-interactive-ui-quiet-architecture related_skill_ids."
+    },
+    {
+      "criterion": "AC2",
+      "check": "Clerk packet tracked-path coverage test",
+      "result": "passed",
+      "evidence": "Head 258b3773 exit 0 (1 test OK); base bf03f296 exit 1, unmapped plugins/design/skills/design-interactive-ui/references/inspiration.md."
+    },
+    {
+      "criterion": "AC3",
+      "check": "Clerk packet structural validation [keeps]",
+      "result": "passed",
+      "evidence": "Head 258b3773 exit 0; base bf03f296 exit 0; both report OK 11 plugin(s), 33 skill(s) -- all checks passed."
+    },
+    {
+      "criterion": "AC4",
+      "check": "Clerk packet catalog comparison [keeps]",
+      "result": "passed",
+      "evidence": "Head 258b3773 exit 0; base bf03f296 exit 0; catalog.json is up to date on both."
+    },
+    {
+      "criterion": "AC5",
+      "check": "Clerk packet targeted inspiration mapping test",
+      "result": "passed",
+      "evidence": "Head 258b3773 exit 0 (1 test OK); base bf03f296 exit 1 (method absent). Clerk undo runs the head test on old code and reports it failing."
+    },
+    {
+      "criterion": "F:plugins/design/evals/design-interactive-ui/expected.json",
+      "check": "Diff against AC1 and protected eval expectations",
+      "result": "passed",
+      "evidence": "At 258b3773, expected.json:20-33 sets related_skill_ids to [] for each of the three named quiet cases. The diff changes no other expectation fields and adds/removes no case. AC1 passes; individually restoring each prohibited ID in a copy yields exit 1."
+    },
+    {
+      "criterion": "F:tests/test_check_eval_definitions.py",
+      "check": "Diff against AC1 and protected ownership assertions",
+      "result": "passed",
+      "evidence": "At 258b3773, tests/test_check_eval_definitions.py:525-528 retains the owned-by-folder and empty-related-ID assertions and changes only expected quiet count 46 to 49. Removing each named quiet case separately in the temporary copy produces (15,48) vs (15,49), exit 1."
+    },
+    {
+      "criterion": "F:.github/verification/manifest.json",
+      "check": "Diff against AC2 and AC5",
+      "result": "passed",
+      "evidence": "At 258b3773, .github/verification/manifest.json:240 adds exactly the inspiration reference to marketplace-structure uses; intentionally_unmapped is unchanged. AC2 and AC5 exit 0. Removing that entry in a copy makes both exit 1."
+    },
+    {
+      "criterion": "F:tests/test_verification_kit.py",
+      "check": "Diff against AC5 and existing feature map tests",
+      "result": "passed",
+      "evidence": "At 258b3773, tests/test_verification_kit.py:1574-1580 adds a test checking the reference among marketplace-structure hits and checking each intentionally_unmapped pattern with glob_match. Existing feature map tests are unchanged. Independent mutations of wrong area and overlapping patterns all fail AC5."
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "Catalog consistency against AC4",
+      "result": "passed",
+      "evidence": "No catalog.json diff from bf03f296 to 258b3773. The permitted file needs no update because generator check reports catalog.json is up to date at both commits (AC4 exit 0)."
+    },
+    {
+      "criterion": "intent",
+      "check": "Frozen goal and all five acceptance criteria",
+      "result": "passed",
+      "evidence": "At 258b3773, all five card checks exit 0. Expected evals are still the same seven cases; three quiet ownership expectations are corrected (expected.json:20-33), the quiet-case total is 49 (tests/test_check_eval_definitions.py:528), marketplace-structure covers the exact reference (manifest.json:240), and the targeted no-unmapped test protects AC5 (tests/test_verification_kit.py:1574-1580)."
+    },
+    {
+      "criterion": "checks",
+      "check": "Clerk undo plus independent mutation checks on a temporary detached copy",
+      "result": "passed",
+      "evidence": "Clerk undo notices 4/4 pieces; AC1, AC2 and AC5 fail on old code with head tests; no unnoticed, skipped, new-file or not-tried pieces. Independently on a 258b3773 copy, AC1 exits 1 after restoring each original related skill ID separately (architecture, review, supplied design), removing each whole quiet case separately (15,48 vs 15,49), and renaming all entries of the architecture case to mismatch the owner folder. Removing reference mapping gives AC2=1 and AC5=1; moving it into the wrong area gives AC2=0 and AC5=1. Adding exact reference or wildcard plugins/design/skills/**/inspiration.md to intentionally_unmapped, both with and without its correct area mapping, gives AC2=0 and AC5=1 for all four variants. Restored AC1 and AC5 controls both exit 0. Only the explicit quiet count changed in the existing ownership test; no existing feature map test was weakened."
+    },
+    {
+      "criterion": "scope",
+      "check": "Entire packet file list and protected behaviors",
+      "result": "passed",
+      "evidence": "The packet lists four implementation/test files changed, all permitted. Their exact diff only changes three quiet related_skill_ids, quiet count 46 to 49, one marketplace-structure uses entry, and adds AC5. It additionally lists new T-66 and T-66-v2 cards/sheets/locks, not modifications to existing frozen artifacts. No protected prompt/grader/other plugin/skill/reference/version/marketplace/configuration/workflow/check/unmapped-list difference. Check commands are deterministic; no paid model eval is part of this change judgment."
+    },
+    {
+      "criterion": "security",
+      "check": "Complete implementation/test diff for secrets and reachable weaknesses",
+      "result": "passed",
+      "evidence": "Reviewed expected.json:20-33, manifest.json:240, tests/test_check_eval_definitions.py:525-528 and tests/test_verification_kit.py:1574-1580. Changes consist of empty metadata arrays, one literal in-repo path, adjusted count assertion and a read-only test using existing glob matching. No input execution, unsafe deserialization, credentials, path traversal, weakened checks or new reachability found."
+    },
+    {
+      "criterion": "lock",
+      "check": "Pinned Clerk packet frozen fingerprint",
+      "result": "passed",
+      "evidence": "Lock matches sha256:ecce199d40f45dab319df2a16144da948ac9ccabe09ffcbfedb7b99549e898e5 for T-66-v2."
+    }
+  ],
+  "notes": [],
+  "reason": "All card checks, independent file criteria and gates pass. The targeted test rejects both wrong-area mappings and unmapped exceptions that the general coverage test accepts."
+}
