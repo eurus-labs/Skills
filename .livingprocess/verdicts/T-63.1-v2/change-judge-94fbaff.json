@@ -1,0 +1,237 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-63.1-v2",
+  "card_fingerprint": "sha256:9788d40362ccdb7a66e5f2873dbab8710d561853467f1c8ff0b3742dcbe42b0f",
+  "commit": "94fbaffb2470bffc7aabde54ca4fc266c91bbfc5",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_copies_only_the_table",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_check_finds_an_old_or_missing_copy",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_refuses_a_bad_source_and_update",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_refuses_a_link",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_the_mode_is_described",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_the_mode_is_released",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_target tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_parent_folder tests.test_living_process.TestSetupSymlink.test_refuses_a_symlinked_folder_to_create tests.test_living_process.TestSetupSymlink.test_refuses_a_resolved_path_outside_the_root tests.test_living_process.TestAutoGate.test_setup_repo tests.test_living_process.ModelTableTests.test_other_modes_behave_as_before",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_starts_nothing_and_stays_offline",
+      "result": "passed",
+      "evidence": "exit 0 on the head 94fbaff, exit 1 on the base 9bec343"
+    },
+    {
+      "criterion": "D:2",
+      "check": "the change against decision 2",
+      "result": "passed",
+      "evidence": "setup_repo.py:225 reads the source as bytes, :262 writes exactly those bytes and :250 compares with a plain !=; no header is added. In a copy, dropping the carriage return, adding a last line break and adding a header each make the check of AC1 exit 1"
+    },
+    {
+      "criterion": "D:3",
+      "check": "the change against decision 3",
+      "result": "passed",
+      "evidence": "the added lines of setup_repo.py, run-living-process/SKILL.md, plugins/living-process/README.md, plugin.json and the gate setup guide were read: none names a model or a vendor and none holds the table; spec texts are not in the diff"
+    },
+    {
+      "criterion": "D:7",
+      "check": "the change against decision 7",
+      "result": "passed",
+      "evidence": "setup_repo.py:289-290 refuses --update with exit 2; :295-296 handles the mode before the plugin's own files are loaded; strace of a copy shows mkdir .livingprocess, one new file beside the table and its rename to .livingprocess/model-choice.md, and of --check no write at all"
+    },
+    {
+      "criterion": "D:8",
+      "check": "the change against decision 8",
+      "result": "passed",
+      "evidence": "strace of a copy and of --check shows one execve (python itself) and no socket, connect, fork or clone; setup_repo.py:18-23 imports only argparse, contextlib, os, re, stat and sys"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/scripts/setup_repo.py",
+      "check": "the file against the goal and AC1-AC4, AC7, AC8",
+      "result": "passed",
+      "evidence": "run by hand on missing, empty, folder, pipe, unreadable and looping sources, and on linked, hard-linked, folder, pipe, read-only, unreadable and locked targets, as root and as an ordinary user: exit codes and messages fit AC1-AC4, no traceback, the old copy stayed whole on every failure, a hard link to an outside file was not written through. Base and head gave the same output, exit code, bytes and file modes in 16 repository states with no option, --check, --update and both"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "the file against AC5",
+      "result": "passed",
+      "evidence": "SKILL.md:147-150 (setup section) and :178 (resource table) name what the mode reads, the one file, --check, no network call and no pull request; each statement is true of setup_repo.py:220-266"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "the file against AC5 and AC6",
+      "result": "passed",
+      "evidence": "README.md:7 says 0.7.2 (Clerk 0.6.1); :132-139 describes the mode; the claim that the gate asks for a person is true of clerk.py:3073-3077"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "the file against AC6",
+      "result": "passed",
+      "evidence": "only the version of living-process changes, 0.7.1 to 0.7.2; tools/validate.py exits 0 and tools/build_catalog.py --check says catalog.json is up to date"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "the file against AC6",
+      "result": "passed",
+      "evidence": "only the version of living-process changes, 0.7.1 to 0.7.2; tools/validate.py exits 0 and tools/build_catalog.py --check says catalog.json is up to date"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "the file against AC6",
+      "result": "passed",
+      "evidence": "only the version of living-process changes, 0.7.1 to 0.7.2; tools/validate.py exits 0 and tools/build_catalog.py --check says catalog.json is up to date"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "the file against AC6",
+      "result": "passed",
+      "evidence": "only the version of living-process changes, 0.7.1 to 0.7.2; tools/validate.py exits 0 and tools/build_catalog.py --check says catalog.json is up to date"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "the file against AC6",
+      "result": "passed",
+      "evidence": "only the version of living-process changes, 0.7.1 to 0.7.2; tools/validate.py exits 0 and tools/build_catalog.py --check says catalog.json is up to date"
+    },
+    {
+      "criterion": "F:doc/living-process-gate-setup.md",
+      "check": "the file against AC5",
+      "result": "passed",
+      "evidence": "lines 93-105 say what the command reads, the one file it writes, --check with exit 0 and 1, no --update, no network call and no pull request; each statement was seen true in a run"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "the file against the goal and the criteria",
+      "result": "passed",
+      "evidence": "adds ModelTableTests with one test per criterion and one more for failed reads and writes; the values changed in existing tests are the version numbers. The file passes on Python 3.13 (174 tests); the new class also on 3.12 and as an ordinary user. The gap in the test of AC5 is counted in the row `checks`"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "the file against AC6 and Must not change",
+      "result": "passed",
+      "evidence": "four version numbers and two pinned digests change, those of the two SKILL.md blocks AC5 changes; the search for the 0.7.1 entry stays; 198 tests pass"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "the file against AC6",
+      "result": "passed",
+      "evidence": "CHANGELOG.md:12-15 is one new entry for 0.7.2 with Clerk 0.6.1; the 0.7.1 entry is unchanged"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against the change",
+      "result": "passed",
+      "evidence": "one command copies the table, --check says that the copy is old, and nothing else in the repository changes: seen in runs on 8 repository states and in strace"
+    },
+    {
+      "criterion": "checks",
+      "check": "hand-made breaks of every criterion in throwaway worktrees",
+      "result": "failed",
+      "evidence": "The check of AC5, test_the_mode_is_described, still passes when parts of AC5 are not met. (1) Gate setup guide without what the mode reads: 'The command reads `<file>` and writes only' became 'The command writes only', and 'Change it in its source and copy that file into every other repository:' became 'To bring the copy in a repository up to date, run:': exit 0, and exit 0 also with the first edit alone. The needle 'reads' is met by the unrelated words 'a checkout that changes line endings reads as different' (guide line 104); with that word replaced too the check exits 1. Both test files of living-process, test_instructions.py and validate.py stay green as well. (2) A vendor and a model of the table in the setup text about the mode: 'To copy a model table (Google Carbon for the strong tier) into a repository, run' in SKILL.md:147: exit 0, because the test cuts that text off before the first '--model-table'; the same names after the option give exit 1. The other breaks were noticed. AC1, 22 breaks (changed bytes, wrong word or exit code, another file or folder written, stale Clerk refused, equal copy rewritten, .github link refused, source equal to the copy refused or emptied): exit 1 each. AC2, 16 breaks (loose compare, exit 0 or 2 for a missing copy, wrong word, no file named, a write under --check, links refused, Clerk looked at): exit 1 each. AC3, 17 breaks, with the `Must not happen` example (misspelled source empties or removes the copy) and the empty text that installs the gate: exit 1 each. AC4, 16 breaks (no look at the folder, the file, inside, dangling or resolved links; exit 0, 2 or 3; path not named; folder or plain file replaced): exit 1 each. AC5, 38 other omissions and names over the five texts: exit 1 each. AC6, 13 breaks (each version, README, changelog, validate.py, Clerk number): exit 1 each. AC7, whose new test passes on the base by design, 22 breaks of setup, --check and --update: exit 1 each, 16 of them also with the new test alone. AC8, 9 breaks (subprocess, os.system, fork, popen, posix_spawn, socket, urllib, name lookup): exit 1 each. No existing check was removed or made weaker",
+      "condition": "fail_any[0]"
+    },
+    {
+      "criterion": "scope",
+      "check": "changed files and behavior against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "no clerk.py, workflow, config.json, template or .livingprocess/model-choice.md in the diff; existing tests change only in version numbers and two pinned digests; setup, --check and --update are the same as on the base in 16 states; no network, no pull request, one repository per call, the table's text is not looked at. The plan's Status line changes too and no section protects it"
+    },
+    {
+      "criterion": "security",
+      "check": "the diff of setup_repo.py read for injection, unsafe paths and secrets",
+      "result": "passed",
+      "evidence": "setup_repo.py:177-307 read: no shell, no deserialization, no secret in the diff. Links and paths that lead outside --root are refused at :235 before a write; the new file is opened with a random name in exclusive mode (:199, :205) and moved over the target, so a link put there is replaced, not followed (CWE-59). What is left is a race between the look and the write (CWE-367), open only to someone who can already write in the repository, as in the other modes"
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet's fingerprint line",
+      "result": "passed",
+      "evidence": "sha256:9788d40362ccdb7a66e5f2873dbab8710d561853467f1c8ff0b3742dcbe42b0f; lock: matches"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The test of AC5 looks at the README only in paragraphs that hold `--model-table`: a vendor's name in the heading of the section, or a model's name in a second paragraph of it, gives exit 0. For a model name another test of the repository looks at the whole README, but its list lacks Carbon, Helium, Neon and Hydrogen",
+      "at": "tests/test_living_process.py:2395"
+    },
+    {
+      "summary": "The test of AC5 looks for words, not for what they say: a help text in which --check 'exits 0 when the copy differs or is missing' gives exit 0",
+      "at": "tests/test_living_process.py:2402"
+    },
+    {
+      "summary": "The state of the card's second example, an old Clerk and no workflow together, is in no test: the states are an old Clerk with an old workflow, and the current Clerk with no workflow. Adding a workflow or a Clerk in either is noticed (exit 1); only a build that does so in just the joint state would pass (tried: exit 0). The head does the example right: run by hand, 1, 0 and 0 for check, copy and check, the Clerk still 0.3.0 and no workflow",
+      "at": "tests/test_living_process.py:2033"
+    },
+    {
+      "summary": "test_a_failed_read_or_write_keeps_the_old_copy is named by no criterion, so the Clerk does not run it; only the repository's own test run does. It is a real test: writing in place, a temporary file or a new folder left behind, a read-only copy replaced and a traceback on a write error each give exit 1",
+      "at": "tests/test_living_process.py:2272"
+    },
+    {
+      "summary": "A read-only copy that differs is refused with exit 1, also for root. This is a choice of the build: the card does not name it, and neither the help nor the README, SKILL.md or the guide tells the user. That a link is refused is said only in the script's docstring, not in the README sentence on setup and --update",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:260"
+    },
+    {
+      "summary": "A run killed between the write and the move (tried with SIGTERM) leaves .livingprocess/model-choice.md.<16 hex digits>.tmp behind, and no later run removes or names it. The old copy stays whole, so nothing is lost",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:199"
+    },
+    {
+      "summary": "The copy is replaced by a new file: its mode is kept, its owner, group and hard links are not. Where the user may write the file but not its folder, the copy stops with 'cannot write', exit 1, and the old copy stays",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:209"
+    },
+    {
+      "summary": "--check says MISSING, exit 1, also when something is there that is no readable table: a folder or a pipe at the target, a plain file at .livingprocess, or a folder the user may not enter. A copy the user may not read gives exit 2 with --check and exit 1 without; the texts name only exit 0 and 1",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:248"
+    },
+    {
+      "summary": "`--root \"\"`, as from an unset shell variable, writes the table into the current folder with exit 0. The other modes did the same before this change; the card guards only the empty --model-table",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:291"
+    },
+    {
+      "summary": "The feature description of the plugin does not mention the new mode; the card does not list the file",
+      "at": ".github/verification/features/plugin-living-process.md:11"
+    },
+    {
+      "summary": "The plan's Branch line names feat/living-process-model-table, but the judged branch is feat/living-process-model-table-sync",
+      "at": "doc/plan-63-living-process-model-table.md:5"
+    }
+  ],
+  "reason": "The gate `checks` fails: the check of AC5 still passes when the gate setup guide no longer says what the mode reads, and when the setup text about the mode names a vendor and a model. No defect was found in the script itself."
+}

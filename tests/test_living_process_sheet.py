@@ -2869,7 +2869,7 @@ RUNS_AND_OPENINGS = {
 # What each text says about the change; a text names only what belongs in it.
 EVERY_LIST = {
     PROCESS_README: (
-        "Version 0.7.1 (Clerk 0.6.1)",
+        "Version 0.7.2 (Clerk 0.6.1)",
         "A card holds the result (goal, criteria with named checks, examples) and the limits",
         "also answers the gate `checks`",
         "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
@@ -4751,8 +4751,8 @@ class B(unittest.TestCase):
             "f6d1df1897cc", "f149377209fd", "6d07457e5395", "12c3cc3cfd35", "2016778a2c32", "04f2c1cc48f3",
             "df54fafe1cd9", "80e470955cc4", "7c152d24697b", "04e379c6932b", "8f8ed8f5a5db", "4c74c7963cb4",
             "5dcf6efdfeb3", "a73df8d3b291", "5c63a32a20df", "9c9640df22c8", "3a861220f8fa", "de33fd9fdc3f",
-            "3564da2c7b20", "35c879f95643", "c7d1aa7fdeb9", "2697fb82e74a", "7456d1859459", "747ec79c3448",
-            "f94d1fc23283", "fb51ce34d2ec", "6505d28bf2d6", "fde04fc623c0", "1733b615efb3",
+            "3564da2c7b20", "35c879f95643", "c7d1aa7fdeb9", "2697fb82e74a", "6932e23cbc8e", "747ec79c3448",
+            "f94d1fc23283", "fb51ce34d2ec", "0b5dd7ea3338", "fde04fc623c0", "1733b615efb3",
         ),
     }
 
@@ -4858,7 +4858,7 @@ class B(unittest.TestCase):
         version = re.search(r'^VERSION = "([\d.]+)"$', lp.slurp(lp.CLERK), re.M).group(1)
         self.assertEqual(version, "0.6.1")
         self.assertIn("# clerk-version: 0.6.1", lp.slurp(lp.CLERK))
-        for name, number in (("living-process", "0.7.1"), ("reasoning", "0.9.1")):
+        for name, number in (("living-process", "0.7.2"), ("reasoning", "0.9.1")):
             for folder in (".claude-plugin", os.path.join(".github", "plugin")):
                 data = json.loads(lp.slurp(os.path.join(lp.REPO, "plugins", name, folder, "plugin.json")))
                 self.assertEqual(data["version"], number, (name, folder))
@@ -4867,7 +4867,7 @@ class B(unittest.TestCase):
                 data = json.loads(lp.slurp(os.path.join(lp.REPO, *path)))
                 entry = next(p for p in data["plugins"] if p["name"] == name)
                 self.assertEqual(entry["version"], number, (name, path))
-        self.says(PROCESS_README, "Version 0.7.1 (Clerk 0.6.1)", "`clerk.py` (0.6.1)")
+        self.says(PROCESS_README, "Version 0.7.2 (Clerk 0.6.1)", "`clerk.py` (0.6.1)")
         self.says((".github", "verification", "features", "plugin-living-process.md"), "(Clerk 0.6.1)")
         guide = lp.slurp(os.path.join(lp.REPO, "doc", "living-process-gate-setup.md"))
         self.assertEqual(set(re.findall(r"Clerk (\d+\.\d+\.\d+)", guide)), {version})
