@@ -1,6 +1,6 @@
 # Plan 64 — Bring the organization's templates up to date
 
-Status: draft
+Status: approved
 Date: 2026-12-24
 Branch: `docs/org-templates-plan` here for the plan; `fix/org-defaults-layout` in `.github`; `docs/agents-process-rules` in Template
 Baseline: `.github` `main` at `fb82cb4312f38f3ff2785915d24801dcd11c9a7f`; Template `main` at `776908055e9498a329d84b25624d43be96f717d1`; Skills `main` at `2ca6ff6289b3f953fb009887592982dae96dd9dd`
@@ -26,15 +26,15 @@ agent, and the organization's page shows only what the owner wants there.
    A new repository gets one copy, once.
 4. **Template's `AGENTS.md` (96 lines, limit 120) has no workflow and no rule for choosing a model.** The working
    repositories have both.
-5. **LivingProcess, LivingAgent, LivingOS and LiveFactory are private.** A link on the public page would give a visitor
-   a "not found" page.
+5. **LivingProcess, LivingAgent, LivingOS and LiveFactory are private.** A link on the public page gives a visitor a "not
+   found" page.
 
 ## Decisions
 
-1. **The public page lists Skills only.** Repository-Manager and SimpleExplorer leave it (the owner asked for repositories
-   such as Musubi and Repository-Manager to go). Private repositories are not named. Rejected: listing the four private
-   projects, because the links do not open for visitors and a name made public cannot be taken back; one can be added
-   on the day it becomes public.
+1. **The public page lists the LivingStack: Skills, LivingProcess, LivingAgent, LivingOS and LiveFactory, each with a
+   link** (the owner, 24 Dec). Repository-Manager and SimpleExplorer leave it. The owner accepts that the links of the
+   private repositories do not open for visitors; one line on the page says so. The descriptions stay general and
+   quote nothing from a private repository. Rejected: listing Skills only, which was proposed first.
 2. **Move the files in `.github` to the folders GitHub reads,** and delete the empty `.github` file. The two present
    forms move byte for byte. Rejected: describing the present layout, because it does not work.
 3. **`.github` gets its own `verify` check:** the commit check, plus a check that each default file is in the right folder
@@ -78,8 +78,25 @@ Part A, `.github` (first):
 | Limits | yes | What must not change, what is out of scope, and when to stop and ask. |
 | Context | no | Links to the plan, the files and earlier decisions. No secrets or private data. |
 
-- `pull_request_template.md`, `CONTRIBUTING.md`, `README.md` and `profile/README.md` as decided. The pull request template
-  stays where it is: GitHub already serves it from there.
+- `profile/README.md`, the wanted text above the two closing lines, which stay:
+
+```markdown
+# eurus-labs
+
+LivingStack: tools for working with AI agents, where agents do the work and people steer.
+
+| Project | What it is |
+| ------- | ---------- |
+| [Skills](https://github.com/eurus-labs/Skills) | Agent Skills for GitHub Copilot, Claude Code and other skills-compatible agents, grouped into installable plugins. |
+| [LivingProcess](https://github.com/eurus-labs/LivingProcess) | The way of working: agents propose and judge work, people steer. |
+| [LivingAgent](https://github.com/eurus-labs/LivingAgent) | A harness that takes one task from plan to reviewed change. |
+| [LivingOS](https://github.com/eurus-labs/LivingOS) | An always-on operating system that changes itself when asked. |
+| [LiveFactory](https://github.com/eurus-labs/LiveFactory) | An agent that runs in a loop. |
+
+Some of these repositories are still private, so their links may not open for you yet.
+```
+
+- `pull_request_template.md`, `CONTRIBUTING.md`, `README.md` as decided. The pull request template stays where it is: GitHub already serves it from there.
 
 Part B, Template:
 
@@ -129,8 +146,7 @@ Out:
 ## Tech stack and constraints
 
 English only, no name of the owner, Conventional Commits, the owner's GitHub no-reply identity. Both repositories are
-public: no private repository is linked, and nothing from one is quoted except the model table, which Skills already
-publishes.
+public: nothing from a private repository is quoted except the model table, which Skills already publishes.
 
 ## Acceptance criteria
 
@@ -142,7 +158,8 @@ publishes.
       on such a copy
 - [ ] Failure case: a pull request body with a session link still fails the commit check, and a body with the filled-in
       "Plan and model" section passes — checked by running the check's pattern on both
-- [ ] The public page names none of Musubi, Repository-Manager, SimpleExplorer or a private repository — checked by `grep`
+- [ ] The public page links the five LivingStack repositories and names none of Musubi, Repository-Manager or
+      SimpleExplorer — checked by `grep`
 - [ ] Template's `AGENTS.md` has at most 120 lines — checked by `wc -l`
 - [ ] Template's model table equals the source — checked by `cmp`
 - [ ] `setup_repo.py --root <copy of Template>` exits 0 — checked by running it
