@@ -9,6 +9,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Repairs after the review of the lighter rules** (`living-process` 0.7.1, Clerk 0.6.1, `reasoning` 0.9.1): a verdict of the
+  final judge counts only when the planning session committed it, and a coder run that changes a card, a sheet, a
+  lock, the config, a verdict or a record fails the review. The one fix run has one end. A note about a security
+  problem, data loss or a wrong result goes into it, nobody repairs a lock, and a small change without a card and a
+  card with an unusable verdict file wait for the owner's review like the other two cases. `write-task-card` and
+  `write-plan` agree on when a card is frozen and what follows a first `hold`. The specification texts and the
+  gate's reason for a held change follow. The packet shows a carriage return inside a line, only regular `.json`
+  files under `verdicts/` and `records/` are hidden from the judges, `undo` counts no check that reads a commit,
+  takes no runner option for a test module and names skipped tests, and the test script runs every loaded test. Run
+  `setup_repo.py --update` to get the new Clerk; sheets sealed by Clerk 0.6.0 stay valid.
+
 - **Cards lock results, not steps; lighter rules; tiers instead of models** (plan 62; `living-process` 0.7.0,
   Clerk 0.6.0, `reasoning` 0.9.0): a card holds the result and the limits only, `files:` is the expected area, and a
   plan's `Approach (open)` may be left by the builder, who logs why in `.livingprocess/logs/<card>.md`. The judge of

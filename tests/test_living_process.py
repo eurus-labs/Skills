@@ -1437,24 +1437,24 @@ class TestAutoGate(unittest.TestCase):
         setup_section = skill.split("## Setup", 1)[1].split("## ", 1)[0]
         self.assertIn("scripts/setup_repo.py", setup_section)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        for needle in ("0.6.0", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
+        for needle in ("0.6.1", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
             self.assertIn(needle, readme, needle)
 
-    def test_clerk_version_0_6_0(self):
+    def test_clerk_version_0_6_1(self):
         src = slurp(CLERK)
-        self.assertIn("# clerk-version: 0.6.0", src)
-        self.assertIn('VERSION = "0.6.0"', src)
+        self.assertIn("# clerk-version: 0.6.1", src)
+        self.assertIn('VERSION = "0.6.1"', src)
         proc = clerk("--version")
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout.strip(), "clerk.py 0.6.0")
+        self.assertEqual(proc.stdout.strip(), "clerk.py 0.6.1")
         copies = glob.glob(os.path.join(PLUGIN, "skills", "*", "scripts", "clerk.py"))
         self.assertEqual(len(copies), 5)
         for copy in copies:
             text = slurp(copy)
-            self.assertIn("# clerk-version: 0.6.0", text, copy)
-            self.assertIn('VERSION = "0.6.0"', text, copy)
+            self.assertIn("# clerk-version: 0.6.1", text, copy)
+            self.assertIn('VERSION = "0.6.1"', text, copy)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        for needle in ("(Clerk 0.6.0)", "`clerk.py` (0.6.0)"):
+        for needle in ("(Clerk 0.6.1)", "`clerk.py` (0.6.1)"):
             self.assertIn(needle, readme, needle)
         proc = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "materialize.py"), "--check"],
                               capture_output=True, text=True)
@@ -1463,13 +1463,13 @@ class TestAutoGate(unittest.TestCase):
             with open(MATERIALIZED, "rb") as source:
                 self.assertEqual(installed.read(), source.read())
 
-    def test_living_process_version_0_7_0(self):
+    def test_living_process_version_0_7_1(self):
         for rel in (
             ("plugins", "living-process", ".github", "plugin", "plugin.json"),
             ("plugins", "living-process", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.7.0", rel)
+            self.assertEqual(data["version"], "0.7.1", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
@@ -1477,13 +1477,13 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.7.0", rel)
+            self.assertEqual(entry["version"], "0.7.1", rel)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("0.7.0", readme)
+        self.assertIn("0.7.1", readme)
         self.assertNotIn("0.4.0", readme)
         # The Clerk keeps its own number, and the README names it beside the plugin's.
         clerk_version = re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1)
-        self.assertIn("Version 0.7.0 (Clerk %s)" % clerk_version, readme)
+        self.assertIn("Version 0.7.1 (Clerk %s)" % clerk_version, readme)
         self.assertIn("`clerk.py` (%s)" % clerk_version, readme)
 
     def _reasoning_skill(self, name):
@@ -1550,7 +1550,8 @@ class TestAutoGate(unittest.TestCase):
         self.assertIn("editing cards or verdicts", step3)
         output_fmt = self._flat(text.split("## Output format", 1)[1].split("## Steps", 1)[0])
         self.assertIn(
-            "Task card: <card id>. Never edit any task card, `.lock` file, `.livingprocess/config.json`, verdict, or record.",
+            "Task card: <card id>. Under `.livingprocess/` change only your log, and `bin/clerk.py` only when the card asks "
+            "to refresh the installed Clerk: never a card, a sheet, a lock, `config.json`, a verdict or a record.",
             output_fmt,
         )
 
@@ -1583,11 +1584,11 @@ class TestAutoGate(unittest.TestCase):
             self.assertEqual(re.findall(r"\]\(([^)]+)\)", text), [], name)
             self.assertEqual(re.findall(r"\[(?:write-task-card|judge-plan|judge-change|plan-judge)\]\(", text), [], name)
 
-    def test_reasoning_version_0_9_0(self):
+    def test_reasoning_version_0_9_1(self):
         gh_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".github", "plugin", "plugin.json"))
         cl_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".claude-plugin", "plugin.json"))
         self.assertEqual(gh_plugin, cl_plugin)
-        self.assertEqual(json.loads(gh_plugin)["version"], "0.9.0")
+        self.assertEqual(json.loads(gh_plugin)["version"], "0.9.1")
         gh_market = slurp(os.path.join(REPO, ".github", "plugin", "marketplace.json"))
         cl_market = slurp(os.path.join(REPO, ".claude-plugin", "marketplace.json"))
         self.assertEqual(gh_market, cl_market)
@@ -1598,7 +1599,7 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(raw)
             entry = next(p for p in data["plugins"] if p["name"] == "reasoning")
-            self.assertEqual(entry["version"], "0.9.0", label)
+            self.assertEqual(entry["version"], "0.9.1", label)
         readme = slurp(os.path.join(REPO, "plugins", "reasoning", "README.md"))
         for needle in (
             ".livingprocess/config.json",
@@ -1628,7 +1629,7 @@ class TestAutoGate(unittest.TestCase):
         cfg = json.loads(slurp(cfg_path))
         self.assertEqual(cfg["mode"], "shadow")
         self.assertEqual(slurp(cfg_path), slurp(src_cfg))
-        self.assertIn("# clerk-version: 0.6.0", slurp(clerk_dst))
+        self.assertIn("# clerk-version: 0.6.1", slurp(clerk_dst))
         self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
         self.assertEqual(slurp(wf_dst), slurp(src_wf))
         proc = subprocess.run([sys.executable, "-B", setup, "--check", "--root", REPO],

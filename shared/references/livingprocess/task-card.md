@@ -1,10 +1,10 @@
-> Copied from `spec/task-card.md` of the LivingProcess repository at commit `a56cabc12fe7e9262cd849372bc115c9420137c2`.
+> Copied from `spec/task-card.md` of the LivingProcess repository at commit `ebdbb50b1ce3601bdddac166659d7d6d201abf2f`.
 > The section "How this plugin applies it" at the end is added here, and links to the other spec files are plain text; nothing else differs from the source.
 
 # Task card format
 
 Principles 1, 2 and 8. A task card is one piece of work: one change, one review. It is written before work
-starts and frozen once approved. It is plain Markdown with a short header, so any tool can read and write it.
+starts, and frozen (see Freezing). It is plain Markdown with a short header, so any tool can read and write it.
 
 ## Fields
 
@@ -54,10 +54,10 @@ One sentence: what will be true afterwards, and why.
   `[observed]` when it only describes what the code does today. Only confirmed criteria can be pass criteria.
   `[keeps]` is added when the criterion protects something that works already, so its check passes before the work is
   built too. The criteria of a card from an approved plan carry `[confirmed: spec <plan path>]`, and the card then
-  needs no approval of its own. A criterion that no decision of the plan supports is a change of the plan, which a
-  person approves; so is every card without a plan.
+  needs no approval of its own. A person approves every card without a plan, and every criterion that no decision of
+  the plan supports, because that one changes the plan.
 - **Open questions are empty before work starts.** They are answered by a person, never guessed.
-- **The intent question.** Before approval, a judge asks: *"Could someone meet every word of this card and still
+- **The intent question.** Before work starts, a judge asks: *"Could someone meet every word of this card and still
   miss what was meant?"* If yes, the card goes back with the missing criterion.
 - **Status names** are the same everywhere: `waiting`, `working`, `needs_you`, `watching`, `done` (with a result:
   `ok`, `blocked` or `rolled_back`). Where the card is inside the work may be a separate field (`stage`).
@@ -76,10 +76,13 @@ gap, and goes to the judge of the change. An answer that a program works out is 
 
 ## Freezing
 
-When the card is approved, its **fingerprint** is recorded: the SHA-256 of the card text together with the
-acceptance checks it names, the list of "must not change" files and its grading sheet (`sheet.md`) when
-it has one. A program check compares the fingerprint before every judgment; any difference is a veto. To change a
-card, write a new version and approve it again.
+A card is frozen before a judge reads it: its **fingerprint** is recorded, the SHA-256 of the card text together with
+the acceptance checks it names, the list of "must not change" files and its grading sheet (`sheet.md`) when
+it has one. A card without a plan is frozen when a person approves it. A card of a plan is frozen and judged while the
+plan is a draft, and building starts only after the plan is approved.
+
+A program check compares the fingerprint before every judgment; any difference is a veto. To change a card, write a new
+version, which is frozen and approved like the first.
 
 ## How this plugin applies it
 

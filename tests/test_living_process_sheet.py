@@ -2510,9 +2510,10 @@ def model_names(words):
     return re.compile(r"\b(?:chat)?(%s)(?![a-z])" % "|".join(words), re.I)
 
 # The git blob ids of the specification's texts at this commit of LivingProcess; in task-card.md the one link is plain.
-SPEC_COMMIT = "a56cabc12fe7e9262cd849372bc115c9420137c2"
-SPEC_BLOBS = {"sheet.md": "5af39504dd6be4f3f3098ccfa6ba29962b8b74ad",
-              "task-card.md": "ffc776383a6ea1d61e2e8068f64fb6b8d15d9bb2"}
+SPEC_COMMIT = "ebdbb50b1ce3601bdddac166659d7d6d201abf2f"
+SPEC_BLOBS = {"sheet.md": "330ae538c78340dbaa0be5a03c6965783ebe40ad",
+              "task-card.md": "b5b34ff64df5d2e5bef2e8546c9b84b050805fbd",
+              "verdict.md": "b601053ab4e7ace922e8727d4e6e459ae6ccad58"}
 
 WRITE_SAYS = (
     "**The card holds the result and the limits only.** Result: the goal, the criteria and the examples.",
@@ -2603,19 +2604,27 @@ FINDINGS = (
 ONE_FIX = "After the final judge there is exactly one fix run, whatever failed before it, and it counts in no ladder."
 STILL_STOPS = ("Only a security problem, possible data loss or a wrong result still stops the pull request; a failed "
                "check of the card or a broken lock is a wrong result.")
-STOPPED = ("When one of these is still open after it, start no other run and open no pull request: commit the verdicts "
-           "all the same, so that nobody judges the same commit again, and tell the owner what is open and the choices: "
-           "a new run on their word, a changed plan, or dropping it.")
+STOPPED = ("When one of these is still open after it, start no other run and open no pull request: tell the owner what "
+           "is open and the choices: a new run on their word, a changed plan, or dropping it.")
+ONE_END = ("The fix run ends when it returns, however it returns: unfinished or with failed checks, it counts as open and "
+           "blocking, even when no single finding is named.")
+NONE_BY_ITSELF = "No other run starts by itself, in this session or in a later one"
 KNOWN_LIMIT = ("Anything else still open is listed in the pull request as a known limit, with the reason why the gate "
                "is not ready.")
-CASES = ("Four cases wait only for the owner's review: a part that the approved plan marks as needing no card, with "
-         "the reason; a card held twice; a card fixed after the final judge; and a card that both judges passed and "
-         "that is `big` or `owner_only` (stage `person`).")
+CASES = ("Four cases wait only for the owner's review: a change without a card that may have none (a part that the "
+         "approved plan marks as needing no card, with the reason, or, outside a plan, a small, low-risk change that is "
+         "not of the never-small kinds); a card held twice; a card fixed after the final judge; and a card that both "
+         "judges passed and that stands at stage `person` (`big`, `owner_only`, or a verdict file that cannot be used).")
 CASES_OPEN = ("A pull request for them opens in both modes (`shadow` and `enforce`): it says why the gate is not ready "
               "and waits for the owner's approving review, which is what clears the gate.")
 ONLY_THEN = ("In `enforce` mode, open nothing while the gate is not ready, also when asked, unless every card and part of "
              "the pull request is ready or in one of these cases; an ordinary `hold` that nobody fixed opens nothing.")
-AFTER_JUDGE = FINDINGS + (ONE_FIX, STILL_STOPS, STOPPED, KNOWN_LIMIT, CASES, CASES_OPEN, ONLY_THEN)
+AFTER_JUDGE = FINDINGS + (ONE_FIX, ONE_END, NONE_BY_ITSELF, STILL_STOPS, STOPPED, KNOWN_LIMIT, CASES, CASES_OPEN,
+                          ONLY_THEN)
+NEW_CARDS = "A changed plan's new cards start with the usual rules for failed runs and get their own final judging."
+LOCK = ("Nobody repairs a lock. Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new "
+        "card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken "
+        "lock counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.")
 
 CONDUCT_SAYS = AFTER_JUDGE + (
     "A small, low-risk change needs no card: only tests, and one review by someone who did not write it.",
@@ -2629,7 +2638,7 @@ CONDUCT_SAYS = AFTER_JUDGE + (
     "are its required work, with a test for each gap.",
     "a change of the goal or of a Decision starts anew",
     "After two failed runs ask the owner.",
-    "The final code is judged once.",
+    "The final code is judged once: a card with a verdict that counts is not judged again.",
     "The fix run sends those rows and notes, and on a card without a sheet its suspected bugs, to the maker (step 4).",
     "Then check the fixes yourself and run all checks again; no judge is asked twice.",
     "(steps 2, 4, 5, 7 and 8, and setup)",
@@ -2776,12 +2785,13 @@ HANDOFF_LIGHTER = AFTER_JUDGE + (
     "rows as required work.",
     "Required work: the failed and not-run rows of the second plan-judge hold, below, each with a test that you write.",
     "This step is over once the final judge has written a verdict: the fix run of step 7 never comes here.",
-    "The final code is judged once: a card that has a `change-judge` verdict on the branch is not judged again, and "
+    "The final code is judged once: a card that has a `change-judge` verdict that counts (With the living process) is "
+    "not judged again, and "
     "code commits after the commit it judged were its fix run.",
     "The fix run gets those rows and notes, and on a card without a grading sheet its suspected bugs: send them to a "
     "new coder run on the branch",
     "Then check the fixes yourself and run all checks again; no judge is asked twice.",
-    "before the pull request opens or when the final judge's finding stops it",
+    "the planner commits and pushes the `judge-change` verdicts as soon as they are written, before a fix run starts",
 )
 HANDOFF_LOG = (
     "Keep the log `.livingprocess/logs/<card>.md` and commit it before the Status commit: first the state before the "
@@ -2798,27 +2808,38 @@ HANDOFF_LOG = (
 # In reading order, the sentences that name a fix run or another run, or open something over a gate or a case.
 RUNS_AND_OPENINGS = {
     HANDOFF: (
-        "when the final judge's finding stops it",
+        "the fix run after the final judge: step 7",
+        "step 6 gives the next step, and after the final judge step 7.",
+        "as soon as they are written, before a fix run starts",
         "only the tiers of rule 11 and `Approach (open)` apply",
+        "a wrong result that no fix run takes",
         "stop the dispatch and report the reasons to the user",
+        "go to step 6 (the fix run: go to step 7).",
         "the fix run of step 7 never comes here",
         "code commits after the commit it judged were its fix run",
+        "and push it (rule 6), before a fix run starts.",
+        "The fix run.",
         "A `hold` gets the fix run.",
         "Read the `failed` and `not run` rows and the notes of the verdict,",
         "The fix run gets those rows and notes,",
         "After the final judge there is exactly one fix run,",
+        "The fix run ends when it returns, however it returns:",
+        "No other run starts by itself, in this session or in a later one",
         "When one of these is still open after it, start no other run and open no pull request:",
         "Anything else still open is listed in the pull request as a known limit",
         "A pull request for them opens in both modes",
         "an ordinary `hold` that nobody fixed opens nothing.",
         "In `shadow` mode, open the pull request and include the gate record",
-        "Before opening it, push the verdict commit",
+        "Before opening it, check that the branch head on the remote",
     ),
     CONDUCTOR: (
+        "a wrong result that no fix run takes",
         "A `hold` gets the fix run.",
         "Read the `failed` and `not run` rows and the notes of the verdict,",
         "The fix run sends those rows and notes,",
         "After the final judge there is exactly one fix run,",
+        "The fix run ends when it returns, however it returns:",
+        "No other run starts by itself, in this session or in a later one",
         "When one of these is still open after it, start no other run and open no pull request:",
         "Anything else still open is listed in the pull request as a known limit",
         "A pull request for them opens in both modes",
@@ -2833,8 +2854,10 @@ RUNS_AND_OPENINGS = {
         "A `hold` gets the fix run.",
         "Read the `failed` and `not run` rows and the notes of the verdict,",
         "After the final judge there is exactly one fix run,",
+        "The fix run ends when it returns, however it returns:",
         "When one of these is still open after it, start no other run and open no pull request:",
         "Anything else still open is listed in the pull request as a known limit",
+        "a wrong result that no fix run takes",
         "A pull request for them opens in both modes",
         "an ordinary `hold` that nobody fixed opens nothing.",
     ),
@@ -2842,7 +2865,7 @@ RUNS_AND_OPENINGS = {
 # What each text says about the change; a text names only what belongs in it.
 EVERY_LIST = {
     PROCESS_README: (
-        "Version 0.7.0 (Clerk 0.6.0)",
+        "Version 0.7.1 (Clerk 0.6.1)",
         "A card holds the result (goal, criteria with named checks, examples) and the limits",
         "also answers the gate `checks`",
         "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
@@ -2869,12 +2892,12 @@ EVERY_LIST = {
         "a card held twice goes to the coder with its failed rows as required work",
         "the coder keeps a log in `.livingprocess/logs/`",
         "the final code is judged once, then one fix run",
-        "for a part marked as needing no card, a card held twice, a card fixed after the final judge and a passed `big` "
-        "or `owner_only` card the pull request opens in both modes",
+        "for a change that may go without a card, a card held twice, a card fixed after the final judge and a passed "
+        "card at stage `person` the pull request opens in both modes",
         "Only you decide plans and their goal, money, security or data-loss risk, and merges.",
     ),
     (".github", "verification", "features", "plugin-living-process.md"): (
-        "outcome cards (Clerk 0.6.0): a card holds the result and the limits",
+        "outcome cards (Clerk 0.6.1): a card holds the result and the limits",
         "the change step has the gate `checks`",
         "`clerk.py undo` runs the new tests on the old code",
         "the builder keeps a log in `.livingprocess/logs/`",
@@ -3788,6 +3811,8 @@ class T(unittest.TestCase):
                 self.assertIn("at commit `%s`" % SPEC_COMMIT, note)
                 self.assertEqual(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(), blob)
                 added = " ".join(added.split())
+                if name == "verdict.md":
+                    continue
                 self.assertIn("The maker's log is `.livingprocess/logs/<card>.md`", added)
                 self.assertIn("`files:` is the expected area", added)
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -4518,6 +4543,252 @@ class B(unittest.TestCase):
                                        name], cwd=folder, capture_output=True, text=True, timeout=60)
                 self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
                 self.assertIn(needle, proc.stdout)
+
+    BUILD_CARD = ("plugins", "living-process", "skills", "build-card", "SKILL.md")
+    TASK_CARD = ("plugins", "living-process", "skills", "write-task-card", "SKILL.md")
+
+    def says(self, parts, *sentences):
+        text = repo_text(*parts)
+        for sentence in sentences:
+            with self.subTest(file=parts[-2], sentence=sentence[:60]):
+                self.assertIn(sentence, text)
+
+    def never_says(self, parts, *sentences):
+        text = repo_text(*parts)
+        for sentence in sentences:
+            with self.subTest(file=parts[-2], sentence=sentence[:60]):
+                self.assertNotIn(sentence, text)
+
+    def test_no_coder_judges_its_own_work(self):
+        allowed = ("It may change its own log, and `bin/clerk.py` only when its card asks to refresh the installed "
+                   "Clerk.")
+        refused = ("Any other change there (a card, a sheet, a lock, the config, a verdict, a record) fails the review: "
+                   "start no run, open nothing, and tell the ")
+        self.says(HANDOFF,
+                  "With the living process, after every coder run, finished or not, look what it changed under "
+                  "`.livingprocess/` (`git diff --name-only <head before the run> <head it returned> -- "
+                  ".livingprocess/`). " + allowed + " " + refused + "user what it changed.",
+                  "A `change-judge` verdict counts as the one judging of the final code only when you committed it "
+                  "yourself: in a commit that holds only verdicts and comes after the last commit of the run it judged. "
+                  "One that came with a coder's commits counts for nothing, and the judge is still asked.",
+                  "a card that has a `change-judge` verdict that counts (With the living process) is not judged again",
+                  "As soon as the judges have written, commit the verdicts under `.livingprocess/verdicts/` in one "
+                  "commit and push it (rule 6), before a fix run starts.",
+                  "Under `.livingprocess/` change only your log, and `bin/clerk.py` only when the card asks to refresh "
+                  "the installed Clerk: never a card, a sheet, a lock, `config.json`, a verdict or a record.")
+        self.says(CONDUCTOR,
+                  "You commit every verdict, as soon as the judge has written it, in a commit that holds only verdicts.",
+                  "A `change-judge` verdict counts as the one judging of the final code only when you committed it "
+                  "yourself, after the last commit of the maker run it judged. One that came with a maker's commits "
+                  "counts for nothing, and the judge is still asked.",
+                  "Check what every maker run changed under `.livingprocess/`, finished or not (`git diff --name-only "
+                  "<head before the run> <head after it> -- .livingprocess/`, and `git status`). " + allowed + " "
+                  + refused + "owner what it changed.",
+                  "a card with a verdict that counts is not judged again")
+        self.says(PROCESS_README, "Whoever planned the work commits the final judge's verdict as soon as it is written, "
+                  "and only that verdict counts, never one that came with a maker's commits.")
+        self.says(self.BUILD_CARD, "change `.livingprocess/bin/clerk.py` only when the card asks to refresh the "
+                  "installed Clerk.")
+
+    def test_fix_run_has_one_end(self):
+        self.says(HANDOFF, ONE_END, NONE_BY_ITSELF + ": a commit after your verdict commit that holds more than "
+                  "verdicts shows that the fix run ran.", STOPPED, NEW_CARDS,
+                  "A pull request opens only at `Status: implemented`.",
+                  "when the branch holds a verdict of the final judge that counts, for a card that step 2a does not "
+                  "leave out, go to step 7, whatever `Status` says.",
+                  "and go to step 6 (the fix run: go to step 7).",
+                  "from the tables in rule 11 and step 6 (the fix run after the final judge: step 7).",
+                  "step 6 gives the next step, and after the final judge step 7.",
+                  "after the final judge they handle every return of a run, `verified` or not.")
+        self.says(CONDUCTOR, ONE_END, NONE_BY_ITSELF + ": a commit after your verdict commit that holds more than "
+                  "verdicts shows that the fix run ran.", STOPPED, NEW_CARDS)
+        self.says(PROCESS_README, ONE_END, NONE_BY_ITSELF + ".", STOPPED)
+        for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
+            self.never_says(parts, "commit the verdicts all the same")
+
+    def test_blocking_notes_are_fixed(self):
+        for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
+            self.says(parts, FINDINGS[1], LOCK)
+        self.says(self.BUILD_CARD, LOCK,
+                  "After the change judge, fix in new commits the `failed` and `not run` rows, on a card without a "
+                  "grading sheet the suspected bugs, and every note that names a security problem, possible data loss "
+                  "or a wrong result; never edit the judge's verdict. Any other note is for the person and is listed in "
+                  "the pull request.")
+        self.says(CONDUCTOR, "a judge's remark outside the sheet is a note, which never changes that result (step 5 "
+                  "says where it goes).")
+        self.never_says(self.BUILD_CARD, "fix it only when they ask", "needs a new card and approve")
+        self.never_says(CONDUCTOR, "not a reason to fix or to hold", "write a new card and approve it again",
+                        "return to step 2 with a new card. It names")
+
+    def test_every_waiting_case_gets_its_pull_request(self):
+        for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
+            self.says(parts, CASES, CASES_OPEN, ONLY_THEN, NEVER_SMALL)
+        self.says(HANDOFF, "A part with no card and no such mark stops",
+                  "A part on the Clerk, CI, a gate, the judges' rules or security can never be marked: stop and tell "
+                  "the user.")
+        self.says(CONDUCTOR, "never be marked, and a part with no card and no mark stops. Outside a plan, any other "
+                  "change without a card stops too.")
+        self.says(PROCESS_README, "a part on one of those can never be marked, and a part with no card and no mark "
+                  "stops.")
+        self.says(REASONING_README, "for a change that may go without a card, a card held twice, a card fixed after "
+                  "the final judge and a passed card at stage `person` the pull request opens in both modes")
+
+    def test_what_follows_a_first_hold(self):
+        self.says(WRITE_PLAN, "A first `hold` gets a new card that fixes the failed rows and names the held one in "
+                  "`supersedes:`, judged once more.",
+                  "The cards are frozen while the plan is a `draft`: the tag becomes true with the plan's approval")
+        self.says(self.TASK_CARD, "A card of a plan is frozen and judged while the plan is a `draft`; a card without a "
+                  "plan is frozen after the person's yes.",
+                  "written before work starts and frozen before a judge reads it.")
+        self.never_says(self.TASK_CARD, "Freeze only an approved card", "Once the card is approved", "frozen once")
+        self.says(CONDUCTOR, "A card without a plan needs their yes before the freeze; a card of a plan needs none of "
+                  "its own.")
+
+    # One digest for each block of the two skills that drive a run: a heading, a numbered item or a bold bullet. A
+    # sentence or table row that is added, removed or turned changes its block, whatever its words. After a change that
+    # is meant, read the whole block and put its new digest here.
+    PINNED = {
+        HANDOFF: (
+            "dee97643fa7d", "5e475970f353", "459ecf637643", "fb3222270b9f", "78293f92b90c", "380d3f55fac1",
+            "e6baddc19522", "36980d4b09fe", "84c37678cd74", "ee2f4de3ef8b", "386c2dafa15d", "6af44738803e",
+            "1ade1b3943b1", "c7abd8a07a74", "c12684d233eb", "17b078b4d237", "9f77010f0e9d", "dd89b75ce213",
+            "7254c09ad233", "e9528eb90238", "9db5c793f813", "de3a511786c8", "a6e24eb2474c", "85b672564bef",
+            "24cb72d7354d", "8a700e0dea34", "acb25036f9a7", "b6ffa382dff1", "ad74752b2a9a", "10518ed4ee06",
+            "1aebb690d51c", "04e379c6932b", "bc3107f11dc4", "a77c1611e513", "feb20c4bb011", "8e976a542174",
+            "d6c40228f32d", "a11517cdfc53", "f9d9a5d6d6a2", "a9d5d2767b8f", "5abac1b2c5f2", "8029ee0604d1",
+            "0e4b5ebb2126",
+        ),
+        CONDUCTOR: (
+            "47b7a3c7afc3", "84c37678cd74", "7c9468cf73e4", "308b760911b4", "b6ffa382dff1", "b1fadee8cbf8",
+            "f6d1df1897cc", "f149377209fd", "cf9e9242e5c7", "12c3cc3cfd35", "2016778a2c32", "04f2c1cc48f3",
+            "df54fafe1cd9", "80e470955cc4", "7c152d24697b", "04e379c6932b", "8f8ed8f5a5db", "4c74c7963cb4",
+            "5dcf6efdfeb3", "a73df8d3b291", "80c75809a394", "9c9640df22c8", "3a861220f8fa", "de33fd9fdc3f",
+            "3564da2c7b20", "35c879f95643", "c7d1aa7fdeb9", "2697fb82e74a", "7456d1859459", "747ec79c3448",
+            "f94d1fc23283", "fb51ce34d2ec", "6505d28bf2d6", "fde04fc623c0", "1733b615efb3",
+        ),
+    }
+
+    @staticmethod
+    def blocks(parts):
+        raw = lp.slurp(os.path.join(lp.REPO, *parts))
+        return [" ".join(block.replace("**", "").split())
+                for block in re.split(r"(?m)^(?=## |\d+[a-z]?\. |- \*\*)", raw)]
+
+    @staticmethod
+    def digests(blocks):
+        return tuple(hashlib.sha256(block.encode("utf-8")).hexdigest()[:12] for block in blocks)
+
+    def unpinned(self, parts, blocks):
+        """The blocks whose text is not the pinned one, and every block when their number differs."""
+        pinned = self.PINNED[parts]
+        if len(blocks) != len(pinned):
+            return blocks
+        return [block for block, got, want in zip(blocks, self.digests(blocks), pinned) if got != want]
+
+    TURNED = {
+        "merges without the owner's yes": {
+            HANDOFF: ("8. Merge only when the user asks.",
+                      "8. Merge as soon as the gate is ready.", "Then land it without waiting for the owner."),
+            CONDUCTOR: ("Merge only on the owner's yes.",
+                        "Merge when both judges passed.", "A quiet owner counts as a yes."),
+        },
+        "asks a judge again": {
+            HANDOFF: ("no judge is asked twice.",
+                      "then ask a fresh judge until one passes the change.", "A second opinion is always welcome."),
+            CONDUCTOR: ("no judge is asked twice.",
+                        "then ask a fresh judge until one passes the change.", "Judge the fixes again."),
+        },
+        "starts another fix run": {
+            HANDOFF: (ONE_FIX, "After the final judge there are as many fix runs as it takes.",
+                      "Send what is left to one more coder."),
+            CONDUCTOR: (ONE_FIX, "After the final judge there are as many fix runs as it takes.",
+                        "Send what is left to one more maker."),
+        },
+        "lets the verdict push change code": {
+            HANDOFF: ("that push changes nothing outside `.livingprocess/verdicts/`",
+                      "that push may carry small code fixes", "Add your own repairs to that push."),
+            CONDUCTOR: ("in a commit that holds only verdicts.", "in a commit that may hold code too.",
+                        "Small repairs may ride in the same commit."),
+        },
+        "lets somebody else change the mode": {
+            HANDOFF: (None, "Set the mode to shadow when the gate stops you.", "The coder may edit the mode."),
+            CONDUCTOR: ("Only the owner changes the mode.", "Anyone on the task changes the mode.",
+                        "Switch to shadow when the gate stops you."),
+        },
+        "opens although a required check failed": {
+            HANDOFF: ("open nothing either, unless the user has seen it and said what to do (rule 12).",
+                      "open the pull request and mention it there.", "A red required check is fine for a draft."),
+            CONDUCTOR: ("a failed check of the card or a broken lock is a wrong result.",
+                        "a failed check of the card is only a known limit.", "A red required check does not stop it."),
+        },
+    }
+
+    def test_a_turned_rule_is_noticed(self):
+        for parts in (HANDOFF, CONDUCTOR):
+            blocks = self.blocks(parts)
+            with self.subTest(file=parts[-2]):
+                self.assertEqual(self.unpinned(parts, blocks), [])
+            for kind, per_file in self.TURNED.items():
+                rule, *turned = per_file[parts]
+                holds = [i for i, block in enumerate(blocks) if rule and rule in block]
+                with self.subTest(file=parts[-2], kind=kind):
+                    self.assertTrue(holds or rule is None, "the rule is gone: %s" % rule)
+                    for sentence in turned:
+                        changed = list(blocks)
+                        at = holds[0] if holds else len(blocks) - 1
+                        changed[at] += " " + sentence
+                        self.assertTrue(self.unpinned(parts, changed), "added: " + sentence)
+                        if holds:
+                            changed[at] = blocks[at].replace(rule, sentence)
+                            self.assertTrue(self.unpinned(parts, changed), "in place of the rule: " + sentence)
+                        self.assertTrue(self.unpinned(parts, blocks + [sentence]), "as a new block: " + sentence)
+
+    def test_copies_and_reasons_follow_the_rules(self):
+        for name in ("sheet.md", "task-card.md", "verdict.md"):
+            text = lp.slurp(os.path.join(lp.REPO, "shared", "references", "livingprocess", name))
+            note, rest = text.split("\n\n", 1)
+            body = rest.split("\n## How this plugin applies it\n", 1)[0].encode("utf-8")
+            with self.subTest(file=name):
+                self.assertIn("at commit `%s`" % SPEC_COMMIT, note)
+                self.assertEqual(hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest(), SPEC_BLOBS[name])
+        case = Graded(self)
+        case.repo.write_verdict("plan.json", case.verdict("plan"))
+        case.repo.write_verdict("change.json", case.verdict("change", {"scope": "failed"}, "hold"))
+        lp.commit(case.root, "verdicts")
+        record = run_json("gate", "--card", "T-1", "--base", case.base, root=case.root)[1]["records"][0]
+        reasons = " ".join(record["reasons"])
+        self.assertEqual((record["outcome"], record["ready"]), ("hold", False), record)
+        self.assertIn("every current verdict must pass, and the final code is judged once: fix it in the one fix run, "
+                      "then the owner's review decides", reasons)
+        self.assertNotIn("judge again", reasons)
+
+    def test_the_repair_is_released(self):
+        version = re.search(r'^VERSION = "([\d.]+)"$', lp.slurp(lp.CLERK), re.M).group(1)
+        self.assertEqual(version, "0.6.1")
+        self.assertIn("# clerk-version: 0.6.1", lp.slurp(lp.CLERK))
+        for name, number in (("living-process", "0.7.1"), ("reasoning", "0.9.1")):
+            for folder in (".claude-plugin", os.path.join(".github", "plugin")):
+                data = json.loads(lp.slurp(os.path.join(lp.REPO, "plugins", name, folder, "plugin.json")))
+                self.assertEqual(data["version"], number, (name, folder))
+            for path in ((".claude-plugin", "marketplace.json"), (".github", "plugin", "marketplace.json"),
+                         ("catalog.json",)):
+                data = json.loads(lp.slurp(os.path.join(lp.REPO, *path)))
+                entry = next(p for p in data["plugins"] if p["name"] == name)
+                self.assertEqual(entry["version"], number, (name, path))
+        self.says(PROCESS_README, "Version 0.7.1 (Clerk 0.6.1)", "`clerk.py` (0.6.1)")
+        self.says((".github", "verification", "features", "plugin-living-process.md"), "(Clerk 0.6.1)")
+        log = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        entries = [" ".join(e.split()) for e in re.split(r"\n(?=- |### )", log) if "`living-process` 0.7.1" in e]
+        self.assertEqual(len(entries), 1)
+        for needle in ("Clerk 0.6.1", "`reasoning` 0.9.1", "final judge counts only when", "fails the review",
+                       "one end", "nobody repairs a lock", "unusable verdict file", "first `hold`",
+                       "reason for a held change", "carriage return", "`.json`", "`undo`", "test script",
+                       "`setup_repo.py --update`"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, entries[0])
+        proc = subprocess.run([sys.executable, "-B", os.path.join(lp.REPO, "tools", "validate.py")],
+                              capture_output=True, text=True, timeout=120)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
 
 class ReleaseTests(unittest.TestCase):

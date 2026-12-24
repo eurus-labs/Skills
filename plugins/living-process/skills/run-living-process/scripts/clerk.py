@@ -2,7 +2,7 @@
 # GENERATED FILE -- DO NOT EDIT.
 # Source: shared/scripts/clerk.py
 # Regenerate: python3 tools/materialize.py
-# clerk-version: 0.6.0
+# clerk-version: 0.6.1
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -112,7 +112,7 @@ import time
 import warnings as python_warnings
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}
@@ -2970,8 +2970,9 @@ def evaluate_card(root, cid, cfg, head, base):
     held_change = [n for n, d in current if d["verdict"] != "pass"]
     if held_change:
         rec.update(status="working", stage="build", outcome="hold")
-        rec["reasons"].append("the change judge held the head commit (%s); every current verdict must pass, so fix it, "
-                              "then judge again" % held_change[0])
+        rec["reasons"].append("the change judge held the head commit (%s); every current verdict must pass, and the "
+                              "final code is judged once: fix it in the one fix run, then the owner's review decides"
+                              % held_change[0])
         return rec
     if size != "small" or unusable:
         rec.update(status="needs_you", stage="person", outcome="person")
