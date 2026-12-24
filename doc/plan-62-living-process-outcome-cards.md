@@ -224,6 +224,18 @@ Tests are in the class `OutcomeCardTests` of `tests/test_living_process_sheet.py
 - [ ] The copied spec files equal LivingProcess at the commit of T-62.1 — checked by `clerk.py expect blob`
 - [ ] The required checks of both repositories pass — checked by `.github/verification/verify check` in Skills and the CI jobs in LivingProcess
 
+## Repair after the merge
+
+After the merge a fresh judge read the fixes that no judge had seen. No Decision changes; these three cards make the
+repositories do what the Decisions already say. Branch `fix/living-process-after-final-review`, base `main` at
+`80d00488fe328c0d0d2013105cbeea6ea29f665c`; the tests are in the class `AfterReviewTests`.
+
+| Card | What was found | Decisions |
+| --- | --- | --- |
+| T-62.6 | Two ways to hide code from the packet; `undo` and the test script call things tested that nobody tested | 9, 10, 11 |
+| T-62.7 | A coder could commit the final verdict on its own work; the hand-off and conductor skills contradict each other on notes, on an unfinished fix run and on which cases wait for the owner | 13 to 16 |
+| T-62.8 | The LivingProcess text contradicts itself on logs, on freezing and on the `checks` item (card in that repository) | 3, 4, 6, 7, 15, 16 |
+
 ## Risks
 
 | Risk | How it is handled |
