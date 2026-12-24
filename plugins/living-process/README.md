@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.7.1 (Clerk 0.6.1) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.7.2 (Clerk 0.6.2) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -24,12 +24,16 @@ Claude Code:
 1. `write-task-card` — write the card with the person, make its grading sheet and freeze both
    (`.livingprocess/cards/<id>.md`, `.sheet.json` and `.lock`).
 2. `judge-plan` — an independent judge checks the card and writes a verdict; at most two judging rounds.
+   `judge-plan`, `judge-change` and `write-task-card` run `.livingprocess/bin/clerk.py` when the repository has it,
+   and ask for `setup_repo.py --update` when that Clerk does not know a command.
 3. `build-card` — the maker builds the card on a branch and keeps a log.
 4. `judge-change` — a second independent judge checks the head commit against the card, once, then one fix run.
 5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both
    judges passed, and the change verdict is for the head commit. It reads every entry of
    `.livingprocess/verdicts/<id>/` whose name ends in `.json`, in any letter case, names that start with a dot
-   included, and ignores other names. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a
+   included, and ignores other names. A verdict file of a card that a commit of the change deleted, a merge commit
+   included, holds that card. Merging the base branch in does not by itself count as a deletion, and only the card's
+   own verdict files count against its judged commit. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a
    card that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 
@@ -229,7 +233,7 @@ makes the gate report that a person must approve.
 
 ## Notes
 
-- `clerk.py` (0.6.1) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+- `clerk.py` (0.6.2) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.sheet.json`, `<card>.lock`, `.livingprocess/records/` and no other file of the repository. It uses the
   network in one place: a check that calls `expect ci` reads GitHub through `gh api`. `card lint`, `card freeze` on a
   card with `plan:`, `undo`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,

@@ -2870,7 +2870,7 @@ RUNS_AND_OPENINGS = {
 # What each text says about the change; a text names only what belongs in it.
 EVERY_LIST = {
     PROCESS_README: (
-        "Version 0.7.1 (Clerk 0.6.1)",
+        "Version 0.7.2 (Clerk 0.6.2)",
         "A card holds the result (goal, criteria with named checks, examples) and the limits",
         "also answers the gate `checks`",
         "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
@@ -2902,7 +2902,7 @@ EVERY_LIST = {
         "Only you decide plans and their goal, money, security or data-loss risk, and merges.",
     ),
     (".github", "verification", "features", "plugin-living-process.md"): (
-        "outcome cards (Clerk 0.6.1): a card holds the result and the limits",
+        "outcome cards (Clerk 0.6.2): a card holds the result and the limits",
         "the change step has the gate `checks`",
         "`clerk.py undo` runs the new tests on the old code",
         "the builder keeps a log in `.livingprocess/logs/`",
@@ -4857,9 +4857,9 @@ class B(unittest.TestCase):
 
     def test_the_repair_is_released(self):
         version = re.search(r'^VERSION = "([\d.]+)"$', lp.slurp(lp.CLERK), re.M).group(1)
-        self.assertEqual(version, "0.6.1")
-        self.assertIn("# clerk-version: 0.6.1", lp.slurp(lp.CLERK))
-        for name, number in (("living-process", "0.7.1"), ("reasoning", "0.9.1")):
+        self.assertEqual(version, "0.6.2")
+        self.assertIn("# clerk-version: 0.6.2", lp.slurp(lp.CLERK))
+        for name, number in (("living-process", "0.7.2"), ("reasoning", "0.9.1")):
             for folder in (".claude-plugin", os.path.join(".github", "plugin")):
                 data = json.loads(lp.slurp(os.path.join(lp.REPO, "plugins", name, folder, "plugin.json")))
                 self.assertEqual(data["version"], number, (name, folder))
@@ -4868,8 +4868,8 @@ class B(unittest.TestCase):
                 data = json.loads(lp.slurp(os.path.join(lp.REPO, *path)))
                 entry = next(p for p in data["plugins"] if p["name"] == name)
                 self.assertEqual(entry["version"], number, (name, path))
-        self.says(PROCESS_README, "Version 0.7.1 (Clerk 0.6.1)", "`clerk.py` (0.6.1)")
-        self.says((".github", "verification", "features", "plugin-living-process.md"), "(Clerk 0.6.1)")
+        self.says(PROCESS_README, "Version 0.7.2 (Clerk 0.6.2)", "`clerk.py` (0.6.2)")
+        self.says((".github", "verification", "features", "plugin-living-process.md"), "(Clerk 0.6.2)")
         guide = lp.slurp(os.path.join(lp.REPO, "doc", "living-process-gate-setup.md"))
         self.assertEqual(set(re.findall(r"Clerk (\d+\.\d+\.\d+)", guide)), {version})
         log = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]

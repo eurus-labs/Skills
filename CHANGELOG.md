@@ -9,6 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A dropped verdict cannot hide, and the judges use the gate's Clerk** (plan 60; `living-process` 0.7.2, Clerk
+  0.6.2): the gate holds a card whose verdict file was deleted inside a merge commit, or on a side that Git's history
+  simplification left out. Only a card's own verdict files count against its judged commit, so merging the base branch
+  in does not void a ready card for the base's deletions of other cards' verdicts. `judge-plan`, `judge-change` and
+  `write-task-card` run the repository's `.livingprocess/bin/clerk.py` when it has one, and ask for
+  `setup_repo.py --update` when that Clerk does not know a command. This repository's tests accept every setting the
+  Clerk accepts, so the owner can turn on `enforce`, and still require the four `owner_only` paths. Sheets sealed by
+  Clerk 0.6.0 and 0.6.1 stay valid.
+
 - **Repairs after the review of the lighter rules** (`living-process` 0.7.1, Clerk 0.6.1, `reasoning` 0.9.1): a
   verdict of the final judge counts only when the planning session committed it, and a coder run that changes a
   card, a sheet, a lock, the config, a verdict or a record fails the review. The one fix run has one end. A note

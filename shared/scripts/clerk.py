@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# clerk-version: 0.6.1
+# clerk-version: 0.6.2
 """The Clerk: a program that checks the LivingProcess steps happened, in order, on the commit that merges.
 
 Standard library only, Python 3.12+. Every subcommand prints one JSON object (`packet` prints Markdown) and
@@ -110,7 +110,7 @@ import time
 import warnings as python_warnings
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 FORMAT = "livingprocess.verdict/0"
 SHEET_VERDICT_FORMAT = "livingprocess.verdict/1"  # the verdict of a card that has a grading sheet
 STEPS = {"plan-judge": "plan", "change-judge": "change"}
@@ -2723,9 +2723,9 @@ def cmd_agree(args):
 # Gate
 
 
-def commit_is_current(root, commit, head, cid):
+def commit_is_current(root, commit, head, cid=None):
     """True when `commit` is `head`, or only verdicts, records and logs changed from it to `head` and no verdict
-    file of the card `cid` was deleted on the way."""
+    file of the card `cid` (of any card without one) was deleted on the way."""
     proc = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}", check=False)
     if proc.returncode != 0:
         return False
@@ -2741,10 +2741,11 @@ def commit_is_current(root, commit, head, cid):
     return not deleted_verdicts(root, full, head, cid)
 
 
-def deleted_verdicts(root, base, head, cid):
-    """The verdict files of the card `cid` that a commit in `base..head` deleted, or turned into something that is
-    no regular file, even ones added and removed inside that range. A merge commit counts for what it removed
-    itself (see `removed_by_merge`), so merging the base branch in does not count the base's own deletions."""
+def deleted_verdicts(root, base, head, cid=None):
+    """The verdict files of the card `cid`, or of every card without one, that a commit in `base..head` deleted, or
+    turned into something that is no regular file, even ones added and removed inside that range. A merge commit
+    counts for what it removed itself (see `removed_by_merge`), so merging the base branch in does not count the
+    base's own deletions."""
     log = git(root, *DIFF_CONFIG, "log", "--no-merges", "--full-history", "--diff-filter=DT", "--raw", "--no-abbrev",
               "--no-renames", "--no-relative", "--no-show-signature", "--ignore-submodules=none", "--format=", "-z",
               "%s..%s" % (base, head), "--", LP_DIR + "/verdicts", binary=True).stdout
@@ -2753,7 +2754,7 @@ def deleted_verdicts(root, base, head, cid):
     for line in git(root, "rev-list", "--min-parents=2", "--parents", "%s..%s" % (base, head)).stdout.splitlines():
         merge, *parents = line.split()
         paths |= removed_by_merge(root, merge, parents)
-    own = "%s%s/" % (VERDICTS_DIR, cid)
+    own = VERDICTS_DIR if cid is None else "%s%s/" % (VERDICTS_DIR, cid)
     return sorted(p for p in paths if is_verdict_name(p) and norm_path(p).startswith(own))
 
 
