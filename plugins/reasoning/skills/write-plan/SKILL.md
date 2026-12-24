@@ -117,7 +117,8 @@ plan-judge verdict beside the plan. When the user approves it, name `coder-hando
    the `living-process` plugin to install — never skip silently. Commit the verdicts under
    `.livingprocess/verdicts/` on the plan's branch and report each verdict beside the plan. An ordinary card needs a
    judge of the middle tier; a card on the Clerk, CI, a gate, the judges' rules or security needs the strong tier.
-   There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain),
+   A first `hold` gets a new card that fixes the failed rows and names the held one in `supersedes:`, judged once
+   more. There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain),
    write no third version; `coder-handoff` hands that card over with its failed rows as required work. A failed
    `program` row (`size`, `one-run`, `lock`) is always fixed first. After the second round, write the card again
    with only that fixed and do not have it judged.

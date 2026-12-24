@@ -1,0 +1,153 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.6",
+  "card_fingerprint": "sha256:8d55fea499d95a226ccda93f8123a2e6dac6c1e257ad220c1e2e1d8364ce7297",
+  "commit": "0d9bccfe6d4fadd62d1a9ea2900d6da8718cb974",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_packet_names_a_carriage_return",
+      "result": "passed",
+      "evidence": "exit 1 now: the class AfterReviewTests does not exist yet. The defect is real on this tree: a file with a carriage return and one with a written backslash and r gave the same shown diff apart from the git index line, and no word about it. An honest build that only escapes, or that names no file, leaves out a stated part."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_only_verdict_files_stay_away_from_the_judge",
+      "result": "passed",
+      "evidence": "exit 1 now: not written yet. Tried on this tree: x.py added under .livingprocess/verdicts/T-1/ after a change verdict left commit_is_current True, was not in the packet and gave size files 0. Script, symlink, letter case, packet, size and verdict are each named in the criterion, so a build that leaves one out can be seen."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_leaves_out_checks_that_read_a_commit",
+      "result": "passed",
+      "evidence": "exit 1 now: not written yet. Tried on this tree: a card whose only check is clerk.py expect blob gave pieces.unnoticed = [shop/total.py:2] and an empty checks_not_used, the opposite of the criterion. The words 'a check that reads a commit' settle that expect is one example of the kind."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_runs_the_old_script_for_other_tests",
+      "result": "passed",
+      "evidence": "exit 1 now: not written yet. Tried on this tree: AC1 a unittest that starts tools/run.py, AC2 python3 tools/run.py; the AC1 test was listed as passing on the old code although the old script gives another exit code, so it ran the new script. The wanted result is one: it must be listed as failing."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_knows_which_files_are_tests",
+      "result": "passed",
+      "evidence": "exit 1 now: not written yet. Tried on this tree: with pytest -k total the changed total.py was no piece; with pytest spec and unittest discover -s spec the new test file was a piece and not put on the old code; a changed pricing.py with a test class gave 0 pieces and an empty not_undone. Each part can be seen true or false."
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_undo_names_skipped_tests",
+      "result": "failed",
+      "evidence": "exit 1 now: not written yet. Two honest readings for a check that runs several tests, such as the folder and module checks that AC5 brings in. Reading 1: 'a test' is one row of undo, which is one run of a command; a run with one skipped and one passing test stays a single passing row. Reading 2: 'a test' is each test in the run; the skipped one must be listed as skipped by its own name beside the passing one. Tried on this tree with one skipped and one empty test in tests/test_mix.py: python3 -m unittest tests.test_mix and pytest -q tests/test_mix.py are each one passing row and the skipped test is named nowhere. Reading 1 calls that right, reading 2 wrong, and the card does not say which.",
+      "condition": "fail_any[5]"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_no_failing_test_is_left_out",
+      "result": "passed",
+      "evidence": "exit 1 now: not written yet. Tried on this tree: a file with a good class and a failing class that has only runTest, and a file whose load_tests adds a failing test: the script exits 0 on both, python3 -m unittest exits 1 on both. Running them or refusing the file with a reason are both allowed in words."
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 tools/run_test_classes.py tests/test_living_process.py tests/test_living_process_ask.py tests/test_living_process_checks.py tests/test_living_process_sheet.py",
+      "result": "passed",
+      "evidence": "exit 0 now in 80 s (50 classes, 456 tests, 4 CPUs); tagged [keeps], so passing now is right. No existing test that I read contradicts AC1 to AC7."
+    },
+    {
+      "criterion": "D:9",
+      "check": "decision 9 in the plan",
+      "result": "passed",
+      "evidence": "'becomes tools/run_test_classes.py <test file>..., and a card names that command' is AC8's own check, that the script tells the truth is AC7; the building of the script is named as T-62.2, whose AC6 checks it."
+    },
+    {
+      "criterion": "D:10",
+      "check": "decision 10 in the plan",
+      "result": "passed",
+      "evidence": "'nothing is cut silently' and 'A changed file that no card lists is always shown in full' are met for what the review found by AC1 and AC2; the other sentences are left to T-62.3, which the card names and whose AC1 to AC3 check them."
+    },
+    {
+      "criterion": "D:11",
+      "check": "decision 11 in the plan",
+      "result": "passed",
+      "evidence": "Test files on the old code: AC4, AC5, AC6. Pieces that no test notices: AC3, AC5. The rest is left to T-62.3, which the card names (its AC3 to AC6). 'the judge answers checks from it' is held by JUDGE_CHANGE_SAYS in tests/test_living_process_sheet.py, which AC8 runs."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "The example, a card whose only check is clerk.py expect blob makes undo list every piece as unnoticed, is the last sentence of AC3 turned round; I made it happen on this tree, so AC3's check has something to catch."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both sections are filled. Must not change protects behavior, the sheet templates, the score, the gate's stages, config keys and field names, no file of files:. Leaving non-.json files in does not break 'verdict, record or log files alone keep a verdict current'; no complete build has to touch a protected file."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "owner_only, the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "11 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal",
+      "result": "passed",
+      "evidence": "'hides nothing from the judge of the change' with 'two ways to hide code': AC1 and AC2. 'undo and the test script never call something tested that nobody tested' with 'several wrong lists': AC3 to AC7. No words of the goal are left without a criterion."
+    },
+    {
+      "criterion": "lock",
+      "check": "fingerprint against the lock",
+      "result": "passed",
+      "evidence": "the packet says lock: matches, sha256:8d55fea4..."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC1: two packets differ already in the git index line and the head id, so a test that only compares whole packets passes without the fix. Compare the shown lines without ids. A file that holds both a carriage return and a written backslash-r should also be tried.",
+      "at": ".livingprocess/cards/T-62.6.md:18"
+    },
+    {
+      "summary": "AC2: deleting a non-verdict file from the verdicts folder holds the card for good today ('restore it or write a new card'). The words fit a void instead, but do not say it outright; the test should add x.py, remove it, and pin the outcome.",
+      "at": ".livingprocess/cards/T-62.6.md:19"
+    },
+    {
+      "summary": "AC3: git show HEAD:<file>, git grep <text> HEAD and git diff A HEAD read a commit too; earlier cards used such checks and git grep gives the same wrong unnoticed piece today. The test should hold at least one of them beside expect. An inline program that calls git cannot be told; the README should say so.",
+      "at": ".livingprocess/cards/T-62.6.md:20"
+    },
+    {
+      "summary": "AC5: 'product code' in a test module and which files of a handed folder are tests (helpers, conftest.py, a folder that also holds product code, pytest . or discover without a folder) are left to the builder. The rule chosen belongs in the README. An existing test (test_undo_says_what_it_did_not_look_at) already pins that a pure test module is not named in not_undone.",
+      "at": ".livingprocess/cards/T-62.6.md:22"
+    },
+    {
+      "summary": "AC5 and AC6: the pytest cases can only run where pytest is installed; a skipped half would look green. The unittest cases should stand on their own, and the change judge needs pytest.",
+      "at": ".livingprocess/cards/T-62.6.md:22"
+    },
+    {
+      "summary": "AC7: a test that fails only because classes share state in one process also fails under python3 -m unittest and passes in the script (tried: exit 1 and 0). Read to the letter this is inside the criterion, but separate processes are the script's design; name it as a known limit.",
+      "at": ".livingprocess/cards/T-62.6.md:24"
+    },
+    {
+      "summary": "AC8 took 80 s of the 120 s limit on 4 CPUs, before seven new tests that build repositories are added.",
+      "at": ".livingprocess/cards/T-62.6.md:25"
+    },
+    {
+      "summary": "Out of scope names T-62.2 and T-62.3 for the rest of decision 11; the judge's part of it was built by T-62.4.",
+      "at": ".livingprocess/cards/T-62.6.md:41"
+    }
+  ],
+  "reason": "Ready to build. One gap for the builder: AC6 does not say what undo shows when a single run holds a skipped and a passing test; settle it and test it."
+}
