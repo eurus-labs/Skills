@@ -488,6 +488,21 @@ class GateTests(unittest.TestCase):
             merged = self.merge_main(repo)
             self.judge_change(repo, fp, merged)
             self.assert_held(repo, name, (tip, repo.base))
+        with self.subTest("a hold added and dropped on a side branch that is merged"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            git(repo.root, "checkout", "-q", "-b", "side")
+            self.judge_change(repo, fp, sha, "hold")
+            commit(repo.root, "chore: held")
+            name = "change-judge-%s.json" % sha[:7]
+            os.remove(repo.path(".livingprocess", "verdicts", "T-1", name))
+            commit(repo.root, "chore: drop the hold")
+            git(repo.root, "checkout", "-q", "feature")
+            git(repo.root, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+            self.judge_change(repo, fp, git(repo.root, "rev-parse", "HEAD"))
+            self.assert_held(repo, name, (repo.base,))
         with self.subTest("no base: a merge that drops a hold voids the pass beside it"):
             repo, fp = self.ready_repo()
             git(repo.root, "checkout", "-q", "-b", "feature")
@@ -522,6 +537,35 @@ class GateTests(unittest.TestCase):
                 for base in (tip, fork):
                     code, out = clerk_json("gate", "--card", "T-1", "--base", base, "--enforce", root=repo.root)
                     self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True), (base, out))
+
+    def test_a_merge_does_not_count_what_only_the_base_removed(self):
+        repo, fp = self.ready_repo()
+        repo.write_verdict("plan-judge-old.json", verdict("T-1", fp, repo.base, "plan-judge", "pass"))
+        commit(repo.root, "chore: a verdict on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        tip = self.advance_main(repo, remove=[".livingprocess/verdicts/T-1/plan-judge-old.json"])
+        self.merge_main(repo)
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        code, out = clerk_json("gate", "--card", "T-1", "--base", tip, "--enforce", root=repo.root)
+        self.assertEqual((code, out["records"][0]["ready"]), (0, True), out)
+
+    def test_a_merge_that_drops_another_cards_verdict_holds_that_card(self):
+        repo, fp = self.ready_repo()
+        repo.add_card(CARD.replace("card: T-1", "card: T-2"), "T-2")
+        other = fingerprint(CARD.replace("card: T-1", "card: T-2"))
+        repo.write_verdict("hold.json", verdict("T-2", other, repo.base, "plan-judge", "hold"), "T-2")
+        commit(repo.root, "chore: a card and its hold on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+        git(repo.root, "merge", "-q", "--no-ff", "--no-commit", "main")
+        os.remove(repo.path(".livingprocess", "verdicts", "T-2", "hold.json"))
+        commit(repo.root, "merge main")
+        _, out = clerk_json("gate", "--changed-since", tip, root=repo.root)
+        records = {r["card"]: r for r in out["records"]}
+        self.assertEqual(records["T-2"]["outcome"], "hold", out)
+        self.assertTrue(any("hold.json was deleted" in r for r in records["T-2"]["reasons"]), out)
 
     def test_hidden_broken_verdict_blocks(self):
         for name in (".hidden.json", ".Hidden.JSON"):
@@ -1782,10 +1826,11 @@ class TestAutoGate(unittest.TestCase):
                 self.assertEqual(set(passed.values()), {True}, passed)
 
     def test_protected_paths_stay_owner_only(self):
-        for path in PROTECTED_PATHS:
+        # Written out again, so that a path dropped from PROTECTED_PATHS turns this test red.
+        four = (".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md")
+        for path in four:
             with self.subTest(missing=path):
-                passed = self.settings_checks(
-                    lambda data: data.update(owner_only=[p for p in PROTECTED_PATHS if p != path]))
+                passed = self.settings_checks(lambda data: data.update(owner_only=[p for p in four if p != path]))
                 self.assertEqual(set(passed.values()), {False}, passed)
 
     def test_judges_use_the_repository_clerk(self):
