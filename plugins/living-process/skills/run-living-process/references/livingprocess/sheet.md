@@ -2,7 +2,7 @@
      Source: shared/references/livingprocess/sheet.md
      Regenerate: python3 tools/materialize.py -->
 
-> Copied from `spec/sheet.md` of the LivingProcess repository at commit `a56cabc12fe7e9262cd849372bc115c9420137c2`.
+> Copied from `spec/sheet.md` of the LivingProcess repository at commit `ebdbb50b1ce3601bdddac166659d7d6d201abf2f`.
 > The section "How this plugin applies it" at the end is added here; nothing else differs from the source.
 
 # Grading sheet format
@@ -109,8 +109,8 @@ A judge of the card answers the plan step:
 A builder who writes deliberately wrong content to trick a check is not a reason to fail a plan-step item, and neither
 is a failure that needs a working folder different from the commit. Both are notes: the judge of the change sees the
 real change later. A check that fails now only because the work is not built yet is expected. A check that is only
-named and not written yet is no gap either, and a file that `files:` leaves out is none: the judge of the change sees
-both.
+named and not written yet is no gap either, because condition 0 of `AC<n>` asks only about a check that exists. A file
+that `files:` leaves out is no gap: the judge of the change sees it, and the real tests, later.
 
 A judge of the change answers the change step:
 
@@ -128,8 +128,11 @@ A judge of the change answers the change step:
 
 `checks` asks "Do the checks written or edited for this change really test their criteria?" Its evidence is, for each such
 check, what was broken in a copy and the check's exit code. A program may do the breaking; the judge answers. When no
-check was written or edited, it is `passed` and says so. A gap that the last judge of the card left open is answered
-here, or in the item it belongs to.
+check was written, edited, removed or made weaker, it is `passed` and says so. A gap that the last judge of the card
+left open is answered here, or in the item it belongs to.
+
+A changed file that `files:` leaves out has no `F:` item of its own. `intent`, `checks`, `scope` and `security` ask
+about the whole change, so they cover it too. What only an `F:` item would catch there is a note.
 
 A defect on an input that nobody names is a note. One gap costs one item: a missing decision or file behavior belongs to
 its `D:` or `F:` item, and `intent` asks only about the card's goal.

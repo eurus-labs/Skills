@@ -1,0 +1,226 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-62.7",
+  "card_fingerprint": "sha256:2b01ee5c351f9dfeb0570ee9e772652a350c91dd0bc19382b791f41d721193d0",
+  "commit": "86fb8ce7da4f2d086ca7508d0a6e0649fdb6b721",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code subagent"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_no_coder_judges_its_own_work",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_fix_run_has_one_end",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_blocking_notes_are_fixed",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_every_waiting_case_gets_its_pull_request",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_what_follows_a_first_hold",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_a_turned_rule_is_noticed",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_copies_and_reasons_follow_the_rules",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process_sheet.AfterReviewTests.test_the_repair_is_released",
+      "result": "passed",
+      "evidence": "exit 0 at 86fb8ce, exit 1 on the base; the new test also fails on the old texts"
+    },
+    {
+      "criterion": "D:13",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "small change without a card, marked part and never-small kinds: plugins/living-process/skills/run-living-process/SKILL.md:44-50, plugins/reasoning/skills/coder-handoff/SKILL.md:131-140, README Lighter rules; a part with no card and no mark stops in all three"
+    },
+    {
+      "criterion": "D:14",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "first hold gets a new card judged once more, second hold goes to the builder with its rows: write-plan step 9, plugins/living-process/skills/run-living-process/SKILL.md step 3, plugins/reasoning/skills/coder-handoff/SKILL.md 'A card held twice'"
+    },
+    {
+      "criterion": "D:15",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "judged once, one fix run, what still stops, the rest listed, waiting cases: plugins/reasoning/skills/coder-handoff/SKILL.md:338-385, plugins/living-process/skills/run-living-process/SKILL.md:69-101, README:87-108 say the same. The wrong route of a changed plan is counted under coder-handoff only"
+    },
+    {
+      "criterion": "D:16",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "four things of the owner in plugins/reasoning/skills/coder-handoff/SKILL.md, plugins/living-process/skills/run-living-process/SKILL.md and README; cards of a plan need no approval of their own in write-task-card and write-plan step 8; merge only on the owner's yes in both driving skills"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/coder-handoff/SKILL.md",
+      "check": "the skill followed word for word after a changed plan with two cards",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "AC2: 'After the user chose a changed plan, its new cards start with the usual rules for failed runs.' plugins/reasoning/skills/coder-handoff/SKILL.md:250-251 sends the session to step 7 'whatever `Status` says' as soon as one card that is not left out has a counted verdict. Plan with cards A and B, both judged, B has a wrong result open, the user changes the plan: B2 supersedes B, A keeps its counted verdict. Step 1 then skips approval, step 2a and the dispatch; step 7 (line 338) asks the final judge about B2 before it is built, its hold starts the one fix run, and what that run builds is judged by nobody. On the base step 1 routed by `Status` to a normal dispatch"
+    },
+    {
+      "criterion": "F:plugins/reasoning/skills/write-plan/SKILL.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "step 9 says what follows a first hold; step 8 freezes while the plan is a draft; the rest is unchanged"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/run-living-process/SKILL.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "lines 17-27, 29, 58, 69-84 and 91-101 read as one session with one card: verdict commits, the look at .livingprocess/ after each run, one end of the fix run, the waiting cases; no wrong turn found"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/build-card/SKILL.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "lines 19-24 and the Conventions agree with the conductor on the lock, the installed Clerk and the notes"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "first line, step 8 and the hard rule on tags give one freezing order; 'Freeze only an approved card' is gone"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "lines 87-108 hold the same sentences as the two skills; versions 0.7.1 and 0.6.1"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/*.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "the three bodies differ from spec/ at livingprocess ebdbb50 only in plain-text links, the note names that commit; the plugin's own sections, unchanged from the base, were read and contradict nothing in the bodies"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "line 2970: the reason for a held change names the one fix run and the owner's review; evaluate_card's stages and outcomes are the same as on the base. The packet and undo parts belong to T-62.6"
+    },
+    {
+      "criterion": "F:tests/test_living_process_sheet.py",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "eight tests of AfterReviewTests, one per criterion; what they miss is counted under `checks`"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "version numbers and the sentence of the coder prompt follow the change; no assertion removed"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "the entry names 0.7.1, 0.6.1, 0.9.1 and each repair"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "0.7.1 and 0.9.1 for the two plugins"
+    },
+    {
+      "criterion": "intent",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "final judge asked although a coder brought a verdict, one fix run, waiting cases, freezing and notes each have their text in the skills; the one case with a wrong next step is counted under coder-handoff"
+    },
+    {
+      "criterion": "checks",
+      "check": "the two lists of undo, and 53 runs of one test, each after a break by hand in a copy",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "AC7, 'the plugin's own sections in them say nothing else': 'A card of a plan is frozen only after the plan is approved, and a person approves each card' put into the plugin's own section of task-card.md and materialized into the copies: test_copies_and_reasons_follow_the_rules exits 0 (it cuts that section off, tests/test_living_process_sheet.py:4750); test_what_follows_a_first_hold, test_spec_copies_hold_the_new_text and test_texts_say_the_same exit 0 too. AC8, 'in every file that names a current version': doc/living-process-gate-setup.md:11-13 set back to Clerk 0.6.0, test_the_repair_is_released exits 0, and test_gate_setup_guide looks at no version; undo lists line 11 among the pieces no test notices. undo: 8 of 8 new tests fail on the old code, 111 of 117 pieces noticed, none untried; the other five unnoticed are the plan and wording. The other parts turn red (exit 1): AC1 6 breaks, AC2 5, AC3 3, AC4 5, AC5 3, AC6 7 with sentences of my own, AC7 body, commit id, old reason, AC8 changelog, catalog, skill copy of the Clerk; in tests/test_living_process.py the installed Clerk, both plugin versions and the coder prompt"
+    },
+    {
+      "criterion": "scope",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "files and texts of `Must not change` compared with the base: rule 11 with ladder and small-tier list, the Status protocol, commit identity, the sheet templates and the gate's stages are the same; the new sentences of coder-handoff that change a route say 'With the living process' or sit in the part skipped without config.json; no model is named. The packet, undo and test-script changes on the branch belong to T-62.6"
+    },
+    {
+      "criterion": "security",
+      "check": "read against the card, the plan and the base",
+      "result": "passed",
+      "evidence": "read the diffs of the five skills, the two READMEs, the copied texts, the manifests, the held-change reason in shared/scripts/clerk.py and the tests of this card: no command built from input, no secret, no check switched off. The rest of the Clerk diff belongs to T-62.6"
+    },
+    {
+      "criterion": "lock",
+      "check": "clerk.py packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:2b01ee5c351f"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "wrong result (in the failed row): with several cards, a changed plan is sent to the final judge before it is built",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:250"
+    },
+    {
+      "summary": "smaller: the fix-run text sends a wrong result among the rows into the fix run and calls a broken lock a wrong result, while the lock rule says no fix run takes it; a hold for the lock alone has two answers. The same in run-living-process and the README",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:356"
+    },
+    {
+      "summary": "smaller: the Clerk's veto for a changed card still says 'write a new card and approve it again', which the skills no longer say",
+      "at": "shared/scripts/clerk.py:2845"
+    },
+    {
+      "summary": "smaller: when a coder run changed a verdict or a card the session stops and tells the user, but no choices are given and nothing says how the change leaves the branch, because the planner may not push. The card's example wants the final judge still asked",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:286"
+    },
+    {
+      "summary": "smaller: a fix run that returns without any commit leaves no trace on the branch, so a later session starts another one",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:352"
+    },
+    {
+      "summary": "smaller: rule 12 calls a red CI job on the pull request a failed run with a cause, but step 6 is over after the final judge and step 7 does not name it; the next step is open",
+      "at": "plugins/reasoning/skills/coder-handoff/SKILL.md:126"
+    },
+    {
+      "summary": "smaller: the text tests of AC3 and AC5 stay green when a sentence that says the opposite is added to build-card, write-task-card, write-plan or the README; only coder-handoff and run-living-process are pinned",
+      "at": "tests/test_living_process_sheet.py:4609"
+    },
+    {
+      "summary": "smaller: every wanted change of the two driving skills, a typo too, now needs new digests; nothing forces the reading that the comment asks for",
+      "at": "tests/test_living_process_sheet.py:4648"
+    }
+  ],
+  "reason": "Two parts of the criteria have no test that can fail (AC7: the plugin's own sections; AC8: the gate-setup guide), and coder-handoff sends a changed plan with several cards to the final judge before it is built."
+}

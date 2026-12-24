@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.7.0 (Clerk 0.6.0) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.7.1 (Clerk 0.6.1) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -26,10 +26,11 @@ Claude Code:
 2. `judge-plan` — an independent judge checks the card and writes a verdict; at most two judging rounds.
 3. `build-card` — the maker builds the card on a branch and keeps a log.
 4. `judge-change` — a second independent judge checks the head commit against the card, once, then one fix run.
-5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both judges passed, and the change
-   verdict is for the head commit. It reads every entry of `.livingprocess/verdicts/<id>/` whose name ends in `.json`,
-   in any letter case, names that start with a dot included, and ignores other names. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a card
-   that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
+5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both
+   judges passed, and the change verdict is for the head commit. It reads every entry of
+   `.livingprocess/verdicts/<id>/` whose name ends in `.json`, in any letter case, names that start with a dot
+   included, and ignores other names. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a
+   card that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 
 ## Results, not steps
@@ -42,12 +43,32 @@ with its reason for each assumption and change of approach. Judges do not see it
 size, and a commit of logs alone does not void a verdict. Whoever planned the work reads it after the verdict
 and lists the changes of approach in the pull request.
 
-The judge of the change also answers the gate `checks`: do the checks written or edited for this change really
-test their criteria? `clerk.py undo --card <id> --base <rev> --head <rev>` helps it: it puts the new test files
-on the old code and runs the card's tests, then undoes one changed piece at a time, and lists the tests that pass
-on the old code and the pieces that no test notices, and names the new code files, inside which it did not look. It decides nothing by itself. It stops after
-`--max-seconds` (default 240) and names what it did not try. It also names test-folder files it did not undo, tests
-that failed only on a broken import and scripts it took from the head.
+The judge of the change also answers the gate `checks`: do the checks written or edited for this change really test
+their criteria? `clerk.py undo --card <id> --base <rev> --head <rev>` helps it: it puts the new test files on the old
+code and runs the card's tests, then undoes one changed piece at a time, and lists the tests that pass on the old code
+and the pieces that no test notices, and names the new code files, inside which it did not look. It decides nothing by
+itself. It stops after `--max-seconds` (default 240) and names what it did not try. It also names test-folder files it
+did not undo, tests that failed only on a broken import and scripts it took from the head.
+
+What `undo` counts as a test: a module that a `unittest` or `pytest` check names, a test file of a folder the check
+hands to the runner, and every file of a folder `tests`, `test` or `fixtures`. The value of a runner's option is no
+module. In a handed folder the test files are those named as the runner finds them (`test*.py` for `unittest`, or
+its `-p` pattern; `test_*.py` and `*_test.py` for `pytest`), with `pytest`'s `conftest.py` and a new empty
+`__init__.py`; a `pytest` setting that names other files is not read. A file a check names or hands over is taken
+for a test module, not for product code, when it is in one of the three folders or is named `test.py`, `tests.py`,
+`test_*.py` or `*_test.py`; any other may hold product code, also when `-p` matches it, and is named under
+`pieces.not_undone`. On the old code a run gets the test files and what its own command starts or hands to its
+runner, no script that only another check starts.
+
+A check that does not look at the working copy says nothing about a piece and is named under `checks_not_used`:
+`clerk.py expect`, and every `git` command except `git status`, a `git grep` that names no commit and a `git diff`
+that names at most one, both without `--cached`, or either with `--no-index`. What the command line does not tell is
+not recognised: an inline program or a script that calls git, or a shell that does. Skipped tests are named one by
+one under `not_run`, as the `unittest` and `pytest` runners and a Python script that uses `unittest` report them;
+tests that a check runs in a process of their own are not told.
+
+Under `.livingprocess/verdicts/` and `records/` only a regular `.json` file is kept from the judges, from the size
+and from voiding a verdict. A carriage return inside a changed line shows as `␍`, and the packet names the file.
 
 The judge's packet holds only what it needs: each different diff once, with the files that share it named, the
 text of the decisions the card owns, the check results on the change and on the base, and the open rows of a held
@@ -64,21 +85,30 @@ lists is always shown in full; a file that does not fit is named.
 - There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain)
   the card goes to the builder without a pass, and the failed and not-run rows are its required work, with a test
   for each gap. A failed `program` row (`size`, `one-run`, `lock`) is fixed first.
-- The final code is judged once. A `hold` gets the fix run. Read the `failed` and `not run` rows and the notes of
-  the verdict, a `pass` too: a security problem, possible data loss or a wrong result among them goes into the fix
-  run like a `hold`, and the rest is listed in the pull request. After the final judge there is exactly one fix run,
-  whatever failed before it, and it counts in no ladder. The planner checks its fixes. Only a security problem,
-  possible data loss or a wrong result still stops the pull request; a failed check of the card or a broken lock is
-  a wrong result. When one of these is still open after it, start no other run and open no pull request: commit the
-  verdicts all the same, so that nobody judges the same commit again, and tell the owner what is open and the
-  choices: a new run on their word, a changed plan, or dropping it. Anything else still open is listed in the pull
-  request as a known limit, with the reason why the gate is not ready.
-- Four cases wait only for the owner's review: a part that the approved plan marks as needing no card, with the
-  reason; a card held twice; a card fixed after the final judge; and a card that both judges passed and that is
-  `big` or `owner_only` (stage `person`). A pull request for them opens in both modes (`shadow` and `enforce`): it
-  says why the gate is not ready and waits for the owner's approving review, which is what clears the gate. In
-  `enforce` mode, open nothing while the gate is not ready, also when asked, unless every card and part of the pull
-  request is ready or in one of these cases; an ordinary `hold` that nobody fixed opens nothing.
+- The final code is judged once. A `hold` gets the fix run, unless it finds a broken lock (Nobody repairs a lock).
+  Read the `failed` and `not run` rows and the notes of the verdict, a `pass` too: a security problem, possible data
+  loss or a wrong result among them goes into the fix run like a `hold`, and the rest is listed in the pull request.
+  After the final judge there is exactly one fix run, whatever failed before it, and it counts in no ladder. The fix
+  run ends when it returns, however it returns: unfinished or with failed checks, it counts as open and blocking,
+  even when no single finding is named. No other run starts by itself, in this session or in a later one. The
+  planner checks its fixes. Only a security problem, possible data loss, a wrong result or a broken lock still stops
+  the pull request; a failed check of the card is a wrong result. When one of these is still open after it, start no
+  other run and open no pull request: tell the owner what is open and the choices: a new run on their word, a
+  changed plan, or dropping it. Anything else still open is listed in the pull request as a known limit, with the
+  reason why the gate is not ready.
+- Whoever planned the work commits the final judge's verdict as soon as it is written, and only that verdict
+  counts, never one that came with a maker's commits.
+- **Nobody repairs a lock.** Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new
+  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, a broken lock
+  gets no fix run: it goes to the owner, no pull request opens, and the way out is a new card.
+- Four cases wait only for the owner's review: a change without a card that may have none (a part that the approved
+  plan marks as needing no card, with the reason, or, outside a plan, a small, low-risk change that is not of the
+  never-small kinds); a card held twice; a card fixed after the final judge; and a card that both judges passed and
+  that stands at stage `person` (`big`, `owner_only`, or a verdict file that cannot be used). A pull request for them
+  opens in both modes (`shadow` and `enforce`): it says why the gate is not ready and waits for the owner's approving
+  review, which is what clears the gate. In `enforce` mode, open nothing while the gate is not ready, also when
+  asked, unless every card and part of the pull request is ready or in one of these cases; an ordinary `hold` that
+  nobody fixed opens nothing.
 - The owner decides four things: plans and their goal, money, security or data-loss risk, and merges. A card of
   an approved plan needs no approval of its own. An agent that is stuck (a missing tool or login, a coder that
   failed twice) says so.
@@ -157,13 +187,13 @@ gate adds a note when a card's change grew past `one_run_max_files`. Split a big
 
 ## A complete, consistent plan judge
 
-A card that comes from a plan document may carry the header keys `plan:`, `decisions:`, `files:` and
-`supersedes:`, and end a criterion with `[covers: <ids>]`; the Clerk then checks by code that every owned decision is
-covered, that a Python test check names one test, and that `one-run` follows the numbers. `clerk.py packet` adds a
-`## Checklist`, the questions of the step from the grading sheet, which the judge must answer row by row, and
-`clerk.py verdict check <file> --card <id>` refuses a verdict that skips an item. After two plan-judge holds on one goal the card goes to the builder without a pass (see Lighter
-rules); the person may instead approve the plan step with a `person` verdict. `calibrate-judges` measures catch rate and consistency over repeated runs
-(`--runs 3`).
+A card that comes from a plan document may carry the header keys `plan:`, `decisions:`, `files:` and `supersedes:`,
+and end a criterion with `[covers: <ids>]`; the Clerk then checks by code that every owned decision is covered, that
+a Python test check names one test, and that `one-run` follows the numbers. `clerk.py packet` adds a `## Checklist`,
+the questions of the step from the grading sheet, which the judge must answer row by row, and `clerk.py verdict check
+<file> --card <id>` refuses a verdict that skips an item. After two plan-judge holds on one goal the card goes to the
+builder without a pass (see Lighter rules); the person may instead approve the plan step with a `person` verdict.
+`calibrate-judges` measures catch rate and consistency over repeated runs (`--runs 3`).
 
 ## Shadow mode and making the check required
 
@@ -199,7 +229,7 @@ makes the gate report that a person must approve.
 
 ## Notes
 
-- `clerk.py` (0.6.0) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
+- `clerk.py` (0.6.1) is standard-library Python 3.12+. It reads git and an optional local `--reviews` file,
   writes `<card>.sheet.json`, `<card>.lock`, `.livingprocess/records/` and no other file of the repository. It uses the
   network in one place: a check that calls `expect ci` reads GitHub through `gh api`. `card lint`, `card freeze` on a
   card with `plan:`, `undo`, `packet --run-checks` and `verdict check --run-checks` run the commands a card names as its checks,
