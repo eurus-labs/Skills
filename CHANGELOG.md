@@ -12,13 +12,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A dropped verdict cannot hide, a person's no counts, and the judges use the gate's Clerk** (plan 60;
   `living-process` 0.8.0, Clerk 0.6.2): a person's `reject` or `veto` in a verdict file on the frozen version of a card
   now holds that card, whatever the other verdict files say, until a new version of the card or the owner's approving
-  review of the head commit. When the settings name `gates`, a new card without a grading sheet is not ready. The gate holds a card whose verdict file was deleted inside a merge commit, or on a side that Git's history
-  simplification left out. Only a card's own verdict files count against its judged commit, so merging the base branch
-  in does not void a ready card for the base's deletions of other cards' verdicts. `judge-plan`, `judge-change` and
-  `write-task-card` run the repository's `.livingprocess/bin/clerk.py` when it has one, and ask for
-  `setup_repo.py --update` when that Clerk does not know a command. This repository's tests accept every setting the
-  Clerk accepts, so the owner can turn on `enforce`, and still require the four `owner_only` paths. Sheets sealed by
-  Clerk 0.6.0 and 0.6.1 stay valid.
+  review of the head commit. When the settings name `gates`, a new card without a grading sheet is not ready. The gate
+  holds a card whose verdict file was deleted inside a merge commit, or on a side that Git's history simplification left
+  out. Only a card's own verdict files count against its judged commit, so merging the base branch in does not void a
+  ready card for the base's deletions of other cards' verdicts. `judge-plan`, `judge-change` and `write-task-card` run
+  the repository's `.livingprocess/bin/clerk.py` when it has one, and ask for `setup_repo.py --update` when that Clerk
+  does not know a command. This repository's tests accept every setting the Clerk accepts, so the owner can turn on
+  `enforce`, and still require the four `owner_only` paths. Sheets sealed by Clerk 0.6.0 and 0.6.1 stay valid.
 
 - **Repairs after the review of the lighter rules** (`living-process` 0.7.1, Clerk 0.6.1, `reasoning` 0.9.1): a
   verdict of the final judge counts only when the planning session committed it, and a coder run that changes a
