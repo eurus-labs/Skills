@@ -1536,13 +1536,17 @@ def _hook():
     def start_test(self, test):
         state["depth"] += 1
         if state["depth"] == 1:
-            state.update(itself=False, sub_skip=False, sub_ran=False)
+            state.update(test=test, itself=False, sub_skip=False, sub_ran=False)
         start(self, test)
 
     def add_skip(self, test, reason):
         holder = str(test)
         if state["depth"] == 1:
-            state["sub_skip" if hasattr(test, "test_case") else "itself"] = True
+            # A suite that the test runs itself tells its own skips here too: those are not the test's.
+            if test is state["test"]:
+                state["itself"] = True
+            elif getattr(test, "test_case", None) is state["test"]:
+                state["sub_skip"] = True
         elif not state["depth"] and holder.startswith(("setUpClass (", "setUpModule (")):
             where = holder.split("(", 1)[1].rstrip(")")
             found = [i for i, module, name in state["tests"] or () if where in (module, module + "." + name)]
@@ -1793,7 +1797,7 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
         return bool(TEST_FOLDERS & set(path.split("/")[:-1]))
 
     empty_inits = {e["path"] for e in entries if e["status"] == "A" and posixpath.basename(e["path"]) == "__init__.py"
-                   and not git(root, "cat-file", "blob", e["ids"][1], binary=True).stdout}
+                   and e["modes"][1] in REGULAR and not git(root, "cat-file", "blob", e["ids"][1], binary=True).stdout}
     handed = {e["path"] for e in entries if handed_test(e["path"], commands, e["path"] in empty_inits)}
     # A test file is no piece: a module a runner check names, a test file of a folder it hands to its runner, or a
     # file in a test folder. A script outside those that a check starts is code like any other.
@@ -1946,7 +1950,8 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
     for (label, name, single), (code, why, skipped) in zip(runs, old):
         not_run += [{"criterion": label, "test": test, "reason": "the test was skipped"} for test in skipped]
         if code is None:
-            if not skipped:
+            # Only a run that finished and was wholly skipped is told by its skips alone.
+            if not skipped or why != "the test was skipped":
                 not_run.append({"criterion": label, "test": name, "reason": why})
             continue
         row = {"criterion": label, "test": name}

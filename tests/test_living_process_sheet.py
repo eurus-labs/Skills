@@ -4884,6 +4884,41 @@ class B(unittest.TestCase):
                               capture_output=True, text=True, timeout=120)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    def test_undo_keeps_a_timeout_beside_the_skipped_tests(self):
+        test = ("import time, unittest\nimport tool\n\n\nclass T(unittest.TestCase):\n"
+                "    @unittest.skip('not here')\n    def test_a(self):\n        pass\n\n"
+                "    def test_b(self):\n        if tool.V == 'old':\n            time.sleep(60)\n")
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_t", ""))
+        case = Range(self, {card_file("T-1"): card, "tool.py": "V = 'old'\n"},
+                     {"tool.py": "V = 'new'\n", "tests/test_t.py": test})
+        rows = case.undo("--max-seconds", "8")["tests_on_the_old_code"]["not_run"]
+        self.assertEqual([(t["test"], t["reason"]) for t in rows],
+                         [("tests.test_t.T.test_a", "the test was skipped"),
+                          ("python3 -m unittest tests.test_t", "the total time limit of 8 s")], rows)
+
+    def test_undo_takes_an_added_submodule_named_like_a_package_file(self):
+        case = Range(self, {card_file("T-1"): outcome_card(("AC1", "python3 -m unittest discover -s .", ""))},
+                     {"a.py": "v = 1\n"})
+        os.makedirs(case.repo.path("vendor", "__init__.py"))
+        lp.git(case.root, "update-index", "--add", "--cacheinfo", "160000,%s,vendor/__init__.py" % case.base)
+        case.head = lp.commit(case.root, "a submodule")
+        rows = case.undo()["pieces"]["not_tried"]
+        self.assertIn(["vendor/__init__.py:1"], [row["at"] for row in rows], rows)
+
+    def test_undo_counts_only_the_skips_of_the_test_itself(self):
+        test = ("import unittest\nimport tool\n\n\nclass T(unittest.TestCase):\n    def test_new(self):\n"
+                "        class Inner(unittest.TestCase):\n            @classmethod\n"
+                "            def setUpClass(cls):\n                raise unittest.SkipTest('inner')\n\n"
+                "            def test_inner(self):\n                pass\n\n"
+                "        unittest.defaultTestLoader.loadTestsFromTestCase(Inner).run(unittest.TestResult())\n"
+                "        self.assertEqual(tool.V, 'new')\n")
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_t.T.test_new", ""))
+        case = Range(self, {card_file("T-1"): card, "tool.py": "V = 'old'\n"},
+                     {"tool.py": "V = 'new'\n", "tests/test_t.py": test})
+        got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual(([t["test"] for t in got["failing"]], got["not_run"]),
+                         (["tests.test_t.T.test_new"], []), got)
+
 
 class ReleaseTests(unittest.TestCase):
     def entry(self, version):
