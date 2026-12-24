@@ -1,0 +1,92 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-66-v2",
+  "card_fingerprint": "sha256:ecce199d40f45dab319df2a16144da948ac9ccabe09ffcbfedb7b99549e898e5",
+  "commit": "ea5dc0498daab84c39965dc7242c385535b9e97d",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "gpt-6",
+    "tool": "Codex"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_check_eval_definitions.RealRepository.test_owners_follow_the_rules",
+      "result": "passed",
+      "evidence": "Pinned Clerk packet: exit 1, related_skill_ids ['reasoning/design-solution'] != [] for design-interactive-ui-quiet-architecture. The existing test iterates quiet cases, asserts the case name starts with its owner folder, requires related_skill_ids=[], and asserts (none_cases, quiet_cases) == (15,46). All three named design cases currently have nonempty related_skill_ids in their expected.json. Setting the expected quiet count to 49 without clearing all three will fail, clearing all three without incrementing the count will fail, and ownership changes or deleting a quiet case fail the retained assertions. The card protects the case prompts, graders and ownership assertions."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_verification_kit.FeatureMapTests.test_every_tracked_path_belongs_to_an_area_or_is_listed_as_unmapped",
+      "result": "passed",
+      "evidence": "Pinned Clerk packet: exit 1, unmapped list contains plugins/design/skills/design-interactive-ui/references/inspiration.md. The existing test enumerates every git-tracked path, passes all paths to map_paths, and asserts the unmapped list is empty. Omitting the reference from coverage or leaving any tracked path unclassified fails. AC2 is the existing coverage-test requirement; AC5 separately requires the specific area and rules out the intentional-unmapped alternative, and Must not change protects that list."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 tools/validate.py",
+      "result": "passed",
+      "evidence": "Pinned Clerk packet: exit 0, OK 11 plugin(s), 33 skill(s) -- all checks passed. This is explicitly [keeps]; the structural validator's successful prebuild result is expected. Any structural validation failure in the marketplace returns a nonzero exit."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 tools/build_catalog.py --check",
+      "result": "passed",
+      "evidence": "Pinned Clerk packet: exit 0, catalog.json is up to date. This is explicitly [keeps]. The check compares the committed catalog to regenerated output; leaving the catalog stale after a generator-visible metadata change exits nonzero."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_verification_kit.FeatureMapTests.test_design_inspiration_is_mapped_to_marketplace_structure",
+      "result": "passed",
+      "evidence": "Pinned Clerk packet: exit 1, AttributeError: type object 'FeatureMapTests' has no attribute 'test_design_inspiration_is_mapped_to_marketplace_structure'. This is a named new test in a permitted test file. The card requires two independently observable predicates: the exact inspiration path belongs to marketplace-structure and it matches no intentionally-unmapped pattern. The missing test is to be implemented as part of the build; a complete correct implementation can run it and satisfy both predicates. The change sheet will require passing head and failing base."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Card Examples against AC1 and AC5",
+      "result": "passed",
+      "evidence": "The explicit Must not happen example prohibits removing or changing a quiet case, weakening the ownership test, and intentionally unmapping the reference. AC1's retained count of 49 and owner/related_skill assertions catch omission and incorrect ownership or metadata. AC5 requires the exact reference to map to marketplace-structure and match no intentionally-unmapped pattern, including a case where general coverage otherwise passes. The scope and change-check gate additionally require retaining existing assertions and tests."
+    },
+    {
+      "criterion": "scope",
+      "check": "Card files, Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both scope sections are populated. Permitted expected.json change is limited to related_skill_ids for quiet cases, ownership test change is limited to quiet count, manifest change to correct mapping, new test AC5 is expressly allowed, and catalog regeneration is named. Existing plugin/content, other definitions, old feature tests and workflow/gate/config changes are prohibited. No required implementation needs to touch the protected material."
+    },
+    {
+      "criterion": "size",
+      "check": "python .livingprocess/bin/clerk.py size --card T-66-v2",
+      "result": "passed",
+      "evidence": "Pinned Clerk: size big; the card's own size is big and is never lowered."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python .livingprocess/bin/clerk.py size --card T-66-v2",
+      "result": "passed",
+      "evidence": "Pinned Clerk: one_run true, files 5, criteria 5."
+    },
+    {
+      "criterion": "intent",
+      "check": "Map goal text to acceptance criteria",
+      "result": "passed",
+      "evidence": "Goal 'restoring eval ownership' is covered by AC1; 'feature-path verification' by AC2 and AC5; 'its seven eval definitions and marketplace registration pass the repository checks' is covered by AC1 and AC3 plus AC4 for catalog consistency. This fixes the two failing repository checks while retaining structural and catalog validation. No plan header or owned decisions are named."
+    },
+    {
+      "criterion": "lock",
+      "check": "python .livingprocess/bin/clerk.py packet --card T-66-v2 --base bf03f296fb6976c16407432f1eec2456b844027c --head ea5dc0498daab84c39965dc7242c385535b9e97d --step plan --run-checks",
+      "result": "passed",
+      "evidence": "Pinned Clerk packet fingerprint sha256:ecce199d40f45dab319df2a16144da948ac9ccabe09ffcbfedb7b99549e898e5 (lock: matches)."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The AC5 test should exercise the real feature-map matching semantics for both area ownership/use and intentionally-unmapped wildcard patterns. The general AC2 coverage assertion alone would allow an intentional-unmapped entry. That route is explicitly forbidden by the card and AC5 is the regression guard.",
+      "at": ".livingprocess/cards/T-66-v2.md:21"
+    },
+    {
+      "summary": "The ownership test is a repository-wide count and metadata assertion. The change judge should check the allowed edits to the three named cases and ensure the retained test and all case definitions are unchanged apart from permitted fields; deliberately rewriting the test or replacing a quiet case can evade a count alone.",
+      "at": ".livingprocess/cards/T-66-v2.md:15"
+    }
+  ],
+  "reason": "All eleven plan rows have support. The two existing repair checks fail on the frozen revision for the defects described, the two retained checks pass, and the new AC5 criterion names the exact test and its required observable predicates. Scope, size, one-run, intent and frozen lock checks pass."
+}
