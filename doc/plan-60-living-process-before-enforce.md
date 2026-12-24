@@ -3,7 +3,7 @@
 Status: approved
 Date: 2026-12-23
 Branch: `fix/living-process-before-enforce`
-Baseline: `main` at `80d00488fe328c0d0d2013105cbeea6ea29f665c`
+Baseline: `main` at `9bec34331c8f1d0820ccb54833e26aacf1c531b1`
 Target: `shared/scripts/clerk.py`, three `living-process` skill texts, `tests/test_living_process.py`
 Coder: middle tier — a CI gate and skill texts, with design left to the coder
 
@@ -96,7 +96,7 @@ Default: `AGENTS.md` and `CONTRIBUTING.md`.
 
 | Risk | How it is handled |
 | --- | --- |
-| The follow-up of plan 62 (Clerk 0.6.1) changes the Clerk and the same skill texts | It changes no sheet template; the cards name results only, and the build starts after `main` with it is merged in |
+| The follow-up of plan 62 (Clerk 0.6.1) changes the Clerk and the same skill texts | It changes no sheet template; the cards name results only, and the build starts with it merged in |
 | A new template in the Clerk refuses cards sealed before it | No template changes until this plan is merged |
 
 ## Open questions
