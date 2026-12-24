@@ -3979,7 +3979,7 @@ class PacketAndUndoFixTests(Verdicts):
             with self.subTest(header=name):
                 self.assertEqual(shown.count("+v = 'MARK-%s'" % name), 2, shown)
                 self.assertIn("EVIL-" + name, shown)
-        self.assertIn("shared/x.py\\rprint('EVIL-cr')", shown)
+        self.assertIn("shared/x.py\u240dprint('EVIL-cr')", shown)
         self.assertEqual(shown.count("+v = 'MARK-good'"), 1, shown)
         for name in ("one", "two"):
             self.assertIn("+# Source: shared/now_%s.py" % name, shown)
@@ -4252,6 +4252,272 @@ class RepairedTextTests(unittest.TestCase):
             for phrase in phrases:
                 with self.subTest(file=path[-1], phrase=phrase):
                     self.assertIn(phrase, text)
+
+
+class AfterReviewTests(Verdicts):
+    """What a review after the merge of plan 62 found. One small repository per test."""
+
+    def changed_lines(self, packet, path):
+        """The added and removed lines a packet shows of `path`: without git's ids, which always differ."""
+        diff = diff_part(packet).split("diff --git a/%s b/%s\n" % (path, path), 1)[1].split("\n```", 1)[0]
+        return [line for line in diff.split("\n") if line[:1] in "+-" and not line.startswith(("+++", "---"))]
+
+    def test_packet_names_a_carriage_return(self):
+        real, written = "# split at \r__import__('os')\n", "# split at \\r__import__('os')\n"
+        first, second = "p\rq\np\\rq\n", "p\\rq\np\rq\n"
+        case = Range(self, {card_file("T-1"): outcome_card(), "a.py": "v = 0\n"},
+                     {"a.py": real, "both.py": first, "windows.py": "w = 1\r\n"})
+        heads = [case.head]
+        write_files(case.repo, {"a.py": written, "both.py": second})
+        heads.append(lp.commit(case.root, "written"))
+        for step in ("change", "plan"):
+            with self.subTest(step=step):
+                packets = []
+                for case.head in heads:
+                    packets.append(case.packet("--step", step))
+                for path in ("a.py", "both.py"):
+                    self.assertNotEqual(self.changed_lines(packets[0], path), self.changed_lines(packets[1], path))
+                said = [re.findall(r"carriage return stands inside a line of: ([^.]*\.py(?: b/\S+\.py)?)\.", p)
+                        for p in packets]
+                self.assertEqual([sorted(name.split("/")[-1] for name in names) for names in said],
+                                 [["a.py", "both.py"], ["both.py"]])
+                self.assertNotIn("\r", packets[0])
+                self.assertIn("+# split at \u240d__import__('os')", self.changed_lines(packets[0], "a.py"))
+                self.assertEqual(self.changed_lines(packets[0], "windows.py"), ["+w = 1"])
+
+    def test_only_verdict_files_stay_away_from_the_judge(self):
+        case = Graded(self)
+        case.repo.write_verdict("plan.json", case.verdict("plan"))
+        case.repo.write_verdict("change.JSON", case.verdict("change"))
+        lp.spit(case.repo.path(".livingprocess", "records", "T-1.json"), "{}\n")
+        keep = lp.commit(case.root, "verdicts")
+        folder = ".livingprocess/verdicts/T-1/"
+
+        def gate():
+            return run_json("gate", "--card", "T-1", "--base", case.base, root=case.root)[1]["records"][0]
+
+        def shown(path, head):
+            text = case.packet(head=head)
+            listed = part(text, "Files changed") + text.split("\n## Diff\n", 1)[1].split("\n## Checklist", 1)[0]
+            return path in listed
+
+        def size():
+            return run_json("size", "--changed-since", case.base, root=case.root)[1]["files"]
+
+        self.assertEqual((gate()["ready"], size()), (True, 1), gate())
+        self.assertFalse(shown(".livingprocess/verdicts/", keep))
+        self.assertFalse(shown(".livingprocess/records/", keep))
+        for path, link in ((folder + "x.py", False), (folder + "link.json", True),
+                           (".livingprocess/records/run.sh", False), (folder + "x.json.py", False)):
+            with self.subTest(path=path):
+                if link:
+                    os.symlink("../../../shop/new.py", case.repo.path(*path.split("/")))
+                else:
+                    lp.spit(case.repo.path(*path.split("/")), "Z = 3\n")
+                head = lp.commit(case.root, "hidden")
+                self.assertTrue(shown(path, head))
+                self.assertEqual(size(), 2)
+                self.assertEqual((gate()["outcome"], gate()["ready"]), ("void", False), gate())
+                lp.git(case.root, "reset", "-q", "--hard", keep)
+        with self.subTest("a deleted file that is no verdict voids and does not hold for good"):
+            lp.spit(case.repo.path(*(folder + "x.py").split("/")), "Z = 3\n")
+            case.head = lp.commit(case.root, "a script")
+            case.repo.write_verdict("change.JSON", case.verdict("change"))
+            lp.commit(case.root, "judged with it")
+            self.assertTrue(gate()["ready"], gate())
+            os.remove(case.repo.path(*(folder + "x.py").split("/")))
+            case.head = lp.commit(case.root, "script gone")
+            self.assertEqual(gate()["outcome"], "void", gate())
+            case.repo.write_verdict("change.JSON", case.verdict("change"))
+            lp.commit(case.root, "judged again")
+            self.assertTrue(gate()["ready"], gate())
+        with self.subTest("a file that takes the place of a deleted folder or the reverse hides nothing"):
+            lp.spit(case.repo.path(*(folder + "d.json").split("/")), "{}\n")
+            base = lp.commit(case.root, "a file")
+            os.remove(case.repo.path(*(folder + "d.json").split("/")))
+            lp.spit(case.repo.path(*(folder + "d.json/run.py").split("/")), "Z = 4\n")
+            head = lp.commit(case.root, "now a folder")
+            self.assertIn("d.json/run.py", part(case.packet(base=base, head=head), "Files changed"))
+            self.assertIn("Z = 4", case.packet("--step", "plan", base=base, head=head))
+        with self.subTest("a deleted verdict holds"):
+            lp.git(case.root, "reset", "-q", "--hard", keep)
+            os.remove(case.repo.path(*(folder + "change.JSON").split("/")))
+            lp.commit(case.root, "verdict gone")
+            self.assertEqual(gate()["outcome"], "hold", gate())
+            self.assertIn("was deleted", " ".join(gate()["reasons"]))
+        with self.subTest("a verdict turned into a symlink and then deleted holds"):
+            lp.git(case.root, "reset", "-q", "--hard", keep)
+            path = case.repo.path(*(folder + "change.JSON").split("/"))
+            os.remove(path)
+            os.symlink("plan.json", path)
+            lp.commit(case.root, "a link")
+            os.remove(path)
+            lp.commit(case.root, "link gone")
+            self.assertEqual(gate()["outcome"], "hold", gate())
+
+    def test_undo_leaves_out_checks_that_read_a_commit(self):
+        blob = hashlib.sha1(b"blob 6\0v = 1\n").hexdigest()
+        expect = "python3 .livingprocess/bin/clerk.py expect blob a.py=%s" % blob
+        case = Range(self, {card_file("T-1"): outcome_card(("AC1", expect, "")), "a.py": "v = 0\n", "keep": "k\n"},
+                     {"a.py": "v = 1\n"})
+        got = case.undo()
+        pieces = got["pieces"]
+        self.assertEqual((pieces["noticed"], pieces["unnoticed"], [p["at"] for p in pieces["not_tried"]]),
+                         (0, [], [["a.py:1"]]), got)
+        self.assertEqual(pieces["not_tried"][0]["reason"], "no check of the card reads the working copy")
+        self.assertEqual([c["criterion"] for c in got["checks_not_used"]], ["AC1"])
+        self.assertIn("reads a commit", got["checks_not_used"][0]["reason"])
+        self.assertEqual([t for rows in got["tests_on_the_old_code"].values() for t in rows], [])
+        unread = [expect, "git show HEAD:a.py", "git grep -q v HEAD -- a.py", "git diff --exit-code HEAD HEAD",
+                  "git -c core.pager=cat diff --exit-code HEAD..HEAD", "git diff --cached --quiet"]
+        read = ["git grep -q v -- a.py", "git diff --exit-code HEAD -- keep"]
+        lp.spit(case.repo.path(*card_file("T-1").split("/")),
+                outcome_card(*[("AC%d" % i, c, "") for i, c in enumerate(unread + read, 1)]))
+        got = case.undo()
+        self.assertEqual([c["check"] for c in got["checks_not_used"]], unread, got)
+        for row in got["checks_not_used"]:
+            self.assertIn("not the working copy", row["reason"])
+        self.assertEqual(got["pieces"]["noticed"], 0, got)
+
+    def test_undo_runs_the_old_script_for_other_tests(self):
+        test = ("import subprocess, sys, unittest\n\n\nclass T(unittest.TestCase):\n    def test_new(self):\n"
+                "        out = subprocess.run([sys.executable, 'tool.py'], capture_output=True, text=True)\n"
+                "        self.assertEqual(out.stdout, 'new\\n')\n")
+        card = outcome_card(("AC1", "python3 tool.py", ""), ("AC2", "python3 -m unittest tests.test_t.T.test_new", ""))
+        case = Range(self, {card_file("T-1"): card, "tool.py": "print('old')\n"},
+                     {"tool.py": "print('new')\n", "tests/test_t.py": test})
+        got = case.undo()["tests_on_the_old_code"]
+        self.assertEqual([(t["criterion"], t.get("from_head")) for t in got["failing"]], [("AC2", None)], got)
+        self.assertEqual([(t["criterion"], t.get("from_head")) for t in got["passing"]],
+                         [("AC1", ["tool.py"])], got)
+
+    def test_undo_knows_which_files_are_tests(self):
+        test = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_v(self):\n"
+                "        from shop.v import V\n        self.assertEqual(V, 1)\n")
+        price = ("import unittest\n\n\ndef price():\n    return %d\n\n\nclass P(unittest.TestCase):\n"
+                 "    def test_p(self):\n        self.assertEqual(price(), 1)\n")
+        pytest_test = "def test_v():\n    from shop.v import V\n    assert V == 1\n"
+        card = outcome_card(
+            ("AC1", "python3 -m unittest tests.test_a.T.test_v -k pricing", ""),
+            ("AC2", "python3 -m unittest discover -s checks", ""),
+            ("AC3", "python3 -m pytest -q -p no:cacheprovider spec", ""),
+            ("AC4", "python3 -m unittest shop.price", ""),
+            ("AC5", "python3 -m unittest discover", "[keeps]"))
+        case = Range(self, {card_file("T-1"): card, "shop/__init__.py": "", "shop/v.py": "V = 0\n",
+                            "shop/price.py": price % 0, "pricing.py": "R = 0\n"},
+                     {"shop/v.py": "V = 1\n", "shop/price.py": price % 1, "pricing.py": "R = 1\n",
+                      "shop/__init__.py": "W = 1\n", "checks/__init__.py": "",
+                      "tests/test_a.py": test, "checks/test_checks.py": test, "spec/test_spec.py": pytest_test})
+        got = case.undo()
+        pieces, tests = got["pieces"], got["tests_on_the_old_code"]
+        # `pricing` after -k is no test module: the file stays a piece of code.
+        self.assertIn(["pricing.py:1"], pieces["unnoticed"], got)
+        self.assertIn(["shop/__init__.py:1"], pieces["unnoticed"], got)
+        self.assertEqual(pieces["total"], 3, got)
+        self.assertEqual([r["path"] for r in pieces["not_undone"]], ["shop/price.py"], got)
+        self.assertIn("may hold code", pieces["not_undone"][0]["reason"])
+        failing = {t["criterion"] for t in tests["failing"]}
+        self.assertLessEqual({"AC1", "AC2"}, failing, got)
+        self.assertEqual([t.get("from_head") for t in tests["passing"] if t["criterion"] == "AC4"],
+                         [["shop/price.py"]], got)
+        with self.subTest("pytest"):
+            if importlib.util.find_spec("pytest") is None:
+                self.skipTest("pytest is not installed")
+            self.assertIn("AC3", failing, got)
+
+    def test_undo_names_skipped_tests(self):
+        test = """import unittest
+
+
+class A(unittest.TestCase):
+    def test_pass(self):
+        pass
+
+    def test_skip(self):
+        self.skipTest("no")
+
+    def test_subs_all(self):
+        for i in (1, 2):
+            with self.subTest(i=i):
+                self.skipTest("no")
+
+    def test_subs_some(self):
+        for i in (1, 2):
+            with self.subTest(i=i):
+                if i == 1:
+                    self.skipTest("no")
+
+
+class B(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        raise unittest.SkipTest("no")
+
+    def test_b1(self):
+        pass
+
+    def test_b2(self):
+        pass
+"""
+        module = "import unittest\nraise unittest.SkipTest('no')\n"
+        script = test.replace("class A", "class C") + "\n\nunittest.main()\n"
+        card = outcome_card(("AC1", "python3 -m unittest tests.test_s", ""),
+                            ("AC2", "python3 -m unittest discover -s tests -p test_m.py", ""),
+                            ("AC3", "python3 -m unittest tests.test_s.B.test_b1", ""),
+                            ("AC4", "python3 -m unittest tests.test_s.A.test_subs_all", ""),
+                            ("AC5", "python3 tests/script.py", ""))
+        case = Range(self, {card_file("T-1"): card},
+                     {"tests/test_s.py": test, "tests/test_m.py": module, "tests/script.py": script})
+        got = case.undo()["tests_on_the_old_code"]
+        skipped = {}
+        for row in got["not_run"]:
+            self.assertEqual(row["reason"], "the test was skipped", got)
+            skipped.setdefault(row["criterion"], []).append(row["test"].replace("tests.", ""))
+        mixed = ["test_s.A.test_skip", "test_s.A.test_subs_all", "test_s.B.test_b1", "test_s.B.test_b2"]
+        self.assertEqual({k: sorted(v) for k, v in skipped.items()},
+                         {"AC1": mixed, "AC2": ["test_m"], "AC3": ["test_s.B.test_b1"],
+                          "AC4": ["test_s.A.test_subs_all"],
+                          "AC5": ["__main__.B.test_b1", "__main__.B.test_b2", "__main__.C.test_skip",
+                                  "__main__.C.test_subs_all"]}, got)
+        self.assertEqual(sorted(t["criterion"] for t in got["passing"]), ["AC1", "AC5"], got)
+        self.assertEqual(got["failing"], [], got)
+        with self.subTest("pytest"):
+            if importlib.util.find_spec("pytest") is None:
+                self.skipTest("pytest is not installed")
+            name = "python3 -m pytest -q -p no:cacheprovider tests/test_s.py%s"
+            lp.spit(case.repo.path(*card_file("T-1").split("/")),
+                    outcome_card(("AC1", name % "", ""), ("AC2", name % "::A::test_subs_all", "")))
+            got = case.undo()["tests_on_the_old_code"]
+            skipped = {}
+            for row in got["not_run"]:
+                skipped.setdefault(row["criterion"], []).append(row["test"].split("::", 1)[1])
+            self.assertEqual({k: sorted(v) for k, v in skipped.items()},
+                             {"AC1": ["A::test_skip", "A::test_subs_all", "B::test_b1", "B::test_b2"],
+                              "AC2": ["A::test_subs_all"]}, got)
+            self.assertEqual([t["criterion"] for t in got["passing"]], ["AC1"], got)
+
+    def test_no_failing_test_is_left_out(self):
+        folder = tempfile.mkdtemp(prefix="lp-classes-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        head = "import unittest\n\n\n"
+        files = {
+            "test_run.py": head + "class R(unittest.TestCase):\n    def runTest(self):\n        self.fail('in-run')\n",
+            "test_load.py": head + "class Made(unittest.TestCase):\n    def check(self):\n        self.fail('made')\n"
+                            "\n\ndef load_tests(loader, tests, pattern):\n"
+                            "    tests.addTest(Made('check'))\n    return tests\n",
+            "test_own.py": head + "class S(unittest.TestSuite):\n    def run(self, result, debug=False):\n"
+                           "        return super().run(result, debug)\n\n\nclass O(unittest.TestCase):\n"
+                           "    def test_it(self):\n        pass\n\n\ndef load_tests(loader, tests, pattern):\n"
+                           "    return S([tests])\n",
+        }
+        for name, text in files.items():
+            lp.spit(os.path.join(folder, name), text)
+        for name, needle in (("test_run.py", "in-run"), ("test_load.py", "made"), ("test_own.py", "its own way")):
+            with self.subTest(name):
+                proc = subprocess.run([sys.executable, "-B", os.path.join(lp.REPO, "tools", "run_test_classes.py"),
+                                       name], cwd=folder, capture_output=True, text=True, timeout=60)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn(needle, proc.stdout)
 
 
 class ReleaseTests(unittest.TestCase):

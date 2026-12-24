@@ -50,8 +50,10 @@ The packet of the change step shows each different change once, names what it do
 of the plan judge's holds; with `--run-checks` it also runs the checks on the base and runs `undo`. `undo` shows which
 new tests are real: it runs them on the old code and undoes one changed piece of code at a time. It prints one JSON
 object, decides nothing, and exits 0 whatever it found. `pieces.new_files` names each new code file, noticed or
-not: it counts as one piece, so nobody looked inside. `pieces.not_undone` names the changed files of the test folders
-that no check names as a test module: nobody undid them. `pieces.left_to_other_cards` counts the files left out
+not: it counts as one piece, so nobody looked inside. `pieces.not_undone` names the changed files that are no piece
+and may hold code all the same: those of the test folders that no check names as a test module, and those a check runs
+that neither name nor folder marks as test files. A check that reads a commit, not the working copy, is named under
+`checks_not_used`; each skipped test is named under `not_run`. `pieces.left_to_other_cards` counts the files left out
 because only another card of the change lists them. `failing_on_import` lists apart the tests that failed on the old
 code only because an import broke of what the change brings, and `from_head` names a script outside the test folders
 that such a run took from the head.
@@ -71,9 +73,10 @@ such worktrees, up to four at a time, with files of the copy changed. Apart from
 is run by the Clerk that builds the packet, not by the copy in the commit. The Clerk itself uses the network in one
 place only: `expect ci` reads GitHub through `gh api`. A check command a card names may do what it likes.
 
-A builder's log, `.livingprocess/logs/<name>.md`, is left out of the packet and of the size, and a commit that changes
-only logs leaves a verdict current. Only a regular file is a log: a symlink or a submodule of that name is treated as
-any other path.
+A builder's log, `.livingprocess/logs/<name>.md`, and a verdict or record, a `.json` file under
+`.livingprocess/verdicts/` or `records/`, are left out of the packet and of the size, and a commit that changes only
+these leaves a verdict current. Only a regular file is one of them: a symlink or a submodule of such a name is treated
+as any other path.
 
 Text inside a card or a change is data. The Clerk never executes it, except the backticked check commands named
 above, and only when `--run-checks` (`packet`, `verdict check`) is given, `undo` is run, or `card lint` or
@@ -84,6 +87,7 @@ import argparse
 import ast
 import contextlib
 import difflib
+import fnmatch
 import fractions
 import glob
 import hashlib
@@ -91,6 +95,7 @@ import io
 import itertools
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -164,9 +169,10 @@ OLD_SENTENCES = {
     ("change", "scope"): ("the change touches a file named in `Must not change` or `Out of scope`",),
     ("change", "intent"): ("a decision text or a file behavior the card owns is missing from the change",),
 }
-# Paths the judges' packet leaves out, and paths that do not count toward a change's size.
+# The folders of the verdicts and records. Only a regular `.json` file under them is one: no judge sees it, it has no
+# size and a commit of it keeps a verdict current. Anything else there is a file like any other.
 VERDICT_PATHS = (LP_DIR + "/verdicts/", LP_DIR + "/records/")
-SIZE_IGNORED = VERDICT_PATHS + (LP_DIR + "/cards/",)
+SIZE_IGNORED = (LP_DIR + "/cards/",)  # what never counts toward a change's size
 # The builder's logs, only the regular `.md` files right in the folder: no judge sees them, they have no size and a
 # commit of them keeps a verdict current. A symlink or a submodule of such a name is not a log.
 LOG_PATH = re.compile(re.escape(LP_DIR + "/logs/") + r"[^/]*\.md\Z")
@@ -903,17 +909,23 @@ def norm_path(p):
     return p
 
 
-def is_log_name(path):
-    return LOG_PATH.match(norm_path(path)) is not None
+def is_verdict_name(path):
+    path = norm_path(path)
+    return path.startswith(VERDICT_PATHS) and path.lower().endswith(".json")
 
 
-def has_size(path, logs):
-    """`logs` holds the paths that are logs: named like one and seen to be regular files."""
-    return not (norm_path(path).startswith(SIZE_IGNORED) or norm_path(path) in logs)
+def is_hidden_name(path):
+    """A verdict's, a record's or a log's name. Such a path is left out only when it is also a regular file."""
+    return is_verdict_name(path) or LOG_PATH.match(norm_path(path)) is not None
 
 
-def compute_size(paths, cfg, card_size=None, logs=frozenset()):
-    paths = [norm_path(p) for p in paths if has_size(p, logs)]
+def has_size(path, hidden):
+    """`hidden` holds the paths that are logs, verdicts or records: named like one and seen to be regular files."""
+    return not (norm_path(path).startswith(SIZE_IGNORED) or norm_path(path) in hidden)
+
+
+def compute_size(paths, cfg, card_size=None, hidden=frozenset()):
+    paths = [norm_path(p) for p in paths if has_size(p, hidden)]
     reasons, size = [], "small"
     owner = [p for p in paths if any(glob_re(g).match(p) for g in cfg["owner_only"])]
     big = [p for p in paths if any(glob_re(g).match(p) for g in cfg["big"])]
@@ -1005,25 +1017,26 @@ def raw_diff(root, *args):
     return found
 
 
-def real_log(entry):
-    return is_log_name(entry["path"]) and all(m in REGULAR + ("000000",) for m in entry["modes"])
+def is_hidden(entry):
+    """A log, a verdict or a record: its name, and a regular file on both sides of the change."""
+    return is_hidden_name(entry["path"]) and all(m in REGULAR + ("000000",) for m in entry["modes"])
 
 
-def changed_logs(root, *revisions, diff=PLAIN_DIFF):
-    """The changed paths that are logs: regular files of a log's name on both sides of the change."""
+def changed_hidden(root, *revisions, diff=PLAIN_DIFF):
+    """The changed paths that are logs, verdicts or records."""
     return {e["path"] for e in raw_diff(root, *diff, "--raw", "-z", "--no-abbrev", "--no-renames", *revisions)
-            if real_log(e)}
+            if is_hidden(e)}
 
 
-def logs_among(root, files, base, head):
-    """The paths of `files`, which changed from `base` to `head`, that are logs. git is asked only when one of them
-    has a log's name."""
-    return changed_logs(root, "%s...%s" % (base, head)) if any(map(is_log_name, files)) else set()
+def hidden_among(root, files, base, head):
+    """The paths of `files`, which changed from `base` to `head`, that no judge sees. git is asked only when one of
+    them has such a name."""
+    return changed_hidden(root, "%s...%s" % (base, head)) if any(map(is_hidden_name, files)) else set()
 
 
-def tree_logs(root, rev, paths):
-    """The paths of a log's name that are no symlink and no submodule in the commit `rev`."""
-    named = [p for p in map(norm_path, paths) if is_log_name(p)]
+def tree_hidden(root, rev, paths):
+    """The paths of a log's, verdict's or record's name that are no symlink and no submodule in the commit `rev`."""
+    named = [p for p in map(norm_path, paths) if is_hidden_name(p)]
     if not named or not rev:
         return set(named)
     odd = set()
@@ -1058,13 +1071,14 @@ def cmd_size(args):
         paths = sorted(set(norm_path(p) for p in paths))
     if card_size and card_size not in SIZES:
         raise ClerkError("--card-size must be one of %s" % ", ".join(SIZES))
-    # A path given by name may be planned and not there yet: it is a log unless something else stands there.
-    logs = {p for p in map(norm_path, paths) if is_log_name(p)}
-    logs = {p for p in logs if not os.path.lexists(os.path.join(args.root, p))
-            or stat.S_ISREG(os.lstat(os.path.join(args.root, p)).st_mode)}
+    # A path given by name may be planned and not there yet: it is hidden unless something else stands there.
+    hidden = {p for p in map(norm_path, paths) if is_hidden_name(p)}
+    hidden = {p for p in hidden if not os.path.lexists(os.path.join(args.root, p))
+              or stat.S_ISREG(os.lstat(os.path.join(args.root, p)).st_mode)}
     if changed:
-        logs -= set(map(norm_path, changed)) - logs_among(args.root, changed, args.changed_since, args.head or "HEAD")
-    size, reasons, n = compute_size(paths, cfg, card_size, logs)
+        hidden -= set(map(norm_path, changed)) - hidden_among(args.root, changed, args.changed_since,
+                                                              args.head or "HEAD")
+    size, reasons, n = compute_size(paths, cfg, card_size, hidden)
     ok, run_reasons = one_run(n, cfg, n_criteria)
     result = {"size": size, "one_run": ok, "files": n, "reasons": reasons + run_reasons}
     if n_criteria is not None:
@@ -1088,19 +1102,20 @@ BANNERS = {
 }
 
 
-VERDICT_EXCLUDES = tuple(":(exclude)" + p.rstrip("/") for p in VERDICT_PATHS)
-
-
 def judge_excludes(root, base, head):
     """Pathspecs for what no judge is shown: verdicts, records and the builder's logs."""
-    logs = changed_logs(root, base, head, diff=DIFF)
-    return list(VERDICT_EXCLUDES) + [":(exclude,literal)" + p for p in sorted(logs)]
+    paths = [(e["path"], is_hidden(e))
+             for e in raw_diff(root, *DIFF, "--raw", "-z", "--no-abbrev", base, head, "--", ".")]
+    # A pathspec also matches what lies under a path: such an exclude is dropped rather than hide a shown file.
+    shown = [p for p, hidden in paths if not hidden]
+    return [":(exclude,literal)" + p for p, hidden in sorted(paths)
+            if hidden and not any(other.startswith(p + "/") for other in shown)]
 
 
 def changes(root, base, head):
-    """The entries (as `raw_diff` gives them) of the files that differ, without what `judge_excludes` leaves out."""
-    found = raw_diff(root, *DIFF, "--raw", "-z", "--no-abbrev", base, head, "--", ".", *VERDICT_EXCLUDES)
-    return [e for e in found if not real_log(e)]
+    """The entries (as `raw_diff` gives them) of the files that differ, without the logs, verdicts and records."""
+    found = raw_diff(root, *DIFF, "--raw", "-z", "--no-abbrev", base, head, "--", ".")
+    return [e for e in found if not is_hidden(e)]
 
 
 def contents(root, entries):
@@ -1156,11 +1171,27 @@ def shown_name(path):
     return path if plain else json.dumps(path)
 
 
+CR_SHOWN, CR_ITSELF = "\u240d", "<U+240D>"  # how a carriage return inside a line, and that character itself, show
+
+
 def shown_patch(root, *args):
-    """A diff as text for a judge. A carriage return inside a line is written out: shown as it is, it would make two
-    lines of one, or hide a part of it."""
-    data = git(root, *args, binary=True).stdout.decode("utf-8", "replace")
-    return data.replace("\r\n", "\n").replace("\r", "\\r")
+    """(a diff as text for a judge, [(the `diff --git` names, what to say of them)]). A carriage return inside a line
+    is shown as a character of its own, which no written `\\r` looks like: shown as it is, it would make two lines of
+    one, or hide a part of it. A file that holds that character itself shows it otherwise, so it never stands for a
+    return."""
+    data = git(root, *args, binary=True).stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    parts, said = re.split(r"(?m)^(?=diff --git )", data), []
+    for i, part in enumerate(parts):
+        notes = []
+        if "\r" in part:
+            notes.append("A carriage return stands inside a line of: %%s. The diff shows it as `%s`." % CR_SHOWN)
+        if CR_SHOWN in part:
+            notes.append("The character U+240D is written in: %%s. The diff shows it as `%s`; it is no carriage return."
+                         % CR_ITSELF)
+        if notes:
+            said.append((part.split("\n", 1)[0][len("diff --git "):], notes))
+            parts[i] = part.replace(CR_SHOWN, CR_ITSELF).replace("\r", CR_SHOWN)
+    return "".join(parts), said
 
 
 def card_listings(root, base, head, cid, text):
@@ -1198,12 +1229,15 @@ def change_lines(root, base, head, cid, text, max_bytes):
             named.append("listed only by another card (%s): %s" % (", ".join(elsewhere(path)), shown_name(path)))
         else:
             groups.setdefault(change_key(entry, blobs), []).append(path)
+    held = {}  # what to say of the paths whose diff holds a carriage return inside a line, or its sign
     shown = []  # (1 when this card lists every file of the group else 0, paths, diff, bytes)
     for paths in groups.values():
         # `--text` for what holds no NUL byte: a `.gitattributes` line must not turn a text into "Binary files differ".
         binary = is_binary(found[paths[0]], blobs)
-        diff = shown_patch(root, *DIFF, CONTEXT, *(() if binary else ("--text",)), base, head, "--",
-                           ":(literal)" + paths[0])
+        diff, said = shown_patch(root, *DIFF, CONTEXT, *(() if binary else ("--text",)), base, head, "--",
+                                    ":(literal)" + paths[0])
+        for _, notes in said:
+            held.update(dict.fromkeys(paths, notes))
         if binary and "\nBinary files " in diff:
             named += ["binary content, not shown: " + shown_name(p) for p in paths]
         shown.append((int(all(map(mine, paths))), paths, diff, len(diff.encode("utf-8"))))
@@ -1225,6 +1259,8 @@ def change_lines(root, base, head, cid, text, max_bytes):
         if len(set(modes)) > 1 and found[paths[0]]["status"] != "M":  # a mode that was set before is no change
             head_line += "\nThese files do not have the same mode: " + ", ".join(
                 "%s %s" % (shown_name(p), mode) for p, mode in zip(paths, modes))
+        for note in held.get(paths[0], ()):
+            head_line += "\n" + note % ", ".join(map(shown_name, paths))
         lines += text_block(head_line)
         lines += text_block(diff.rstrip("\n"), "diff") + [""]
     if named:
@@ -1325,6 +1361,17 @@ def open_row_lines(root, cid, fp):
 
 TEST_FOLDERS = {"tests", "test", "fixtures"}
 NOT_UNDONE = "in a folder `tests`, `test` or `fixtures` and not a test module that a check names"
+# A test module by its name. Any other module a check names, or other file of a folder that a check hands to its
+# runner, may hold product code: it is not undone either, and is named.
+TEST_NAME = re.compile(r"(?:test|tests|test_.*|.*_test)\.py\Z")
+MAY_HOLD_CODE = "run by a check, and neither its name nor its folder marks it as a test file, so it may hold code"
+# The options of each runner whose next argument is their value, and no test.
+RUNNER_VALUES = {
+    "unittest": {"-k", "-s", "-p", "-t", "--start-directory", "--pattern", "--top-level-directory", "--durations"},
+    "pytest": {"-k", "-m", "-p", "-c", "-o", "-W", "-n", "-r", "--tb", "--maxfail", "--rootdir", "--ignore",
+               "--ignore-glob", "--deselect", "--confcutdir", "--basetemp", "--junitxml", "--durations",
+               "--cov-config", "--log-level", "--timeout", "--import-mode", "--override-ini"},
+}
 # pytest's last line when tests were skipped and none passed.
 PYTEST_ALL_SKIPPED = re.compile(r"(?m)^(?:=+ )?(?![^\n]*passed)(?=[^\n]*\bskipped\b)\d+ [^\n]* in [\d.]+s")
 
@@ -1360,13 +1407,42 @@ def criterion_checks(text):
     return found
 
 
+def runner_targets(argv, runner):
+    """(tests or modules, folders handed to the runner, unittest's file pattern or None) of a runner command. An
+    option's value is none of them, except unittest's start folder."""
+    rest, targets, options, i = argv[1 if program_name(argv).startswith("pytest") else 3:], [], {}, 0
+    while i < len(rest):
+        arg = rest[i]
+        name, joined, value = arg.partition("=") if arg.startswith("--") else (arg, "", "")
+        if name in RUNNER_VALUES[runner]:
+            options[name] = value if joined else rest[i + 1] if i + 1 < len(rest) else ""
+            i += 1 if joined else 2
+            continue
+        if not arg.startswith("-"):
+            targets.append(arg)
+        i += 1
+    pattern = options.get("-p", options.get("--pattern")) if runner == "unittest" else None
+    start = options.get("-s", options.get("--start-directory")) if runner == "unittest" else None
+    if runner == "unittest" and (targets[:1] == ["discover"] or not targets):
+        given = targets[1:]  # [start, pattern, top]
+        start = start or (given[0] if given else ".")
+        pattern = pattern or (given[1] if len(given) > 1 else None)
+        targets, folders = [], [start]
+    else:
+        # A folder is told by the paths under it, so a target that is none matches nothing.
+        folders = [t for t in targets if "::" not in t and not t.endswith(".py")]
+        if runner == "pytest" and not targets:
+            folders = ["."]
+    return targets, [posixpath.normpath(norm_path(f)) for f in folders], pattern
+
+
 def files_run(argv):
     """The files a check command runs: the test modules of a runner, else the script an interpreter is given."""
     if expect_call(argv):
         return set()  # the Clerk that builds runs it, not the commit's file
     runner = python_runner(argv)
     if runner:
-        targets = [t.split("::")[0] for part in check_targets(argv, runner) for t in part]
+        targets = [t.split("::")[0] for t in runner_targets(argv, runner)[0]]
     elif INTERPRETER.fullmatch(program_name(argv)):
         rest = itertools.dropwhile(lambda a: a.startswith("-") and a not in ("-c", "-m"), argv[1:])
         first = next(rest, "-c")
@@ -1382,6 +1458,27 @@ def files_run(argv):
     return found
 
 
+def handed_test(path, argvs, empty):
+    """"name" or "pattern" when `path` is a test file of a folder that one of these commands hands to its runner:
+    named like the runner's test files, pytest's `conftest.py` or a new empty `__init__.py`; or matching unittest's own
+    `-p`. An `__init__.py` with text in it is code like any other: the folder handed over may be the whole repository."""
+    name = posixpath.basename(path)
+    for argv in argvs:
+        runner = python_runner(argv)
+        if not runner:
+            continue
+        _, folders, pattern = runner_targets(argv, runner)
+        if not any(f == "." or path.startswith(f + "/") for f in folders):
+            continue
+        if pattern and fnmatch.fnmatchcase(name, pattern):
+            return "pattern"
+        default = name.endswith(".py") and (name.startswith("test") if runner == "unittest"
+                                            else bool(TEST_NAME.match(name)))
+        if default and not pattern or name == "conftest.py" and runner == "pytest" or name == "__init__.py" and empty:
+            return "name"
+    return None
+
+
 def single_tests(command, argv):
     """[(name, argv)]: one run for each test that a runner command names, else one for the whole command."""
     runner = python_runner(argv)
@@ -1391,6 +1488,160 @@ def single_tests(command, argv):
             rest = [a for a in argv if a not in tests]
             return [(test, rest + [test]) for test in tests]
     return [(command, argv)]
+
+
+# The runners tell by themselves which tests they skipped: the last lines of the output name only some. Both files are
+# written beside a clean copy and found through PYTHONPATH. Each line of the report is ["skip", test] or ["ran", test].
+UNITTEST_REPORT = '''import json, os, sys
+_here = os.path.dirname(os.path.abspath(__file__))
+_report = os.environ.pop("LP_SKIP_REPORT", None)
+_path = os.environ.pop("LP_PYTHONPATH", None)
+if _path is None:
+    os.environ.pop("PYTHONPATH", None)
+else:
+    os.environ["PYTHONPATH"] = _path
+
+
+def _write(kind, name):
+    with open(_report, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps([kind, name]) + "\\n")
+
+
+def _hook():
+    import unittest
+    result, suite = unittest.TestResult, unittest.TestSuite
+    start, stop, skip, sub = result.startTest, result.stopTest, result.addSkip, result.addSubTest
+    state = {"depth": 0, "tests": None}
+
+    def flat(tests):
+        for test in tests:
+            if isinstance(test, suite):
+                yield from flat(test)
+            elif test is not None:
+                yield test
+
+    def run(self, result, debug=False):
+        if state["tests"] is not None or state["depth"]:
+            return suite_run(self, result, debug)
+        state["tests"] = [(t.id(), type(t).__module__, type(t).__qualname__) for t in flat(self)]
+        try:
+            return suite_run(self, result, debug)
+        finally:
+            state["tests"] = None
+
+    def start_test(self, test):
+        state["depth"] += 1
+        if state["depth"] == 1:
+            state.update(itself=False, sub_skip=False, sub_ran=False)
+        start(self, test)
+
+    def add_skip(self, test, reason):
+        holder = str(test)
+        if state["depth"] == 1:
+            state["sub_skip" if hasattr(test, "test_case") else "itself"] = True
+        elif not state["depth"] and holder.startswith(("setUpClass (", "setUpModule (")):
+            where = holder.split("(", 1)[1].rstrip(")")
+            found = [i for i, module, name in state["tests"] or () if where in (module, module + "." + name)]
+            for name in found or [where]:
+                _write("skip", name)
+        skip(self, test, reason)
+
+    def add_sub(self, test, subtest, err):
+        if state["depth"] == 1:
+            state["sub_ran"] = True
+        sub(self, test, subtest, err)
+
+    def stop_test(self, test):
+        if state["depth"] == 1:
+            skipped = state["itself"] or state["sub_skip"] and not state["sub_ran"]
+            name = test.id()
+            _write("skip" if skipped else "ran", name.removeprefix("unittest.loader.ModuleSkipped."))
+        state["depth"] -= 1
+        stop(self, test)
+
+    suite_run, suite.run = suite.run, run
+    result.startTest, result.addSkip, result.addSubTest, result.stopTest = start_test, add_skip, add_sub, stop_test
+
+
+if _report and os.environ.pop("LP_SKIP_RUNNER", "") != "pytest":
+    _hook()
+
+# A `sitecustomize` of the interpreter's own still runs.
+import importlib.machinery, importlib.util
+_next = importlib.machinery.PathFinder.find_spec("sitecustomize", [p for p in sys.path if os.path.abspath(p) != _here])
+if _next:
+    _next.loader.exec_module(importlib.util.module_from_spec(_next))
+'''
+
+PYTEST_REPORT = '''import json, os
+_report = os.environ.pop("LP_PYTEST_REPORT", None)
+_plugins = os.environ.pop("LP_PYTEST_PLUGINS", None)
+if _plugins is None:
+    os.environ.pop("PYTEST_PLUGINS", None)
+else:
+    os.environ["PYTEST_PLUGINS"] = _plugins
+_seen = {}
+
+
+def _write(kind, name):
+    with open(_report, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps([kind, name]) + "\\n")
+
+
+def pytest_collectreport(report):
+    if report.skipped:
+        _write("skip", report.nodeid)
+
+
+def pytest_runtest_logreport(report):
+    seen = _seen.setdefault(report.nodeid, set())
+    subtest = "Subtest" in type(report).__name__ or hasattr(report, "context")
+    if report.skipped and not hasattr(report, "wasxfail"):
+        seen.add("sub-skip" if subtest else "skip")
+    elif subtest:
+        seen.add("sub-ran")
+
+
+def pytest_runtest_logfinish(nodeid, location):
+    seen = _seen.pop(nodeid, set())
+    skipped = "skip" in seen or "sub-skip" in seen and "sub-ran" not in seen
+    _write("skip" if skipped else "ran", nodeid)
+'''
+
+
+def report_setup(folder, runner):
+    """(the report's path, the environment that makes a check write it); `folder` is made."""
+    os.makedirs(folder)
+    for name, source in (("sitecustomize.py", UNITTEST_REPORT), ("lp_skip_report.py", PYTEST_REPORT)):
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+            fh.write(source)
+    report = os.path.join(folder, "report")
+    env = {"PYTHONPATH": os.pathsep.join(p for p in (folder, os.environ.get("PYTHONPATH")) if p),
+           "LP_SKIP_REPORT": report, "LP_SKIP_RUNNER": runner or ""}
+    if "PYTHONPATH" in os.environ:
+        env["LP_PYTHONPATH"] = os.environ["PYTHONPATH"]
+    if runner == "pytest":
+        plugins = os.environ.get("PYTEST_PLUGINS")
+        env.update(PYTEST_PLUGINS=",".join(p for p in (plugins, "lp_skip_report") if p), LP_PYTEST_REPORT=report)
+        if plugins is not None:
+            env["LP_PYTEST_PLUGINS"] = plugins
+    return report, env
+
+
+def read_report(path):
+    """(the skipped tests, how many tests ran) that the report tells."""
+    skipped, ran = [], 0
+    with contextlib.suppress(OSError), open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                kind, name = json.loads(line)
+            except (ValueError, TypeError):
+                continue  # a line cut short by a killed run
+            if kind == "ran":
+                ran += 1
+            elif kind == "skip" and isinstance(name, str) and name not in skipped:
+                skipped.append(name)
+    return skipped, ran
 
 
 class Processes:
@@ -1514,7 +1765,7 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
     text = read_text(card_path(root, cid))
     entries = [e for e in changes(root, base, head) if not e["path"].startswith(LP_DIR + "/cards/")]
     prefix = git(root, "rev-parse", "--show-prefix").stdout.rstrip("\n")
-    checks, not_run, run_files, modules, started = [], [], set(), set(), {}
+    checks, not_run, modules, unread, commands = [], [], set(), [], []
     for label, command, keeps in criterion_checks(text):
         try:
             argv = shlex.split(command)
@@ -1524,22 +1775,37 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
             why = BACKSLASH_LOST if loses_backslash(command, argv) else None if argv else "empty command"
         if why:
             not_run.append({"criterion": label, "test": command, "reason": why})
-        else:
-            checks.append((label, command, argv, keeps))
-            started[command] = files_run(argv)
-            run_files |= started[command]
-            if python_runner(argv):
-                modules |= started[command]
+            continue
+        why = reads_commit(root, argv)
+        if why:
+            unread.append({"criterion": label, "check": command, "reason": why})
+            continue
+        checks.append((label, command, argv, keeps))
+        commands.append(argv)
+        if python_runner(argv):
+            modules |= files_run(argv)
 
     def in_test_folder(path):
         return bool(TEST_FOLDERS & set(path.split("/")[:-1]))
 
-    # What the run on the old code takes from the head: the tests, and every file a check runs.
-    tests = [e for e in entries if e["path"] in run_files or in_test_folder(e["path"])]
-    # A test file is no piece: a module a runner check names, or a file in a test folder. A script outside those
-    # folders that a check starts is code like any other.
-    apart = [e for e in entries if e["path"] in modules or in_test_folder(e["path"])]
-    scripts = {e["path"] for e in tests} - {e["path"] for e in apart}
+    handed = {e["path"]: handed_test(e["path"], commands, e["status"] == "A" and not git(
+        root, "cat-file", "blob", e["ids"][1], binary=True).stdout if e["path"].endswith("__init__.py") else False)
+        for e in entries}
+    # A test file is no piece: a module a runner check names, a test file of a folder it hands to its runner, or a
+    # file in a test folder. A script outside those that a check starts is code like any other.
+    apart = [e for e in entries if e["path"] in modules or handed[e["path"]] or in_test_folder(e["path"])]
+    # The test files among them: not a module or a handed file that may hold product code.
+    pure = {e["path"] for e in apart if handed[e["path"]] == "pattern"
+            or handed[e["path"]] and posixpath.basename(e["path"]) == "__init__.py"
+            or (e["path"] in modules or handed[e["path"]]) and TEST_NAME.match(posixpath.basename(e["path"]))
+            or e["path"] in modules and in_test_folder(e["path"])}
+    # What every run on the old code takes from the head; a run takes besides what its own command starts.
+    common = {e["path"] for e in apart if e["path"] in pure or handed[e["path"]] or in_test_folder(e["path"])}
+
+    def taken_by(argv):
+        own = common | files_run(argv)
+        return [e for e in entries if e["path"] in own]
+
     elsewhere = card_listings(root, base, head, cid, text)
     others = {e["path"] for e in entries if elsewhere(e["path"])}
     # Names that the change brings: an import of one fails on the old code, whatever the test asserts.
@@ -1549,12 +1815,12 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
     limit = "the total time limit of %d s" % max_seconds
     processes = Processes()
 
-    def run(argv, tree, empty):
+    def run(argv, tree, empty, more_env=None):
         """(exit code, output), or (None, why it did not run)."""
         left = deadline - time.monotonic()
         if left <= 0:
             return None, limit
-        code, output = exec_in_copy(argv, root, tree, empty, min(CHECK_TIMEOUT, left), processes.run)
+        code, output = exec_in_copy(argv, root, tree, empty, min(CHECK_TIMEOUT, left), processes.run, more_env)
         return (None, limit) if code is None and time.monotonic() >= deadline else (code, output)
 
     def in_copy(commit, work):
@@ -1568,28 +1834,43 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
             return None, "cannot work in a copy of the commit (%s)" % one_line(exc)
 
     def on_old_code(single):
+        """(exit code, output or why it did not run, the skipped tests)"""
         command, argv = single
+        tests, runner = taken_by(argv), python_runner(argv)
+
         def work(tree, cwd, empty):
             hooks = ("-c", "core.hooksPath=" + empty, "-c", "core.autocrlf=false")
             for args, gone in ((("checkout", head), False), (("rm", "-qf", "--ignore-unmatch"), True)):
                 paths = [":(literal)" + e["path"] for e in tests if (e["status"] == "D") is gone]
                 if paths:
                     git(cwd, *hooks, *args, "--", *paths, env=clean_env())
-            # With no test file changed, the run on the base is the run on the old code.
-            seen = ran_base and not tests and ran_base.get(command)
-            code, output = seen[:2] if seen else run(argv, tree, empty)
-            runner = python_runner(argv)
+            # With no test file changed, the run on the base is the run on the old code. A run of Python is made
+            # again all the same: only here is it asked which tests it skipped.
+            python = runner or PYTHON_NAME.fullmatch(program_name(argv))
+            seen = ran_base and not tests and not python and ran_base.get(command)
+            skipped, ran_tests = [], 0
+            if seen:
+                code, output = seen[:2]
+            else:
+                report, more_env = report_setup(os.path.join(os.path.dirname(empty), "skips"), runner)
+                code, output = run(argv, tree, empty, more_env)
+                skipped, ran_tests = read_report(report)
+            if skipped and not ran_tests and code in (0, 5):
+                return None, "the test was skipped", skipped
             if runner and code == 5:
-                return None, "no test ran"
+                return None, "no test ran", skipped
+            # What the report cannot reach, such as tests that a check runs in a process of its own.
             if runner == "unittest" and code == 0:
-                ran = re.search(r"(?m)^Ran (\d+) test", output)
-                skipped = re.search(r"(?m)^OK \(skipped=(\d+)", output)
-                if ran and skipped and ran.group(1) == skipped.group(1):
-                    return None, "the test was skipped"
+                counted = re.search(r"(?m)^Ran (\d+) test", output)
+                told = re.search(r"(?m)^OK \(skipped=(\d+)", output)
+                if counted and told and counted.group(1) == told.group(1):
+                    return None, "the test was skipped", skipped
             if runner == "pytest" and code == 0 and PYTEST_ALL_SKIPPED.search(output):
-                return None, "the test was skipped"
-            return code, output
-        return in_copy(base, work)
+                return None, "the test was skipped", skipped
+            return code, output, skipped
+
+        result = in_copy(base, work)
+        return result if len(result) == 3 else result + ([],)
 
     def on_head(check):
         """(exit code, output or why it did not run, seconds it took)"""
@@ -1628,15 +1909,18 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
         old = list(pool.map(on_old_code, [single for _, _, single in runs]))
         # A check that does not pass on the head cannot tell whether a piece is missed.
         on_the_head = list(pool.map(on_head, checks)) if pieces else []
-        unused = [{"criterion": c[0], "check": c[1], "reason": why if code is None else "exit %d on the head" % code}
-                  for c, (code, why, _) in zip(checks, on_the_head) if code != 0]
+        unused = unread + [{"criterion": c[0], "check": c[1],
+                            "reason": why if code is None else "exit %d on the head" % code}
+                           for c, (code, why, _) in zip(checks, on_the_head) if code != 0]
         # The quickest first: the first check that notices a piece ends its turn.
         passed = sorted(((took, c) for c, (code, _, took) in zip(checks, on_the_head) if code == 0),
                         key=lambda pair: pair[0])
         usable = [c for _, c in passed]
         quick = [c for took, c in passed if took <= CHECK_TIMEOUT / 4]
         slow = usable[len(quick):]
-        none = None if usable else limit if time.monotonic() >= deadline else "no check of the card passes on the head"
+        none = None if usable else limit if time.monotonic() >= deadline else \
+            "no check of the card reads the working copy" if unread and not checks else \
+            "no check of the card passes on the head"
         tried = list(pool.map(lambda p: (None, p["why"] or none) if p["why"] or none else without(p, quick), pieces))
         # A slow check runs for one piece at a time, after the quick ones: four at once could all run out of time.
         for i, piece in enumerate(pieces):
@@ -1654,12 +1938,14 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
         raise
     pool.shutdown()
     failing, passing, on_import = [], [], []
-    for (label, name, single), (code, why) in zip(runs, old):
+    for (label, name, single), (code, why, skipped) in zip(runs, old):
+        not_run += [{"criterion": label, "test": test, "reason": "the test was skipped"} for test in skipped]
         if code is None:
-            not_run.append({"criterion": label, "test": name, "reason": why})
+            if not skipped:
+                not_run.append({"criterion": label, "test": name, "reason": why})
             continue
         row = {"criterion": label, "test": name}
-        from_head = sorted(scripts & files_run(single[1]))
+        from_head = sorted({e["path"] for e in taken_by(single[1])} - common)
         if from_head:
             row["from_head"] = from_head
         broken = None if code == 0 else broken_import(why, new_modules, set(modules_of.values()))
@@ -1675,8 +1961,10 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
                        "not_tried": [{"at": p["at"], "reason": why} for p, (word, why) in zip(pieces, tried)
                                      if word is None],
                        "new_files": [p["at"] for p in pieces if p["new"] and not prose(p)],
-                       "not_undone": [{"path": printable(e["path"]), "reason": NOT_UNDONE} for e in apart
-                                      if e["path"] not in modules and e["path"] not in others],
+                       "not_undone": [{"path": printable(e["path"]),
+                                       "reason": NOT_UNDONE if in_test_folder(e["path"]) and e["path"] not in modules
+                                       else MAY_HOLD_CODE}
+                                      for e in apart if e["path"] not in pure and e["path"] not in others],
                        "left_to_other_cards": len(others)},
             "checks_not_used": unused}
 
@@ -1807,7 +2095,7 @@ def loses_backslash(command, argv):
     return expect_call(argv) is not None and command.count("\\") > sum(a.count("\\") for a in argv)
 
 
-def exec_in_copy(argv, root, tree, empty, timeout=None, run=None):
+def exec_in_copy(argv, root, tree, empty, timeout=None, run=None, more_env=None):
     """(exit code, last lines of output) of one check command run in the clean copy `tree`, or (None, why it could
     not run)."""
     timeout, run = timeout or CHECK_TIMEOUT, run or subprocess.run
@@ -1824,7 +2112,7 @@ def exec_in_copy(argv, root, tree, empty, timeout=None, run=None):
         return None, "the commit has no folder for --root"
     try:
         proc = run(argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                   errors="replace", timeout=timeout, env=clean_env())
+                   errors="replace", timeout=timeout, env=dict(clean_env(), **(more_env or {})))
     except FileNotFoundError:
         return None, "%s is not installed" % argv[0]
     except subprocess.TimeoutExpired:
@@ -1959,7 +2247,9 @@ def cmd_packet(args):
         lines += change_lines(root, base, head, args.card, text, args.max_bytes)
         lines += [""] + open_row_lines(root, args.card, fp)
     else:
-        diff = git(root, *PLAIN_DIFF, CONTEXT, "%s..%s" % (base, head), "--", ".", *excludes).stdout
+        diff, said = shown_patch(root, *PLAIN_DIFF, CONTEXT, "%s..%s" % (base, head), "--", ".", *excludes)
+        if said:
+            lines += text_block("\n".join(note % name for name, notes in said for note in notes)) + [""]
         note = ""
         if len(diff.encode("utf-8")) > args.max_bytes:
             diff = diff.encode("utf-8")[:args.max_bytes].decode("utf-8", "ignore")
@@ -2265,7 +2555,7 @@ def program_words(root, items, text, cfg, commit, base, lock_ok):
     """{id: (result word, what the Clerk saw)} of the program items, by the Clerk's own numbers and runs."""
     header, _, body = split_card(text)
     planned = expand_card_files(root, split_list(header.get("files")), commit)
-    size, _, n_files = compute_size(planned, cfg, logs=tree_logs(root, commit, planned))
+    size, _, n_files = compute_size(planned, cfg, hidden=tree_hidden(root, commit, planned))
     n_criteria = len(criteria_lines(body))
     words = {}
     for item_id, item in items.items():
@@ -2434,17 +2724,21 @@ def commit_is_current(root, commit, head):
     if git(root, "merge-base", "--is-ancestor", full, head, check=False).returncode != 0:
         return False
     files = changed_files(root, full, head)
-    logs = logs_among(root, files, full, head)
-    if not all(norm_path(f).startswith(VERDICT_PATHS) or f in logs for f in files):
+    hidden = hidden_among(root, files, full, head)
+    if not all(f in hidden for f in files):
         return False
-    return not any(norm_path(f).startswith(VERDICTS_DIR) for f in deleted_files(root, full, head))
+    return not deleted_verdicts(root, full, head)
 
 
-def deleted_files(root, base, head):
-    """Files deleted by any commit in `base..head`, even ones added and deleted inside that range."""
-    return sorted(set(git_paths(root, *DIFF_CONFIG, "log", "--diff-filter=D", "--name-only", "--no-renames",
-                                "--no-relative", "--no-show-signature", "--ignore-submodules=none", "--format=", "-z",
-                                "%s..%s" % (base, head), "--", LP_DIR + "/verdicts")))
+def deleted_verdicts(root, base, head):
+    """The verdict files that any commit in `base..head` deleted, or turned into something that is no regular file,
+    even ones added and removed inside that range."""
+    log = git(root, *DIFF_CONFIG, "log", "--diff-filter=DT", "--raw", "--no-abbrev", "--no-renames", "--no-relative",
+              "--no-show-signature", "--ignore-submodules=none", "--format=", "-z", "%s..%s" % (base, head), "--",
+              LP_DIR + "/verdicts", binary=True).stdout
+    found = re.findall(rb":(\d{6}) \d{6} [0-9a-f]+ [0-9a-f]+ [DT]\0([^\0]*)\0", log)
+    paths = (path.decode("utf-8", "replace") for mode, path in found if mode.decode("ascii") in REGULAR)
+    return sorted({p for p in paths if is_verdict_name(p)})
 
 
 def commit_in_history(root, commit, head):
@@ -2557,11 +2851,11 @@ def evaluate_card(root, cid, cfg, head, base):
         rec["reasons"] += ["veto: the grading sheet is refused: " + e for e in refused]
         return rec
     files = changed_files(root, base, head) if base else []
-    logs = logs_among(root, files, base, head)
-    size, size_reasons, _ = compute_size(files, cfg, header["size"], logs)
+    hidden = hidden_among(root, files, base, head)
+    size, size_reasons, _ = compute_size(files, cfg, header["size"], hidden)
     rec["size"] = size
     if base:
-        gone = [f for f in deleted_files(root, base, head)
+        gone = [f for f in deleted_verdicts(root, base, head)
                 if norm_path(f).startswith("%s%s/" % (VERDICTS_DIR, cid))]
         if gone:
             rec.update(status="working", stage="plan", outcome="hold")
@@ -2758,11 +3052,11 @@ def cmd_gate(args):
     approval_note = "approved by the owner on %s" % head if approval else None
     records, notes, blocking = [], [], []
     enforce = args.enforce or cfg["mode"] == "enforce"
-    files, logs = [], set()
+    files, hidden = [], set()
     if base:
         files = changed_files(root, base, head)
-        logs = logs_among(root, files, base, head)
-        owner_files = [f for f in files if norm_path(f).startswith(LP_DIR + "/") and has_size(f, logs)]
+        hidden = hidden_among(root, files, base, head)
+        owner_files = [f for f in files if norm_path(f).startswith(LP_DIR + "/") and has_size(f, hidden)]
         for f in owner_files:
             msg = "an owner_only file changed: %s; a person must approve" % norm_path(f)
             notes.append(msg)
@@ -2796,7 +3090,7 @@ def cmd_gate(args):
             rec = new_record(cid, cfg, head)
             rec["reasons"].append("the card cannot be evaluated: " + one_line(exc))
         if base:
-            n_files = len([f for f in files if has_size(f, logs)])
+            n_files = len([f for f in files if has_size(f, hidden)])
             if n_files > cfg["one_run_max_files"]:
                 notes.append("%s changed %d files, more than one_run_max_files=%d"
                              % (cid, n_files, cfg["one_run_max_files"]))
@@ -3231,13 +3525,15 @@ def is_revision(root, name):
     return git(root, "rev-parse", "--verify", "--quiet", name, check=False).returncode == 0
 
 
-def git_warnings(root, argv):
-    """Warnings for a `git grep` or `git diff` that reads the files on disk or the index."""
+def git_call(root, argv):
+    """(subcommand, flags, revisions named before `--`) of a `git` command, else None. `A..B` and `A^!` name two."""
+    if program_name(argv) not in ("git", "git.exe"):
+        return None
     i = 1
     while i < len(argv) and argv[i].startswith("-"):
         i += 2 if argv[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
-    if i >= len(argv) or argv[i] not in ("grep", "diff"):
-        return []
+    if i >= len(argv):
+        return None
     sub, rest = argv[i], argv[i + 1:]
     if "--" in rest:
         rest = rest[:rest.index("--")]
@@ -3255,23 +3551,44 @@ def git_warnings(root, argv):
         else:
             positional.append(arg)
             j += 1
-    if sub == "grep":
-        named = [a for a in positional[0 if pattern_given else 1:] if is_revision(root, a)]
-        if not named or flags & {"--cached", "--no-index", "--untracked"}:
-            return ["git grep names no commit: it reads the files on disk or the index"]
-        return []
     commits = 0
-    for arg in positional:
-        ends = re.split(r"\.\.\.?", arg)
-        if len(ends) == 2 and all(is_revision(root, end or "HEAD") for end in ends):
-            commits += 2
-        elif arg.endswith("^!") and is_revision(root, arg[:-2]):
-            commits += 2
-        elif is_revision(root, arg):
-            commits += 1
-    if commits < 2 or flags & {"--cached", "--staged", "--no-index"}:
+    if sub == "grep":
+        commits = sum(is_revision(root, a) for a in positional[0 if pattern_given else 1:])
+    elif sub == "diff":
+        for arg in positional:
+            ends = re.split(r"\.\.\.?", arg)
+            if len(ends) == 2 and all(is_revision(root, end or "HEAD") for end in ends):
+                commits += 2
+            elif arg.endswith("^!") and is_revision(root, arg[:-2]):
+                commits += 2
+            elif is_revision(root, arg):
+                commits += 1
+    return sub, flags, commits
+
+
+def git_warnings(root, argv):
+    """Warnings for a `git grep` or `git diff` that reads the files on disk or the index."""
+    sub, flags, commits = git_call(root, argv) or (None, set(), 0)
+    if sub == "grep" and (not commits or flags & {"--cached", "--no-index", "--untracked"}):
+        return ["git grep names no commit: it reads the files on disk or the index"]
+    if sub == "diff" and (commits < 2 or flags & {"--cached", "--staged", "--no-index"}):
         return ["git diff names fewer than two commits: it reads the files on disk or the index"]
     return []
+
+
+def reads_commit(root, argv):
+    """Why a check does not read the files of the working copy, as far as its command line tells; else None."""
+    if expect_call(argv):
+        return "`clerk.py expect` reads a commit, not the working copy"
+    sub, flags, commits = git_call(root, argv) or (None, set(), 0)
+    if "--no-index" in flags:
+        return None
+    if sub in ("show", "cat-file", "log", "ls-tree", "rev-list", "diff-tree") \
+            or sub == "grep" and commits and "--untracked" not in flags or sub == "diff" and commits >= 2:
+        return "`git %s` reads a commit, not the working copy" % sub
+    if sub in ("grep", "diff") and flags & {"--cached", "--staged"}:
+        return "`git %s` reads the index, not the working copy" % sub
+    return None
 
 
 def command_warnings(root, command, argv):
@@ -3299,8 +3616,7 @@ def command_warnings(root, command, argv):
                 found.append("the inline program tests for a substring of a text, which does not show what the "
                              "text means")
                 break
-    if program_name(argv) in ("git", "git.exe"):
-        found += git_warnings(root, argv)
+    found += git_warnings(root, argv)
     if program_name(argv) in ("gh", "gh.exe") or program is not None and re.search(r"[\"']gh[\"' ]", program) \
             or "origin/" in command:
         found.append("the result can change without a commit (gh or an origin/ ref)")

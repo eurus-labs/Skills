@@ -49,6 +49,27 @@ on the old code and the pieces that no test notices, and names the new code file
 `--max-seconds` (default 240) and names what it did not try. It also names test-folder files it did not undo, tests
 that failed only on a broken import and scripts it took from the head.
 
+What `undo` counts as a test: a module that a `unittest` or `pytest` check names, a test file of a folder the check
+hands to the runner, and every file of a folder `tests`, `test` or `fixtures`. The value of a runner's option is no
+module. In a handed folder the test files are those named as the runner finds them (`test*.py` for `unittest`, or
+its `-p` pattern; `test_*.py` and `*_test.py` for `pytest`), with `pytest`'s `conftest.py` and a new empty
+`__init__.py`; a `pytest` setting
+that names other files is not read. A file a check names or hands over is taken for a test module, not for product
+code, when it is in one of the three folders or is named `test.py`, `tests.py`, `test_*.py` or `*_test.py`; any other
+may hold product code and is named under `pieces.not_undone`. On the old code a run gets the test files and what its
+own command starts, no script that only another check starts.
+
+A check that reads a commit instead of the working copy (`clerk.py expect`; `git show`, `cat-file`, `log`,
+`ls-tree`, `rev-list`, `diff-tree`; `git grep` that names a commit, `git diff` that names two, or either with
+`--cached`) says nothing about
+a piece and is named under `checks_not_used`. What the command line does not tell is not recognised: an inline
+program or a script that calls git, or a shell that does. Skipped tests are named one by one under `not_run`, as the
+`unittest` and `pytest` runners and a Python script that uses `unittest` report them; tests that a check runs in a
+process of their own are not told.
+
+Under `.livingprocess/verdicts/` and `records/` only a regular `.json` file is kept from the judges, from the size
+and from voiding a verdict. A carriage return inside a changed line shows as `␍`, and the packet names the file.
+
 The judge's packet holds only what it needs: each different diff once, with the files that share it named, the
 text of the decisions the card owns, the check results on the change and on the base, and the open rows of a held
 card. A card without an AI plan verdict of its own shows the open rows of the nearest held card it supersedes, with
