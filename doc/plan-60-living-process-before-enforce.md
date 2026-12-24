@@ -1,6 +1,6 @@
 # Plan 60 — What the living-process gate needs before `enforce`
 
-Status: implemented
+Status: approved
 Date: 2026-12-23
 Branch: `fix/living-process-before-enforce`
 Baseline: `main` at `c548740a00d5068ec48953be8e7d0ee7c1bf203d`
