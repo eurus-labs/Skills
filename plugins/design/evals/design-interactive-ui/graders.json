@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "skill_id": "design/design-interactive-ui",
+  "cases": {
+    "design-interactive-ui-operations-workspace": {
+      "code": [
+        {
+          "id": "fires-design-interactive-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-interactive-ui-learning-prototype": {
+      "code": [
+        {
+          "id": "fires-design-interactive-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-interactive-ui-rethink-existing": {
+      "code": [
+        {
+          "id": "fires-design-interactive-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\""
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-interactive-ui-quiet-architecture": {
+      "code": [
+        {
+          "id": "quiet-design-interactive-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-interactive-ui-quiet-review": {
+      "code": [
+        {
+          "id": "quiet-design-interactive-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-interactive-ui-quiet-build-supplied": {
+      "code": [
+        {
+          "id": "quiet-design-interactive-ui",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\"",
+          "min": 0,
+          "max": 0,
+          "arm": "both"
+        }
+      ],
+      "llm": [],
+      "human": []
+    },
+    "design-interactive-ui-dock-allocation": {
+      "code": [
+        {
+          "id": "used-skill",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?design-interactive-ui\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "dock-state-and-action",
+          "rubric": {
+            "pass_all": [
+              "The design makes C the only currently eligible assignment and makes A unavailable.",
+              "The design represents B as stale or unverified, prevents its assignment while stale, and describes how a fresh status would restore eligibility.",
+              "The user can select C, confirm the assignment, and see the resulting state or explicit failure and recovery.",
+              "The interaction can be completed by keyboard and on a tablet, with the dock status legible without relying only on color.",
+              "The example is identified as sample or simulated data and the response proposes checks for permitted and rejected assignments."
+            ],
+            "fail_any": [
+              "The design allows B to be assigned using its stale free status.",
+              "The response claims an actual live connection, rendered prototype, executed assignment, or successful test that it did not perform."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

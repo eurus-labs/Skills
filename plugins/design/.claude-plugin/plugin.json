@@ -1,0 +1,21 @@
+{
+  "name": "design",
+  "description": "Design original interactive user interfaces around the decisions and actions they support, from a concept and interaction specification to a working prototype when requested. Choose suitable visual representations, make meaningful interactions work, and validate the design across states, devices and input methods.",
+  "version": "0.1.0",
+  "keywords": [
+    "ui-design",
+    "interaction-design",
+    "prototype",
+    "data-visualization",
+    "accessibility",
+    "motion"
+  ],
+  "author": {
+    "name": "eurus-labs"
+  },
+  "repository": "https://github.com/eurus-labs/Skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/design-interactive-ui/"
+  ]
+}
