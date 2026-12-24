@@ -91,7 +91,7 @@ LivingStack: tools for working with AI agents, where agents do the work and peop
 | [LivingProcess](https://github.com/eurus-labs/LivingProcess) | The way of working: agents propose and judge work, people steer. |
 | [LivingAgent](https://github.com/eurus-labs/LivingAgent) | A harness that takes one task from plan to reviewed change. |
 | [LivingOS](https://github.com/eurus-labs/LivingOS) | An always-on operating system that changes itself when asked. |
-| [LiveFactory](https://github.com/eurus-labs/LiveFactory) | An agent that runs in a loop. |
+| [LiveFactory](https://github.com/eurus-labs/LiveFactory) | A software factory that turns requests into checked code changes, under human control. |
 
 Some of these repositories are still private, so their links may not open for you yet.
 ```
