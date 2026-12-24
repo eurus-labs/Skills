@@ -52,19 +52,20 @@ did not undo, tests that failed only on a broken import and scripts it took from
 
 What `undo` counts as a test: a module that a `unittest` or `pytest` check names, a test file of a folder the check
 hands to the runner, and every file of a folder `tests`, `test` or `fixtures`. The value of a runner's option is no
-module. In a handed folder the test files are those named as the runner finds them (`test*.py` for `unittest`, or its
-`-p` pattern; `test_*.py` and `*_test.py` for `pytest`), with `pytest`'s `conftest.py` and a new empty `__init__.py`;
-a `pytest` setting that names other files is not read. A file a check names or hands over is taken for a test module,
-not for product code, when it is in one of the three folders or is named `test.py`, `tests.py`, `test_*.py` or
-`*_test.py`; any other may hold product code and is named under `pieces.not_undone`. On the old code a run gets the
-test files and what its own command starts, no script that only another check starts.
+module. In a handed folder the test files are those named as the runner finds them (`test*.py` for `unittest`, or
+its `-p` pattern; `test_*.py` and `*_test.py` for `pytest`), with `pytest`'s `conftest.py` and a new empty
+`__init__.py`; a `pytest` setting that names other files is not read. A file a check names or hands over is taken
+for a test module, not for product code, when it is in one of the three folders or is named `test.py`, `tests.py`,
+`test_*.py` or `*_test.py`; any other may hold product code, also when `-p` matches it, and is named under
+`pieces.not_undone`. On the old code a run gets the test files and what its own command starts or hands to its
+runner, no script that only another check starts.
 
-A check that reads a commit instead of the working copy (`clerk.py expect`; `git show`, `cat-file`, `log`, `ls-tree`,
-`rev-list`, `diff-tree`; `git grep` that names a commit, `git diff` that names two, or either with `--cached`) says
-nothing about a piece and is named under `checks_not_used`. What the command line does not tell is not recognised: an
-inline program or a script that calls git, or a shell that does. Skipped tests are named one by one under `not_run`,
-as the `unittest` and `pytest` runners and a Python script that uses `unittest` report them; tests that a check runs
-in a process of their own are not told.
+A check that does not look at the working copy says nothing about a piece and is named under `checks_not_used`:
+`clerk.py expect`, and every `git` command except `git status`, a `git grep` that names no commit and a `git diff`
+that names at most one, both without `--cached`, or either with `--no-index`. What the command line does not tell is
+not recognised: an inline program or a script that calls git, or a shell that does. Skipped tests are named one by
+one under `not_run`, as the `unittest` and `pytest` runners and a Python script that uses `unittest` report them;
+tests that a check runs in a process of their own are not told.
 
 Under `.livingprocess/verdicts/` and `records/` only a regular `.json` file is kept from the judges, from the size
 and from voiding a verdict. A carriage return inside a changed line shows as `␍`, and the packet names the file.
@@ -84,21 +85,22 @@ lists is always shown in full; a file that does not fit is named.
 - There are at most two judging rounds: after the second `hold` on cards of one goal (the `supersedes:` chain)
   the card goes to the builder without a pass, and the failed and not-run rows are its required work, with a test
   for each gap. A failed `program` row (`size`, `one-run`, `lock`) is fixed first.
-- The final code is judged once. A `hold` gets the fix run. Read the `failed` and `not run` rows and the notes of
-  the verdict, a `pass` too: a security problem, possible data loss or a wrong result among them goes into the fix
-  run like a `hold`, and the rest is listed in the pull request. After the final judge there is exactly one fix run,
-  whatever failed before it, and it counts in no ladder. The fix run ends when it returns, however it returns:
-  unfinished or with failed checks, it counts as open and blocking, even when no single finding is named. No other
-  run starts by itself, in this session or in a later one. The planner checks its fixes. Only a security problem,
-  possible data loss or a wrong result still stops the pull request; a failed check of the card or a broken lock is
-  a wrong result. When one of these is still open after it, start no other run and open no pull request: tell the
-  owner what is open and the choices: a new run on their word, a changed plan, or dropping it. Anything else still
-  open is listed in the pull request as a known limit, with the reason why the gate is not ready.
+- The final code is judged once. A `hold` gets the fix run, unless it finds a broken lock (Nobody repairs a lock).
+  Read the `failed` and `not run` rows and the notes of the verdict, a `pass` too: a security problem, possible data
+  loss or a wrong result among them goes into the fix run like a `hold`, and the rest is listed in the pull request.
+  After the final judge there is exactly one fix run, whatever failed before it, and it counts in no ladder. The fix
+  run ends when it returns, however it returns: unfinished or with failed checks, it counts as open and blocking,
+  even when no single finding is named. No other run starts by itself, in this session or in a later one. The
+  planner checks its fixes. Only a security problem, possible data loss, a wrong result or a broken lock still stops
+  the pull request; a failed check of the card is a wrong result. When one of these is still open after it, start no
+  other run and open no pull request: tell the owner what is open and the choices: a new run on their word, a
+  changed plan, or dropping it. Anything else still open is listed in the pull request as a known limit, with the
+  reason why the gate is not ready.
 - Whoever planned the work commits the final judge's verdict as soon as it is written, and only that verdict
   counts, never one that came with a maker's commits.
 - **Nobody repairs a lock.** Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new
-  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken lock
-  counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.
+  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, a broken lock
+  gets no fix run: it goes to the owner, no pull request opens, and the way out is a new card.
 - Four cases wait only for the owner's review: a change without a card that may have none (a part that the approved
   plan marks as needing no card, with the reason, or, outside a plan, a small, low-risk change that is not of the
   never-small kinds); a card held twice; a card fixed after the final judge; and a card that both judges passed and

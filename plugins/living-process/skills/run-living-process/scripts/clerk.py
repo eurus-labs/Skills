@@ -55,8 +55,9 @@ new tests are real: it runs them on the old code and undoes one changed piece of
 object, decides nothing, and exits 0 whatever it found. `pieces.new_files` names each new code file, noticed or
 not: it counts as one piece, so nobody looked inside. `pieces.not_undone` names the changed files that are no piece
 and may hold code all the same: those of the test folders that no check names as a test module, and those a check runs
-that neither name nor folder marks as test files. A check that reads a commit, not the working copy, is named under
-`checks_not_used`; each skipped test is named under `not_run`. `pieces.left_to_other_cards` counts the files left out
+that neither name nor folder marks as test files. A check that is no evidence about the working copy, such as
+`clerk.py expect` or most `git` commands, is named under `checks_not_used`; each skipped test is named under
+`not_run`. `pieces.left_to_other_cards` counts the files left out
 because only another card of the change lists them. `failing_on_import` lists apart the tests that failed on the old
 code only because an import broke of what the change brings, and `from_head` names a script outside the test folders
 that such a run took from the head.
@@ -1462,9 +1463,9 @@ def files_run(argv):
 
 
 def handed_test(path, argvs, empty):
-    """"name" or "pattern" when `path` is a test file of a folder that one of these commands hands to its runner:
-    named like the runner's test files, pytest's `conftest.py` or a new empty `__init__.py`; or matching unittest's own
-    `-p`. An `__init__.py` with text in it is code like any other: the folder handed over may be the whole repository."""
+    """True when `path` is a test file of a folder that one of these commands hands to its runner: named like the
+    runner's test files, or matching unittest's own `-p`, pytest's `conftest.py` or a new empty `__init__.py`. An
+    `__init__.py` with text in it is code like any other: the folder handed over may be the whole repository."""
     name = posixpath.basename(path)
     for argv in argvs:
         runner = python_runner(argv)
@@ -1473,13 +1474,16 @@ def handed_test(path, argvs, empty):
         _, folders, pattern = runner_targets(argv, runner)
         if not any(f == "." or path.startswith(f + "/") for f in folders):
             continue
-        if pattern and fnmatch.fnmatchcase(name, pattern):
-            return "pattern"
-        default = name.endswith(".py") and (name.startswith("test") if runner == "unittest"
-                                            else bool(TEST_NAME.match(name)))
-        if default and not pattern or name == "conftest.py" and runner == "pytest" or name == "__init__.py" and empty:
-            return "name"
-    return None
+        if name == "__init__.py":
+            test = empty
+        elif pattern:
+            test = name.endswith(".py") and fnmatch.fnmatchcase(name, pattern)
+        else:
+            test = name.endswith(".py") and (name.startswith("test") if runner == "unittest"
+                                             else bool(TEST_NAME.match(name)))
+        if test or name == "conftest.py" and runner == "pytest":
+            return True
+    return False
 
 
 def single_tests(command, argv):
@@ -1791,22 +1795,23 @@ def undo(root, cid, base, head, max_seconds, ran=None, ran_base=None):
     def in_test_folder(path):
         return bool(TEST_FOLDERS & set(path.split("/")[:-1]))
 
-    handed = {e["path"]: handed_test(e["path"], commands, e["status"] == "A" and not git(
-        root, "cat-file", "blob", e["ids"][1], binary=True).stdout if e["path"].endswith("__init__.py") else False)
-        for e in entries}
+    empty_inits = {e["path"] for e in entries if e["status"] == "A" and posixpath.basename(e["path"]) == "__init__.py"
+                   and not git(root, "cat-file", "blob", e["ids"][1], binary=True).stdout}
+    handed = {e["path"] for e in entries if handed_test(e["path"], commands, e["path"] in empty_inits)}
     # A test file is no piece: a module a runner check names, a test file of a folder it hands to its runner, or a
     # file in a test folder. A script outside those that a check starts is code like any other.
-    apart = [e for e in entries if e["path"] in modules or handed[e["path"]] or in_test_folder(e["path"])]
-    # The test files among them: not a module or a handed file that may hold product code.
-    pure = {e["path"] for e in apart if handed[e["path"]] == "pattern"
-            or handed[e["path"]] and posixpath.basename(e["path"]) == "__init__.py"
-            or (e["path"] in modules or handed[e["path"]]) and TEST_NAME.match(posixpath.basename(e["path"]))
+    apart = [e for e in entries if e["path"] in modules or e["path"] in handed or in_test_folder(e["path"])]
+    # The test files among them: not a module or a handed file that may hold product code, whatever `-p` matches.
+    pure = {e["path"] for e in apart if e["path"] in handed & empty_inits
+            or (e["path"] in modules or e["path"] in handed) and TEST_NAME.match(posixpath.basename(e["path"]))
             or e["path"] in modules and in_test_folder(e["path"])}
-    # What every run on the old code takes from the head; a run takes besides what its own command starts.
-    common = {e["path"] for e in apart if e["path"] in pure or handed[e["path"]] or in_test_folder(e["path"])}
+    # What every run on the old code takes from the head; a run takes besides what its own command starts or hands
+    # to its runner.
+    common = {e["path"] for e in apart if e["path"] in pure or in_test_folder(e["path"])
+              or e["path"] in handed and posixpath.basename(e["path"]) == "conftest.py"}
 
     def taken_by(argv):
-        own = common | files_run(argv)
+        own = common | files_run(argv) | {p for p in handed if handed_test(p, [argv], p in empty_inits)}
         return [e for e in entries if e["path"] in own]
 
     elsewhere = card_listings(root, base, head, cid, text)
@@ -2846,7 +2851,7 @@ def evaluate_card(root, cid, cfg, head, base):
     if read_text(lock).strip() != fp:
         rec.update(status="needs_you", outcome="veto")
         rec["reasons"].append("veto: the card or its grading sheet changed after it was frozen; write a new card "
-                              "and approve it again")
+                              "that names this one in `supersedes:`")
         return rec
     refused = check_sheet(sheet, text, cfg) if sheet is not None else []
     if refused:
@@ -3581,18 +3586,19 @@ def git_warnings(root, argv):
 
 
 def reads_commit(root, argv):
-    """Why a check does not read the files of the working copy, as far as its command line tells; else None."""
+    """Why a check is no evidence about the files of the working copy, as far as its command line tells; else None.
+    Of `git` only the forms known to read those files count: `git status`, and a `git grep` that names no commit or a
+    `git diff` that names at most one, both without `--cached`, or either with `--no-index`."""
     if expect_call(argv):
         return "`clerk.py expect` reads a commit, not the working copy"
-    sub, flags, commits = git_call(root, argv) or (None, set(), 0)
-    if "--no-index" in flags:
+    if program_name(argv) not in ("git", "git.exe"):
         return None
-    if sub in ("show", "cat-file", "log", "ls-tree", "rev-list", "diff-tree") \
-            or sub == "grep" and commits and "--untracked" not in flags or sub == "diff" and commits >= 2:
-        return "`git %s` reads a commit, not the working copy" % sub
-    if sub in ("grep", "diff") and flags & {"--cached", "--staged"}:
-        return "`git %s` reads the index, not the working copy" % sub
-    return None
+    sub, flags, commits = git_call(root, argv) or (None, set(), 0)
+    on_disk = not flags & {"--cached", "--staged"} and (sub == "grep" and not commits or sub == "diff" and commits < 2)
+    if sub == "status" or sub in ("grep", "diff") and "--no-index" in flags or on_disk:
+        return None
+    return ("this form of `git %s` is not known to read the files on disk: it is taken to look at what git has "
+            "stored, not the working copy" % (sub or "..."))
 
 
 def command_warnings(root, command, argv):

@@ -119,12 +119,13 @@ The subagent's final report returns to the planner directly, so nothing else wak
       answer goes into the next run's gap list.
 12. **No known failure is pushed or left to CI unreported.** Do not open or update a pull request while your own
     report has a required check or criterion that is `not run` or `failed`, unless the user has seen that item and
-    said what to do. A missing tool is an `environment` stop: tell the user which check could not run, why, and
-    the choices: they install the tool and you re-run the check; or they accept, for that check by name, that CI
-    runs it on the pull request. Only that answer lets you open the pull request, with the check marked `not run
-    locally — CI runs it, accepted by the user`. The coder follows the same rule: its last push carries a report
-    that names every `not run` or `failed` item, and it does not push past a known failure silently. A red CI job
-    on the pull request is a failed run with its cause from rule 11, and goes to the user too.
+    said what to do. A missing tool is an `environment` stop: tell the user which check could not run, why, and the
+    choices: they install the tool and you re-run the check; or they accept, for that check by name, that CI runs it
+    on the pull request. Only that answer lets you open the pull request, with the check marked `not run locally —
+    CI runs it, accepted by the user`. The coder follows the same rule: its last push carries a report that names
+    every `not run` or `failed` item, and it does not push past a known failure silently. A red CI job on the pull
+    request is a failed run with its cause from rule 11 and goes to the user too; after the final judge it is open
+    and blocking, and no other run starts by itself.
 
 ## With the living process
 
@@ -156,8 +157,8 @@ These rules hold in a repository with `.livingprocess/config.json`; without it, 
   committed it yourself: in a commit that holds only verdicts and comes after the last commit of the run it judged.
   One that came with a coder's commits counts for nothing, and the judge is still asked.
 - **Nobody repairs a lock.** Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new
-  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken lock
-  counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.
+  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, a broken lock
+  gets no fix run: it goes to the owner, no pull request opens, and the way out is a new card.
 
 ## Output format
 
@@ -245,10 +246,10 @@ follow.
 
 ## Steps
 
-1. **Read the repository's instructions** (rule 7) and the plan on its branch: its `Status`, `Branch`,
-   `Baseline`, Decisions, Scope, and acceptance criteria. Then route by `Status` at the branch head and what
-   the user asked. With the living process, first: when the branch holds a verdict of the final judge that counts,
-   for a card that step 2a does not leave out, go to step 7, whatever `Status` says.
+1. **Read the repository's instructions** (rule 7) and the plan on its branch: its `Status`, `Branch`, `Baseline`,
+   Decisions, Scope, and acceptance criteria. Then route by `Status` at the branch head and what the user asked.
+   With the living process, first: when the plan has cards and each one that step 2a does not leave out has a
+   verdict of the final judge that counts, go to step 7, whatever `Status` says.
    - `draft` and the user approved it in the conversation: go to step 2.
    - `approved` with no coder run in progress: run step 2a if `.livingprocess/config.json` exists, then go to step 3. Do not push again.
    - `implemented`: go to step 5, or to step 6 if a review already found gaps.
@@ -277,13 +278,14 @@ follow.
    branch while it runs (rule 6). The prompt tells the coder to build the plan with the `implement` skill
    (development plugin) when it is installed; it verifies its own work and uses the repository's verification kit
    if there is one. If that plugin is not installed, say which plugin provides it.
-4. **Read the report and the branch.** Fetch the branch and read `Status` at its head (rule 4). If it is
-   `approved`, the run is unfinished: do not review; set its cause (rule 11) and go to step 6 (the fix run: go to
-   step 7). Read the coder's `verify` report as input only; it is never the verdict. With the living process, after
-   every coder run, finished or not, look what it changed under `.livingprocess/` (`git diff --name-only <head
-   before the run> <head it returned> -- .livingprocess/`). It may change its own log, and `bin/clerk.py` only when
-   its card asks to refresh the installed Clerk. Any other change there (a card, a sheet, a lock, the config, a
-   verdict, a record) fails the review: start no run, open nothing, and tell the user what it changed.
+4. **Read the report and the branch.** Fetch the branch and read `Status` at its head (rule 4). If it is `approved`,
+   the run is unfinished: do not review; set its cause (rule 11) and go to step 6 (the fix run: go to step 7). Read
+   the coder's `verify` report as input only; it is never the verdict. With the living process, after every coder
+   run, finished or not, look what it changed under `.livingprocess/` (`git diff --name-only <head before the run>
+   <head it returned> -- .livingprocess/`). It may change its own log, and `bin/clerk.py` only when its card asks to
+   refresh the installed Clerk. Any other change there (a card, a sheet, a lock, the config, a verdict, a record)
+   fails the review: start no run, open nothing, and tell the user what it changed. The choices: on their word, a
+   new run whose prompt says to drop those commits with `git push --force-with-lease`, or stop.
 5. **Verify every returned run yourself.** At `implemented`, run `verify` (verification plugin) on the
    branch against the plan's acceptance criteria, with the plan's own commands, whatever the coder reported. Keep
    its evidence per criterion and its report file (`verification-report.md`); the verdict is yours. Without the
@@ -298,9 +300,9 @@ follow.
    pushed with the wrong identity, tell the user that it is public, that GitHub may keep it reachable by its
    sha, and that GitHub's "Block command line pushes that expose my email" setting prevents this at the
    server. Then ask whether to rewrite it; do not dispatch a rewrite before the user answers.
-6. **If the verdict is not `verified` or the run is unfinished,** open no pull request. This step is over once the
-   final judge has written a verdict: the fix run of step 7 never comes here. Set the cause (rule 11) and take the
-   next step from this table; the counters are per tier and include the run just failed:
+6. **If the verdict is not `verified` or the run is unfinished,** open no pull request. This step is for the runs
+   that build, before their cards are judged: the fix run of step 7 never comes here. Set the cause (rule 11) and
+   take the next step from this table; the counters are per tier and include the run just failed:
 
    | Verdict and cause | Tier of the run | Failures on this tier so far | Next step |
    | --- | --- | --- | --- |
@@ -339,25 +341,25 @@ follow.
    (`living-process` plugin) in a fresh context on the head commit for each card whose `plan:` header names this
    plan and that step 2a does not leave out (if the `living-process` plugin is not installed, stop and name it to
    install). The final code is judged once: a card that has a `change-judge` verdict that counts (With the living
-   process) is not judged again, and code commits after the commit it judged were its fix run. As soon as the judges
-   have written, commit the verdicts under `.livingprocess/verdicts/` in one commit and push it (rule 6), before a
-   fix run starts.
+   process) is not judged again, also when code commits follow the commit it judged. As soon as the judges have
+   written, commit the verdicts under `.livingprocess/verdicts/` in one commit and push it (rule 6), before a fix
+   run starts.
 
-   **The fix run.** A `hold` gets the fix run. Read the `failed` and `not run` rows and the notes of the verdict, a
-   `pass` too: a security problem, possible data loss or a wrong result among them goes into the fix run like a
-   `hold`, and the rest is listed in the pull request. The fix run gets those rows and notes, and on a card without
-   a grading sheet its suspected bugs: send them to a new coder run on the branch (`Status` goes back to `approved`
-   first, as in step 6), and take its return through steps 4 and 5. After the final judge there is exactly one fix
-   run, whatever failed before it, and it counts in no ladder. The fix run ends when it returns, however it returns:
-   unfinished or with failed checks, it counts as open and blocking, even when no single finding is named. No other
-   run starts by itself, in this session or in a later one: a commit after your verdict commit that holds more than
-   verdicts shows that the fix run ran. Then check the fixes yourself and run all checks again; no judge is asked
-   twice. Only a security problem, possible data loss or a wrong result still stops the pull request; a failed check
-   of the card or a broken lock is a wrong result. When one of these is still open after it, start no other run and
-   open no pull request: tell the owner what is open and the choices: a new run on their word, a changed plan, or
-   dropping it. A changed plan's new cards start with the usual rules for failed runs and get their own final
-   judging. Anything else still open is listed in the pull request as a known limit, with the reason why the gate is
-   not ready.
+   **The fix run.** A `hold` gets the fix run, unless it finds a broken lock (Nobody repairs a lock). Read the
+   `failed` and `not run` rows and the notes of the verdict, a `pass` too: a security problem, possible data loss or
+   a wrong result among them goes into the fix run like a `hold`, and the rest is listed in the pull request. The
+   fix run gets those rows and notes, and on a card without a grading sheet its suspected bugs: send them to a new
+   coder run on the branch (`Status` goes back to `approved` first, as in step 6), and take its return through steps
+   4 and 5. After the final judge there is exactly one fix run, whatever failed before it, and it counts in no
+   ladder. The fix run ends when it returns, however it returns: unfinished or with failed checks, it counts as open
+   and blocking, even when no single finding is named. No other run starts by itself, in this session or in a later
+   one: a commit after your verdict commit that holds more than verdicts shows that the fix run ran. Then check the
+   fixes yourself and run all checks again; no judge is asked twice. Only a security problem, possible data loss, a
+   wrong result or a broken lock still stops the pull request; a failed check of the card is a wrong result. When
+   one of these is still open after it, start no other run and open no pull request: tell the owner what is open and
+   the choices: a new run on their word, a changed plan, or dropping it. A changed plan's new cards start with the
+   usual rules for failed runs and get their own final judging. Anything else still open is listed in the pull
+   request as a known limit, with the reason why the gate is not ready.
 
    **Gate and pull request.** A pull request opens only at `Status: implemented`. With the living process, run
    `python3 .livingprocess/bin/clerk.py gate --changed-since <Baseline>` from the repository (never a path inside

@@ -15,8 +15,8 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
 - **Makers do not grade their own work.** The plan judge and the change judge run in a fresh context (a subagent
   or a new session) that receives only the packet. Never pass them the author's reasoning.
 - **Nobody repairs a lock.** Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new
-  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken lock
-  counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.
+  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, a broken lock
+  gets no fix run: it goes to the owner, no pull request opens, and the way out is a new card.
 - **You commit every verdict**, as soon as the judge has written it, in a commit that holds only verdicts. A
   `change-judge` verdict counts as the one judging of the final code only when you committed it yourself, after the
   last commit of the maker run it judged. One that came with a maker's commits counts for nothing, and the judge is
@@ -27,7 +27,7 @@ Clerk (`scripts/clerk.py`) at the end. It does not write the card, build or judg
   verdict, a record) fails the review: start no run, open nothing, and tell the owner what it changed.
 - **The sheet decides.** The judges answer the questions of the card's grading sheet and the Clerk works out `pass` or
   `hold`; a judge's remark outside the sheet is a note, which never changes that result (step 5 says where it goes).
-- **A `hold` goes to a fix, not around.** A program veto from the Clerk cannot be overruled.
+- **A `hold` is never worked around.** A program veto from the Clerk cannot be overruled.
 - **The owner decides four things:** plans and their goal, money, security or data-loss risk, and merges. Decide the
   rest yourself. An agent that is stuck (a missing tool or login, a coder that failed twice) says so.
 - **Only the owner changes the mode.** `.livingprocess/config.json` starts with `"mode": "shadow"`: the Clerk
@@ -67,21 +67,21 @@ too.
 4. **Build.** Hand the card id, and after two holds the second hold's rows, to the maker with the `build-card`
    skill. Take back the head commit and its report. After two failed runs ask the owner.
 5. **Change judge.** Hand the judge the card id and the base and head commits, and the `judge-change` skill. The
-   final code is judged once: a card with a verdict that counts is not judged again. A `hold` gets the fix run. Read
-   the `failed` and `not run` rows and the notes of the verdict, a `pass` too: a security problem, possible data loss
-   or a wrong result among them goes into the fix run like a `hold`, and the rest is listed in the pull request. The
-   fix run sends those rows and notes, and on a card without a sheet its suspected bugs, to the maker (step 4). After
-   the final judge there is exactly one fix run, whatever failed before it, and it counts in no ladder. The fix run
-   ends when it returns, however it returns: unfinished or with failed checks, it counts as open and blocking, even
-   when no single finding is named. No other run starts by itself, in this session or in a later one: a commit after
-   your verdict commit that holds more than verdicts shows that the fix run ran. Then check the fixes yourself and
-   run all checks again; no judge is asked twice. A verdict on an older commit is void, so the gate is then not
-   ready. Only a security problem, possible data loss or a wrong result still stops the pull request; a failed check
-   of the card or a broken lock is a wrong result. When one of these is still open after it, start no other run and
-   open no pull request: tell the owner what is open and the choices: a new run on their word, a changed plan, or
-   dropping it. A changed plan's new cards start with the usual rules for failed runs and get their own final
-   judging. Anything else still open is listed in the pull request as a known limit, with the reason why the gate is
-   not ready.
+   final code is judged once: a card with a verdict that counts is not judged again. A `hold` gets the fix run,
+   unless it finds a broken lock (Nobody repairs a lock). Read the `failed` and `not run` rows and the notes of the
+   verdict, a `pass` too: a security problem, possible data loss or a wrong result among them goes into the fix run
+   like a `hold`, and the rest is listed in the pull request. The fix run sends those rows and notes, and on a card
+   without a sheet its suspected bugs, to the maker (step 4). After the final judge there is exactly one fix run,
+   whatever failed before it, and it counts in no ladder. The fix run ends when it returns, however it returns:
+   unfinished or with failed checks, it counts as open and blocking, even when no single finding is named. No other
+   run starts by itself, in this session or in a later one: a commit after your verdict commit that holds more than
+   verdicts shows that the fix run ran. Then check the fixes yourself and run all checks again; no judge is asked
+   twice. A verdict on an older commit is void, so the gate is then not ready. Only a security problem, possible
+   data loss, a wrong result or a broken lock still stops the pull request; a failed check of the card is a wrong
+   result. When one of these is still open after it, start no other run and open no pull request: tell the owner
+   what is open and the choices: a new run on their word, a changed plan, or dropping it. A changed plan's new cards
+   start with the usual rules for failed runs and get their own final judging. Anything else still open is listed in
+   the pull request as a known limit, with the reason why the gate is not ready.
 6. **Clerk.** Run `python3 scripts/clerk.py gate --card <id> --base <base-rev>` and show the record it writes to
    `.livingprocess/records/<id>.json`: `status`, `stage`, `outcome`, the reasons and the notes. Tell the person every
    failed item of a verdict that passed and every note a judge left, each with its place. When a pull request is opened

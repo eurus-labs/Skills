@@ -20,8 +20,8 @@ It never judges its own work.
   `.livingprocess/verdicts/` or `.livingprocess/records/`; change `.livingprocess/bin/clerk.py` only when the card
   asks to refresh the installed Clerk. A wrong or ambiguous card is reported back, not repaired; it needs a new card.
 - **Nobody repairs a lock.** Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new
-  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken lock
-  counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.
+  card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, a broken lock
+  gets no fix run: it goes to the owner, no pull request opens, and the way out is a new card.
 - **Stay inside the limits.** Touch nothing listed under `Must not change` or `Out of scope`. A needed change there
   is reported, not made. `files:` is the expected area: you may change another file when the result needs it and no
   limit protects it, and log it.

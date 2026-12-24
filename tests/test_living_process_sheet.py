@@ -2515,6 +2515,9 @@ SPEC_BLOBS = {"sheet.md": "330ae538c78340dbaa0be5a03c6965783ebe40ad",
               "task-card.md": "b5b34ff64df5d2e5bef2e8546c9b84b050805fbd",
               "verdict.md": "b601053ab4e7ace922e8727d4e6e459ae6ccad58"}
 
+PINNED_APPLIES = {"sheet.md": "0ec28813ec36", "task-card.md": "875807290d3e",
+                  "verdict.md": "e2c82667dbf9"}
+
 WRITE_SAYS = (
     "**The card holds the result and the limits only.** Result: the goal, the criteria and the examples.",
     "A card holds no inline program, patch or exact edit, unless the exact text is itself the wanted result.",
@@ -2597,13 +2600,13 @@ CODER_SAYS = (
 
 # The rules after the final judge and for the pull request, said alike by both skills and the README.
 FINDINGS = (
-    "A `hold` gets the fix run.",
+    "A `hold` gets the fix run, unless it finds a broken lock (Nobody repairs a lock).",
     "Read the `failed` and `not run` rows and the notes of the verdict, a `pass` too: a security problem, possible data "
     "loss or a wrong result among them goes into the fix run like a `hold`, and the rest is listed in the pull request.",
 )
 ONE_FIX = "After the final judge there is exactly one fix run, whatever failed before it, and it counts in no ladder."
-STILL_STOPS = ("Only a security problem, possible data loss or a wrong result still stops the pull request; a failed "
-               "check of the card or a broken lock is a wrong result.")
+STILL_STOPS = ("Only a security problem, possible data loss, a wrong result or a broken lock still stops the pull "
+               "request; a failed check of the card is a wrong result.")
 STOPPED = ("When one of these is still open after it, start no other run and open no pull request: tell the owner what "
            "is open and the choices: a new run on their word, a changed plan, or dropping it.")
 ONE_END = ("The fix run ends when it returns, however it returns: unfinished or with failed checks, it counts as open and "
@@ -2623,8 +2626,8 @@ AFTER_JUDGE = FINDINGS + (ONE_FIX, ONE_END, NONE_BY_ITSELF, STILL_STOPS, STOPPED
                           ONLY_THEN)
 NEW_CARDS = "A changed plan's new cards start with the usual rules for failed runs and get their own final judging."
 LOCK = ("Nobody repairs a lock. Nobody edits a lock or a frozen card or its sheet. Found before the final judge, a new "
-        "card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, the broken "
-        "lock counts as a wrong result that no fix run takes: it goes to the owner, and the way out is a new card.")
+        "card replaces the card. It names the old one in `supersedes:`. Found by the final judge or later, a broken "
+        "lock gets no fix run: it goes to the owner, no pull request opens, and the way out is a new card.")
 
 CONDUCT_SAYS = AFTER_JUDGE + (
     "A small, low-risk change needs no card: only tests, and one review by someone who did not write it.",
@@ -2784,10 +2787,10 @@ HANDOFF_LIGHTER = AFTER_JUDGE + (
     "the one exception is a card held twice (With the living process) whose stage is `plan`: go on, with its open "
     "rows as required work.",
     "Required work: the failed and not-run rows of the second plan-judge hold, below, each with a test that you write.",
-    "This step is over once the final judge has written a verdict: the fix run of step 7 never comes here.",
+    "This step is for the runs that build, before their cards are judged: the fix run of step 7 never comes here.",
     "The final code is judged once: a card that has a `change-judge` verdict that counts (With the living process) is "
-    "not judged again, and "
-    "code commits after the commit it judged were its fix run.",
+    "not judged again, "
+    "also when code commits follow the commit it judged.",
     "The fix run gets those rows and notes, and on a card without a grading sheet its suspected bugs: send them to a "
     "new coder run on the branch",
     "Then check the fixes yourself and run all checks again; no judge is asked twice.",
@@ -2811,15 +2814,16 @@ RUNS_AND_OPENINGS = {
         "the fix run after the final judge: step 7",
         "step 6 gives the next step, and after the final judge step 7.",
         "as soon as they are written, before a fix run starts",
+        "after the final judge it is open and blocking, and no other run starts by itself.",
         "only the tiers of rule 11 and `Approach (open)` apply",
-        "a wrong result that no fix run takes",
+        "a broken lock gets no fix run",
         "stop the dispatch and report the reasons to the user",
         "go to step 6 (the fix run: go to step 7).",
+        "on their word, a new run whose prompt says to drop those commits",
         "the fix run of step 7 never comes here",
-        "code commits after the commit it judged were its fix run",
         "and push it (rule 6), before a fix run starts.",
         "The fix run.",
-        "A `hold` gets the fix run.",
+        "A `hold` gets the fix run, unless it finds a broken lock",
         "Read the `failed` and `not run` rows and the notes of the verdict,",
         "The fix run gets those rows and notes,",
         "After the final judge there is exactly one fix run,",
@@ -2833,8 +2837,8 @@ RUNS_AND_OPENINGS = {
         "Before opening it, check that the branch head on the remote",
     ),
     CONDUCTOR: (
-        "a wrong result that no fix run takes",
-        "A `hold` gets the fix run.",
+        "a broken lock gets no fix run",
+        "A `hold` gets the fix run, unless it finds a broken lock",
         "Read the `failed` and `not run` rows and the notes of the verdict,",
         "The fix run sends those rows and notes,",
         "After the final judge there is exactly one fix run,",
@@ -2851,13 +2855,13 @@ RUNS_AND_OPENINGS = {
         "once, then one fix run.",
         "and the open rows of a held card.",
         "shows the open rows of the nearest held card",
-        "A `hold` gets the fix run.",
+        "A `hold` gets the fix run, unless it finds a broken lock",
         "Read the `failed` and `not run` rows and the notes of the verdict,",
         "After the final judge there is exactly one fix run,",
         "The fix run ends when it returns, however it returns:",
         "When one of these is still open after it, start no other run and open no pull request:",
         "Anything else still open is listed in the pull request as a known limit",
-        "a wrong result that no fix run takes",
+        "a broken lock gets no fix run",
         "A pull request for them opens in both modes",
         "an ordinary `hold` that nobody fixed opens nothing.",
     ),
@@ -4394,8 +4398,12 @@ class AfterReviewTests(Verdicts):
         self.assertIn("reads a commit", got["checks_not_used"][0]["reason"])
         self.assertEqual([t for rows in got["tests_on_the_old_code"].values() for t in rows], [])
         unread = [expect, "git show HEAD:a.py", "git grep -q v HEAD -- a.py", "git diff --exit-code HEAD HEAD",
-                  "git -c core.pager=cat diff --exit-code HEAD..HEAD", "git diff --cached --quiet"]
-        read = ["git grep -q v -- a.py", "git diff --exit-code HEAD -- keep"]
+                  "git -c core.pager=cat diff --exit-code HEAD..HEAD", "git diff --cached --quiet",
+                  "git rev-parse --verify HEAD:a.py", "git archive -o /dev/null HEAD a.py", "git blame HEAD -- a.py",
+                  "git merge-base HEAD HEAD", "git ls-files --error-unmatch a.py", "git show :a.py",
+                  "git grep --cached -q v -- a.py", "git --version"]
+        read = ["git grep -q v -- a.py", "git diff --exit-code HEAD -- keep", "git diff --check", "git status",
+                "git diff --no-index --quiet keep keep"]
         lp.spit(case.repo.path(*card_file("T-1").split("/")),
                 outcome_card(*[("AC%d" % i, c, "") for i, c in enumerate(unread + read, 1)]))
         got = case.undo()
@@ -4450,6 +4458,51 @@ class AfterReviewTests(Verdicts):
                 self.skipTest("pytest is not installed")
             self.assertIn("AC3", failing, got)
 
+    def only_check(self, command, before, after):
+        card = outcome_card(("AC1", command, ""))
+        return Range(self, dict(before, **{card_file("T-1"): card}), after).undo()
+
+    def test_undo_puts_the_tests_of_a_handed_folder_on_the_old_code(self):
+        """Each folder on a card of its own. An empty test passes on the old code; one missing there fails."""
+        empty = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n"
+        cases = [("python3 -m unittest discover -s checks", {"checks/__init__.py": "", "checks/test_new.py": empty})]
+        if importlib.util.find_spec("pytest") is not None:
+            cases.append(("python3 -m pytest -q -p no:cacheprovider spec",
+                          {"spec/test_new.py": "def test_it():\n    pass\n"}))
+        for command, files in cases:
+            with self.subTest(command):
+                got = self.only_check(command, {"a.py": "v = 0\n"}, dict(files, **{"a.py": "v = 1\n"}))
+                tests = got["tests_on_the_old_code"]
+                self.assertEqual([t["test"] for t in tests["passing"]], [command], got)
+                self.assertEqual(got["pieces"]["total"], 1, got)
+
+    def test_undo_takes_no_value_of_pytest_k_for_a_module(self):
+        if importlib.util.find_spec("pytest") is None:
+            self.skipTest("pytest is not installed")
+        got = self.only_check("python3 -m pytest -q -p no:cacheprovider -k flag spec", {"flag.py": "F = 0\n"},
+                              {"flag.py": "F = 1\n", "spec/test_spec.py": "def test_flag():\n    pass\n"})
+        self.assertEqual((got["pieces"]["unnoticed"], got["pieces"]["not_undone"]), ([["flag.py:1"]], []), got)
+
+    def test_undo_names_product_code_that_the_pattern_matches(self):
+        price = ("import unittest\n\n\ndef price():\n    return %d\n\n\nclass P(unittest.TestCase):\n"
+                 "    def test_p(self):\n        self.assertEqual(price(), 1)\n")
+        for pattern in ("price.py", "'*.py'"):
+            with self.subTest(pattern):
+                got = self.only_check("python3 -m unittest discover -s shop -p %s" % pattern,
+                                      {"shop/__init__.py": "", "shop/price.py": price % 0},
+                                      {"shop/price.py": price % 1})
+                self.assertEqual([r["path"] for r in got["pieces"]["not_undone"]], ["shop/price.py"], got)
+        with self.subTest("another check does not get it from the head"):
+            card = outcome_card(("AC1", "python3 -m unittest discover -s shop -p '*.py'", ""),
+                                ("AC2", "python3 -m unittest tests.test_t", ""))
+            test = ("import unittest\nfrom shop.price import price\n\n\nclass T(unittest.TestCase):\n"
+                    "    def test_t(self):\n        self.assertEqual(price(), 1)\n")
+            got = Range(self, {card_file("T-1"): card, "shop/__init__.py": "", "shop/price.py": price % 0},
+                        {"shop/price.py": price % 1, "tests/test_t.py": test}).undo()["tests_on_the_old_code"]
+            self.assertEqual([(t["criterion"], t.get("from_head")) for t in got["passing"]],
+                             [("AC1", ["shop/price.py"])], got)
+            self.assertEqual([t["criterion"] for t in got["failing"]], ["AC2"], got)
+
     def test_undo_names_skipped_tests(self):
         test = """import unittest
 
@@ -4486,13 +4539,17 @@ class B(unittest.TestCase):
 """
         module = "import unittest\nraise unittest.SkipTest('no')\n"
         script = test.replace("class A", "class C") + "\n\nunittest.main()\n"
+        set_up = ("import unittest\n\n\ndef setUpModule():\n    raise unittest.SkipTest('no')\n\n\n"
+                  "class M(unittest.TestCase):\n    def test_m(self):\n        pass\n")
         card = outcome_card(("AC1", "python3 -m unittest tests.test_s", ""),
                             ("AC2", "python3 -m unittest discover -s tests -p test_m.py", ""),
                             ("AC3", "python3 -m unittest tests.test_s.B.test_b1", ""),
                             ("AC4", "python3 -m unittest tests.test_s.A.test_subs_all", ""),
-                            ("AC5", "python3 tests/script.py", ""))
+                            ("AC5", "python3 tests/script.py", ""),
+                            ("AC6", "python3 -m unittest tests.test_u", ""))
         case = Range(self, {card_file("T-1"): card},
-                     {"tests/test_s.py": test, "tests/test_m.py": module, "tests/script.py": script})
+                     {"tests/test_s.py": test, "tests/test_m.py": module, "tests/script.py": script,
+                      "tests/test_u.py": set_up})
         got = case.undo()["tests_on_the_old_code"]
         skipped = {}
         for row in got["not_run"]:
@@ -4501,7 +4558,7 @@ class B(unittest.TestCase):
         mixed = ["test_s.A.test_skip", "test_s.A.test_subs_all", "test_s.B.test_b1", "test_s.B.test_b2"]
         self.assertEqual({k: sorted(v) for k, v in skipped.items()},
                          {"AC1": mixed, "AC2": ["test_m"], "AC3": ["test_s.B.test_b1"],
-                          "AC4": ["test_s.A.test_subs_all"],
+                          "AC4": ["test_s.A.test_subs_all"], "AC6": ["test_u.M.test_m"],
                           "AC5": ["__main__.B.test_b1", "__main__.B.test_b2", "__main__.C.test_skip",
                                   "__main__.C.test_subs_all"]}, got)
         self.assertEqual(sorted(t["criterion"] for t in got["passing"]), ["AC1", "AC5"], got)
@@ -4520,6 +4577,14 @@ class B(unittest.TestCase):
                              {"AC1": ["A::test_skip", "A::test_subs_all", "B::test_b1", "B::test_b2"],
                               "AC2": ["A::test_subs_all"]}, got)
             self.assertEqual([t["criterion"] for t in got["passing"]], ["AC1"], got)
+            lp.spit(case.repo.path("tests", "test_p.py"),
+                    "import pytest\n\npytest.skip('no', allow_module_level=True)\n")
+            case.head = lp.commit(case.root, "a module skipped as a whole")
+            lp.spit(case.repo.path(*card_file("T-1").split("/")), outcome_card(
+                ("AC1", "python3 -m pytest -q -p no:cacheprovider tests/test_p.py", "")))
+            got = case.undo()["tests_on_the_old_code"]
+            self.assertEqual([(r["test"], r["reason"]) for r in got["not_run"]],
+                             [("tests/test_p.py", "the test was skipped")], got)
 
     def test_no_failing_test_is_left_out(self):
         folder = tempfile.mkdtemp(prefix="lp-classes-")
@@ -4594,8 +4659,8 @@ class B(unittest.TestCase):
         self.says(HANDOFF, ONE_END, NONE_BY_ITSELF + ": a commit after your verdict commit that holds more than "
                   "verdicts shows that the fix run ran.", STOPPED, NEW_CARDS,
                   "A pull request opens only at `Status: implemented`.",
-                  "when the branch holds a verdict of the final judge that counts, for a card that step 2a does not "
-                  "leave out, go to step 7, whatever `Status` says.",
+                  "when the plan has cards and each one that step 2a does not leave out has a verdict of the final "
+                  "judge that counts, go to step 7, whatever `Status` says.",
                   "and go to step 6 (the fix run: go to step 7).",
                   "from the tables in rule 11 and step 6 (the fix run after the final judge: step 7).",
                   "step 6 gives the next step, and after the final judge step 7.",
@@ -4605,6 +4670,11 @@ class B(unittest.TestCase):
         self.says(PROCESS_README, ONE_END, NONE_BY_ITSELF + ".", STOPPED)
         for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
             self.never_says(parts, "commit the verdicts all the same")
+        # One card with a verdict is not enough: a new card of a changed plan has to be built first.
+        self.never_says(HANDOFF, "holds a verdict of the final judge that counts", "once the final judge has written",
+                        "were its fix run")
+        self.says(HANDOFF, "A red CI job on the pull request is a failed run with its cause from rule 11 and goes to "
+                  "the user too; after the final judge it is open and blocking, and no other run starts by itself.")
 
     def test_blocking_notes_are_fixed(self):
         for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
@@ -4619,6 +4689,24 @@ class B(unittest.TestCase):
         self.never_says(self.BUILD_CARD, "fix it only when they ask", "needs a new card and approve")
         self.never_says(CONDUCTOR, "not a reason to fix or to hold", "write a new card and approve it again",
                         "return to step 2 with a new card. It names")
+
+    def test_a_broken_lock_has_one_answer(self):
+        for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
+            self.says(parts, FINDINGS[0], STILL_STOPS)
+            self.never_says(parts, "broken lock is a wrong result", "lock counts as a wrong result",
+                            "A `hold` gets the fix run.", "goes to a fix, not around")
+        case = Graded(self)
+        card = case.repo.path(*card_file("T-1").split("/"))
+        lp.spit(card, lp.slurp(card).replace("## Goal\n", "## Goal\n\nMore.\n"))
+        lp.commit(case.root, "changed")
+        record = run_json("gate", "--card", "T-1", "--base", case.base, root=case.root)[1]["records"][0]
+        reasons = " ".join(record["reasons"])
+        self.assertIn("write a new card that names this one in `supersedes:`", reasons)
+        self.assertNotIn("approve it", reasons)
+
+    def test_a_coder_that_changed_the_process_files_leaves_a_choice(self):
+        self.says(HANDOFF, "tell the user what it changed. The choices: on their word, a new run whose prompt says to "
+                  "drop those commits with `git push --force-with-lease`, or stop.")
 
     def test_every_waiting_case_gets_its_pull_request(self):
         for parts in (HANDOFF, CONDUCTOR, PROCESS_README):
@@ -4652,17 +4740,17 @@ class B(unittest.TestCase):
             "dee97643fa7d", "5e475970f353", "459ecf637643", "fb3222270b9f", "78293f92b90c", "380d3f55fac1",
             "e6baddc19522", "36980d4b09fe", "84c37678cd74", "ee2f4de3ef8b", "386c2dafa15d", "6af44738803e",
             "1ade1b3943b1", "c7abd8a07a74", "c12684d233eb", "17b078b4d237", "9f77010f0e9d", "dd89b75ce213",
-            "7254c09ad233", "e9528eb90238", "9db5c793f813", "de3a511786c8", "a6e24eb2474c", "85b672564bef",
-            "24cb72d7354d", "8a700e0dea34", "acb25036f9a7", "b6ffa382dff1", "ad74752b2a9a", "10518ed4ee06",
-            "1aebb690d51c", "04e379c6932b", "bc3107f11dc4", "a77c1611e513", "feb20c4bb011", "8e976a542174",
-            "d6c40228f32d", "a11517cdfc53", "f9d9a5d6d6a2", "a9d5d2767b8f", "5abac1b2c5f2", "8029ee0604d1",
+            "7254c09ad233", "e9528eb90238", "d2d5d4396944", "de3a511786c8", "a6e24eb2474c", "85b672564bef",
+            "24cb72d7354d", "8a700e0dea34", "acb25036f9a7", "af2218898daa", "ad74752b2a9a", "10518ed4ee06",
+            "1aebb690d51c", "04e379c6932b", "b6a6a385f34f", "a77c1611e513", "feb20c4bb011", "8e976a542174",
+            "add15468e287", "a11517cdfc53", "1a41da2bb17f", "7fc9bc6b4450", "5abac1b2c5f2", "8029ee0604d1",
             "0e4b5ebb2126",
         ),
         CONDUCTOR: (
-            "47b7a3c7afc3", "84c37678cd74", "7c9468cf73e4", "308b760911b4", "b6ffa382dff1", "b1fadee8cbf8",
-            "f6d1df1897cc", "f149377209fd", "cf9e9242e5c7", "12c3cc3cfd35", "2016778a2c32", "04f2c1cc48f3",
+            "47b7a3c7afc3", "84c37678cd74", "7c9468cf73e4", "308b760911b4", "af2218898daa", "b1fadee8cbf8",
+            "f6d1df1897cc", "f149377209fd", "6d07457e5395", "12c3cc3cfd35", "2016778a2c32", "04f2c1cc48f3",
             "df54fafe1cd9", "80e470955cc4", "7c152d24697b", "04e379c6932b", "8f8ed8f5a5db", "4c74c7963cb4",
-            "5dcf6efdfeb3", "a73df8d3b291", "80c75809a394", "9c9640df22c8", "3a861220f8fa", "de33fd9fdc3f",
+            "5dcf6efdfeb3", "a73df8d3b291", "5c63a32a20df", "9c9640df22c8", "3a861220f8fa", "de33fd9fdc3f",
             "3564da2c7b20", "35c879f95643", "c7d1aa7fdeb9", "2697fb82e74a", "7456d1859459", "747ec79c3448",
             "f94d1fc23283", "fb51ce34d2ec", "6505d28bf2d6", "fde04fc623c0", "1733b615efb3",
         ),
@@ -4718,7 +4806,7 @@ class B(unittest.TestCase):
         "opens although a required check failed": {
             HANDOFF: ("open nothing either, unless the user has seen it and said what to do (rule 12).",
                       "open the pull request and mention it there.", "A red required check is fine for a draft."),
-            CONDUCTOR: ("a failed check of the card or a broken lock is a wrong result.",
+            CONDUCTOR: ("a failed check of the card is a wrong result.",
                         "a failed check of the card is only a known limit.", "A red required check does not stop it."),
         },
     }
@@ -4747,8 +4835,12 @@ class B(unittest.TestCase):
         for name in ("sheet.md", "task-card.md", "verdict.md"):
             text = lp.slurp(os.path.join(lp.REPO, "shared", "references", "livingprocess", name))
             note, rest = text.split("\n\n", 1)
-            body = rest.split("\n## How this plugin applies it\n", 1)[0].encode("utf-8")
+            body, added = rest.split("\n## How this plugin applies it\n", 1)
+            body = body.encode("utf-8")
             with self.subTest(file=name):
+                # The plugin's own section is pinned: read all of it for a contradiction before a new digest goes in.
+                self.assertEqual(hashlib.sha256(" ".join(added.split()).encode("utf-8")).hexdigest()[:12],
+                                 PINNED_APPLIES[name])
                 self.assertIn("at commit `%s`" % SPEC_COMMIT, note)
                 self.assertEqual(hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest(), SPEC_BLOBS[name])
         case = Graded(self)
@@ -4777,6 +4869,8 @@ class B(unittest.TestCase):
                 self.assertEqual(entry["version"], number, (name, path))
         self.says(PROCESS_README, "Version 0.7.1 (Clerk 0.6.1)", "`clerk.py` (0.6.1)")
         self.says((".github", "verification", "features", "plugin-living-process.md"), "(Clerk 0.6.1)")
+        guide = lp.slurp(os.path.join(lp.REPO, "doc", "living-process-gate-setup.md"))
+        self.assertEqual(set(re.findall(r"Clerk (\d+\.\d+\.\d+)", guide)), {version})
         log = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
         entries = [" ".join(e.split()) for e in re.split(r"\n(?=- |### )", log) if "`living-process` 0.7.1" in e]
         self.assertEqual(len(entries), 1)
