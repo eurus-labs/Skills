@@ -764,11 +764,12 @@ class SettingsTests(unittest.TestCase):
                 self.assertIn(key, err)
 
     def test_this_repository_has_pass_mark_0_9_and_no_gate(self):
-        for path in CONFIGS:
-            with self.subTest(path=path):
-                data = json.loads(lp.slurp(path))
-                self.assertEqual(data["pass_mark"], 0.9)
-                self.assertEqual(data.get("gates", []), [])
+        with self.subTest("the shipped template"):
+            data = json.loads(lp.slurp(CONFIGS[1]))
+            self.assertEqual(data["pass_mark"], 0.9)
+            self.assertEqual(data.get("gates", []), [])
+        with self.subTest("this repository: the owner's choice"):
+            lp.check_repository_config(self, lp.REPO_CONFIG)
 
 
 class PacketTests(unittest.TestCase):
