@@ -29,7 +29,13 @@ settings; run again before the freeze it keeps the weights and the added conditi
 folder makes the sheet when there is none, refuses one that differs from the templates and settings in more than
 weights and conditions added to `ai` items (a program item takes none), and seals card and sheet in one lock. `gate`
 checks a sealed sheet the same way.
-A card frozen without a sheet keeps its lock.
+A card frozen without a sheet keeps its lock. When the settings name `gates`, `gate` with a base does not take such a
+card as ready unless its card text and lock are unchanged on that base, because only a sheet carries the gates to the
+judges; without a base it cannot tell which card is new and does not ask.
+
+A person's `reject` or `veto` in a verdict file on the frozen version of a card keeps it from being ready, whatever the
+other verdict files say. A new version of the card clears it, and so does the owner's approving review of the head
+commit. Before a change judge's verdict the record says stage `card`, after one stage `person`.
 
 On a card with a sheet an AI judge writes `livingprocess.verdict/1`: one row per item of its step, a `condition` of
 the item on every `failed` row, and `notes` for findings outside the sheet. The Clerk works out `pass` or `hold` from
@@ -2868,6 +2874,28 @@ def judge_notes(verdicts, sheet):
     return notes
 
 
+def persons_noes(root, cid, prints):
+    """(name, verdict) of the valid verdict files in which a person says no to the card `cid` under one of the
+    fingerprints `prints`."""
+    return [(name, data) for name, data, errs in card_verdicts(root, cid)
+            if not errs and data["card"] == cid and says_no(data) and data["card_fingerprint"] in prints]
+
+
+def says_no(data):
+    return data["judge"]["kind"] == "person" and data["verdict"] in ("reject", "veto")
+
+
+def unchanged_on_base(root, cid, base, fp):
+    """True when the commit `base` already holds the card `cid` with the text and the lock that it has now, both of
+    the fingerprint `fp`."""
+    found = [git(root, "cat-file", "blob", "%s:./%s/cards/%s%s" % (base, LP_DIR, cid, end), check=False, binary=True)
+             for end in (".md", ".lock")]
+    if any(proc.returncode for proc in found):
+        return False
+    card, lock = (proc.stdout.decode("utf-8", "replace") for proc in found)
+    return fingerprint(card) == fp and lock.strip() == fp
+
+
 def new_record(cid, cfg, head):
     return {"card": cid, "status": "waiting", "stage": "card", "outcome": "pending", "ready": False,
             "reasons": [], "head": head, "mode": cfg["mode"]}
@@ -2902,6 +2930,19 @@ def evaluate_card(root, cid, cfg, head, base):
         rec.update(status="needs_you", outcome="veto")
         rec["reasons"] += ["veto: the grading sheet is refused: " + e for e in refused]
         return rec
+    # A judge who computes the fingerprint without the sheet names the card's text alone.
+    noes = persons_noes(root, cid, (fp, fingerprint(text)))
+    for name, data in noes:
+        why = str(data.get("reason") or "").strip()
+        rec["reasons"].append("hold: a person said no to this card (%s: %s)%s; only a new version of the card or the "
+                              "owner's approving review of the head commit clears it"
+                              % (name, data["verdict"], ": " + why if why else ""))
+    if sheet is None and cfg["gates"] and base and not unchanged_on_base(root, cid, base, fp):
+        rec.update(status="needs_you", outcome="hold")
+        rec["reasons"].append("the grading sheet is missing: the settings name gates, which only a sheet carries to the "
+                              "judges; write a new card that names this one in `supersedes:`, so that `card freeze` "
+                              "makes its sheet")
+        return rec
     files = changed_files(root, base, head) if base else []
     hidden = hidden_among(root, files, base, head)
     size, size_reasons, _ = compute_size(files, cfg, header["size"], hidden)
@@ -2922,6 +2963,10 @@ def evaluate_card(root, cid, cfg, head, base):
             continue
         if data["card"] != cid:
             rec["reasons"].append("ignored %s: it judges card %s" % (name, data["card"]))
+            continue
+        if says_no(data):
+            if name not in [n for n, _ in noes]:
+                rec["reasons"].append("void: %s says no to another version of the card" % name)
             continue
         person_plan = (data["judge"]["role"] == "plan-judge" and data["judge"]["kind"] == "person"
                        and data["verdict"] == "approve")
@@ -2958,6 +3003,13 @@ def evaluate_card(root, cid, cfg, head, base):
 
     def by_role(role):
         return [(n, d) for n, d in valid if d["judge"]["role"] == role]
+
+    if noes:
+        # Before a change is judged, stage `card` stops the hand-off. After it, only the owner's review is left, and
+        # that clears a record of stage and outcome `person`.
+        built = any(d["card_fingerprint"] == fp for _, d in by_role("change-judge"))
+        rec.update(status="needs_you", stage="person" if built else "card", outcome="person" if built else "hold")
+        return rec
 
     plan, person = [], []
     for n, d in by_role("plan-judge"):

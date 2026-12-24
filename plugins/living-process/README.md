@@ -4,7 +4,7 @@ Runs the LivingProcess workflow inside a coding session: a person and an agent w
 frozen, an independent judge checks the card, a maker builds it, a second independent judge checks the change
 against the frozen card, and a program (the Clerk, `clerk.py`) checks that every step happened, in order, on
 the commit that will merge. Every judge writes the shared LivingProcess verdict JSON, so any tool that writes a
-valid verdict can take part later. Version 0.7.2 (Clerk 0.6.2) runs in **shadow mode**: it reports and does not
+valid verdict can take part later. Version 0.8.0 (Clerk 0.6.2) runs in **shadow mode**: it reports and does not
 block until the owner switches it on.
 
 ## Install
@@ -174,7 +174,12 @@ and all notes are kept in the card's record and shown to the person.
 The owner sets three keys in `.livingprocess/config.json`: `pass_mark` (0.9 when it is not set), `normal_use` (sentences
 naming the inputs and environments of ordinary use) and `gates` (sentences that must be true for every change). Changing
 one makes the gate refuse the cards sealed before it. A card frozen without a sheet keeps the earlier rule: any `failed`
-or `not run` row holds.
+or `not run` row holds. When the settings name `gates`, a new card without a sheet is not ready: `gate` with a base
+asks for a sheet unless the card and its lock are unchanged on that base.
+
+A person's `reject` or `veto` in a verdict file on the frozen version of a card keeps that card from being ready,
+whatever the other verdict files say. Only a new version of the card or the owner's approving review of the head commit
+clears it.
 
 `clerk.py card lint` finds small mistakes in a card's checks before a judge sees them, and `clerk.py expect` gives ready
 checks for common claims. `clerk.py agree <verdict> <verdict>` shows where two judges answered the same sheet
