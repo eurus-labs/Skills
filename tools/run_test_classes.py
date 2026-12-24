@@ -6,8 +6,10 @@
 A check may take 120 seconds, which the Clerk's tests run one after another do not fit. Exits 0 only when every class
 passed and every named file ran at least one test (a skipped test did not run). Exits 1 when a test fails or a file
 does not exist, cannot be imported or ran no test, and names what failed with the end of its output; 2 without a
-file. A class without a test is left out. A traceback comes after the output, so that nothing a test prints, however
-late, hides it. Standard library only; writes only to a temporary folder of its own.
+file. A class without a test is left out. The tests of a file are those `python3 -m unittest` loads from it, `runTest` and
+`load_tests` included; a file whose `load_tests` returns a suite that runs in its own way is refused. A test that
+fails only through state that classes share is not found: each class has a process of its own. A traceback comes after
+the output, so that nothing a test prints, however late, hides it. Standard library only; writes only to a temporary folder of its own.
 """
 
 import importlib.util
@@ -60,24 +62,40 @@ class Result(unittest.TextTestResult):
         super().stopTest(test)
 
 
+def classes(suite, own):
+    """{class name: its tests} of a loaded suite, in the order they were loaded; a class of the module `own` is named
+    without it."""
+    kind = type(suite)
+    if kind.run is not unittest.TestSuite.run or kind.__call__ is not unittest.TestSuite.__call__:
+        raise ValueError("load_tests returns a suite that runs in its own way (%s): its classes cannot run apart"
+                         % kind.__qualname__)
+    found = {}
+    for test in suite:
+        more = classes(test, own) if isinstance(test, unittest.TestSuite) else \
+            {type(test).__qualname__ if type(test).__module__ == own
+             else "%s.%s" % (type(test).__module__, type(test).__qualname__): [test]}
+        for key, tests in more.items():
+            found.setdefault(key, []).extend(tests)
+    return found
+
+
 def child(report, path, name=None):
     """In a process of its own: list the classes of `path` that have a test, or run the class `name`. Writes the
     answer and the tracebacks to `report`: in the output, a buffered or late print could follow them."""
     answer, why = None, []
     try:
         module = load(path)
+        found = classes(unittest.defaultTestLoader.loadTestsFromModule(module), module.__name__)
         if name is None:
-            found = {value: key for key, value in vars(module).items()
-                     if isinstance(value, type) and issubclass(value, unittest.TestCase)
-                     and unittest.defaultTestLoader.getTestCaseNames(value)}
-            answer = [(key, len(unittest.defaultTestLoader.getTestCaseNames(value))) for value, key in found.items()]
+            answer = [(key, len(tests)) for key, tests in found.items()]
         else:
-            suite = unittest.defaultTestLoader.loadTestsFromTestCase(getattr(module, name))
+            suite = unittest.TestSuite(found.get(name, ()))
+            size = suite.countTestCases()
             result = unittest.TextTestRunner(resultclass=Result).run(suite)
             why = ["%s\n%s" % (test, text[-TAIL:]) for test, text in result.errors + result.failures]
             why += ["%s\nunexpected success" % test for test in result.unexpectedSuccesses]
             if result.wasSuccessful():
-                answer = result.ran
+                answer = [size, result.ran]
     except BaseException:  # an import that ends the process is a failure too
         why = [traceback.format_exc()[-TAIL:]]
     with open(report, "w", encoding="utf-8") as fh:
@@ -131,12 +149,16 @@ def main(argv):
         runs = [pool.submit(start, folder, len(ran) + number, os.path.abspath(path), name)
                 for number, (path, name) in enumerate(jobs)]
         for (path, name), job in zip(jobs, runs):
-            count, output = job.result()
-            if count is None:
+            answer, output = job.result()
+            if answer is None:
                 failed.append(("%s::%s" % (path, name), "failed\n" + output))
                 broken.add(path)
+            elif answer[0] != sizes[path, name]:
+                failed.append(("%s::%s" % (path, name), "loaded %d tests, then %d: load_tests gives other tests each "
+                                                        "time" % (sizes[path, name], answer[0])))
+                broken.add(path)
             else:
-                ran[path] += count
+                ran[path] += answer[1]
     # A file that is already named is not named again for having no test.
     failed += [(path, "ran no test") for path, count in ran.items() if not count and path not in broken]
     for what, why in failed:
