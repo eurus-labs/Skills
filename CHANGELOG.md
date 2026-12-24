@@ -15,7 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   review of the head commit. When the settings name `gates`, a new card without a grading sheet is not ready. The gate
   holds a card whose verdict file was deleted inside a merge commit, or on a side that Git's history simplification left
   out. Only a card's own verdict files count against its judged commit, so merging the base branch in does not void a
-  ready card for the base's deletions of other cards' verdicts. `judge-plan`, `judge-change` and `write-task-card` run
+  ready card for the base's deletions of other cards' verdicts. With `--changed-since`, such a card is gated also
+  when nothing else of it differs, and every dropped file is named. A verdict file in a folder below a card's folder
+  cannot be used and needs the owner's review; one directly in `.livingprocess/verdicts/` belongs to no card and the
+  gate is not ready while a change adds or changes it. Give `--base` and `--changed-since` the current commit of the
+  base branch. `judge-plan`, `judge-change` and `write-task-card` run
   the repository's `.livingprocess/bin/clerk.py` when it has one, and ask for `setup_repo.py --update` when that Clerk
   does not know a command. This repository's tests accept every setting the Clerk accepts, so the owner can turn on
   `enforce`, and still require the four `owner_only` paths. Sheets sealed by Clerk 0.6.0 and 0.6.1 stay valid.

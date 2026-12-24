@@ -50,6 +50,15 @@ The `living-process` plugin: `write-task-card`, `judge-plan`, `build-card`, `jud
 - A weak check holds the change although every criterion is green. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_a_weak_check_holds_the_change]
 - Without a card, after two holds and after a fix behind the final judge, the owner's approving review clears the gate. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_owner_review_clears_the_light_cases]
 - The skills and agents name tiers and no model. [confirmed: test tests/test_living_process_sheet.py::OutcomeCardTests.test_texts_name_tiers_and_no_model]
+- With `--changed-since`, a card whose verdict file was deleted since the base is gated and held, also when nothing else of it differs. [confirmed: test tests/test_living_process.py::GateTests.test_a_dropped_verdict_of_an_unchanged_card_holds_that_card]
+- Every deleted verdict file is named; restoring it does not clear the card, a superseding card or the owner's review does. [confirmed: test tests/test_living_process.py::GateTests.test_every_dropped_file_is_named_with_what_clears_it]
+- A verdict file removed inside a merge commit holds the card, and merging the current base branch adds no deletion. [confirmed: test tests/test_living_process.py::GateTests.test_the_current_base_never_adds_a_card_for_its_own_deletions]
+- A person's `reject` or `veto` on the frozen version holds the card, and the record keeps the judges' notes. [confirmed: test tests/test_living_process.py::GateTests.test_a_persons_no_keeps_the_judges_notes]
+- With `gates` in the settings, a new card without a grading sheet is not ready. [confirmed: test tests/test_living_process.py::GateTests.test_new_card_without_a_sheet_is_not_ready_with_gates]
+- A verdict file in a folder below a card's folder cannot be used and is never passed over. [confirmed: test tests/test_living_process.py::GateTests.test_a_verdict_file_below_a_card_folder_is_never_passed_over]
+- A verdict file directly in the verdicts folder stops the gate while the change adds or changes it. [confirmed: test tests/test_living_process.py::GateTests.test_a_verdict_file_of_no_card_stops_the_gate_when_the_change_adds_or_changes_it]
+- The judges' skills run the repository's Clerk when it has one. [confirmed: test tests/test_living_process.py::TestAutoGate.test_judges_use_the_repository_clerk]
+- The shipped settings keep the four `owner_only` paths. [confirmed: test tests/test_living_process.py::TestAutoGate.test_the_shipped_settings_protect_the_four_paths]
 
 ## Suspected bugs
 - None found.

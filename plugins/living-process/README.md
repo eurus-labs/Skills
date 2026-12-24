@@ -31,10 +31,15 @@ Claude Code:
 5. The Clerk — `clerk.py gate` checks the card is unchanged, every current verdict is valid, none holds and both
    judges passed, and the change verdict is for the head commit. It reads every entry of
    `.livingprocess/verdicts/<id>/` whose name ends in `.json`, in any letter case, names that start with a dot
-   included, and ignores other names. A verdict file of a card that a commit of the change deleted, a merge commit
-   included, holds that card. Merging the base branch in does not by itself count as a deletion, and only the card's
-   own verdict files count against its judged commit. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a
-   card that another card in the same run `supersedes:` is skipped: no record, and it blocks nothing.
+   included, and ignores other names. A verdict file in a folder below that one is a file that cannot be used, so
+   the card needs the owner's review. One directly in `.livingprocess/verdicts/` belongs to no card: the gate is not
+   ready while the change adds or changes it. A verdict file of a card that a commit of the change deleted, a merge
+   commit included, holds that card, also when nothing else of the card differs; restoring the file does not clear
+   it, a new card that supersedes it or the owner's approving review does. Give `--base` and `--changed-since` the
+   current commit of the base branch: with an older one, such as the commit the branch started from, what the base
+   deleted since and the branch merged in counts too. Only the card's own verdict files count against its judged
+   commit. It writes `.livingprocess/records/<id>.json`. Unless `--card` names a card, a card that another card in
+   the same run `supersedes:` is skipped: no record, and it blocks nothing.
 6. A person — for a `big` or `owner_only` card, approval is the pull-request review.
 
 ## Results, not steps
