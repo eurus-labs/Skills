@@ -3,7 +3,7 @@
 Status: implemented
 Date: 2026-12-23
 Branch: `fix/living-process-before-enforce`
-Baseline: `main` at `9bec34331c8f1d0820ccb54833e26aacf1c531b1`
+Baseline: `main` at `c548740a00d5068ec48953be8e7d0ee7c1bf203d`
 Target: `shared/scripts/clerk.py`, three `living-process` skill texts, `tests/test_living_process.py`
 Coder: middle tier — a CI gate and skill texts, with design left to the coder
 
