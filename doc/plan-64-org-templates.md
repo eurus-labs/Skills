@@ -1,6 +1,6 @@
 # Plan 64 — Bring the organization's templates up to date
 
-Status: approved
+Status: implemented
 Date: 2026-12-24
 Branch: `docs/org-templates-plan` here for the plan; `fix/org-defaults-layout` in `.github`; `docs/agents-process-rules` in Template
 Baseline: `.github` `main` at `fb82cb4312f38f3ff2785915d24801dcd11c9a7f`; Template `main` at `776908055e9498a329d84b25624d43be96f717d1`; Skills `main` at `2ca6ff6289b3f953fb009887592982dae96dd9dd`
