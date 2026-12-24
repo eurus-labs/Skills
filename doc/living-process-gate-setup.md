@@ -90,6 +90,20 @@ python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py -
 
 Then re-run `--check` to confirm exit code `0`.
 
+## Copying the model table
+
+`.livingprocess/model-choice.md` says which model fills each tier. Change it in its source and copy that file into
+every other repository:
+
+```bash
+python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <repo> --model-table <file>
+```
+
+The command reads `<file>` and writes only `.livingprocess/model-choice.md` in `<repo>`. Add `--check` to compare:
+it writes nothing and exits 0 for an equal copy and 1 for one that differs or is missing. It compares byte for byte,
+so a checkout that changes line endings reads as different. It cannot be used with `--update`. It makes no network
+call and opens no pull request: commit the copy and open the pull request yourself.
+
 ## What the gate does not cover
 
 - Repository settings (required checks, rulesets, `LP_OWNER_LOGINS`, `CODEOWNERS` enforcement) are not modified by `setup_repo.py`.

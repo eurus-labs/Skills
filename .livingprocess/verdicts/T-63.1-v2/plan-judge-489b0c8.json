@@ -1,0 +1,146 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-63.1-v2",
+  "card_fingerprint": "sha256:9788d40362ccdb7a66e5f2873dbab8710d561853467f1c8ff0b3742dcbe42b0f",
+  "commit": "489b0c878cdbcd60b215c5a94db6bcb79627b87a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_copies_only_the_table",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). Bytes, the printed word, exit 0 and 'no other file or folder' can each be seen true or false. A trial build in a scratch clone met it on an empty repository: only .livingprocess/ and the table appeared, 'created', then 'unchanged', then 'updated' for an old copy; a file with carriage returns came out byte for byte the same (cmp); <file> being the target itself gave 'unchanged', exit 0, as the third example says"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_check_finds_an_old_or_missing_copy",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). Equal, different and missing have their own words and exit codes, and 'names the file' is settled by the first example (.livingprocess/model-choice.md). The question of the first round, what --check does on a link, is answered now ('reads through a link'): the trial build said OK, exit 0, for a linked .livingprocess with equal bytes, and MISSING, exit 1, for a link to nowhere. AC4 speaks of 'the copy' only, so the two do not contradict each other"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_refuses_a_bad_source_and_update",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). Missing, folder, empty file, each with and without --check, the empty argument and --update are named one by one, all with exit 2, one line, no traceback, nothing written. The trial build met all nine cases. A build that tests the option with 'if args.model_table:' would install the gate for an empty argument; the criterion and the fourth example now rule that out"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_refuses_a_link",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). Tried on the trial build: .livingprocess linked to a folder inside, outside and to nowhere, the table linked to a file inside and to nowhere, both paths resolving outside through a patched realpath (the way tests/test_living_process.py:1980 does it): each time exit 1, the path named, nothing written on either side. A folder as target and a plain file as .livingprocess: exit 1, path named, no traceback. The card allows 1 or 2 there, so no reading is excluded by accident"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_the_mode_is_described",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). Five named texts (help, setup section, resource table, README, gate setup guide) and the named facts can be looked for one by one. The sentence on vendors is now about 'the text about the mode', so the host names in the README's Install section are no contradiction. The trial texts met it and kept the existing guards green (test_skills_are_tool_neutral, test_texts_name_tiers_and_no_model)"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_the_mode_is_released",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). The current 0.7.1 stands in two plugin.json, two marketplace.json, catalog.json, the README and the two test files (grep). In the trial build all became 0.7.2, Clerk stayed 0.6.1, one changelog entry was added, and tools/validate.py, build_catalog.py --check and materialize.py --check exited 0; test_the_repair_is_released still finds the 0.7.1 entry"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest with the four TestSetupSymlink tests, TestAutoGate.test_setup_repo and ModelTableTests.test_other_modes_behave_as_before",
+      "result": "passed",
+      "evidence": "exit 1 now: the five existing tests pass and the sixth does not exist yet. The gap of the first round is closed: the text names the lines, codes, files, the executable bit, the four kinds of repository, the link rule and the table that is left alone, and says that the test holds the expected lines itself. Written as a trial test it passed on the old setup_repo.py and on the trial build, and failed for five wrong builds: other words in --check, no 'unchanged' line, clerk.py not executable, --check refusing a link, and a different config.json no longer refused"
+    },
+    {
+      "criterion": "AC8",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_starts_nothing_and_stays_offline",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected; the test is only named). It can be tested: a trial test with sys.addaudithook in a child process was quiet for both runs of the trial build and turned red for five copies of the script that call subprocess.run, os.system, os.posix_spawn, a socket and urllib"
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in doc/plan-63-living-process-model-table.md",
+      "result": "passed",
+      "evidence": "'A copy is byte for byte the source' and 'nothing is added while copying': AC1 ('writes the bytes of <file>'). 'a check is a plain comparison': AC2 (equal byte for byte, else exit 1). The sentence on the head of the source states a fact and asks for nothing"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "'No skill, agent, plugin README or spec/ text gets a model name or this table': AC5's last sentence, for each text in which this card describes the mode; the table is full of model names, so it cannot be put there either. The card changes no agent file, and spec/ is not in this repository. '.livingprocess/ is not part of an installed plugin' states a fact"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in the plan",
+      "result": "passed",
+      "evidence": "'gets its own mode' and 'reads a local file': AC1 and AC3. 'writes only .livingprocess/model-choice.md': AC1. 'with --check writes nothing': AC2. 'cannot be used with --update': AC3. The refusal of links and outside paths that the decision relies on: AC4"
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 in the plan",
+      "result": "passed",
+      "evidence": "'The script makes no network call and opens no pull request': AC8 looks at what the script does (no other program, no connection, and without these no pull request can be opened), AC5 at what the texts say. The gap of the first round is closed"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "'Must not happen' example against AC3",
+      "result": "passed",
+      "evidence": "The example (a misspelled <file> empties or removes the copy) is AC3's first case: a missing <file> exits 2 and writes nothing. A build that opens the target before it reads <file> fails that check when the repository holds a copy; the trial build kept the old copy"
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, the criteria and the existing tests against 'Must not change'",
+      "result": "passed",
+      "evidence": "Both sections are filled, and no file of files: is protected as a whole. Tried with a complete build in a scratch clone: it changed exactly the 12 files of files:. In the existing tests only the version numbers and two digests of PINNED[CONDUCTOR] (blocks 28 and 32) had to change, and the card now allows both kinds. After that all unittest classes under tests/ passed (253 classes, 1673 tests); the pytest-style files, which that runner cannot run, were not run"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-63.1-v2",
+      "result": "passed",
+      "evidence": "size big, the card says big; 12 files changed, more than big_max_files=10"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-63.1-v2",
+      "result": "passed",
+      "evidence": "12 files, 8 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against AC1 to AC8",
+      "result": "passed",
+      "evidence": "'copies the organization's model table into a repository': AC1. 'with --check, says that the copy is old': AC2. 'nothing else in the repository changes': AC1, with AC3 and AC4 for the refused runs. 'nobody compares four files by hand' is the purpose of AC2. No words of the goal are left without a criterion"
+    },
+    {
+      "criterion": "lock",
+      "check": "clerk packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:9788d40362ccdb7a66e5f2873dbab8710d561853467f1c8ff0b3742dcbe42b0f"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "AC7 has no [keeps] tag, rightly, because its new test does not exist on the base. But test_other_modes_behave_as_before passes on the old setup_repo.py by design, so clerk.py undo will list it as a test that passes on the old code. The hand-off should say so, and the change judge should test it with wrong builds instead",
+      "at": ".livingprocess/cards/T-63.1-v2.md:25"
+    },
+    {
+      "summary": "A link elsewhere must not stop the copy: with .github linked, AC1 wants exit 0. A build that adds the table to the fixed list in unsafe_paths() instead of looking at its own path only refuses it with exit 1 (tried). Put this case into the test of AC1",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:76"
+    },
+    {
+      "summary": "A read-only copy (or a <file> the user may not read) is not named in the card. With the existing write_bytes the run ends in a PermissionError traceback, exit 1; the old copy stays (tried as an ordinary user). One line that names the path would fit AC3 and AC4",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:52"
+    },
+    {
+      "summary": "The word lists of the existing tests do not hold every model name of the table: MODEL_WORDS lacks the short Gemini and GPT names. The test of AC5 needs its own list, or it can take the names from .livingprocess/model-choice.md",
+      "at": "tests/test_living_process_sheet.py:2502"
+    },
+    {
+      "summary": "'The script's help' is best tested on the output of --help: today it prints only the first line of the module's docstring and the options, so a mode described only in the docstring would not be seen by a user",
+      "at": ".livingprocess/cards/T-63.1-v2.md:23"
+    }
+  ],
+  "reason": ""
+}

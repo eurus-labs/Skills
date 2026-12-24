@@ -1,6 +1,6 @@
 # Plan 63 — One model table for every repository
 
-Status: approved
+Status: implemented
 Date: 2026-12-24
 Branch: `feat/living-process-model-table`
 Baseline: `main` at `80d00488fe328c0d0d2013105cbeea6ea29f665c`

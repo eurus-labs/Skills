@@ -1,0 +1,143 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-63.1",
+  "card_fingerprint": "sha256:f63d1d79a9d00098d21b6f4b84de38c0ed8a21923d8daed7f73fc3cc6d47b456",
+  "commit": "1b8e26b1b4ef55af4e5c178d753ff06aaebeb102",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_copies_only_the_table tests.test_living_process.ModelTableTests.test_other_modes_leave_the_table_alone",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected). Bytes, the printed word, exit 0, no other path, and the state of the Clerk and the workflow (old, none) can each be seen true or false. A trial build in a scratch copy met it: only .livingprocess/model-choice.md appeared, and <file> being the target itself gives one result, 'unchanged'"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_check_finds_an_old_or_missing_copy",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected). The three outcomes (equal, different, missing), their exit codes and 'writes nothing' are separate and visible; the trial build met them without reading the Clerk or the workflow"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_refuses_a_bad_source_and_update",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected). Missing, folder, empty, each with and without --check, and --model-table with --update are named one by one with exit 2; a snapshot of the repository shows whether anything was written. The trial build met it"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_refuses_a_link",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected). Two paths and three link targets, plus a resolved path outside, are named; the existing TestSetupSymlink (tests/test_living_process.py:1871) shows that each can be tested here, the resolved path through a patched realpath. The trial build refused with exit 1 and wrote nothing. What --check does on a link is looked at too: AC2 gives --check a closed list of three answers, so a refusal is for the copying run only (see the note)"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_the_mode_is_described",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected). Five named texts and four named facts (what it reads, the one file, --check, no network call and no pull request) can be looked for one by one. 'They name no vendor' is read as in the repository's own tests, where install commands of a host are no vendor name (see the note)"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.ModelTableTests.test_the_mode_is_released",
+      "result": "passed",
+      "evidence": "exit 1 now (tests.test_living_process has no ModelTableTests: not built, as expected). 0.7.1 as the current version stands in two plugin.json, two marketplace.json, catalog.json, the plugin's README and the tests (git grep). In the trial build all became 0.7.2 with one changelog entry, and python3 tools/validate.py, build_catalog.py --check and materialize.py --check exited 0"
+    },
+    {
+      "criterion": "AC7",
+      "check": "python3 -m unittest with the four TestSetupSymlink tests and TestAutoGate.test_setup_repo",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "exit 0 now, 5 tests, as [keeps] allows; all five are already written. The parts they miss: 'the same ... output' and, in part, 'the same files' and 'exit codes'. In a scratch copy each of these changes of setup_repo.py still gave exit 0: (1) --check prints 'missing', 'different', 'equal' instead of MISSING, MISMATCH with the two Clerk versions, and OK; (2) --check prints nothing at all; (3) --update prints neither created/updated/unchanged nor the owner's checklist; (4) write_bytes no longer makes clerk.py executable; (5) the symlink refusal moves before --check, so --check on a linked file exits 1 where it exits 0 today; (6) plain setup no longer refuses a different config.json. Honest builds can do (1) and (5): the card asks the new --check to say 'different', and the plan asks to share these words and unsafe_paths() with the new mode"
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in doc/plan-63-living-process-model-table.md",
+      "result": "passed",
+      "evidence": "'A copy is byte for byte the source' is AC1 ('writes the bytes of <file>'); 'a check is a plain comparison' is AC2 (equal byte for byte, else 1). A build that adds a header while copying fails AC1's check and the second example"
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "'No skill, agent, plugin README or spec/ text gets a model name or this table' is AC5's last sentence for every shipped text this card changes; the table holds model names, so pasting it there fails too. spec/ is not in this repository, and no agent file is in the expected area"
+    },
+    {
+      "criterion": "D:7",
+      "check": "decision 7 in the plan",
+      "result": "passed",
+      "evidence": "Own mode and local file: AC1 and AC3. 'writes only .livingprocess/model-choice.md': AC1. 'with --check writes nothing': AC2. 'cannot be used with --update': AC3. The refusal of symlinks and outside paths that it relies on: AC4"
+    },
+    {
+      "criterion": "D:8",
+      "check": "decision 8 in the plan",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan line: 'The script makes no network call and opens no pull request.' This is about what the script does. AC5, the only criterion that covers decision 8, asks only that the help and four texts say so, and its named check reads texts. AC1 and AC2 look at files, printed words and exit codes. So a run of the mode that starts gh, git fetch or an HTTP request makes no criterion false and no named check fail. No existing test looks at it either: the import check at tests/test_living_process.py:1229 reads clerk.py only. Tried: a trial build whose new mode runs 'git ls-remote <url>' passes tests.test_living_process, tests.test_living_process_ask and tools/validate.py. The card names no other card for it"
+    },
+    {
+      "criterion": "failure-case",
+      "check": "'Must not happen' example against AC3",
+      "result": "passed",
+      "evidence": "The example (a misspelled <file> empties or removes the copy) is AC3's first case: a missing <file> exits 2 and writes nothing. A build that opens the target before it reads <file> fails test_refuses_a_bad_source_and_update when the repository holds a copy"
+    },
+    {
+      "criterion": "scope",
+      "check": "files:, the criteria and the existing tests against 'Must not change'",
+      "result": "failed",
+      "condition": "fail_any[2]",
+      "evidence": "'Must not change' protects 'Existing tests, except the numbers of the plugin's current version in them'. AC5 asks for a change of the setup section and the resource table of plugins/living-process/skills/run-living-process/SKILL.md. The existing test tests/test_living_process_sheet.py AfterReviewTests.test_a_turned_rule_is_noticed (line 4814) holds one digest for each block of that file (PINNED[CONDUCTOR], line 4749), and those digests are no version numbers. Tried in a scratch copy with a complete build that changed as little as possible, one sentence in setup step 2 and one in the table row, no new block: blocks 28 and 32 no longer match and the test fails; in the whole suite (1691 tests) it is the only failure, and it passes once the two digests are replaced. A complete build must therefore change digests in a protected test, or leave the suite red"
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card T-63.1",
+      "result": "passed",
+      "evidence": "size big, the card says big; 12 files changed, more than big_max_files=10"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card T-63.1",
+      "result": "passed",
+      "evidence": "12 files, 7 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against AC1 to AC7",
+      "result": "passed",
+      "evidence": "'copies the organization's model table into a repository': AC1. 'with --check, says that the copy is old': AC2. 'nothing else in the repository changes': AC1, with AC3 and AC4 for the refused runs. 'nobody compares four files by hand' is the purpose of AC2. No words of the goal are left without a criterion"
+    },
+    {
+      "criterion": "lock",
+      "check": "clerk packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:f63d1d79a9d00098d21b6f4b84de38c0ed8a21923d8daed7f73fc3cc6d47b456"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "Say what --check does on a link. AC4 does not say 'with and without --check' as AC3 does, and AC2 gives three answers only, so --check on a linked table with equal bytes says equal and exits 0, while the copying run refuses it with exit 1. If the owner wants --check to refuse too, AC4 has to say so",
+      "at": ".livingprocess/cards/T-63.1.md, AC4"
+    },
+    {
+      "summary": "'They name no vendor and no model' is false for the whole README today: its Install section names two hosts (GitHub Copilot CLI, Claude Code). Say that the sentence is about the text that describes the mode, or that host names in install commands stay",
+      "at": "plugins/living-process/README.md:12"
+    },
+    {
+      "summary": "An empty argument, as from an unset shell variable (--model-table \"$TABLE\"), belongs in the test of AC3. A build that tests the option with 'if args.model_table:' falls through to plain setup: tried, it installed config.json, clerk.py and the workflow with exit 0",
+      "at": ".livingprocess/cards/T-63.1.md, AC3"
+    },
+    {
+      "summary": "The card does not say what happens when .livingprocess/model-choice.md is a folder or .livingprocess is a plain file. With the existing read_bytes and write_bytes the copy ends in a traceback (IsADirectoryError) and --check says missing",
+      "at": "plugins/living-process/skills/run-living-process/scripts/setup_repo.py:52"
+    },
+    {
+      "summary": "In the release test the needle '`living-process` 0.7.1' finds the changelog entry of the last release. It is history, not the current version, and must stay when the other numbers there become 0.7.2",
+      "at": "tests/test_living_process_sheet.py:4875"
+    }
+  ],
+  "reason": "Three gaps, all fixable in one new card that names this one in supersedes:. (1) scope: extend the exception in Must not change to the pinned digests of the changed blocks of run-living-process/SKILL.md (PINNED[CONDUCTOR] in tests/test_living_process_sheet.py). (2) AC7: name a test that compares the output, exit codes and written files (with the executable bit) of plain setup, --check and --update with today's, including --check on a linked file and the refusal of a different config.json, or narrow the text to what the five tests check. (3) D:8: add to a criterion that a run of the mode starts no other program and opens no network connection, with a named test, beside the sentence in the texts."
+}

@@ -144,6 +144,10 @@ Run it once per repository, with the person's agreement, because it writes outsi
    `config.json`, `cards/`, `verdicts/` or `records/`, run `python3 scripts/setup_repo.py --root <repo> --update`.
    A config without `pass_mark`, `normal_use` or `gates` means 0.9 and two empty lists. When the owner changes one of
    them, the gate refuses the cards sealed before: finish the open cards first, or write them again.
+   To copy a model table into a repository, run
+   `python3 scripts/setup_repo.py --root <repo> --model-table <file>`: it reads `<file>` and writes only
+   `.livingprocess/model-choice.md`. With `--check` it writes nothing and exits 1 when that copy differs from
+   `<file>` or is missing. It cannot be used with `--update`, makes no network call and opens no pull request.
 3. The workflow triggers on `pull_request` (`opened`, `synchronize`, `reopened`) and `pull_request_review`
    (`submitted`, `dismissed`), fetches reviews into `reviews.json` with `GITHUB_TOKEN`, checks out the pull
    request head into `pr` and the base commit into `trusted`, and runs the base's Clerk and config on the head:
@@ -171,7 +175,7 @@ Clerk (shadow): not ready — a big card needs the person's pull-request review
 | Path | Load when |
 | ---- | --------- |
 | `scripts/clerk.py` | Step 6 and setup. Run it; do not read it. `gate` writes `.livingprocess/records/<id>.json` and reads `--reviews` locally when given; it reads git, makes no network call and runs no command of a card. |
-| `scripts/setup_repo.py` | Setup. Run it; do not read it. Writes `.livingprocess/` and `.github/workflows/living-process-check.yml` in `--root`; `--check` writes nothing; `--update` replaces only `.livingprocess/bin/clerk.py` and the workflow. |
+| `scripts/setup_repo.py` | Setup. Run it; do not read it. Writes `.livingprocess/` and `.github/workflows/living-process-check.yml` in `--root`; `--check` writes nothing; `--update` replaces only `.livingprocess/bin/clerk.py` and the workflow. `--model-table <file>` reads that file and writes only `.livingprocess/model-choice.md` (with `--check` it writes nothing); it makes no network call and opens no pull request. |
 | `assets/config.json` | Setup step 1. |
 | `references/living-process-check.yml` | Setup step 3. |
 | `references/livingprocess/verdict.md` | The result words and the rules for who may pass or hold. |
