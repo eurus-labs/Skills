@@ -1,0 +1,114 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-66-v2",
+  "card_fingerprint": "sha256:069528a9f234538b71567629125567d325dba85e12794d2465a8c7d65f4e4bd0",
+  "commit": "0965a76084beb2ae877cadbc861d4712870bf58b",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "GPT-6",
+    "tool": "Codex"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_owner_check_budget_reaches_all_paths",
+      "result": "passed",
+      "evidence": "The frozen packet run exits 1 with AttributeError for the unimplemented test method on CleanCopyTests. The criterion names observable config boundaries, trusted-source precedence, and a simulated 136-second check. A test of those limits on the paths named in Decision 2 can detect a hard-coded 120-second limit or an untrusted override."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_check_attempt_outcomes_and_timing",
+      "result": "passed",
+      "evidence": "The frozen packet run exits 1 with AttributeError for the unimplemented test method on CleanCopyTests. Fake process outcomes and clock results can distinguish the four reason codes, show elapsed time, limit and exit availability for each attempt, and catch a rerun that combines attempts or treats incomplete evidence as passing."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_undo_honors_check_and_total_budgets",
+      "result": "passed",
+      "evidence": "The frozen packet run exits 1 with AttributeError for the unimplemented test method on CleanCopyTests. Both entry points have observable scheduling and cleanup. With a 180-second check limit and 15 seconds left, a deterministic check can detect any launch given more than 15 seconds, any launch after expiry, and any surviving process or temporary copy."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests.test_ci_evidence_and_helper_errors_stay_distinct",
+      "result": "passed",
+      "evidence": "The frozen packet run exits 1 with AttributeError for the unimplemented test method on ExpectTests. An open-PR fixture can vary the head and ordering of matching workflow runs. Contrasting a newer pending or failed run with an old green one and injecting a helper error gives observably different outcomes."
+    },
+    {
+      "criterion": "D:1",
+      "check": "Decision 1 against AC1",
+      "result": "passed",
+      "evidence": "Plan 66 lines 18–21 are covered by AC1's absent-setting default, integer range, 180-second simulated pilot case, and requirement that card metadata and head config cannot override the trusted config."
+    },
+    {
+      "criterion": "D:2",
+      "check": "Decision 2 against AC1 and AC3",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan 66 lines 22–24 say, 'Undo also keeps its existing aggregate deadline.' AC3 specifies what happens with time left or at expiry, but it does not require preserving that deadline. An implementation could substitute a new aggregate default or ignore the positive --max-seconds override while still enforcing the smaller of its chosen remaining time and the check limit. AC1 checks the per-check policy. No criterion or other card checks preservation of the aggregate deadline, whose default and override are identified in Plan 66 lines 101–104."
+    },
+    {
+      "criterion": "D:3",
+      "check": "Decision 3 against AC2 and AC4",
+      "result": "passed",
+      "evidence": "For Plan 66 lines 26–29, AC2 requires attempt timing, a reason for each kind of failure, and preservation of verdict and exit contracts. The green-before-timeout example supplies a negative case. AC4 distinguishes a trusted false evidence claim from an error in the helper. The card protects verdict schema, scoring and pass/hold semantics."
+    },
+    {
+      "criterion": "D:4",
+      "check": "Decision 4 against AC4 and the protected scope",
+      "result": "passed",
+      "evidence": "For Plan 66 lines 30–32, AC4's current CI claim requires the exact open PR head and its newest matching run, rules out the older green result, and names a check on the existing ExpectTests path. The card protects shadow mode, trusted-base CI and approval rules."
+    },
+    {
+      "criterion": "D:5",
+      "check": "Decision 5 against AC2",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan 66 lines 33–35 say, 'Keep both attempts and their timing in the operator record.' AC2 requires reporting timing and preserving both attempts, but leaves the operator record unchecked. Two timed packet outputs could be saved with no operator record linking them to each other and to the authorized rerun. No criterion or named other card checks that record."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC2",
+      "result": "passed",
+      "evidence": "Card line 28 prohibits a passing result after green output followed by timeout. AC2 names the check for timeout classification and the existing verdict contract. Plan 66 lines 95–100 specify injecting that exact sequence into the named test."
+    },
+    {
+      "criterion": "scope",
+      "check": "Expected files against Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both boundaries are populated on card lines 30–37. The expected Clerk scripts, tests and plugin documentation do not require touching frozen cards, rollout state, current config values or workflows. An optional config field and fixture-driven tests can exercise the override with the tracked config unchanged."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-66-v2",
+      "result": "passed",
+      "evidence": "Clerk returns size owner_only, citing the installed .livingprocess/bin/clerk.py path. The card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-66-v2",
+      "result": "passed",
+      "evidence": "Clerk returns one_run true, with 10 files and 4 criteria."
+    },
+    {
+      "criterion": "intent",
+      "check": "Goal against acceptance criteria",
+      "result": "passed",
+      "evidence": "The goal's bounded slow check is covered by AC1 and AC3, the reason it stopped by AC2, and the same evidence for a pass by AC2 and AC4."
+    },
+    {
+      "criterion": "lock",
+      "check": "python3 .livingprocess/bin/clerk.py packet --card T-66-v2 --base HEAD --head HEAD --step plan --run-checks",
+      "result": "passed",
+      "evidence": "Clerk reports lock matches, with fingerprint sha256:069528a9f234538b71567629125567d325dba85e12794d2465a8c7d65f4e4bd0."
+    }
+  ],
+  "notes": [
+    {
+      "summary": "The plan header still reads draft. The plan's Open questions section records approval of the timeout and rerun policy. Verify plan status before build handoff.",
+      "at": "doc/plan-66-living-process-check-budgets.md:3"
+    }
+  ],
+  "reason": "Require a deterministic check of the existing 240-second aggregate undo default and positive --max-seconds override. Check that the operator record links both timed attempts to the one authorized rerun on the same frozen check and head."
+}
