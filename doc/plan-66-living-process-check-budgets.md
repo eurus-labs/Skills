@@ -1,6 +1,6 @@
 # Plan 66 — Bound and explain LivingProcess check runs
 
-Status: draft
+Status: approved
 Date: 2026-12-28
 Branch: `feat/living-process-check-budgets`
 Baseline: `main` at `90280c9dd050e1edb89441fd15bc1a4f57d84a86`
