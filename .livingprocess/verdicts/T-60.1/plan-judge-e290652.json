@@ -1,0 +1,135 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-60.1",
+  "card_fingerprint": "sha256:8f80f1f2c676780743570f91427a8f651c96525820b754ec5a524bb7ec6b5882",
+  "commit": "e2906529edf1af9ba939cd135ca286085742f68a",
+  "judge": {
+    "role": "plan-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_verdict_deleted_in_a_merge_holds",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Tried in a temporary clone: a change judge's hold was dropped in a two-parent merge commit; today's Clerk says ready true with no word about the file, so a test of the text fails before the work. With a trial change of deleted_files (also the verdict files that a commit of the range added or changed and that are gone at the head) the card is held, the reason names the file, and the 456 existing living-process tests still pass. So it can be met and is seen true or false."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_merging_the_base_keeps_a_ready_card_ready",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. Tried: main got plan-judge files of T-8 and T-9 and was merged into a ready pull request; the card is ready on today's Clerk and with the trial change of AC1, so an honest build can pass it together with the rule that voids a verdict (commit_is_current allows verdicts, records and logs). The criterion limits what the base got to verdict files, which is the case that this rule allows."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_judges_use_the_repository_clerk",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. None of the three SKILL.md files tells the judge or author to use the repository's Clerk (only write-task-card names it, for `expect`), and none names `setup_repo.py --update`, so a text test fails now. All three skills and both parts are named in the criterion. `packet`, `size` and `verdict check` ran from .livingprocess/bin/clerk.py for this verdict, so the instruction works."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_owner_may_change_settings",
+      "result": "failed",
+      "condition": "fail_any[5]",
+      "evidence": "Exit 1 now, the named test is not written. Two tests read this repository's settings, and the criterion says `The test of this repository's settings` without saying which. Reading 1: only TestAutoGate.test_skills_shadow_mode, the one the plan's Baseline names; the other may stay red for a new `pass_mark` or gate. Reading 2: every test that reads these settings passes, so SettingsTests.test_this_repository_has_pass_mark_0_9_and_no_gate (tests/test_living_process_sheet.py:766), which pins 0.9 and no gate, must change too. Tried in a temporary clone: with test_skills_shadow_mode opened and the settings at enforce, pass_mark 0.8, one normal_use and one gate, that second test fails with `0.8 != 0.9`. With only `enforce` set, all other tests of the three living-process modules pass."
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_protected_paths_stay_owner_only",
+      "result": "passed",
+      "evidence": "Exit 1 now: the named test is not written yet (AttributeError), as expected. It can be seen true or false by removing one of the four paths from the settings at a time; today only the comparison with the template file protects them, and AC4 takes that comparison away."
+    },
+    {
+      "criterion": "D:1",
+      "check": "decision 1 in the plan",
+      "result": "passed",
+      "evidence": "Sentence 1 (a file gone at the head counts as deleted, a merge commit included) is checked by AC1, and `Must not change` keeps the plain deletion, which test_e_deleting_a_hold_verdict_blocks_the_card covers. Sentence 2 (merging the base is no deletion) is checked by AC2 for a base that got verdict files."
+    },
+    {
+      "criterion": "D:2",
+      "check": "decision 2 in the plan",
+      "result": "passed",
+      "evidence": "The one sentence that asks for something (the three skills run .livingprocess/bin/clerk.py when the repository has it) is checked by AC3."
+    },
+    {
+      "criterion": "D:3",
+      "check": "decision 3 in the plan",
+      "result": "passed",
+      "evidence": "`accepts every value the owner may choose` is checked by AC4, `still protects the four owner_only paths` by AC5. Which test AC4 means is counted there, not here."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example",
+      "result": "passed",
+      "evidence": "The example is `the gate says ready after a hold was dropped in a merge commit`. Tried: that is what today's Clerk does, and AC1 names a test of exactly this case."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope",
+      "result": "passed",
+      "evidence": "Both are filled. The workflow file and the values in .livingprocess/config.json are protected and not in `files:`; the trial build of AC1 and AC2 changed neither these nor the sheet templates, and AC4 and AC5 can run on altered copies of the settings."
+    },
+    {
+      "criterion": "size",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "The Clerk says owner_only (.livingprocess/bin/clerk.py); the card says owner_only"
+    },
+    {
+      "criterion": "one-run",
+      "check": "clerk size --card",
+      "result": "passed",
+      "evidence": "18 files, 5 criteria, one_run true"
+    },
+    {
+      "criterion": "intent",
+      "check": "the card's goal against the criteria",
+      "result": "passed",
+      "evidence": "`cannot vanish without the gate noticing`: AC1. `the judges and the pull-request check use the same Clerk`: AC3. `turn on enforce without turning this repository's own tests red`: AC4; tried, with enforce alone only test_skills_shadow_mode fails in the living-process test modules."
+    },
+    {
+      "criterion": "lock",
+      "check": "card, sheet and lock",
+      "result": "passed",
+      "evidence": "The packet says lock: matches, sha256:8f80f1f2c676"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "Fix for AC4, no new card needed: treat both settings tests as meant. In SettingsTests.test_this_repository_has_pass_mark_0_9_and_no_gate keep the pinned 0.9 and no gate for the shipped template only, and accept any valid value in this repository's own config.json. Let test_owner_may_change_settings run both checks on altered copies.",
+      "at": "tests/test_living_process_sheet.py:766"
+    },
+    {
+      "summary": "AC2 covers a base that only added verdict files. Tried: when main deletes a verdict file of another card and is then merged in, commit_is_current sees main's own deletion and the ready card becomes void, today and with the trial change. Decision 1 says that merging the base never counts as a deletion by itself. Add this case to the AC2 test, or say that it stays.",
+      "at": "shared/scripts/clerk.py:2440"
+    },
+    {
+      "summary": "The trial described in the plan's Approach misses one case that the text of AC1 includes: a verdict file that was already on the base and is removed inside the merge commit. No commit of the range added or changed it. Tried: the gate still says ready. Add this case to the AC1 test, for example by also comparing the head with the merge base.",
+      "at": "doc/plan-60-living-process-before-enforce.md:71"
+    },
+    {
+      "summary": "The test of AC2 will pass on the old code too, because it guards what works today. It cannot be tagged [keeps] while the test does not exist on the base. The judge of the change should expect it in undo's list of tests that pass on the old code.",
+      "at": ".livingprocess/cards/T-60.1.md:19"
+    },
+    {
+      "summary": "AC4 names mode, pass_mark, normal_use and gates. Decision 3 says every value the owner may choose, which also includes big, big_max_files, the one_run limits, check_granularity and more owner_only entries. Checking the settings with load_config plus the four paths would cover them all.",
+      "at": ".livingprocess/cards/T-60.1.md:21"
+    },
+    {
+      "summary": "When a pull request changes the Clerk itself, as this one does, .livingprocess/bin/clerk.py at the judged head is the maker's copy, while the pull-request check runs the base's. The plan lists this limit for coder-handoff only; from now on it holds for judge-change too. One sentence in the plan's Known limits would be enough.",
+      "at": "doc/plan-60-living-process-before-enforce.md:62"
+    },
+    {
+      "summary": "run-living-process step 6 keeps running its own scripts/clerk.py for the local gate, so with a newer plugin the conductor can still refuse a sheet that the judges and the pull-request check accept. The decision names three skills only, so this is no gap of the card.",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:73"
+    },
+    {
+      "summary": "A test pins the sentence that says scripts/clerk.py is in the judge-change skill's folder and is run from the judged repository. The new rule must fit beside it, or that test changes with it.",
+      "at": "tests/test_living_process_sheet.py:2548"
+    }
+  ],
+  "reason": "Ready to build. One open row for the builder: AC4 does not say that both tests of this repository's settings are meant; change both."
+}

@@ -1,0 +1,166 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-60.2",
+  "card_fingerprint": "sha256:55f090aa1334334f3f6f8f609db24057c7c36d5aacfea9e495942bf61a141f3c",
+  "commit": "1115afefdfea207148efccd7821c621d901ebef7",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "pass",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_a_persons_no_holds_the_card",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_a_persons_no_on_another_version_is_void",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_owner_review_clears_a_persons_no",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_new_card_without_a_sheet_is_not_ready_with_gates",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_other_cards_without_a_sheet_stay_valid",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC6",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_verdict_text_says_a_persons_no_counts",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "D:4",
+      "check": "decision 4 against the gate, in real repositories",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:2934 and 3007: reject and veto hold with the roles plan-judge, change-judge and a free one, with and without a reason, with a commit git cannot find, beside passes, a later approve, a change-judge hold and an unusable file, on a card with a sheet under both fingerprints. A file that is refused (format /1, wrong word, wrong kind, bad fingerprint) also ends not ready. An APPROVED review of the head clears it; CHANGES_REQUESTED or a review of another commit does not; a card that supersedes this one does"
+    },
+    {
+      "criterion": "D:5",
+      "check": "decision 5 against the gate, in real repositories",
+      "result": "passed",
+      "evidence": "shared/scripts/clerk.py:2940: with a gate named, a new card, a rewritten old card, an old card moved to a new id and an old card whose sheet was dropped with a new lock are not ready; an old unchanged card, also one deleted and added again unchanged, stays valid. With --config the settings of the base decide, whatever the head says"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "the diff against the goal and the criteria",
+      "result": "passed",
+      "evidence": "lines 2877-2896, 2933-2946, 2967-2970 and 3007-3012 do what AC1 to AC5 say; no crash with 15 odd verdict files"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "the five copies against the source",
+      "result": "passed",
+      "evidence": "byte for byte the text of shared/scripts/clerk.py below the generated header, checked with diff for each copy"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "the installed copy against the source",
+      "result": "passed",
+      "evidence": "byte for byte the text of shared/scripts/clerk.py below the generated header, checked with diff for each copy"
+    },
+    {
+      "criterion": "F:shared/references/livingprocess/verdict.md",
+      "check": "the text against the code",
+      "result": "passed",
+      "evidence": "lines 119-122 say what lines 2934-2938 and 3007-3012 of the Clerk do; the old sentence is gone"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/references/livingprocess/verdict.md",
+      "check": "the copies against the source",
+      "result": "passed",
+      "evidence": "each copy that a skill ships holds the same sentences; the AC6 test exits 1 when one copy keeps the old one"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "the entry against the change",
+      "result": "passed",
+      "evidence": "lines 13-16 say what a person's no and a missing sheet now do"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "the new tests against the criteria",
+      "result": "passed",
+      "evidence": "tests at lines 473, 516, 529, 558, 593 and 2009 build real repositories; what they notice is listed under checks"
+    },
+    {
+      "criterion": "intent",
+      "check": "both parts of the goal",
+      "result": "passed",
+      "evidence": "a person's no makes the gate say no (line 3007), and a new card without a sheet cannot get around the gates of the settings (line 2940)"
+    },
+    {
+      "criterion": "checks",
+      "check": "undo, and the code broken by hand in copies",
+      "result": "passed",
+      "evidence": "AC1 test exits 1 when the no is ignored, only reject counts, only plan-judge counts, a reason is asked for, the text-only fingerprint is refused or the file is not named. AC2 test exits 1 when the fingerprint or the card is not compared. AC3 test exits 1 when the review cannot clear the card or the gate ignores the review. AC4 test exits 1 when the rule is off, when the card only has to be on the base, when its text or its lock there is not compared, and when the reason does not say that the sheet is missing. AC5 test exits 1 when the rule ignores the settings or the base. AC6 test exits 1 with the old sentence in the source or in one copy. AC2 and AC5 pass on the old code because they guard what already worked. No older check was removed for this card"
+    },
+    {
+      "criterion": "scope",
+      "check": "the files and the protected behavior",
+      "result": "passed",
+      "evidence": "a person's approve of the plan step gives the same answer before and after when no person said no; the templates and .livingprocess/config.json are unchanged; the output has no new field. The texts outside the card's files (sheet.md, the setup guide, the feature list) only say the new rule or the new version. The record of a card with a no lacks its notes, see the notes"
+    },
+    {
+      "criterion": "security",
+      "check": "the diff read for injection, unsafe paths, disabled checks and secrets",
+      "result": "passed",
+      "evidence": "read shared/scripts/clerk.py:2877-3012 and verdict.md: the base is a resolved commit id, the card id passes CARD_ID before it stands in a git object name, no shell, no new file written, no secret; both rules only close the gate further"
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:55f090aa1334334f3f6f8f609db24057c7c36d5aacfea9e495942bf61a141f3c"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "[wrong result; new] On a card with a sheet, a person's no ends the record before its `notes` are filled in at line 3037, and they stay away after the owner's approving review has made the card ready. README.md:181 and sheet.md:146 say that all notes are recorded and shown to the person who decides on the merge. On the base the same input gave a record with the notes.",
+      "at": "shared/scripts/clerk.py:3007"
+    },
+    {
+      "summary": "[wrong result; new, one defect with D:1 and scope of T-60.1] A person's veto on a card that is already on the base, deleted again by a plain commit of a pull request that also holds a ready card: gate --changed-since --enforce goes from ready false, exit 1, on the base's Clerk to ready true, exit 0. With the card in the pull request's own difference the deletion is noticed.",
+      "at": "shared/scripts/clerk.py:2762"
+    },
+    {
+      "summary": "[wrong result; there before] A person's no saved one level off, as .livingprocess/verdicts/T-1/sub/no.json or .livingprocess/verdicts/no.json, is passed over in silence: ready true, exit 0, no reason and no note, and the file is hidden from the size and the packet. In another card's folder or as a .txt file the gate does end not ready.",
+      "at": "shared/scripts/clerk.py:2460"
+    },
+    {
+      "summary": "[minor; new] A person's no after the change was judged ends at stage `person`, where only the owner's review or a new card helps. The four cases in which a pull request opens although the gate is not ready do not name it, here or in coder-handoff, so in enforce mode no pull request opens on which the owner could give that review.",
+      "at": "plugins/living-process/skills/run-living-process/SKILL.md:92"
+    },
+    {
+      "summary": "[minor; new] An old card without a sheet that the base has archived since the branch started is called new when the tip of the base is given: 'the grading sheet is missing', not ready. It fails on the safe side, and with the older base the card is ready.",
+      "at": "shared/scripts/clerk.py:2940"
+    },
+    {
+      "summary": "[minor; new] No test of GateTests notices when the branch that says 'void: ... says no to another version of the card' is undone; such a file would then count towards the judging cost and its reason would be lost. The answer ready or not stays the same.",
+      "at": "shared/scripts/clerk.py:2967"
+    },
+    {
+      "summary": "[minor; there before] A verdict file with judge.kind `program` and the word `veto` is valid and still ignored in silence: the card is ready. The decision speaks of a person only.",
+      "at": "shared/scripts/clerk.py:2885"
+    }
+  ],
+  "reason": "Every criterion passes and both new rules hold against the attacks tried; the notes name what the record loses and small gaps."
+}

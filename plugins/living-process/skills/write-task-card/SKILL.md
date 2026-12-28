@@ -10,6 +10,10 @@ Every other step (judging, building, the Clerk) trusts the frozen card, so a vag
 
 ## Hard rules
 
+- **Use the repository's Clerk.** When the repository has `.livingprocess/bin/clerk.py`, run it in place of
+  `scripts/clerk.py` in every command this skill names, because it is the Clerk that checks the pull request. When that
+  Clerk does not know a command this skill names, stop and ask for `setup_repo.py --update`; do not run the command
+  with another copy.
 - **The card holds the result and the limits only.** Result: the goal, the criteria and the examples. Limits:
   `Must not change`, `Out of scope`, the size and the cap. How to build and how to test stay open. A card holds no
   inline program, patch or exact edit, unless the exact text is itself the wanted result.

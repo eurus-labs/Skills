@@ -9,6 +9,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A dropped verdict cannot hide, a person's no counts, and the judges use the gate's Clerk** (plan 60;
+  `living-process` 0.8.0, Clerk 0.6.2): a person's `reject` or `veto` in a verdict file on the frozen version of a card
+  now holds that card, whatever the other verdict files say, until a new version of the card or the owner's approving
+  review of the head commit. When the settings name `gates`, a new card without a grading sheet is not ready. The gate
+  holds a card whose verdict file was deleted inside a merge commit, or on a side that Git's history simplification left
+  out. Only a card's own verdict files count against its judged commit, so merging the base branch in does not void a
+  ready card for the base's deletions of other cards' verdicts. With `--changed-since`, such a card is gated also
+  when nothing else of it differs, and every dropped file is named. A verdict file in a folder below a card's folder
+  cannot be used and needs the owner's review; one directly in `.livingprocess/verdicts/` belongs to no card and the
+  gate is not ready while a change adds or changes it. Give `--base` and `--changed-since` the current commit of the
+  base branch. `judge-plan`, `judge-change` and `write-task-card` run
+  the repository's `.livingprocess/bin/clerk.py` when it has one, and ask for `setup_repo.py --update` when that Clerk
+  does not know a command. This repository's tests accept every setting the Clerk accepts, so the owner can turn on
+  `enforce`, and still require the four `owner_only` paths. Sheets sealed by Clerk 0.6.0 and 0.6.1 stay valid.
+
 - **One command copies the model table** (plan 63; `living-process` 0.7.2, Clerk 0.6.1):
   `setup_repo.py --root <repo> --model-table <file>` copies a local file to `.livingprocess/model-choice.md` and
   changes nothing else in the repository. With `--check` it writes nothing and exits 1 when that copy differs or is

@@ -29,6 +29,9 @@ CLERK = os.path.join(REPO, "shared", "scripts", "clerk.py")
 FIXTURES = os.path.join(REPO, "fixtures", "living-process")
 PLUGIN = os.path.join(REPO, "plugins", "living-process")
 MATERIALIZED = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "clerk.py")
+REPO_CONFIG = os.path.join(REPO, ".livingprocess", "config.json")
+# What this repository's own settings must keep, whatever else its owner chooses.
+PROTECTED_PATHS = (".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md")
 GIT_ENV = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
            "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
@@ -178,6 +181,16 @@ class Repo:
     def record(self, *extra):
         code, out = self.gate(*extra)
         return code, out["records"][0]
+
+
+def check_repository_config(test, path):
+    """This repository's settings: any that the Clerk accepts, with the protected paths still `owner_only`."""
+    spec = importlib.util.spec_from_file_location("clerk_of_the_settings", CLERK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    owner_only = module.load_config(REPO, path)["owner_only"]
+    for protected in PROTECTED_PATHS:
+        test.assertIn(protected, owner_only, "owner_only lacks %s" % protected)
 
 
 class FingerprintTests(unittest.TestCase):
@@ -408,6 +421,613 @@ class GateTests(unittest.TestCase):
         _, rec = repo.record()
         self.assertTrue(rec["ready"], rec)
         return repo, fp, sha
+
+    def merge_main(self, repo, drop=()):
+        """Merge main into the current branch; the files in `drop` are removed inside the merge commit."""
+        git(repo.root, "merge", "-q", "--no-ff", "--no-commit", "main")
+        for name in drop:
+            os.remove(repo.path(".livingprocess", "verdicts", "T-1", name))
+        return commit(repo.root, "merge main")
+
+    def advance_main(self, repo, files=(), remove=()):
+        """A commit on main that writes `files` and removes `remove`, then back to the branch `feature`."""
+        git(repo.root, "checkout", "-q", "main")
+        for name, text in files:
+            spit(repo.path(*name.split("/")), text)
+        for name in remove:
+            os.remove(repo.path(*name.split("/")))
+        sha = commit(repo.root, "chore: main moves")
+        git(repo.root, "checkout", "-q", "feature")
+        return sha
+
+    def assert_held(self, repo, name, bases):
+        for base in bases:
+            with self.subTest(base=base):
+                code, out = clerk_json("gate", "--card", "T-1", "--base", base, "--enforce", root=repo.root)
+                rec = out["records"][0]
+                self.assertEqual((code, rec["outcome"], rec["ready"]), (1, "hold", False), rec)
+                self.assertTrue(any(name in r and "was deleted" in r for r in rec["reasons"]), rec["reasons"])
+
+    def person_says(self, repo, fp, word, name="person.json", role="plan-judge", commit_sha="0" * 40, cid="T-1",
+                    **fields):
+        """A verdict file in which a person writes `word`; by default no `reason` and a commit git cannot find."""
+        data = verdict(cid, fp, commit_sha, role, word, rows=[])
+        data["judge"]["kind"] = "person"
+        data.update(fields)
+        repo.write_verdict(name, data)
+
+    def owner_review(self, repo, sha):
+        reviews = repo.path("reviews.json")
+        spit(reviews, json.dumps([{"state": "APPROVED", "commit_id": sha, "user": {"login": "alice"}}]))
+        return ("--reviews", reviews, "--owners", "alice")
+
+    def assert_said_no(self, repo, name, stage, outcome):
+        code, out = repo.gate("--enforce")
+        rec = out["records"][0]
+        self.assertEqual((code, out["ready"], rec["ready"], rec["status"], rec["stage"], rec["outcome"]),
+                         (1, False, False, "needs_you", stage, outcome), rec)
+        self.assertTrue(any(".livingprocess/verdicts/T-1/%s: " % name in r and "said no" in r
+                            for r in rec["reasons"]), rec["reasons"])
+        return rec
+
+    def test_a_persons_no_holds_the_card(self):
+        for word in ("reject", "veto"):
+            for role in ("plan-judge", "change-judge", "owner"):
+                with self.subTest(word=word, role=role):
+                    repo, fp, _ = self.passed_repo()
+                    self.person_says(repo, fp, word, role=role)
+                    self.assert_said_no(repo, "person.json", "person", "person")
+        with self.subTest("the written reason and every such file are named, beside a later approve and pass"):
+            repo, fp, sha = self.passed_repo()
+            self.person_says(repo, fp, "reject", "a.json", reason="wrong direction", commit_sha=sha)
+            self.person_says(repo, fp, "veto", "b.json")
+            self.person_says(repo, fp, "approve", "c.json", commit_sha=sha, reason="fine after all")
+            rec = self.assert_said_no(repo, "a.json", "person", "person")
+            self.assert_said_no(repo, "b.json", "person", "person")
+            self.assertTrue(any("wrong direction" in r for r in rec["reasons"]), rec["reasons"])
+            code, out = clerk_json("gate", "--card", "T-1", root=repo.root)
+            self.assertEqual((code, out["records"][0]["ready"]), (0, False), out)
+        with self.subTest("before the card is built the hand-off stops at stage card, also after two plan holds"):
+            repo, fp = self.ready_repo()
+            self.judge_plan(repo, fp, "hold")
+            repo.write_verdict("plan-judge-2.json", verdict("T-1", fp, repo.base, "plan-judge", "hold"))
+            self.person_says(repo, fp, "approve", "c.json", commit_sha=repo.base, reason="gaps accepted")
+            self.person_says(repo, fp, "veto")
+            self.assert_said_no(repo, "person.json", "card", "hold")
+        with self.subTest("a change-judge hold and an unusable file beside it"):
+            repo, fp = self.ready_repo()
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha, "hold")
+            spit(repo.path(".livingprocess", "verdicts", "T-1", "broken.json"), "{ broken")
+            self.person_says(repo, fp, "reject")
+            self.assert_said_no(repo, "person.json", "person", "person")
+        with self.subTest("a card with a sheet, under either of its fingerprints"):
+            repo, fp = self.ready_repo()
+            card = repo.path(".livingprocess", "cards", "T-1.md")
+            os.remove(card[:-3] + ".lock")
+            self.assertEqual(clerk("card", "freeze", card, root=repo.root).returncode, 0)
+            sealed = slurp(card[:-3] + ".lock").strip()
+            self.assertNotEqual(sealed, fp)
+            for which in (sealed, fp):
+                self.person_says(repo, which, "reject")
+                self.assert_said_no(repo, "person.json", "card", "hold")
+
+    def test_a_persons_no_on_another_version_is_void(self):
+        older = fingerprint(CARD.replace("Expired coupons", "All coupons"))
+        for label, fields in (("an older version", {"fp": older}), ("another card", {"cid": "T-2"})):
+            for word in ("reject", "veto"):
+                with self.subTest(label, word=word):
+                    repo, fp, sha = self.passed_repo()
+                    self.person_says(repo, fields.get("fp", fp), word, commit_sha=sha, reason="no",
+                                     cid=fields.get("cid", "T-1"))
+                    code, out = repo.gate("--enforce")
+                    rec = out["records"][0]
+                    self.assertEqual((code, out["ready"], rec["ready"], rec["outcome"]), (0, True, True, "ok"), rec)
+                    self.assertFalse(any("said no" in r for r in rec["reasons"]), rec["reasons"])
+                    said = "void: .livingprocess/verdicts/T-1/person.json says no to another version of the card"
+                    other = "ignored .livingprocess/verdicts/T-1/person.json: it judges card T-2"
+                    self.assertIn(other if "cid" in fields else said, rec["reasons"])
+
+    def test_owner_review_clears_a_persons_no(self):
+        for word in ("reject", "veto"):
+            with self.subTest(word):
+                repo, fp, sha = self.passed_repo()
+                self.person_says(repo, fp, word)
+                code, out = repo.gate("--enforce", *self.owner_review(repo, sha))
+                rec = out["records"][0]
+                self.assertEqual((code, out["ready"], rec["ready"], rec["status"]), (0, True, True, "done"), rec)
+                self.assertIn("approved by the owner on " + sha, rec["reasons"])
+                code, out = repo.gate("--enforce", *self.owner_review(repo, repo.base))
+                self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (1, False, False), out)
+        with self.subTest("before the card is built"):
+            repo, fp = self.ready_repo()
+            self.person_says(repo, fp, "veto")
+            sha = git(repo.root, "rev-parse", "HEAD")
+            code, out = repo.gate("--enforce", *self.owner_review(repo, sha))
+            self.assertEqual((code, out["ready"]), (0, True), out)
+
+    GATES = {"gates": ["No new dependency."]}
+
+    def judged(self, repo, text=CARD):
+        """Freeze `text` as T-1 without a sheet, commit, and pass both judges on the head commit."""
+        repo.add_card(text)
+        commit(repo.root, "card")
+        fp = fingerprint(text)
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+
+    def test_new_card_without_a_sheet_is_not_ready_with_gates(self):
+        old = CARD.replace("Expired coupons", "All coupons")
+
+        def added(repo):
+            pass
+
+        def rewritten(repo):
+            repo.add_card(old)
+
+        def locked_only_now(repo):
+            os.remove(repo.add_card()[:-3] + ".lock")
+
+        def locked_differently(repo):
+            spit(repo.add_card()[:-3] + ".lock", fingerprint(old) + "\n")
+
+        def only_the_lock_is_there(repo):
+            os.remove(repo.add_card())
+
+        def other_text_under_the_same_lock(repo):
+            spit(repo.add_card(old)[:-3] + ".lock", fingerprint(CARD) + "\n")
+
+        for on_base in (added, rewritten, locked_only_now, locked_differently, only_the_lock_is_there,
+                        other_text_under_the_same_lock):
+            with self.subTest(on_base.__name__):
+                repo = Repo(self, self.GATES)
+                on_base(repo)
+                repo.base = commit(repo.root, "before the pull request") if on_base is not added else repo.base
+                self.judged(repo)
+                for how in (("--card", "T-1", "--base", repo.base), ("--changed-since", repo.base)):
+                    code, out = clerk_json("gate", *how, "--enforce", root=repo.root)
+                    rec = out["records"][0]
+                    self.assertEqual((code, out["ready"], rec["ready"], rec["stage"], rec["outcome"]),
+                                     (1, False, False, "card", "hold"), rec)
+                    self.assertTrue(any("grading sheet is missing" in r for r in rec["reasons"]), rec["reasons"])
+
+    def test_other_cards_without_a_sheet_stay_valid(self):
+        def assert_ready(repo, *how):
+            code, out = clerk_json("gate", *how, root=repo.root)
+            rec = out["records"][0]
+            self.assertEqual((code, rec["ready"], rec["outcome"]), (0, True, "ok"), rec)
+
+        for label, config in (("no settings", None), ("no gate named", {"gates": []})):
+            with self.subTest(label):
+                repo = Repo(self, config)
+                self.judged(repo)
+                assert_ready(repo, "--card", "T-1", "--base", repo.base, "--enforce")
+        for label, edited in (("already on the base", CARD),
+                              ("only its status line changed", CARD.replace("status: waiting", "status: working"))):
+            with self.subTest(label):
+                repo = Repo(self, self.GATES)
+                repo.add_card()
+                repo.base = commit(repo.root, "an old card")
+                spit(repo.path(".livingprocess", "cards", "T-1.md"), edited)
+                fp = fingerprint(CARD)
+                if edited != CARD:
+                    commit(repo.root, "work starts")
+                self.judge_plan(repo, fp)
+                sha = self.build(repo)
+                self.judge_change(repo, fp, sha)
+                assert_ready(repo, "--card", "T-1", "--base", repo.base, "--enforce")
+                assert_ready(repo, "--changed-since", repo.base, "--enforce")
+        with self.subTest("without a base nothing says which card is new"):
+            repo = Repo(self, self.GATES)
+            self.judged(repo)
+            assert_ready(repo, "--card", "T-1")
+
+    def test_verdict_deleted_in_a_merge_holds(self):
+        with self.subTest("a hold of the pull request, dropped while the base is merged in"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha, "hold")
+            commit(repo.root, "chore: held")
+            tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            name = "change-judge-%s.json" % sha[:7]
+            merged = self.merge_main(repo, drop=[name])
+            self.judge_change(repo, fp, merged)
+            self.assert_held(repo, name, (tip, repo.base))
+        with self.subTest("a verdict that was already on the base"):
+            repo, fp = self.ready_repo()
+            head = git(repo.root, "rev-parse", "HEAD")
+            repo.write_verdict("plan-judge-old.json", verdict("T-1", fp, head, "plan-judge", "hold"))
+            old = commit(repo.root, "chore: held on main")
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            spit(repo.path("shop", "coupon.py"), "def apply():\n    return 1\n")
+            commit(repo.root, "feat: build")
+            tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            merged = self.merge_main(repo, drop=["plan-judge-old.json"])
+            self.judge_plan(repo, fp)
+            self.judge_change(repo, fp, merged)
+            self.assert_held(repo, "plan-judge-old.json", (tip, old))
+        with self.subTest("a plain deletion on the branch before the base is merged in"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha, "hold")
+            commit(repo.root, "chore: held")
+            name = "change-judge-%s.json" % sha[:7]
+            os.remove(repo.path(".livingprocess", "verdicts", "T-1", name))
+            commit(repo.root, "chore: drop the hold")
+            tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            merged = self.merge_main(repo)
+            self.judge_change(repo, fp, merged)
+            self.assert_held(repo, name, (tip, repo.base))
+        with self.subTest("a hold added and dropped on a side branch that is merged"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            git(repo.root, "checkout", "-q", "-b", "side")
+            self.judge_change(repo, fp, sha, "hold")
+            commit(repo.root, "chore: held")
+            name = "change-judge-%s.json" % sha[:7]
+            os.remove(repo.path(".livingprocess", "verdicts", "T-1", name))
+            commit(repo.root, "chore: drop the hold")
+            git(repo.root, "checkout", "-q", "feature")
+            git(repo.root, "merge", "-q", "--no-ff", "-m", "merge side", "side")
+            self.judge_change(repo, fp, git(repo.root, "rev-parse", "HEAD"))
+            self.assert_held(repo, name, (repo.base,))
+        with self.subTest("no base: a merge that drops a hold voids the pass beside it"):
+            repo, fp = self.ready_repo()
+            git(repo.root, "checkout", "-q", "-b", "feature")
+            self.judge_plan(repo, fp)
+            sha = self.build(repo)
+            self.judge_change(repo, fp, sha)
+            repo.write_verdict("change-judge-hold.json", verdict("T-1", fp, sha, "change-judge", "hold"))
+            commit(repo.root, "chore: verdicts")
+            self.advance_main(repo, [(".livingprocess/verdicts/T-2/a.json", "{}")])
+            self.merge_main(repo, drop=["change-judge-hold.json"])
+            rec = clerk_json("gate", "--card", "T-1", root=repo.root)[1]["records"][0]
+            self.assertEqual((rec["outcome"], rec["ready"]), ("void", False), rec)
+
+    def two_cards(self):
+        """T-2 frozen and plan-judged on main; the branch `feature` builds T-1, which both judges pass. Returns
+        (repo, the built commit)."""
+        repo = Repo(self)
+        text = CARD.replace("card: T-1", "card: T-2")
+        repo.add_card(text, "T-2")
+        repo.write_verdict("plan.json", verdict("T-2", fingerprint(text), repo.base, "plan-judge", "pass"), "T-2")
+        repo.base = commit(repo.root, "T-2 on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        repo.add_card()
+        commit(repo.root, "card")
+        fp = fingerprint(CARD)
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        commit(repo.root, "chore: verdicts")
+        return repo, sha
+
+    def hold_on(self, repo, cid, sha, name="hold.json", kind="ai", word="hold"):
+        text = CARD.replace("card: T-1", "card: " + cid)
+        data = verdict(cid, fingerprint(text), sha, "change-judge", word)
+        data["judge"]["kind"] = kind
+        repo.write_verdict(name, data, cid)
+
+    def drop(self, repo, *names, cid="T-2"):
+        for name in names:
+            os.remove(repo.path(".livingprocess", "verdicts", cid, name))
+        return commit(repo.root, "chore: drop")
+
+    def changed_since(self, repo, base="main", *extra):
+        code, out = clerk_json("gate", "--changed-since", base, "--enforce", *extra, root=repo.root)
+        return code, out, {r["card"]: r for r in out["records"]}
+
+    def assert_dropped_holds(self, repo, cid, *names):
+        code, out, records = self.changed_since(repo)
+        self.assertEqual((code, out["ready"]), (1, False), out)
+        self.assertIn(cid, records, out)
+        self.assertFalse(records[cid]["ready"], records[cid])
+        for name in names:
+            path = ".livingprocess/verdicts/%s/%s" % (cid, name)
+            self.assertTrue(any(path in r and "was deleted" in r for r in records[cid]["reasons"]), records[cid])
+        return out, records[cid]
+
+    def test_a_dropped_verdict_of_an_unchanged_card_holds_that_card(self):
+        for label, kind, word in (("a judge's hold", "ai", "hold"), ("a person's veto", "person", "veto")):
+            with self.subTest(label):
+                repo, sha = self.two_cards()
+                self.hold_on(repo, "T-2", sha, kind=kind, word=word)
+                commit(repo.root, "chore: held")
+                self.drop(repo, "hold.json")
+                _, rec = self.assert_dropped_holds(repo, "T-2", "hold.json")
+                self.assertEqual(rec["outcome"], "hold", rec)
+        with self.subTest("dropped inside a merge commit, the other card judged on it"):
+            repo, sha = self.two_cards()
+            self.hold_on(repo, "T-2", sha)
+            commit(repo.root, "chore: held")
+            self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+            git(repo.root, "merge", "-q", "--no-ff", "--no-commit", "main")
+            os.remove(repo.path(".livingprocess", "verdicts", "T-2", "hold.json"))
+            merged = commit(repo.root, "merge main")
+            self.judge_change(repo, fingerprint(CARD), merged)
+            _, rec = self.assert_dropped_holds(repo, "T-2", "hold.json")
+            self.assertTrue(self.changed_since(repo)[2]["T-1"]["ready"])
+        with self.subTest("a card added and removed whole inside the pull request"):
+            repo, sha = self.two_cards()
+            repo.add_card(CARD.replace("card: T-1", "card: T-3"), "T-3")
+            self.hold_on(repo, "T-3", sha)
+            commit(repo.root, "chore: a third card, held")
+            shutil.rmtree(repo.path(".livingprocess", "verdicts", "T-3"))
+            for end in (".md", ".lock"):
+                os.remove(repo.path(".livingprocess", "cards", "T-3" + end))
+            commit(repo.root, "chore: remove it")
+            _, rec = self.assert_dropped_holds(repo, "T-3", "hold.json")
+            self.assertTrue(any("does not exist" in r for r in rec["reasons"]), rec)
+
+    def test_every_dropped_file_is_named_with_what_clears_it(self):
+        repo, sha = self.two_cards()
+        self.hold_on(repo, "T-2", sha, "a.json")
+        self.hold_on(repo, "T-2", sha, "hold.json")
+        commit(repo.root, "chore: held twice")
+        held = git(repo.root, "rev-parse", "HEAD")
+        self.drop(repo, "a.json", "hold.json")
+        _, rec = self.assert_dropped_holds(repo, "T-2", "a.json", "hold.json")
+        for words in ("restoring the file does not", "write a new card that names this one in `supersedes:`",
+                      "owner's approving review of the head commit"):
+            self.assertTrue(any(words in r for r in rec["reasons"]), rec)
+        with self.subTest("restoring does not clear"):
+            git(repo.root, "checkout", held, "--", ".livingprocess/verdicts/T-2")
+            commit(repo.root, "chore: restore")
+            self.assert_dropped_holds(repo, "T-2", "a.json", "hold.json")
+        with self.subTest("the owner's review clears"):
+            head = git(repo.root, "rev-parse", "HEAD")
+            code, out, _ = self.changed_since(repo, "main", *self.owner_review(repo, head))
+            self.assertEqual((code, out["ready"]), (0, True), out)
+        with self.subTest("a superseding card clears, and the superseded one gets no record"):
+            text = CARD.replace("card: T-1", "card: T-4\nsupersedes: T-2")
+            repo.add_card(text, "T-4")
+            commit(repo.root, "chore: replace T-2")
+            self.assertNotIn("T-2", self.changed_since(repo)[2])
+
+    def test_the_current_base_never_adds_a_card_for_its_own_deletions(self):
+        repo, _ = self.two_cards()
+        tip = self.advance_main(repo, remove=[".livingprocess/verdicts/T-2/plan.json"])
+        self.merge_main(repo)
+        code, out, records = self.changed_since(repo, tip)
+        self.assertEqual((code, out["ready"], sorted(records)), (0, True, ["T-1"]), out)
+
+    def test_an_older_base_counts_what_the_base_removed_since(self):
+        repo, fp = self.ready_repo()
+        repo.write_verdict("plan-judge-old.json", verdict("T-1", fp, repo.base, "plan-judge", "pass"))
+        fork = commit(repo.root, "chore: a verdict on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        tip = self.advance_main(repo, remove=[".livingprocess/verdicts/T-1/plan-judge-old.json"])
+        self.merge_main(repo)
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        for how in ("--changed-since", "--base"):
+            for base, ready in ((tip, True), (fork, False)):
+                with self.subTest(how=how, ready=ready):
+                    more = () if how == "--changed-since" else ("--card", "T-1")
+                    code, out = clerk_json("gate", *more, how, base, "--enforce", root=repo.root)
+                    self.assertEqual(out["records"][0]["ready"], ready, out)
+        readme = " ".join(slurp(os.path.join(PLUGIN, "README.md")).split())
+        self.assertIn("Give `--base` and `--changed-since` the current commit of the base branch", readme)
+        self.assertNotIn("Merging the base branch in does not by itself count as a deletion, and", readme)
+
+    def test_a_verdict_edited_here_and_deleted_on_the_base_holds_when_the_merge_drops_it(self):
+        repo, fp = self.ready_repo()
+        old = verdict("T-1", fp, repo.base, "plan-judge", "hold")
+        repo.write_verdict("plan-judge-old.json", old)
+        commit(repo.root, "chore: a hold on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        repo.write_verdict("plan-judge-old.json", dict(old, reason="one more thing"))
+        commit(repo.root, "chore: add to the hold")
+        tip = self.advance_main(repo, remove=[".livingprocess/verdicts/T-1/plan-judge-old.json"])
+        subprocess.run(["git", "-C", repo.root, "merge", "-q", "--no-ff", "--no-commit", "main"], capture_output=True,
+                       env=dict(os.environ, **GIT_ENV))  # a modify/delete conflict
+        os.remove(repo.path(".livingprocess", "verdicts", "T-1", "plan-judge-old.json"))
+        merged = commit(repo.root, "merge main")
+        self.judge_plan(repo, fp)
+        self.judge_change(repo, fp, merged)
+        self.assert_held(repo, "plan-judge-old.json", (tip,))
+
+    def test_a_merge_is_compared_once_for_all_its_deleted_files(self):
+        repo = Repo(self)
+        names = [".livingprocess/verdicts/T-%d/a.json" % n for n in range(2, 32)]
+        for name in names:
+            spit(repo.path(*name.split("/")), "{}")
+        fork = commit(repo.root, "chore: many verdicts")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        spit(repo.path("shop", "coupon.py"), "A = 1\n")
+        commit(repo.root, "feat: build")
+        self.advance_main(repo, remove=names)
+        head = self.merge_main(repo)
+        module = loaded_clerk()
+        calls, real = [], module.git
+
+        def counted(root, *args, **kw):
+            calls.append(args[0])
+            return real(root, *args, **kw)
+
+        with mock.patch.object(module, "git", counted):
+            for base in (fork, repo.base):  # two ranges that hold the same merge
+                for cid in (None, "T-2", "T-3"):
+                    module.deleted_verdicts(repo.root, base, head, cid)
+        self.assertEqual((calls.count("merge-base"), calls.count("ls-tree") <= 4), (1, True), calls)
+
+    def sheeted(self, repo):
+        """T-1 frozen with its sheet and committed. Returns (fingerprint, a maker of passing `/1` verdicts)."""
+        card = repo.path(".livingprocess", "cards", "T-1.md")
+        spit(card, CARD)
+        self.assertEqual(clerk("card", "freeze", card, root=repo.root).returncode, 0)
+        commit(repo.root, "card")
+        fp = slurp(card[:-3] + ".lock").strip()
+        items = json.loads(slurp(card[:-3] + ".sheet.json"))["items"]
+
+        def passing(step, sha):
+            rows = [{"criterion": i["id"], "check": "x", "result": "passed", "evidence": "e"}
+                    for i in items if i["step"] == step]
+            return {"format": "livingprocess.verdict/1", "card": "T-1", "card_fingerprint": fp, "commit": sha,
+                    "judge": {"role": step + "-judge", "kind": "ai"}, "verdict": "pass", "rows": rows, "reason": "",
+                    "notes": [{"summary": "note of the %s judge" % step, "at": "a:1"}]}
+
+        return fp, passing
+
+    def test_a_persons_no_keeps_the_judges_notes(self):
+        for built in (False, True):
+            with self.subTest(built=built):
+                repo = Repo(self)
+                fp, passing = self.sheeted(repo)
+                repo.write_verdict("plan.json", passing("plan", git(repo.root, "rev-parse", "HEAD")))
+                want = ["note of the plan judge"]
+                if built:
+                    repo.write_verdict("change.json", passing("change", self.build(repo)))
+                    want.append("note of the change judge")
+                self.person_says(repo, fp, "reject")
+                _, rec = repo.record()
+                self.assertFalse(rec["ready"], rec)
+                self.assertEqual([n["summary"] for n in rec["notes"]], want, rec)
+
+    def test_an_old_format_hold_stays_current_when_another_cards_verdict_is_deleted(self):
+        repo = Repo(self)
+        fp, passing = self.sheeted(repo)
+        repo.write_verdict("plan.json", passing("plan", git(repo.root, "rev-parse", "HEAD")))
+        sha = self.build(repo)
+        repo.write_verdict("change.json", passing("change", sha))
+        self.judge_change(repo, fp, sha, "hold")  # /0, which a card with a sheet cannot use
+        repo.write_verdict("a.json", {}, "T-2")
+        commit(repo.root, "chore: verdicts")
+        os.remove(repo.path(".livingprocess", "verdicts", "T-2", "a.json"))
+        commit(repo.root, "chore: drop a file of another card")
+        _, rec = repo.record()
+        self.assertEqual((rec["ready"], rec["stage"]), (False, "person"), rec)
+        self.assertTrue(any("cannot be used" in r for r in rec["reasons"]), rec)
+
+    def veto(self, fp):
+        data = verdict("T-1", fp, "0" * 40, "owner", "veto", rows=[])
+        data["judge"]["kind"] = "person"
+        return json.dumps(data)
+
+    def test_a_verdict_file_below_a_card_folder_is_never_passed_over(self):
+        for below in ("sub/no.json", "a/b/NO.JSON", ".x/.no.json"):
+            with self.subTest(below):
+                repo, fp, sha = self.passed_repo()
+                commit(repo.root, "chore: verdicts")
+                before = git(repo.root, "rev-parse", "HEAD")
+                name = ".livingprocess/verdicts/T-1/" + below
+                spit(repo.path(*name.split("/")), self.veto(fp))
+                commit(repo.root, "chore: a no in the wrong place")
+                for how in (("--card", "T-1", "--base", repo.base), ("--changed-since", before),
+                            ("--changed-since", repo.base)):
+                    code, out = clerk_json("gate", *how, "--enforce", root=repo.root)
+                    self.assertEqual((code, out["ready"], len(out["records"])), (1, False, 1), out)
+                    rec = out["records"][0]
+                    self.assertEqual((rec["stage"], rec["outcome"]), ("person", "person"), rec)
+                    self.assertTrue(any(name in r and "cannot be used" in r for r in rec["reasons"]), rec)
+                head = git(repo.root, "rev-parse", "HEAD")
+                code, out = repo.gate("--enforce", *self.owner_review(repo, head))
+                self.assertEqual((code, out["ready"]), (0, True), out)
+        with self.subTest("a linked folder"):
+            repo, fp, _ = self.passed_repo()
+            spit(repo.path("elsewhere", "no.json"), self.veto(fp))
+            try:
+                os.symlink(repo.path("elsewhere"), repo.path(".livingprocess", "verdicts", "T-1", "link"))
+            except (OSError, NotImplementedError):
+                self.skipTest("no symlinks here")
+            _, rec = repo.record()
+            self.assertFalse(rec["ready"], rec)
+            self.assertTrue(any("T-1/link: a linked folder" in r for r in rec["reasons"]), rec)
+
+    def test_a_verdict_file_of_no_card_stops_the_gate_when_the_change_adds_or_changes_it(self):
+        name = ".livingprocess/verdicts/no.json"
+        repo, fp, _ = self.passed_repo()
+        commit(repo.root, "chore: verdicts")
+        before = git(repo.root, "rev-parse", "HEAD")
+        spit(repo.path(*name.split("/")), self.veto(fp))
+        added = commit(repo.root, "chore: a no that belongs to no card")
+
+        def assert_stopped(*how):
+            code, out = clerk_json("gate", *how, "--enforce", root=repo.root)
+            self.assertEqual((code, out["ready"], out.get("status")), (1, False, "needs_you"), out)
+            self.assertTrue(any(name in n and "belongs to no card" in n for n in out["notes"]), out)
+
+        for how in (("--changed-since", before), ("--changed-since", repo.base), ("--card", "T-1", "--base", before)):
+            with self.subTest(added=how[0]):
+                assert_stopped(*how)
+        code, out = repo.gate("--enforce", *self.owner_review(repo, added))
+        self.assertEqual((code, out["ready"]), (0, True), out)
+        os.remove(repo.path("reviews.json"))
+        with self.subTest("unchanged since the base"):
+            spit(repo.path("shop", "more.py"), "B = 1\n")
+            sha = commit(repo.root, "feat: more")
+            self.judge_change(repo, fp, sha)
+            code, out = clerk_json("gate", "--card", "T-1", "--base", added, "--enforce", root=repo.root)
+            self.assertEqual((code, out["ready"]), (0, True), out)
+        with self.subTest("changed"):
+            spit(repo.path(*name.split("/")), "{}")
+            commit(repo.root, "chore: change it")
+            assert_stopped("--changed-since", added)
+        with self.subTest("removed"):
+            os.remove(repo.path(*name.split("/")))
+            commit(repo.root, "chore: remove it")
+            code, out = clerk_json("gate", "--changed-since", added, root=repo.root)
+            self.assertFalse(any("belongs to no card" in n for n in out["notes"]), out)
+
+    def test_merging_the_base_keeps_a_ready_card_ready(self):
+        other = ".livingprocess/verdicts/T-%d/%s.json"
+        for label, added, removed in (
+            ("other cards got verdict files", [other % (2, "a"), other % (3, "b")], []),
+            ("the base removed a verdict file of another card", [other % (3, "b")], [other % (2, "old")]),
+        ):
+            with self.subTest(label):
+                repo, fp = self.ready_repo()
+                spit(repo.path(*(other % (2, "old")).split("/")), "{}")
+                fork = commit(repo.root, "chore: a verdict of another card")
+                git(repo.root, "checkout", "-q", "-b", "feature")
+                self.judge_plan(repo, fp)
+                sha = self.build(repo)
+                self.judge_change(repo, fp, sha)
+                commit(repo.root, "chore: verdicts")
+                self.advance_main(repo, [(name, "{}") for name in added])
+                tip = self.advance_main(repo, remove=removed) if removed else git(repo.root, "rev-parse", "main")
+                self.merge_main(repo)
+                for base in (tip, fork):
+                    code, out = clerk_json("gate", "--card", "T-1", "--base", base, "--enforce", root=repo.root)
+                    self.assertEqual((code, out["ready"], out["records"][0]["ready"]), (0, True, True), (base, out))
+
+    def test_a_merge_does_not_count_what_only_the_base_removed(self):
+        repo, fp = self.ready_repo()
+        repo.write_verdict("plan-judge-old.json", verdict("T-1", fp, repo.base, "plan-judge", "pass"))
+        commit(repo.root, "chore: a verdict on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        tip = self.advance_main(repo, remove=[".livingprocess/verdicts/T-1/plan-judge-old.json"])
+        self.merge_main(repo)
+        self.judge_plan(repo, fp)
+        sha = self.build(repo)
+        self.judge_change(repo, fp, sha)
+        code, out = clerk_json("gate", "--card", "T-1", "--base", tip, "--enforce", root=repo.root)
+        self.assertEqual((code, out["records"][0]["ready"]), (0, True), out)
+
+    def test_a_merge_that_drops_another_cards_verdict_holds_that_card(self):
+        repo, fp = self.ready_repo()
+        repo.add_card(CARD.replace("card: T-1", "card: T-2"), "T-2")
+        other = fingerprint(CARD.replace("card: T-1", "card: T-2"))
+        repo.write_verdict("hold.json", verdict("T-2", other, repo.base, "plan-judge", "hold"), "T-2")
+        commit(repo.root, "chore: a card and its hold on main")
+        git(repo.root, "checkout", "-q", "-b", "feature")
+        tip = self.advance_main(repo, [("shop/later.py", "L = 1\n")])
+        git(repo.root, "merge", "-q", "--no-ff", "--no-commit", "main")
+        os.remove(repo.path(".livingprocess", "verdicts", "T-2", "hold.json"))
+        commit(repo.root, "merge main")
+        _, out = clerk_json("gate", "--changed-since", tip, root=repo.root)
+        records = {r["card"]: r for r in out["records"]}
+        self.assertEqual(records["T-2"]["outcome"], "hold", out)
+        self.assertTrue(any("hold.json was deleted" in r for r in records["T-2"]["reasons"]), out)
 
     def test_hidden_broken_verdict_blocks(self):
         for name in (".hidden.json", ".Hidden.JSON"):
@@ -1437,24 +2057,24 @@ class TestAutoGate(unittest.TestCase):
         setup_section = skill.split("## Setup", 1)[1].split("## ", 1)[0]
         self.assertIn("scripts/setup_repo.py", setup_section)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        for needle in ("0.6.1", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
+        for needle in ("0.6.2", "setup_repo.py", "--reviews", "--owners", "LP_OWNER_LOGINS"):
             self.assertIn(needle, readme, needle)
 
-    def test_clerk_version_0_6_1(self):
+    def test_clerk_version_0_6_2(self):
         src = slurp(CLERK)
-        self.assertIn("# clerk-version: 0.6.1", src)
-        self.assertIn('VERSION = "0.6.1"', src)
+        self.assertIn("# clerk-version: 0.6.2", src)
+        self.assertIn('VERSION = "0.6.2"', src)
         proc = clerk("--version")
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout.strip(), "clerk.py 0.6.1")
+        self.assertEqual(proc.stdout.strip(), "clerk.py 0.6.2")
         copies = glob.glob(os.path.join(PLUGIN, "skills", "*", "scripts", "clerk.py"))
         self.assertEqual(len(copies), 5)
         for copy in copies:
             text = slurp(copy)
-            self.assertIn("# clerk-version: 0.6.1", text, copy)
-            self.assertIn('VERSION = "0.6.1"', text, copy)
+            self.assertIn("# clerk-version: 0.6.2", text, copy)
+            self.assertIn('VERSION = "0.6.2"', text, copy)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        for needle in ("(Clerk 0.6.1)", "`clerk.py` (0.6.1)"):
+        for needle in ("(Clerk 0.6.2)", "`clerk.py` (0.6.2)"):
             self.assertIn(needle, readme, needle)
         proc = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "materialize.py"), "--check"],
                               capture_output=True, text=True)
@@ -1469,7 +2089,7 @@ class TestAutoGate(unittest.TestCase):
             ("plugins", "living-process", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.7.2", rel)
+            self.assertEqual(data["version"], "0.8.0", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
@@ -1477,13 +2097,13 @@ class TestAutoGate(unittest.TestCase):
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.7.2", rel)
+            self.assertEqual(entry["version"], "0.8.0", rel)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("0.7.2", readme)
+        self.assertIn("0.8.0", readme)
         self.assertNotIn("0.4.0", readme)
         # The Clerk keeps its own number, and the README names it beside the plugin's.
         clerk_version = re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1)
-        self.assertIn("Version 0.7.2 (Clerk %s)" % clerk_version, readme)
+        self.assertIn("Version 0.8.0 (Clerk %s)" % clerk_version, readme)
         self.assertIn("`clerk.py` (%s)" % clerk_version, readme)
 
     def _reasoning_skill(self, name):
@@ -1617,24 +2237,100 @@ class TestAutoGate(unittest.TestCase):
             self.assertIn(needle, readme, needle)
 
     def test_skills_shadow_mode(self):
-        cfg_path = os.path.join(REPO, ".livingprocess", "config.json")
         clerk_dst = os.path.join(REPO, ".livingprocess", "bin", "clerk.py")
         wf_dst = os.path.join(REPO, ".github", "workflows", "living-process-check.yml")
-        src_cfg = os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")
         src_wf = os.path.join(PLUGIN, "skills", "run-living-process", "references", "living-process-check.yml")
         setup = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "setup_repo.py")
-        self.assertTrue(os.path.isfile(cfg_path), cfg_path)
         self.assertTrue(os.path.isfile(clerk_dst), clerk_dst)
         self.assertTrue(os.path.isfile(wf_dst), wf_dst)
-        cfg = json.loads(slurp(cfg_path))
-        self.assertEqual(cfg["mode"], "shadow")
-        self.assertEqual(slurp(cfg_path), slurp(src_cfg))
-        self.assertIn("# clerk-version: 0.6.1", slurp(clerk_dst))
+        check_repository_config(self, REPO_CONFIG)
+        self.assertIn("# clerk-version: 0.6.2", slurp(clerk_dst))
         self.assertEqual(slurp(clerk_dst), slurp(MATERIALIZED))
         self.assertEqual(slurp(wf_dst), slurp(src_wf))
         proc = subprocess.run([sys.executable, "-B", setup, "--check", "--root", REPO],
                               capture_output=True, text=True, env=dict(os.environ, **GIT_ENV))
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def settings_checks(self, change):
+        """Run both tests that read this repository's settings on a copy of them that `change` has altered. Returns
+        {test name: passed}."""
+        with mock.patch.object(sys, "path", [os.path.join(REPO, "tests")] + sys.path):
+            sheet = importlib.import_module("test_living_process_sheet")  # here, because it imports this module
+        data = json.loads(slurp(REPO_CONFIG))
+        change(data)
+        folder = tempfile.mkdtemp(prefix="lp-config-")
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        copy = os.path.join(folder, "config.json")
+        spit(copy, json.dumps(data))
+        results = {}
+        with mock.patch.dict(globals(), REPO_CONFIG=copy), mock.patch.object(sheet.lp, "REPO_CONFIG", copy):
+            for case in (TestAutoGate("test_skills_shadow_mode"),
+                         sheet.SettingsTests("test_this_repository_has_pass_mark_0_9_and_no_gate")):
+                result = unittest.TestResult()
+                case.run(result)
+                self.assertEqual((result.testsRun, result.skipped), (1, []), case.id())
+                results[case._testMethodName] = result.wasSuccessful()
+        return results
+
+    def test_owner_may_change_settings(self):
+        for change in (
+            {},
+            {"mode": "enforce"},
+            {"mode": "enforce", "pass_mark": 1},
+            {"pass_mark": 0.5},
+            {"normal_use": ["Windows paths"]},
+            {"gates": ["No new dependency."]},
+            {"big_max_files": 3, "one_run_max_files": 5, "one_run_max_criteria": 4, "check_granularity": "any",
+             "big": ["shared/**"], "owner_only": list(PROTECTED_PATHS) + ["LICENSE"]},
+        ):
+            with self.subTest(change=change):
+                passed = self.settings_checks(lambda data: data.update(change))
+                self.assertEqual(set(passed.values()), {True}, passed)
+
+    def test_protected_paths_stay_owner_only(self):
+        # Written out again, so that a path dropped from PROTECTED_PATHS turns this test red.
+        four = (".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md")
+        for path in four:
+            with self.subTest(missing=path):
+                passed = self.settings_checks(lambda data: data.update(owner_only=[p for p in four if p != path]))
+                self.assertEqual(set(passed.values()), {False}, passed)
+
+    def test_the_shipped_settings_protect_the_four_paths(self):
+        cfg = json.loads(slurp(os.path.join(PLUGIN, "skills", "run-living-process", "assets", "config.json")))
+        for path in (".livingprocess/config.json", ".livingprocess/bin/**", ".github/workflows/**", "AGENTS.md"):
+            with self.subTest(path):
+                self.assertIn(path, cfg["owner_only"])
+
+    def test_verdict_text_says_a_persons_no_counts(self):
+        texts = [os.path.join(REPO, "shared", "references", "livingprocess", "verdict.md")]
+        texts += glob.glob(os.path.join(PLUGIN, "skills", "*", "references", "livingprocess", "verdict.md"))
+        self.assertGreater(len(texts), 1)
+        for path in texts:
+            with self.subTest(path=path):
+                text = " ".join(slurp(path).split())
+                for sentence in (
+                    "Of a person's verdicts the Clerk counts an `approve` of the plan step, and every `reject` and "
+                    "`veto`.",
+                    "A `reject` or `veto` in a valid verdict file on the frozen version of a card holds that card, "
+                    "whatever its `judge.role` and `commit` and whatever the other verdict files say, a person's later "
+                    "`approve` included.",
+                    "Only a new version of the card or the owner's approving review of the head commit clears it.",
+                ):
+                    self.assertIn(sentence, text)
+                self.assertNotIn("ignores `reject`", text)
+                self.assertNotIn("counts only an `approve`", text)
+
+    def test_judges_use_the_repository_clerk(self):
+        rule = ("**Use the repository's Clerk.** When the repository has `.livingprocess/bin/clerk.py`, run it in "
+                "place of `scripts/clerk.py` in every command this skill names, because it is the Clerk that checks "
+                "the pull request. When that Clerk does not know a command this skill names, stop and ask for "
+                "`setup_repo.py --update`; do not run the command with another copy.")
+        for name in ("judge-plan", "judge-change", "write-task-card"):
+            with self.subTest(skill=name):
+                text = slurp(os.path.join(PLUGIN, "skills", name, "SKILL.md"))
+                rules = text.split("\n## Hard rules\n", 1)[1].split("\n## ", 1)[0]
+                bullets = [" ".join(b.split()) for b in re.split(r"(?m)^- ", rules)]
+                self.assertIn(rule, bullets)
 
     def test_gate_setup_guide(self):
         guide_path = os.path.join(REPO, "doc", "living-process-gate-setup.md")
@@ -2414,16 +3110,17 @@ class ModelTableTests(unittest.TestCase):
     def test_the_mode_is_released(self):
         for folder in (".claude-plugin", os.path.join(".github", "plugin")):
             data = json.loads(slurp(os.path.join(PLUGIN, folder, "plugin.json")))
-            self.assertEqual(data["version"], "0.7.2", folder)
+            self.assertEqual(data["version"], "0.8.0", folder)
         for path in ((".claude-plugin", "marketplace.json"), (".github", "plugin", "marketplace.json"),
                      ("catalog.json",)):
             data = json.loads(slurp(os.path.join(REPO, *path)))
             entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.7.2", path)
-        self.assertEqual(re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1), "0.6.1")
+            self.assertEqual(entry["version"], "0.8.0", path)
+        self.assertEqual(re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1), "0.6.2")
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("Version 0.7.2 (Clerk 0.6.1)", readme)
+        self.assertIn("Version 0.8.0 (Clerk 0.6.2)", readme)
         self.assertNotIn("0.7.1", readme)
+        self.assertNotIn("0.7.2", readme)
         log = slurp(os.path.join(REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
         entries = [" ".join(e.split()) for e in re.split(r"\n(?=- |### )", log) if "`living-process` 0.7.2" in e]
         self.assertEqual(len(entries), 1)

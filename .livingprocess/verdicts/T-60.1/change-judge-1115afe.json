@@ -1,0 +1,222 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-60.1",
+  "card_fingerprint": "sha256:8f80f1f2c676780743570f91427a8f651c96525820b754ec5a524bb7ec6b5882",
+  "commit": "1115afefdfea207148efccd7821c621d901ebef7",
+  "judge": {
+    "role": "change-judge",
+    "kind": "ai",
+    "model": "claude-opus-5-6",
+    "tool": "Claude Code"
+  },
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_verdict_deleted_in_a_merge_holds",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process.GateTests.test_merging_the_base_keeps_a_ready_card_ready",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_judges_use_the_repository_clerk",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_owner_may_change_settings",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "AC5",
+      "check": "python3 -m unittest tests.test_living_process.TestAutoGate.test_protected_paths_stay_owner_only",
+      "result": "passed",
+      "evidence": "exit 0 at 1115afe, exit 1 on the base c548740"
+    },
+    {
+      "criterion": "D:1",
+      "check": "the decision against the gate as the pull-request check runs it (gate --changed-since <base>, enforce)",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "The decision says 'A verdict file of a card that is in the pull request's commits and gone at its head counts as deleted, whichever commit removed it, a merge commit included.' For a card whose card file is already on the base and whose hold is added and dropped inside the pull request this is false. shared/scripts/clerk.py:3173 takes the cards from cards_in_change(files), and `files` is the net difference, so such a card gets no record and nothing asks deleted_verdicts about it. Reproduced with real histories: T-2 frozen and plan-judged on main, a pull request builds T-1 and T-2, T-1 passes, T-2 is held; main gets two verdict files of other cards and is merged in, and that merge commit drops T-2's hold. `gate --changed-since main --enforce` prints ready true, exit 0, and names no file. `gate --card T-2 --base main` does hold and names the file. The gap itself was there on the base."
+    },
+    {
+      "criterion": "D:2",
+      "check": "the three skill texts against decision 2",
+      "result": "passed",
+      "evidence": "the rule stands under Hard rules in plugins/living-process/skills/judge-plan/SKILL.md:15, judge-change/SKILL.md:17 and write-task-card/SKILL.md:13, and it covers every command the skill names; this judgement itself was run with .livingprocess/bin/clerk.py and every command was known"
+    },
+    {
+      "criterion": "D:3",
+      "check": "both settings tests against decision 3",
+      "result": "passed",
+      "evidence": "in a copy with mode enforce, pass_mark 0.95, normal_use and gates set in .livingprocess/config.json, tests.test_living_process and tests.test_living_process_sheet both ran green (exit 0); tests/test_living_process.py:186 accepts what load_config accepts and asks for the four paths"
+    },
+    {
+      "criterion": "F:shared/scripts/clerk.py",
+      "check": "the diff against the goal and the criteria",
+      "result": "passed",
+      "evidence": "removed_by_merge (line 2780) and --full-history meet AC1 and AC2; in 750 random commit graphs every verdict file of the card that was in the range and is gone at the head was counted, except where a commit of the base had removed it. The one gap found is counted in D:1 and in scope"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/*/scripts/clerk.py",
+      "check": "the five copies against the source",
+      "result": "passed",
+      "evidence": "byte for byte the text of shared/scripts/clerk.py below the generated header, checked with diff for each copy"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-plan/SKILL.md",
+      "check": "the diff against AC3",
+      "result": "passed",
+      "evidence": "lines 15-18 say to run .livingprocess/bin/clerk.py and to stop and ask for setup_repo.py --update; removing the path from this file makes the AC3 test exit 1"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/judge-change/SKILL.md",
+      "check": "the diff against AC3",
+      "result": "passed",
+      "evidence": "lines 17-20 hold the same rule; followed for this verdict"
+    },
+    {
+      "criterion": "F:plugins/living-process/skills/write-task-card/SKILL.md",
+      "check": "the diff against AC3",
+      "result": "passed",
+      "evidence": "lines 13-16 hold the same rule; removing its last part makes the AC3 test exit 1"
+    },
+    {
+      "criterion": "F:plugins/living-process/README.md",
+      "check": "the diff against the goal",
+      "result": "passed",
+      "evidence": "lines 27-28 name the rule of the three skills, lines 34-36 the deletion rule, lines 7 and 250 the versions 0.8.0 and 0.6.2"
+    },
+    {
+      "criterion": "F:plugins/living-process/.claude-plugin/plugin.json",
+      "check": "the version",
+      "result": "passed",
+      "evidence": "0.8.0, the same as in both marketplace files and catalog.json"
+    },
+    {
+      "criterion": "F:plugins/living-process/.github/plugin/plugin.json",
+      "check": "the version",
+      "result": "passed",
+      "evidence": "0.8.0, equal to the .claude-plugin file"
+    },
+    {
+      "criterion": "F:.livingprocess/bin/clerk.py",
+      "check": "the installed copy against the source",
+      "result": "passed",
+      "evidence": "byte for byte the text of shared/scripts/clerk.py below the generated header, checked with diff for each copy"
+    },
+    {
+      "criterion": "F:.claude-plugin/marketplace.json",
+      "check": "the version",
+      "result": "passed",
+      "evidence": "line 69: living-process 0.8.0, nothing else changed"
+    },
+    {
+      "criterion": "F:.github/plugin/marketplace.json",
+      "check": "the version",
+      "result": "passed",
+      "evidence": "line 69: living-process 0.8.0, nothing else changed"
+    },
+    {
+      "criterion": "F:catalog.json",
+      "check": "the version",
+      "result": "passed",
+      "evidence": "line 3099: living-process 0.8.0, nothing else changed"
+    },
+    {
+      "criterion": "F:CHANGELOG.md",
+      "check": "the entry against the change",
+      "result": "passed",
+      "evidence": "lines 12-21 name the merge rule, the narrowing to the card's own files, the rule of the three skills and the settings tests"
+    },
+    {
+      "criterion": "F:tests/test_living_process.py",
+      "check": "the new tests against the criteria",
+      "result": "passed",
+      "evidence": "tests at lines 624, 692, 714, 727, 1986, 2001 and 2028 build real repositories or altered copies; what they notice is listed under checks"
+    },
+    {
+      "criterion": "intent",
+      "check": "the three parts of the goal",
+      "result": "passed",
+      "evidence": "each part is built: a deletion inside a merge commit holds the card and names the file (line 2951), three skills run the repository's Clerk, and the settings tests stay green with mode enforce. The gap in the first part is one defect and is counted in D:1 and scope"
+    },
+    {
+      "criterion": "checks",
+      "check": "undo, and the code broken by hand in copies",
+      "result": "passed",
+      "evidence": "AC1 test exits 1 when merge commits are not looked at, when a file that only the base had is ignored, without --full-history, when any parent without the file excuses the drop, when commit_is_current ignores deletions and when the reason does not name the file. AC2 test exits 1 without the narrowing in deleted_verdicts or in commit_is_current. AC3 test exits 1 with the rule changed in judge-plan or write-task-card. AC4 test exits 1 when mode is pinned to shadow again in tests/test_living_process.py or pass_mark to 0.9 in tests/test_living_process_sheet.py (not undone by undo). AC5 test exits 1 when a path leaves PROTECTED_PATHS. The two settings tests are looser because AC4 and the plan's Baseline ask for it"
+    },
+    {
+      "criterion": "scope",
+      "check": "the behavior before and after against Must not change",
+      "result": "failed",
+      "condition": "fail_any[1]",
+      "evidence": "The card protects 'what a plain deletion of a verdict does'. On the base, a plain deletion of a verdict file after the judged commit voids the pass of every card (commit_is_current without a card). Now shared/scripts/clerk.py:2747 and 2762 count only the card's own files. Input: T-2 is frozen on main, the pull request builds T-1 and T-2, T-1 passes, T-2 is held, and one plain commit deletes T-2's hold. Run as the workflow does (checkout of the head, settings of the base, enforce, --changed-since): the base's Clerk prints ready false, exit 1 (T-1 void); this Clerk prints ready true, exit 0, with a record for T-1 alone. The same with a person's veto on T-2 that is deleted. No file named in Must not change is touched: the workflow, .livingprocess/config.json and the sheet templates are unchanged"
+    },
+    {
+      "criterion": "security",
+      "check": "the diff read for injection, unsafe paths, disabled checks and secrets",
+      "result": "passed",
+      "evidence": "read shared/scripts/clerk.py:2732-3044, the three SKILL.md files, both test files and the manifests: git is called without a shell, commit ids come from rev-parse and rev-list, card ids pass CARD_ID, no new file is written, no secret. The looser deletion rule gives nobody new reach: who can delete a hold can also write a false pass, the first known limit of the plan"
+    },
+    {
+      "criterion": "lock",
+      "check": "the packet",
+      "result": "passed",
+      "evidence": "lock: matches, sha256:8f80f1f2c676780743570f91427a8f651c96525820b754ec5a524bb7ec6b5882"
+    }
+  ],
+  "notes": [
+    {
+      "summary": "[wrong result; the easy path is new, the gap was there before] A hold that is added and dropped inside the pull request, on a card whose card file is already on the base, is never looked at by gate --changed-since: the cards come from the net difference. On the base the drop at least voided the pass of the other card in the pull request, until that card was judged once more; after that the base's Clerk said ready too. Alone in a pull request such a card ends not ready ('the change names no task card'), without the file's name. The same way out existed and exists for a card that is added and removed whole, with its verdicts, inside the pull request: the other card is ready after one more judging.",
+      "at": "shared/scripts/clerk.py:3173"
+    },
+    {
+      "summary": "[wrong result; there before] A hold can vanish without being deleted: a commit, plain or merge, that rewrites the hold file as a pass, or changes its card_fingerprint to another value, leaves the card ready with no reason that names it. The first known limit of the plan covers it (whoever can push can write a false verdict), but the card's goal reads as if it could not happen.",
+      "at": "shared/scripts/clerk.py:2758"
+    },
+    {
+      "summary": "[wrong result; there before] A pull request that merges an older commit of the base's own history, in which the hold was dropped for a moment, loses the hold although the tip of the base still has it, and the gate says ready: the removal is excused as the base's own. It needs a base history that dropped and kept the same file. Merging the pull request keeps the file on the base.",
+      "at": "shared/scripts/clerk.py:2795"
+    },
+    {
+      "summary": "[wrong result; there before] A fine card is held when --base is the commit the branch started from: the base branch deleted a verdict file of this card, was merged in, and the deletion lies between base and head. 'Merging the base branch in does not by itself count as a deletion' is then not true; it is true with the tip of the base. coder-handoff names the plan's Baseline, which is such an older commit.",
+      "at": "plugins/living-process/README.md:35"
+    },
+    {
+      "summary": "[minor; new] The gate got much slower after a clean-up on the base. For each verdict file that a merge lacks it runs git merge-base and lists the tree of each merge base again. Measured: 120 verdict files deleted on main (this repository holds 123), main merged into a pull request with 3 cards: 2.5 s before, 98 s now. 300 files and one card: 0.6 s before, 31 s now; with an older base and 5 such merges 200 s; with 20 of them it was stopped unfinished after some minutes. The answer stays right.",
+      "at": "shared/scripts/clerk.py:2794"
+    },
+    {
+      "summary": "[minor; there before for a plain deletion, new for a merge] The reason says 'restore it or write a new card', but a restored file does not clear the card: the deletion stays in the history. Tried with a revert of the revert and with a passing verdict that was dropped in a merge commit and put back in the next one.",
+      "at": "shared/scripts/clerk.py:2955"
+    },
+    {
+      "summary": "[minor; there before] When several verdict files were dropped, only the first by name is named; a dropped hold.json beside a dropped a.json is not mentioned.",
+      "at": "shared/scripts/clerk.py:2955"
+    },
+    {
+      "summary": "[minor; new] Two changed pieces are right by hand but no test of GateTests notices them: the comparison of the blob in removed_by_merge (a verdict file edited on the branch, deleted on the base, and dropped while the conflict is resolved), and the card id given to commit_is_current at shared/scripts/clerk.py:2986 (a /0 hold of a change judge on a card with a sheet).",
+      "at": "tests/test_living_process.py:624"
+    },
+    {
+      "summary": "[minor; new] The shipped settings template lost the check of its owner_only list that came from comparing it with this repository's file. With the list cut to AGENTS.md, one of the 385 tests of the two modules fails, and only for .livingprocess/bin/**; a template without .livingprocess/config.json or .github/workflows/** is no longer noticed.",
+      "at": "tests/test_living_process.py:1957"
+    },
+    {
+      "summary": "[minor; new, and asked for by decision 2] When a pull request changes .livingprocess/bin/clerk.py, as this one does, the judge now builds the packet and checks the verdict with the maker's copy, while the pull-request check runs the base's. The plan's Known limits say this for coder-handoff only.",
+      "at": "plugins/living-process/skills/judge-change/SKILL.md:17"
+    }
+  ],
+  "reason": "In the pull-request check a hold on a card that is already on the base can be dropped without the gate noticing, and since this change a plain deletion of it no longer voids the other card's pass: the gate goes from ready false, exit 1, to ready true, exit 0."
+}
