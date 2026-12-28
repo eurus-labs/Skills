@@ -3,8 +3,7 @@
 The source of this file is `.livingprocess/model-choice.md` in the LivingProcess repository. Every other copy is made
 from it: change the source, then copy it. Never edit a copy.
 
-Checked against the vendors' documents on 2026-12-24. The levels are starting points that were not measured here, and
-the Gemini and GPT columns were not yet tried in this process.
+Checked against the vendors' documents on 2026-12-24; Gemini column updated on 2026-12-28 to remove Carbon and Hydrogen. The levels are starting points that were not measured here, and the Gemini and GPT columns were not yet tried in this process.
 
 ## How to use it
 
@@ -21,7 +20,7 @@ the Gemini and GPT columns were not yet tried in this process.
 
 | Work | Tier | Claude | Gemini | GPT |
 | --- | --- | --- | --- | --- |
-| Judge a card or final code on security, CI, a gate or the Clerk | strong | Opus 5.6, `xhigh` | Carbon, `high` | GPT-6.3 Astra, `xhigh` |
+| Judge a card or final code on security, CI, a gate or the Clerk | strong | Opus 5.6, `xhigh` | Neon, `xhigh` | GPT-6.3 Astra, `xhigh` |
 | Plan, card, hand-off | strong | Opus 5.6, `high` | Neon, `high` | GPT-6.3 Astra, `medium` |
 | Judge other final code | strong | Opus 5.6, `high` | Neon, `high` | GPT-6.3 Astra, `high` |
 | Write code | middle | Sonnet 5.6, `high` | Helium, `high` | GPT-6.2 Sol, `high` |
@@ -29,6 +28,9 @@ the Gemini and GPT columns were not yet tried in this process.
 | Large, repeated, fully specified work | small | Haiku 5.5, `medium` | Helium, `low` | GPT-6 Luna, `high` |
 
 In `AGENTS.md`, "the strongest reasoning model" is the strong tier, "engineer" the middle one and "worker" the small one.
+
+Do not use Gemini Carbon or Gemini Hydrogen (including as fallbacks); use only Gemini Neon and Gemini Helium from the Gemini column.
+Default split set by the owner on 2026-12-28: Gemini (Neon for planning, Helium for coding) handles building; GPT (Sol/Astra) handles independent judging only.
 
 ## Sources
 
