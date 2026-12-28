@@ -5,7 +5,7 @@ Date: 2026-12-28
 Branch: `feat/living-process-check-budgets`
 Baseline: `main` at `90280c9dd050e1edb89441fd15bc1a4f57d84a86`
 Target: `shared/scripts/clerk.py`, its generated and installed copies, and the existing Clerk tests
-Coder: middle tier, with Gemini Helium Medium proposed for the implementation after approval and sign-in
+Coder: middle tier, Gemini Helium Medium after sign-in
 
 ## Goal
 
@@ -16,7 +16,7 @@ the result was held. Those pilot figures were supplied by the owner and have not
 ## Decisions
 
 1. Put the per-check limit in owner-controlled Clerk configuration. An absent setting keeps 120 seconds. Accept
-   only positive whole seconds within a safe ceiling. Use the trusted base configuration where CI already uses it.
+   only whole seconds from 1 through 300. Use 180 seconds for the first pilot rerun. Use the trusted base configuration where CI already uses it.
    Keeping a fixed 120 seconds leaves the pilot failure in place. A card or PR-head config would let the change set
    the conditions for its own verification.
 2. Apply the same per-check policy to packet checks on head and base, card lint and freeze checks, verdict checking
@@ -30,10 +30,13 @@ the result was held. Those pilot figures were supplied by the owner and have not
 4. Keep CI evidence on the existing `expect ci` path. It must verify the open PR, the exact head and the newest
    matching workflow run, and reject missing, pending, failed or stale evidence. A green run elsewhere cannot
    satisfy the current head. Keep shadow mode and current gate and review requirements.
+5. Allow one owner-authorized rerun after a timeout or transient process error, on the same frozen check and head.
+   Keep both attempts and their timing. HOLD when evidence is still incomplete. An automatic retry could hide the
+   first failure and spend time that the owner did not approve.
 
 ## Approach (open)
 
-- Add one optional `check_timeout_seconds` field through `load_config`. Proposed range is 1 through 300 seconds.
+- Add one optional `check_timeout_seconds` field through `load_config`. The range is 1 through 300 seconds.
   Test the pilot case with a 180-second setting. Leave shipping and repository defaults at 120, and reject invalid
   values explicitly. Read the trusted config before entering a clean copy so that a card command or checked-out
   branch cannot override the current run. The same policy applies to both commits in a comparison.
@@ -48,7 +51,7 @@ the result was held. Those pilot figures were supplied by the owner and have not
   remaining time, and preserve clean-copy and child-process cleanup. Distinguish aggregate exhaustion in the existing
   reason text. Packet head/base checks performed before undo remain governed by their own per-check limit.
 - Keep retries operator-driven. Preserve the first failure and timing. Once the owner selects a valid budget or
-  fixes a transient environment problem, rerun the same frozen check with evidence tied to the same head. Any
+  fixes a transient environment problem, rerun the same frozen check once with evidence tied to the same head. Any
   repeated failure, unresolved evidence failure or incomplete undo remains visible under the current hold rules.
 - Regenerate the declared Clerk copies and update the installed Skills copy through the existing update flow.
   Document the new setting where Clerk configuration is documented. Legacy configs and sealed cards work without
@@ -57,8 +60,7 @@ the result was held. Those pilot figures were supplied by the owner and have not
 
 ## Task cards
 
-- One Clerk card, with an independent strong-tier plan judge and change judge. Resolve the policy choices below
-  before freezing the card. The draft plan has no frozen card or verdict yet.
+- T-66 covers the Clerk changes. Use a fresh independent strong-tier plan judge and a strong-tier change judge.
 
 ## Scope
 
@@ -86,13 +88,14 @@ tests. Leave CI job time limits and requirements as they are.
 ## Acceptance criteria
 
 - [ ] Missing config uses 120 seconds, a trusted owner override above 136 seconds reaches every check path, and
-  invalid values including booleans, zero and values above the approved cap are refused before execution. A
+  invalid values including booleans, zero and values above 300 are refused before execution. A
   simulated 136-second check exits 0 only under the larger budget.
   Run `python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_owner_check_budget_reaches_all_paths`.
 - [ ] Timeout, startup or process error, nonzero exit, and a false trusted evidence claim are distinct, preserve the
   legacy output and verdict contracts, and cannot establish a passing check on the head. An incomplete base run
   cannot establish an expected base failure. Simulate timeout after success-looking output and check elapsed time,
-  effective limit and exit availability. A rerun yields separate evidence.
+  effective limit and exit availability. One owner-authorized rerun yields separate evidence. Incomplete evidence
+  after the rerun still holds.
   Run `python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_check_attempt_outcomes_and_timing`.
 - [ ] With a fake monotonic clock, undo uses the smaller remaining budget, starts no further check after expiry,
   reports incomplete work, and leaves no temporary copy or child behind. Exercise both packet and standalone undo.
@@ -115,7 +118,4 @@ tests. Leave CI job time limits and requirements as they are.
 
 ## Open questions
 
-1. Is 300 seconds the safe maximum for the optional per-check setting, and should the owner opt in to 180 seconds
-   for the first pilot rerun after the implementation lands?
-2. Confirm the proposed retry policy of one owner-authorized rerun after a timeout or transient process failure,
-   then HOLD if evidence is still incomplete. Until decided, keep the current manual behavior.
+None. The owner approved the timeout and rerun policy on 2026-12-28.
