@@ -1,0 +1,109 @@
+{
+  "format": "livingprocess.verdict/1",
+  "card": "T-66",
+  "card_fingerprint": "sha256:e6801118cadaa1e4fa6c87d8f8fc861020e668300d47cffae76cfc168f6e0b07",
+  "commit": "4b46eec189d6b2884be5b3055bbe9cc7f9f24f1a",
+  "judge": {"role": "plan-judge", "kind": "ai", "model": "GPT-6", "tool": "Codex"},
+  "verdict": "hold",
+  "rows": [
+    {
+      "criterion": "AC1",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_owner_check_budget_reaches_all_paths",
+      "result": "passed",
+      "evidence": "The packet ran unittest and exited 1 because CleanCopyTests does not yet have the named method. The criterion defines testable inputs and outcomes for absent and invalid settings, zero exit under a simulated 180-second budget, and attempts by head config or card metadata to override that budget. Decision 2 identifies the entry points meant by 'every check path'."
+    },
+    {
+      "criterion": "AC2",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_check_attempt_outcomes_and_timing",
+      "result": "failed",
+      "condition": "fail_any[5]",
+      "evidence": "The packet ran unittest and exited 1 because CleanCopyTests does not yet have the named method. The card says 'Preserve both attempts when the owner authorizes one rerun of the same frozen check and head'. One honest reading expects the owner to start a second ordinary invocation under the existing approval process and retain two separate outputs. Another expects the Clerk to recognize a retry, enforce its authorization and one-retry limit, and retain both attempts together. Under the first reading a second independent invocation with two separately retained outputs is sufficient. Under the second it fails without a recognized authorization, a link to the first attempt and refusal of a second retry. The card rules out automatic retries but does not resolve the behavior of a manual retry. Specify the existing entry point and approval mechanism, how both attempts are retained, and what outcome the check expects for an unauthorized or repeated retry."
+    },
+    {
+      "criterion": "AC3",
+      "check": "python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_undo_honors_check_and_total_budgets",
+      "result": "passed",
+      "evidence": "The packet ran unittest and exited 1 because CleanCopyTests does not yet have the named method. The card states that both undo entry points must cap work by the smaller budget, stop starting work at expiry, report unfinished work, and leave neither the temporary copy nor processes behind. These can be checked with a fake clock and process results, including the stated 15-second remaining-budget example."
+    },
+    {
+      "criterion": "AC4",
+      "check": "python3 -m unittest tests.test_living_process_checks.ExpectTests.test_ci_evidence_and_helper_errors_stay_distinct",
+      "result": "passed",
+      "evidence": "The packet ran unittest and exited 1 because ExpectTests does not yet have the named method. An open PR and its exact head and run ordering are observable through the GitHub fixture. A moved head and a newer pending or failed run each give a way to falsify the criterion in the presence of an older green run. A false claim and helper error can assert different diagnostics and exit results."
+    },
+    {
+      "criterion": "D:1",
+      "check": "Plan 66 decision 1 against AC1 and the pilot example",
+      "result": "passed",
+      "evidence": "Plan lines 18–21 require a trusted owner-controlled budget, a 120-second missing-setting default, whole seconds from 1 to 300, and 180 seconds for the pilot rerun. AC1 checks each policy value, running the simulated 136-second check under 180 seconds, and refusal of card or head overrides to the trusted budget. The pilot example ties the override to the owner-authorized rerun."
+    },
+    {
+      "criterion": "D:2",
+      "check": "Plan 66 decision 2 against AC1 and AC3",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan line 23 says 'Undo also keeps its existing aggregate deadline.' AC3 checks behavior against an aggregate deadline but never checks that the existing deadline is preserved. An implementation could change the default from the 240 seconds stated on plan line 50 while still respecting its new deadline and passing the literal criterion. Add assertions for the 240-second default and the existing positive --max-seconds override, as well as the smaller of the two budgets. The card names no other card that checks this."
+    },
+    {
+      "criterion": "D:3",
+      "check": "Plan 66 decision 3 against AC2, AC4 and the Must not happen example",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan line 27 says 'A timeout or process failure remains incomplete and cannot become PASS.' AC2 requires reason codes and explicitly holds incomplete evidence after a rerun. The example exercises a timeout after success-looking output. No criterion explicitly checks that an incomplete first attempt, such as a startup failure on the base, cannot supply the required failing-base evidence. Such a run could carry PROCESS_ERROR and its timing while still being counted as a demonstrated base failure. Assert that incomplete timeout and process outcomes cannot establish head success or the expected base failure, including on the first attempt. The card names no other card that checks this."
+    },
+    {
+      "criterion": "D:4",
+      "check": "Plan 66 decision 4 against AC4 and scope protections",
+      "result": "failed",
+      "condition": "fail_any[0]",
+      "evidence": "Plan lines 30–31 say 'It must verify the open PR, the exact head and the newest matching workflow run, and reject missing, pending, failed or stale evidence.' AC4 requires the exact head and latest matching run, but its pending and failed example only forbids an old green result from satisfying a newer pending or failed run. It does not require a rejection when the newest exact-head run is itself pending or failed and is the sole run. Assert that the selected run must have completed successfully, including fixtures with a lone pending or failed run, no matching run, and stale evidence. The card names no other card that checks this."
+    },
+    {
+      "criterion": "D:5",
+      "check": "Plan 66 decision 5 against AC2",
+      "result": "passed",
+      "evidence": "Plan lines 33–35 ask for one owner-authorized rerun after timeout or transient process error on the same frozen check and head, both attempts with timings, and HOLD when evidence remains incomplete. AC2 repeats all of those requirements and Out of scope excludes automatic retries. The manual retry mechanism remains the separate AC2 finding."
+    },
+    {
+      "criterion": "failure-case",
+      "check": "Must not happen example against AC2",
+      "result": "passed",
+      "evidence": "Card line 27 names the failure: green output followed by timeout treated as passing evidence. AC2 requires classifying the attempt as CHECK_TIMEOUT, and plan line 96 defines the simulated timeout after success-looking output for the same named AC2 check. The method does not exist yet at this frozen head."
+    },
+    {
+      "criterion": "scope",
+      "check": "Must not change and Out of scope against files and decisions",
+      "result": "passed",
+      "evidence": "Card lines 29–36 protect shadow mode, trusted-base CI, approval, verdict and rollout semantics, frozen artifacts and current config values, and exclude automatic retries and workflow and model changes. Line 9 lists Clerk code and copies, its documentation and tests. The optional config field and simulated override do not require editing current repository config values or any protected file."
+    },
+    {
+      "criterion": "size",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-66",
+      "result": "passed",
+      "evidence": "Clerk computes owner_only because of .livingprocess/bin/clerk.py. The frozen card declares owner_only."
+    },
+    {
+      "criterion": "one-run",
+      "check": "python3 .livingprocess/bin/clerk.py size --card T-66",
+      "result": "passed",
+      "evidence": "Clerk reports one_run: true, files: 10, criteria: 4."
+    },
+    {
+      "criterion": "intent",
+      "check": "Card goal against AC1–AC4",
+      "result": "passed",
+      "evidence": "AC1 and AC3 cover the bounded slow-check policy, AC2 covers why the check stopped and unchanged verdict contracts, and AC4 covers current CI evidence. The specific gaps in checking the plan decisions are recorded in their own rows."
+    },
+    {
+      "criterion": "lock",
+      "check": "python3 .livingprocess/bin/clerk.py packet --card T-66 --base HEAD --head HEAD --step plan",
+      "result": "passed",
+      "evidence": "The Clerk packet says 'lock: matches'. Its fingerprint and .livingprocess/cards/T-66.lock both read sha256:e6801118cadaa1e4fa6c87d8f8fc861020e668300d47cffae76cfc168f6e0b07."
+    }
+  ],
+  "notes": [
+    {"summary": "The plan header still reads 'Status: draft' although the Open questions section records approval for the timeout and retry policy. Keep the plan's handoff status accurate before dispatch.", "at": "doc/plan-66-living-process-check-budgets.md:3"},
+    {"summary": "The plan names the whole ExpectTests class for its CI acceptance check and the card names a new method. Preserve the class as regression coverage and align the documented targeted check when updating the card.", "at": "doc/plan-66-living-process-check-budgets.md:105"}
+  ],
+  "reason": "Resolve what counts as an owner-authorized retry, then add explicit checks for the unchanged undo deadline, incomplete first attempts on head and base, and the status of the newest exact-head CI run."
+}

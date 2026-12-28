@@ -31,7 +31,7 @@ the result was held. Those pilot figures were supplied by the owner and have not
    matching workflow run, and reject missing, pending, failed or stale evidence. A green run elsewhere cannot
    satisfy the current head. Keep shadow mode and current gate and review requirements.
 5. Allow one owner-authorized rerun after a timeout or transient process error, on the same frozen check and head.
-   Keep both attempts and their timing. HOLD when evidence is still incomplete. An automatic retry could hide the
+   Keep both attempts and their timing in the operator record. HOLD when evidence is still incomplete. An automatic retry could hide the
    first failure and spend time that the owner did not approve.
 
 ## Approach (open)
@@ -51,8 +51,9 @@ the result was held. Those pilot figures were supplied by the owner and have not
   remaining time, and preserve clean-copy and child-process cleanup. Distinguish aggregate exhaustion in the existing
   reason text. Packet head/base checks performed before undo remain governed by their own per-check limit.
 - Keep retries operator-driven. Preserve the first failure and timing. Once the owner selects a valid budget or
-  fixes a transient environment problem, rerun the same frozen check once with evidence tied to the same head. Any
-  repeated failure, unresolved evidence failure or incomplete undo remains visible under the current hold rules.
+  fixes a transient environment problem, rerun the existing `packet --run-checks` command with the same card, base
+  and head. Keep both packet outputs and record the owner permission in the existing operator log. The caller
+  tracks the one retry. A repeated failure, unresolved evidence failure or incomplete undo still holds.
 - Regenerate the declared Clerk copies and update the installed Skills copy through the existing update flow.
   Document the new setting where Clerk configuration is documented. Legacy configs and sealed cards work without
   edits. Before rollout, leave the optional key absent until the Clerk on the trusted base understands it, then use
@@ -60,7 +61,7 @@ the result was held. Those pilot figures were supplied by the owner and have not
 
 ## Task cards
 
-- T-66 covers the Clerk changes. Use a fresh independent strong-tier plan judge and a strong-tier change judge.
+- T-66-v2 supersedes T-66 after the first independent HOLD and covers the same Clerk changes. Use a fresh independent strong-tier plan judge and a strong-tier change judge.
 
 ## Scope
 
@@ -98,11 +99,12 @@ tests. Leave CI job time limits and requirements as they are.
   after the rerun still holds.
   Run `python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_check_attempt_outcomes_and_timing`.
 - [ ] With a fake monotonic clock, undo uses the smaller remaining budget, starts no further check after expiry,
-  reports incomplete work, and leaves no temporary copy or child behind. Exercise both packet and standalone undo.
+  reports incomplete work, and leaves no temporary copy or child behind. Exercise both packet and standalone undo,
+  the existing 240-second aggregate default and a positive explicit `--max-seconds` override.
   Run `python3 -m unittest tests.test_living_process_checks.CleanCopyTests.test_undo_honors_check_and_total_budgets`.
-- [ ] An older green run cannot satisfy a newer pending or failed run or a moved head. Exercise the existing
+- [ ] Reject a newest exact-head pending or failed run even when it is the only run, and reject a moved head. Exercise the existing
   GitHub fixture, without network calls, and verify evidence classification for false claims and helper failures.
-  Run `python3 -m unittest tests.test_living_process_checks.ExpectTests`.
+  Run `python3 -m unittest tests.test_living_process_checks.ExpectTests.test_ci_evidence_and_helper_errors_stay_distinct`.
 - [ ] Existing sealed cards, verdicts, legacy configs and approval rules pass the regression suite. The shipped and
   installed copies match the canonical source under the existing comparison. Run `python3 tools/materialize.py --check`,
   `python3 tools/validate.py` and `.github/verification/verify check`. Confirm the existing CI matrix on the implementation PR.
