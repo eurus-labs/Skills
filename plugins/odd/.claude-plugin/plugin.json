@@ -1,0 +1,20 @@
+{
+  "name": "odd",
+  "description": "Run Outcome-Driven Development (ODD): inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview, build freely within those limits, and prove every criterion with executable evidence.",
+  "version": "0.1.0",
+  "keywords": [
+    "odd",
+    "outcome-driven",
+    "interview",
+    "constraints",
+    "verification"
+  ],
+  "author": {
+    "name": "eurus-labs"
+  },
+  "repository": "https://github.com/eurus-labs/Skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/odd/"
+  ]
+}

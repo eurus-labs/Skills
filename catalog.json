@@ -3097,6 +3097,23 @@
         }
       ],
       "version": "0.8.0"
+    },
+    {
+      "cases": [],
+      "description": "Run Outcome-Driven Development (ODD): inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview, build freely within those limits, and prove every criterion with executable evidence.",
+      "name": "odd",
+      "runs": [],
+      "skills": [
+        {
+          "description": "Run Outcome-Driven Development.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "odd"
+        }
+      ],
+      "version": "0.1.0"
     }
   ],
   "schemaVersion": 1

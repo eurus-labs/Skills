@@ -67,6 +67,12 @@
       "source": "./plugins/living-process",
       "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
       "version": "0.8.0"
+    },
+    {
+      "name": "odd",
+      "source": "./plugins/odd",
+      "description": "Run Outcome-Driven Development (ODD): inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview, build freely within those limits, and prove every criterion with executable evidence.",
+      "version": "0.1.0"
     }
   ]
 }

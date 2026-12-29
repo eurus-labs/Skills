@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Standalone `odd` plugin (`odd` 0.1.0)**: adds the `odd` skill for lightweight Outcome-Driven Development —
+  inspect current state, clarify intent, observable output, must-fail cases, code-grounded constraints, and proof
+  bar in at most one 5-question round, build freely within those limits, and verify every criterion with executable
+  evidence. Kept separate from `development/implement` and `living-process` so each workflow triggers cleanly.
+
 ### Changed
 
 - **A dropped verdict cannot hide, a person's no counts, and the judges use the gate's Clerk** (plan 60;
