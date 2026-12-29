@@ -1,5 +1,5 @@
 {
-  "note": "New in 0.6.0",
-  "plugin": "planning",
-  "text": "From a requirement to epics, with one living DoU for the Product Owner."
+  "note": "New in 1.0.0",
+  "plugin": "discovery",
+  "text": "Define real-world metrics, run cheap pre-build probes, and plan work before coding."
 }

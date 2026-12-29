@@ -14,7 +14,7 @@ The workflows that gate a pull request and the written rules that say how to wor
 ## Driving it
 - The checks in `.github/verification/manifest.json` mirror these workflows; `$V doctor` prints `ci mirror: table matches CI` or the drift, and `python3 tests/test_verification_kit.py` fails on drift.
 - `$V capture agents-lines -- wc -l AGENTS.md` → expect a count below 120.
-- `$V capture ignored -- git check-ignore -v .verify/x plugins/testing/evals/results/x eval-board.html` → expect all three listed.
+- `$V capture ignored -- git check-ignore -v .verify/x plugins/verify/evals/results/x eval-board.html` → expect all three listed.
 
 ## Expected behavior
 - The `verify` job passes only when the `validate`, `site`, `pages_site` and `handoff_spec` results are all `success`, and runs `if: always()` so a failed job cannot leave it skipped. [confirmed: spec .github/workflows/validate.yml (comments above the `verify` job)]

@@ -188,7 +188,7 @@
       "command": "cd .github/verification/specs && java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -metadir \"$VERIFY_RUN/tlc-states\" -config HandoffProtocol.cfg HandoffProtocol && java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -metadir \"$VERIFY_RUN/tlc-states\" -config HandoffProtocolMutant.cfg HandoffProtocol 2>&1 | grep \"Invariant PullRequestOnlyAfterReviewPassed is violated\" && java -cp \"$TLA2TOOLS_JAR\" tlc2.TLC -metadir \"$VERIFY_RUN/tlc-states\" -config HandoffProtocolLatePushMutant.cfg HandoffProtocol 2>&1 | grep \"Invariant PlannerNeverPushesAfterApproval is violated\"",
       "applies": [
         ".github/verification/specs/**",
-        "plugins/reasoning/skills/coder-handoff/SKILL.md"
+        "plugins/discovery/skills/coder-handoff/SKILL.md"
       ],
       "required": true,
       "required_source": "CI handoff_spec: Model check the hand-off protocol",
@@ -353,11 +353,11 @@
       ]
     },
     {
-      "name": "plugin-development",
-      "file": "plugin-development.md",
-      "summary": "implement and port-repository.",
+      "name": "plugin-build",
+      "file": "plugin-build.md",
+      "summary": "odd, implement and port-repository.",
       "owns": [
-        "plugins/development/**",
+        "plugins/build/**",
         "fixtures/19-*/**",
         "fixtures/20-*/**",
         "tests/test_port_scan.py"
@@ -367,9 +367,23 @@
       ]
     },
     {
+      "name": "plugin-discovery",
+      "file": "plugin-discovery.md",
+      "summary": "define-metrics, empirical-check, requirements analysis, software requirements, epics, design-solution, write-plan and coder-handoff.",
+      "owns": [
+        "plugins/discovery/**",
+        "fixtures/17-*/**",
+        "fixtures/18-*/**",
+        "tests/test_requirements_script.py"
+      ],
+      "uses": [
+        "shared/scripts/requirements/**"
+      ]
+    },
+    {
       "name": "plugin-docs",
       "file": "plugin-docs.md",
-      "summary": "document-codebase and its pipeline of scripts.",
+      "summary": "document-codebase, preparing a talk and drawing workflow slides, built with python-pptx.",
       "owns": [
         "plugins/docs/**",
         "tests/contracts/**",
@@ -432,7 +446,14 @@
         "tests/test_templates.py",
         "tests/test_validate_index.py",
         "tests/test_verify_doc.py",
-        "tests/test_write_conf.py"
+        "tests/test_write_conf.py",
+        "fixtures/09-*/**",
+        "fixtures/22-*/**",
+        "fixtures/23-*/**",
+        "tests/test_workflow_slides.py",
+        "tests/test_presentation_prep.py",
+        "tests/data/make_company_template.py",
+        "tests/data/make_flawed_deck.py"
       ],
       "uses": [
         "shared/scripts/analyze/**",
@@ -446,15 +467,16 @@
         "shared/scripts/draft_artifact.py",
         "shared/scripts/findings.py",
         "shared/scripts/migrate_build.py",
-        "shared/scripts/pipeline.py"
+        "shared/scripts/pipeline.py",
+        "shared/scripts/pptx/**"
       ]
     },
     {
-      "name": "plugin-living-process",
-      "file": "plugin-living-process.md",
+      "name": "plugin-govern",
+      "file": "plugin-govern.md",
       "summary": "write-task-card, judge-plan, build-card, judge-change, calibrate-judges, run-living-process and ask-owner; ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
       "owns": [
-        "plugins/living-process/**",
+        "plugins/govern/**",
         "fixtures/living-process/**",
         "fixtures/living-process-sheet/**",
         "tests/test_living_process.py",
@@ -472,61 +494,6 @@
       ]
     },
     {
-      "name": "plugin-planning",
-      "file": "plugin-planning.md",
-      "summary": "requirements analysis, software requirements and epics.",
-      "owns": [
-        "plugins/planning/**",
-        "fixtures/17-*/**",
-        "fixtures/18-*/**",
-        "tests/test_requirements_script.py"
-      ],
-      "uses": [
-        "shared/scripts/requirements/**"
-      ]
-    },
-    {
-      "name": "plugin-presentation",
-      "file": "plugin-presentation.md",
-      "summary": "preparing a talk and drawing workflow slides, built with python-pptx.",
-      "owns": [
-        "plugins/presentation/**",
-        "fixtures/09-*/**",
-        "fixtures/22-*/**",
-        "fixtures/23-*/**",
-        "tests/test_workflow_slides.py",
-        "tests/test_presentation_prep.py",
-        "tests/data/make_company_template.py",
-        "tests/data/make_flawed_deck.py"
-      ],
-      "uses": [
-        "shared/scripts/pptx/**"
-      ]
-    },
-    {
-      "name": "plugin-reasoning",
-      "file": "plugin-reasoning.md",
-      "summary": "design-solution, write-plan and coder-handoff.",
-      "owns": [
-        "plugins/reasoning/**"
-      ],
-      "uses": []
-    },
-    {
-      "name": "plugin-review",
-      "file": "plugin-review.md",
-      "summary": "review-code, review-ui and setup-review-rules.",
-      "owns": [
-        "plugins/review/**",
-        "fixtures/04-*/**",
-        "fixtures/05-*/**"
-      ],
-      "uses": [
-        "shared/scripts/detect_stack.py",
-        "shared/references/review-standard.md"
-      ]
-    },
-    {
       "name": "plugin-skill-authoring",
       "file": "plugin-skill-authoring.md",
       "summary": "evaluate-skill and port-skill.",
@@ -540,27 +507,17 @@
       ]
     },
     {
-      "name": "plugin-testing",
-      "file": "plugin-testing.md",
-      "summary": "write-tests, review-tests and debug-failing-test.",
+      "name": "plugin-verify",
+      "file": "plugin-verify.md",
+      "summary": "write-tests, review-tests, debug-failing-test, review-code, review-ui, setup-review-rules, setup-verification, verify and validate.",
       "owns": [
-        "plugins/testing/**",
+        "plugins/verify/**",
         "fixtures/01-*/**",
         "fixtures/02-*/**",
         "fixtures/03-*/**",
-        "tests/test_check_env.py"
-      ],
-      "uses": [
-        "shared/scripts/detect_stack.py",
-        "shared/references/framework-detection.md"
-      ]
-    },
-    {
-      "name": "plugin-verification",
-      "file": "plugin-verification.md",
-      "summary": "setup-verification, verify and validate.",
-      "owns": [
-        "plugins/verification/**",
+        "tests/test_check_env.py",
+        "fixtures/04-*/**",
+        "fixtures/05-*/**",
         "fixtures/07-*/**",
         "fixtures/08-*/**",
         "fixtures/10-*/**",
@@ -573,7 +530,11 @@
         "tests/test_verification_contract.py",
         "tests/test_work_map.py"
       ],
-      "uses": []
+      "uses": [
+        "shared/scripts/detect_stack.py",
+        "shared/references/framework-detection.md",
+        "shared/references/review-standard.md"
+      ]
     }
   ],
   "intentionally_unmapped": [

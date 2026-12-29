@@ -39,4 +39,4 @@ python3 scripts/ask_page.py html ask.md -o page.html
 
 ### Full text
 - [The plan](../../doc/plan-58-living-process-ask-pages.md)
-- [The ask format](../../plugins/living-process/skills/ask-owner/references/ask-format.md)
+- [The ask format](../../plugins/govern/skills/ask-owner/references/ask-format.md)

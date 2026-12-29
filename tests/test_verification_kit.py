@@ -1583,7 +1583,7 @@ class FeatureMapTests(unittest.TestCase):
                     self.assertRegex(line, r"\[(observed|confirmed: (spec|user|test) [^\]]+)\]\s*$", "%s: %s" % (name, line[:70]))
 
 
-SETUP_SKILL = os.path.join(REPO, "plugins", "verification", "skills", "setup-verification", "SKILL.md")
+SETUP_SKILL = os.path.join(REPO, "plugins", "verify", "skills", "setup-verification", "SKILL.md")
 
 
 def generated_template():

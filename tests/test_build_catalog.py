@@ -321,7 +321,7 @@ class Repository(unittest.TestCase):
                                     ignore=shutil.ignore_patterns("report.html", "__pycache__", "test_*.py", "*.pyc"))
                 else:
                     shutil.copy(src, tmp)
-            skill = os.path.join(tmp, "plugins", "planning", "skills", "analyze-requirements", "SKILL.md")
+            skill = os.path.join(tmp, "plugins", "discovery", "skills", "analyze-requirements", "SKILL.md")
             with open(skill, encoding="utf-8") as fh:
                 text = fh.read()
             self.assertIn("description:", text)

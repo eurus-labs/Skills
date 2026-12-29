@@ -1,6 +1,6 @@
 ---
 name: document-codebase
-description: Write multi-page documentation for a repository — an architecture report, a product manual, or a document that follows the user's own template — with every claim checked against a parsed dependency graph and the source; and check an existing documentation tree against a template. Use when the user asks for written docs, "document this repo", "write architecture docs", "write a user manual", "write the product documentation", "onboarding docs for this project", "document how to install and run this", "fill in our documentation template", or "check our docs against this template". Not for a question about the code asked in chat, such as "what calls what" or "how does this fit together": answer that directly. Not for a single file, API reference from docstrings, or anything that is not source code. Reads Python, JavaScript, TypeScript, Go, Rust, Java, Ruby, C and C++ source; a repository in other languages yields no graph. Writes RST or MyST pages under docs/ with file:line citations.
+description: Write multi-page docs for a repository — an architecture report, product manual, or user template — checked against a parsed dependency graph and source, and check existing docs against a template. For slides or decks, use plan-presentation, build-deck, verify-deck, validate-presentation, or workflow-slides-blocks instead. Use when asked to "document this repo", "write architecture docs", "write a user manual", "onboarding docs", "document how to install and run this", "fill in our documentation template", or "check our docs against this template". Not for chat questions about the code, single files, docstring API references, or non-source repos. Reads Python, JS, TS, Go, Rust, Java, Ruby, C and C++; other languages yield no graph. Writes RST or MyST under docs/ with file:line citations.
 ---
 
 # Document a codebase
@@ -142,7 +142,7 @@ reader-facing review. Repairs after render return to render and final review bef
 this session, ask the user whether to run it now — before asking, say what it does: it writes
 `.github/verification/` into their repository, trial-runs the project's own build, check, and probe commands,
 and may start the app. Only a yes runs it; never run it unasked. On yes, run `setup-verification`, then run
-`survey` again so the new map is read. On no, or when the skill is not available (the `verification` plugin is
+`survey` again so the new map is read. On no, or when the skill is not available (the `verify` plugin is
 optional), continue without a map and say so in the final report. A feature map found by the survey is a
 checklist of what the product does, never a source: it adds a `feature:<area>` topic per area and groups the
 files an area owns into one reading task, and no sentence cites it. Where its expected behavior disagrees with

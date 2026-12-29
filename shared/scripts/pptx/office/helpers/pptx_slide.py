@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from third-party work under the Apache License 2.0; the changes and the license text are
-# in THIRD_PARTY_NOTICES.md in the presentation plugin folder.
+# in THIRD_PARTY_NOTICES.md in the docs plugin folder.
 """Find the slide-XML defects known or predicted to make PowerPoint refuse or repair the file.
 
 Schema errors are picked by a denylist over lxml's messages, so an unrecognised

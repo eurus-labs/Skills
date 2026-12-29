@@ -3,7 +3,7 @@
 `HandoffProtocol.tla` models how a plan moves from the planning session to a merged pull request: the user
 approves, the planner pushes the approval, a coder subagent implements on the plan's branch, the planner reviews
 it, opens the pull request only when every criterion is met, and merges only when the user says so. It models the
-design of the protocol, not any code; the rules it models are in `plugins/reasoning/skills/coder-handoff/SKILL.md`
+design of the protocol, not any code; the rules it models are in `plugins/discovery/skills/coder-handoff/SKILL.md`
 and `AGENTS.md`.
 
 TLC explores every order in which these steps can happen, with up to four re-dispatched runs after the first (review-fix or unfinished; 3 runs on the small tier and 2 on the middle tier make 5), and a stop for a plan or environment cause at any return, and checks the

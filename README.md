@@ -1,7 +1,7 @@
 # Skills
 
 [Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) for GitHub Copilot,
-grouped into installable **plugins**. They also work in Claude Code and any other skills-compatible agent.
+grouped into installable lifecycle **plugins**. They also work in Claude Code and any other skills-compatible agent.
 
 ## Browse online
 
@@ -36,39 +36,34 @@ On Windows, use `python` in place of `python3`.
 
 ```bash
 copilot plugin marketplace add eurus-labs/Skills
-copilot plugin install testing@eurus-labs
+copilot plugin install verify@eurus-labs
 ```
 
 Then just ask — the matching skill loads on its own:
 
-> *"Write tests for `src/parser.py`"* · *"Why is this test red?"* · *"Review my changes"* · *"Document this repo"*
+> *"Define metrics for this offer"* · *"Run ODD on this feature"* · *"Write tests for `src/parser.py`"* · *"Document this repo"*
 
-Swap `testing` for any plugin below. `add` takes the repository; everything after it takes the marketplace
+Swap `verify` for any plugin below. `add` takes the repository; everything after it takes the marketplace
 name, **`eurus-labs`** (case-sensitive), the same as the GitHub org. Inside an interactive session, use
-`/plugin install testing@eurus-labs`.
+`/plugin install verify@eurus-labs`.
 
 In Claude Code:
 
 ```bash
 claude plugin marketplace add eurus-labs/Skills
-claude plugin install testing@eurus-labs
+claude plugin install verify@eurus-labs
 ```
 
 ## Plugins
 
 | Plugin | Skills | What it's for |
 | ------ | ------ | ------------- |
-| [`testing`](plugins/testing/) | `write-tests`, `review-tests`, `debug-failing-test` | Write, audit, and debug tests in the framework the repo already uses. **Can install your project's test runner** — with your agreement, never unattended |
-| [`review`](plugins/review/) | `review-code`, `review-ui`, `setup-review-rules` | Review code against Google's Standard of Code Review, and the rendered interface against WCAG 2.1 AA; generate a repo's agent/review rules files |
-| [`docs`](plugins/docs/) | `document-codebase` | Write architecture docs, a product manual, or your own template, every claim checked against the real dependency graph; check existing docs against a template |
-| [`development`](plugins/development/) | `implement`, `port-repository` | Implement a feature, fix, or refactor, or build an approved plan, and verify it against the request with evidence for every check. Port an outside library or repository into an internal one without its traces, keeping the notices its license requires |
-| [`planning`](plugins/planning/) | `analyze-requirements`, `derive-software-requirements`, `group-epics` | Turn a requirement into work: analyse it against the previous version, the DoD and the code, settling every unclear point with the PO through one DoU file; derive software requirements from the final analysis; group them into epics. No code is changed |
-| [`reasoning`](plugins/reasoning/) | `design-solution`, `write-plan`, `coder-handoff` | Plan a change without coding: advice and design in the conversation, a plan written to a file on its own branch, and the hand-off of the approved plan to a coder subagent with a review and the pull request. The plan names the coder's tier, never a model. For planning sessions on a strong-tier model |
-| [`verification`](plugins/verification/) | `setup-verification`, `verify`, `validate` | Give a repo its own code-first verification harness (declarative checks and ownership in `.github/verification/manifest.json`, executable probes and CLI, thin feature specs), verify any change, codebase release, or feature area against its goal with one verdict, and validate with a work map that every problem has a plan, a merged pull request and proof |
-| [`skill-authoring`](plugins/skill-authoring/) | `evaluate-skill`, `port-skill` | Evaluate Agent Skills: static structure, whether they trigger on the right requests, and whether they beat no skill on tasks with known answers, via `tools/run_eval.py` (or `claude plugin eval` elsewhere). Port an outside skill or plugin into a marketplace: license check, safety review, no traces of the origin, registered with its evals |
-| [`presentation`](plugins/presentation/) | `plan-presentation`, `build-deck`, `verify-deck`, `validate-presentation`, `workflow-slides-blocks`; agents `presentation-orchestrator`, `presentation-planner`, `presentation-builder`, `presentation-reviewer` | Prepare a whole presentation: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, validate it for the audience and prepare the Q&A; or draw one workflow slide as visual blocks. **Requires python-pptx, Pillow and defusedxml**, which it never installs |
-| [`living-process`](plugins/living-process/) | `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `run-living-process`, `calibrate-judges`, `ask-owner`; agents `plan-judge`, `change-judge`, `card-coder` | Run the LivingProcess workflow: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let the Clerk (a stdlib script) confirm every step happened in order on the merging commit. Cards hold results and limits, a small low-risk change needs no card, and each step names a tier, never a model. Shadow mode by default. `ask-owner` puts a question to the owner as a short ask, sent as a short message or a one-screen page |
-| [`odd`](plugins/odd/) | `odd` | Run Outcome-Driven Development (ODD): inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview (max 5 questions), build freely within those limits, and prove every criterion with executable evidence. Standalone lightweight alternative to `living-process` |
+| [`discovery`](plugins/discovery/) | `define-metrics`, `empirical-check`, `analyze-requirements`, `derive-software-requirements`, `group-epics`, `design-solution`, `write-plan`, `coder-handoff` | Frame work before building: define real-world success metrics and kill bars, run cheap pre-build probes against principles and goals, analyze requirements into `SYS-`/`SWR-`/`E-`, compare designs, write plans, and hand approved plans to a coder. The plan names the coder's tier, never a model. For planning sessions on a strong-tier model. Never changes product code directly |
+| [`build`](plugins/build/) | `odd`, `implement`, `port-repository` | Build features, bug fixes, and refactors with clear outcomes and executable proof: Outcome-Driven Development with a short upfront interview (`odd`), direct implementation from a request or approved plan (`implement`), or porting outside code without its traces while keeping required license notices (`port-repository`) |
+| [`verify`](plugins/verify/) | `write-tests`, `review-tests`, `debug-failing-test`, `review-code`, `review-ui`, `setup-review-rules`, `setup-verification`, `verify`, `validate` | Test, review, and verify changes in whatever framework the repo already uses: write/audit/debug tests, review code and UI (WCAG 2.1 AA), generate review rules, set up `.github/verification/`, verify changes with evidence, and validate work maps. **Only the testing skills can install your project's test runner** — with your agreement, never unattended |
+| [`govern`](plugins/govern/) | `write-task-card`, `judge-plan`, `build-card`, `judge-change`, `run-living-process`, `calibrate-judges`, `ask-owner`; agents `plan-judge`, `change-judge`, `card-coder` | Run the LivingProcess workflow: write and freeze a task card, judge the card independently, build it, judge the change independently, and let the Clerk confirm every step happened in order on the merging commit. Cards hold results and limits, a small low-risk change needs no card, and each step names a tier, never a model. Shadow mode by default. `ask-owner` puts a question to the owner as a short ask, sent as a short message or a one-screen page |
+| [`docs`](plugins/docs/) | `document-codebase`, `plan-presentation`, `build-deck`, `verify-deck`, `validate-presentation`, `workflow-slides-blocks`; agents `presentation-orchestrator`, `presentation-planner`, `presentation-builder`, `presentation-reviewer` | Write architecture docs, product manuals, or template-driven docs checked against real code and dependency evidence; plan, build, check, and validate presentations and workflow slides on your company template. **Presentation skills require python-pptx, Pillow and defusedxml**, which they never install |
+| [`skill-authoring`](plugins/skill-authoring/) | `evaluate-skill`, `port-skill` | Evaluate Agent Skills on static structure, triggering, and behavior via `tools/run_eval.py` (or `claude plugin eval` elsewhere), and port outside skills or plugins into a marketplace cleanly with license and safety checks |
 
 <details>
 <summary><b>Other ways to install, and troubleshooting</b></summary>
@@ -93,10 +88,10 @@ claude plugin install testing@eurus-labs
 ## Safety
 
 Skills are injected into an agent's context and are **not verified by GitHub** — review anything you install.
-Bundled scripts never install packages. The one exception is `testing`, which can install your project's
-existing test runner: it tells you first, asks before anything that rewrites your files, and never runs where no
-one can be asked (CI, coding agents, `-p` mode, subagents). See
-[`plugins/testing/README.md`](plugins/testing/README.md#installing-packages).
+Bundled scripts never install packages. The one exception is the testing skills inside `verify` (`write-tests`,
+`review-tests`, `debug-failing-test`), which can install your project's existing test runner: they tell you first,
+ask before anything that rewrites your files, and never run where no one can be asked (CI, coding agents, `-p` mode,
+subagents). See [`plugins/verify/README.md`](plugins/verify/README.md#installing-packages).
 
 ## Contributing
 

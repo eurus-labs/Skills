@@ -1,9 +1,65 @@
 {
   "skills": {
-    "development/port-repository": [
+    "build/port-repository": [
       {
         "source": "shared/scripts/port_scan.py",
         "destination": "scripts/port_scan.py"
+      }
+    ],
+    "discovery/analyze-requirements": [
+      {
+        "source": "shared/scripts/requirements/requirements.py",
+        "destination": "scripts/requirements.py"
+      }
+    ],
+    "discovery/derive-software-requirements": [
+      {
+        "source": "shared/scripts/requirements/requirements.py",
+        "destination": "scripts/requirements.py"
+      }
+    ],
+    "discovery/group-epics": [
+      {
+        "source": "shared/scripts/requirements/requirements.py",
+        "destination": "scripts/requirements.py"
+      }
+    ],
+    "docs/build-deck": [
+      {
+        "source": "shared/scripts/pptx/add_slide.py",
+        "destination": "scripts/add_slide.py"
+      },
+      {
+        "source": "shared/scripts/pptx/check_pptx.py",
+        "destination": "scripts/check_pptx.py"
+      },
+      {
+        "source": "shared/scripts/pptx/clean.py",
+        "destination": "scripts/clean.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/__init__.py",
+        "destination": "scripts/office/helpers/__init__.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/pptx_slide.py",
+        "destination": "scripts/office/helpers/pptx_slide.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/pptx_theme.py",
+        "destination": "scripts/office/helpers/pptx_theme.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/soffice.py",
+        "destination": "scripts/office/soffice.py"
+      },
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      },
+      {
+        "source": "shared/scripts/pptx/thumbnail.py",
+        "destination": "scripts/thumbnail.py"
       }
     ],
     "docs/document-codebase": [
@@ -204,7 +260,55 @@
         "destination": "scripts/survey/validate_index.py"
       }
     ],
-    "living-process/calibrate-judges": [
+    "docs/plan-presentation": [
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      }
+    ],
+    "docs/validate-presentation": [
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      }
+    ],
+    "docs/verify-deck": [
+      {
+        "source": "shared/scripts/pptx/check_pptx.py",
+        "destination": "scripts/check_pptx.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/helpers/__init__.py",
+        "destination": "scripts/office/helpers/__init__.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/soffice.py",
+        "destination": "scripts/office/soffice.py"
+      },
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      },
+      {
+        "source": "shared/scripts/pptx/thumbnail.py",
+        "destination": "scripts/thumbnail.py"
+      }
+    ],
+    "docs/workflow-slides-blocks": [
+      {
+        "source": "shared/scripts/pptx/check_pptx.py",
+        "destination": "scripts/check_pptx.py"
+      },
+      {
+        "source": "shared/scripts/pptx/office/soffice.py",
+        "destination": "scripts/office/soffice.py"
+      },
+      {
+        "source": "shared/scripts/pptx/slide_text.py",
+        "destination": "scripts/slide_text.py"
+      }
+    ],
+    "govern/calibrate-judges": [
       {
         "source": "shared/references/livingprocess/calibration.md",
         "destination": "references/livingprocess/calibration.md"
@@ -234,7 +338,7 @@
         "destination": "scripts/clerk.py"
       }
     ],
-    "living-process/judge-change": [
+    "govern/judge-change": [
       {
         "source": "shared/references/livingprocess/sheet.md",
         "destination": "references/livingprocess/sheet.md"
@@ -260,7 +364,7 @@
         "destination": "scripts/clerk.py"
       }
     ],
-    "living-process/judge-plan": [
+    "govern/judge-plan": [
       {
         "source": "shared/references/livingprocess/sheet.md",
         "destination": "references/livingprocess/sheet.md"
@@ -290,7 +394,7 @@
         "destination": "scripts/clerk.py"
       }
     ],
-    "living-process/run-living-process": [
+    "govern/run-living-process": [
       {
         "source": "shared/references/livingprocess/sheet.md",
         "destination": "references/livingprocess/sheet.md"
@@ -308,7 +412,7 @@
         "destination": "scripts/clerk.py"
       }
     ],
-    "living-process/write-task-card": [
+    "govern/write-task-card": [
       {
         "source": "shared/references/livingprocess/sheet.md",
         "destination": "references/livingprocess/sheet.md"
@@ -324,130 +428,6 @@
       {
         "source": "shared/scripts/clerk.py",
         "destination": "scripts/clerk.py"
-      }
-    ],
-    "planning/analyze-requirements": [
-      {
-        "source": "shared/scripts/requirements/requirements.py",
-        "destination": "scripts/requirements.py"
-      }
-    ],
-    "planning/derive-software-requirements": [
-      {
-        "source": "shared/scripts/requirements/requirements.py",
-        "destination": "scripts/requirements.py"
-      }
-    ],
-    "planning/group-epics": [
-      {
-        "source": "shared/scripts/requirements/requirements.py",
-        "destination": "scripts/requirements.py"
-      }
-    ],
-    "presentation/build-deck": [
-      {
-        "source": "shared/scripts/pptx/add_slide.py",
-        "destination": "scripts/add_slide.py"
-      },
-      {
-        "source": "shared/scripts/pptx/check_pptx.py",
-        "destination": "scripts/check_pptx.py"
-      },
-      {
-        "source": "shared/scripts/pptx/clean.py",
-        "destination": "scripts/clean.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/helpers/__init__.py",
-        "destination": "scripts/office/helpers/__init__.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/helpers/pptx_slide.py",
-        "destination": "scripts/office/helpers/pptx_slide.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/helpers/pptx_theme.py",
-        "destination": "scripts/office/helpers/pptx_theme.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/soffice.py",
-        "destination": "scripts/office/soffice.py"
-      },
-      {
-        "source": "shared/scripts/pptx/slide_text.py",
-        "destination": "scripts/slide_text.py"
-      },
-      {
-        "source": "shared/scripts/pptx/thumbnail.py",
-        "destination": "scripts/thumbnail.py"
-      }
-    ],
-    "presentation/plan-presentation": [
-      {
-        "source": "shared/scripts/pptx/slide_text.py",
-        "destination": "scripts/slide_text.py"
-      }
-    ],
-    "presentation/validate-presentation": [
-      {
-        "source": "shared/scripts/pptx/slide_text.py",
-        "destination": "scripts/slide_text.py"
-      }
-    ],
-    "presentation/verify-deck": [
-      {
-        "source": "shared/scripts/pptx/check_pptx.py",
-        "destination": "scripts/check_pptx.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/helpers/__init__.py",
-        "destination": "scripts/office/helpers/__init__.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/soffice.py",
-        "destination": "scripts/office/soffice.py"
-      },
-      {
-        "source": "shared/scripts/pptx/slide_text.py",
-        "destination": "scripts/slide_text.py"
-      },
-      {
-        "source": "shared/scripts/pptx/thumbnail.py",
-        "destination": "scripts/thumbnail.py"
-      }
-    ],
-    "presentation/workflow-slides-blocks": [
-      {
-        "source": "shared/scripts/pptx/check_pptx.py",
-        "destination": "scripts/check_pptx.py"
-      },
-      {
-        "source": "shared/scripts/pptx/office/soffice.py",
-        "destination": "scripts/office/soffice.py"
-      },
-      {
-        "source": "shared/scripts/pptx/slide_text.py",
-        "destination": "scripts/slide_text.py"
-      }
-    ],
-    "review/review-code": [
-      {
-        "source": "shared/references/review-standard.md",
-        "destination": "references/review-standard.md"
-      },
-      {
-        "source": "shared/scripts/detect_stack.py",
-        "destination": "scripts/detect_stack.py"
-      }
-    ],
-    "review/setup-review-rules": [
-      {
-        "source": "shared/references/review-standard.md",
-        "destination": "references/review-standard.md"
-      },
-      {
-        "source": "shared/scripts/detect_stack.py",
-        "destination": "scripts/detect_stack.py"
       }
     ],
     "skill-authoring/port-skill": [
@@ -456,7 +436,7 @@
         "destination": "scripts/port_scan.py"
       }
     ],
-    "testing/debug-failing-test": [
+    "verify/debug-failing-test": [
       {
         "source": "shared/references/framework-detection.md",
         "destination": "references/framework-detection.md"
@@ -466,7 +446,17 @@
         "destination": "scripts/detect_stack.py"
       }
     ],
-    "testing/review-tests": [
+    "verify/review-code": [
+      {
+        "source": "shared/references/review-standard.md",
+        "destination": "references/review-standard.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "verify/review-tests": [
       {
         "source": "shared/references/framework-detection.md",
         "destination": "references/framework-detection.md"
@@ -476,7 +466,17 @@
         "destination": "scripts/detect_stack.py"
       }
     ],
-    "testing/write-tests": [
+    "verify/setup-review-rules": [
+      {
+        "source": "shared/references/review-standard.md",
+        "destination": "references/review-standard.md"
+      },
+      {
+        "source": "shared/scripts/detect_stack.py",
+        "destination": "scripts/detect_stack.py"
+      }
+    ],
+    "verify/write-tests": [
       {
         "source": "shared/references/framework-detection.md",
         "destination": "references/framework-detection.md"

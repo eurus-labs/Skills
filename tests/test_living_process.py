@@ -27,7 +27,7 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLERK = os.path.join(REPO, "shared", "scripts", "clerk.py")
 FIXTURES = os.path.join(REPO, "fixtures", "living-process")
-PLUGIN = os.path.join(REPO, "plugins", "living-process")
+PLUGIN = os.path.join(REPO, "plugins", "govern")
 MATERIALIZED = os.path.join(PLUGIN, "skills", "run-living-process", "scripts", "clerk.py")
 REPO_CONFIG = os.path.join(REPO, ".livingprocess", "config.json")
 # What this repository's own settings must keep, whatever else its owner chooses.
@@ -1460,7 +1460,7 @@ class SkillTextTests(unittest.TestCase):
     """The skill and agent text names the checklist, the one-verdict rule, the intent method and the two-holds rule."""
 
     def text(self, *parts):
-        return slurp(os.path.join(REPO, "plugins", "living-process", *parts))
+        return slurp(os.path.join(REPO, "plugins", "govern", *parts))
 
     def test_judge_plan_names_checklist_one_verdict_and_intent_method(self):
         t = self.text("skills", "judge-plan", "SKILL.md")
@@ -2085,29 +2085,29 @@ class TestAutoGate(unittest.TestCase):
 
     def test_living_process_version_0_7_2(self):
         for rel in (
-            ("plugins", "living-process", ".github", "plugin", "plugin.json"),
-            ("plugins", "living-process", ".claude-plugin", "plugin.json"),
+            ("plugins", "govern", ".github", "plugin", "plugin.json"),
+            ("plugins", "govern", ".claude-plugin", "plugin.json"),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            self.assertEqual(data["version"], "0.8.0", rel)
+            self.assertEqual(data["version"], "1.0.0", rel)
         for rel in (
             (".github", "plugin", "marketplace.json"),
             (".claude-plugin", "marketplace.json"),
             ("catalog.json",),
         ):
             data = json.loads(slurp(os.path.join(REPO, *rel)))
-            entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.8.0", rel)
+            entry = next(p for p in data["plugins"] if p["name"] == "govern")
+            self.assertEqual(entry["version"], "1.0.0", rel)
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("0.8.0", readme)
+        self.assertIn("1.0.0", readme)
         self.assertNotIn("0.4.0", readme)
         # The Clerk keeps its own number, and the README names it beside the plugin's.
         clerk_version = re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1)
-        self.assertIn("Version 0.8.0 (Clerk %s)" % clerk_version, readme)
+        self.assertIn("Version 1.0.0 (Clerk %s)" % clerk_version, readme)
         self.assertIn("`clerk.py` (%s)" % clerk_version, readme)
 
     def _reasoning_skill(self, name):
-        return slurp(os.path.join(REPO, "plugins", "reasoning", "skills", name, "SKILL.md"))
+        return slurp(os.path.join(REPO, "plugins", "discovery", "skills", name, "SKILL.md"))
 
     def _flat(self, text):
         return " ".join(text.split())
@@ -2147,7 +2147,7 @@ class TestAutoGate(unittest.TestCase):
         step8 = self._flat(text.split("8. **Write and freeze task cards", 1)[1].split("9. **Judge each card", 1)[0])
         step9 = self._flat(text.split("9. **Judge each card", 1)[1].split("10. **Confirm, then push**", 1)[0])
         for section in (step8, step9):
-            self.assertIn("`living-process` plugin", section)
+            self.assertIn("`govern` plugin", section)
             self.assertIn("stop", section)
             self.assertIn("install", section)
             self.assertIn("never skip silently", section)
@@ -2205,10 +2205,10 @@ class TestAutoGate(unittest.TestCase):
             self.assertEqual(re.findall(r"\[(?:write-task-card|judge-plan|judge-change|plan-judge)\]\(", text), [], name)
 
     def test_reasoning_version_0_9_1(self):
-        gh_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".github", "plugin", "plugin.json"))
-        cl_plugin = slurp(os.path.join(REPO, "plugins", "reasoning", ".claude-plugin", "plugin.json"))
+        gh_plugin = slurp(os.path.join(REPO, "plugins", "discovery", ".github", "plugin", "plugin.json"))
+        cl_plugin = slurp(os.path.join(REPO, "plugins", "discovery", ".claude-plugin", "plugin.json"))
         self.assertEqual(gh_plugin, cl_plugin)
-        self.assertEqual(json.loads(gh_plugin)["version"], "0.9.1")
+        self.assertEqual(json.loads(gh_plugin)["version"], "1.0.0")
         gh_market = slurp(os.path.join(REPO, ".github", "plugin", "marketplace.json"))
         cl_market = slurp(os.path.join(REPO, ".claude-plugin", "marketplace.json"))
         self.assertEqual(gh_market, cl_market)
@@ -2218,9 +2218,9 @@ class TestAutoGate(unittest.TestCase):
             ("catalog.json", slurp(os.path.join(REPO, "catalog.json"))),
         ):
             data = json.loads(raw)
-            entry = next(p for p in data["plugins"] if p["name"] == "reasoning")
-            self.assertEqual(entry["version"], "0.9.1", label)
-        readme = slurp(os.path.join(REPO, "plugins", "reasoning", "README.md"))
+            entry = next(p for p in data["plugins"] if p["name"] == "discovery")
+            self.assertEqual(entry["version"], "1.0.0", label)
+        readme = slurp(os.path.join(REPO, "plugins", "discovery", "README.md"))
         for needle in (
             ".livingprocess/config.json",
             "write-task-card",
@@ -2389,10 +2389,10 @@ class TestAutoGate(unittest.TestCase):
         self.assertEqual(index_unmapped_paths, [])
 
         expected_owners = {
-            ".livingprocess/config.json": "plugin-living-process",
-            ".livingprocess/bin/clerk.py": "plugin-living-process",
+            ".livingprocess/config.json": "plugin-govern",
+            ".livingprocess/bin/clerk.py": "plugin-govern",
             ".github/workflows/living-process-check.yml": "ci-and-rules",
-            "doc/living-process-gate-setup.md": "plugin-living-process",
+            "doc/living-process-gate-setup.md": "plugin-govern",
         }
         for path, area in expected_owners.items():
             self.assertIn(("owns", path), manifest_hits.get(area, []), (area, path, manifest_hits))
@@ -3110,15 +3110,15 @@ class ModelTableTests(unittest.TestCase):
     def test_the_mode_is_released(self):
         for folder in (".claude-plugin", os.path.join(".github", "plugin")):
             data = json.loads(slurp(os.path.join(PLUGIN, folder, "plugin.json")))
-            self.assertEqual(data["version"], "0.8.0", folder)
+            self.assertEqual(data["version"], "1.0.0", folder)
         for path in ((".claude-plugin", "marketplace.json"), (".github", "plugin", "marketplace.json"),
                      ("catalog.json",)):
             data = json.loads(slurp(os.path.join(REPO, *path)))
-            entry = next(p for p in data["plugins"] if p["name"] == "living-process")
-            self.assertEqual(entry["version"], "0.8.0", path)
+            entry = next(p for p in data["plugins"] if p["name"] == "govern")
+            self.assertEqual(entry["version"], "1.0.0", path)
         self.assertEqual(re.search(r'^VERSION = "([\d.]+)"$', slurp(CLERK), re.M).group(1), "0.6.2")
         readme = slurp(os.path.join(PLUGIN, "README.md"))
-        self.assertIn("Version 0.8.0 (Clerk 0.6.2)", readme)
+        self.assertIn("Version 1.0.0 (Clerk 0.6.2)", readme)
         self.assertNotIn("0.7.1", readme)
         self.assertNotIn("0.7.2", readme)
         log = slurp(os.path.join(REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]

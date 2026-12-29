@@ -9,12 +9,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **New `discovery` skills (`define-metrics`, `empirical-check`)**: `define-metrics` fixes Level 1/2/3 real-world success metrics, baselines, excluded vanity metrics, and an explicit kill or pivot bar before building; `empirical-check` runs the cheapest falsifiable pre-build probe (< 2 hours) against project principles and goals and returns `Go`, `Pivot`, or `Kill`.
+
 - **Standalone `odd` plugin (`odd` 0.1.0)**: adds the `odd` skill for lightweight Outcome-Driven Development —
   inspect current state, clarify intent, observable output, must-fail cases, code-grounded constraints, and proof
   bar in at most one 5-question round, build freely within those limits, and verify every criterion with executable
   evidence. Kept separate from `development/implement` and `living-process` so each workflow triggers cleanly.
 
 ### Changed
+
+- **BREAKING: Consolidated 11 plugins into 6 lifecycle plugins (marketplace `1.0.0`)**: replaced fragmented install names with lifecycle groups (`discovery` `1.0.0`, `build` `1.0.0`, `verify` `1.0.0`, `govern` `1.0.0`, `docs` `2.0.0`, `skill-authoring` `0.2.3`). Reinstall using the new plugin names below.
+
+  | Former plugin(s) | New plugin |
+  | --- | --- |
+  | `planning`, `reasoning` | `discovery` (plus new `define-metrics`, `empirical-check`) |
+  | `odd`, `development` | `build` |
+  | `testing`, `review`, `verification` | `verify` |
+  | `living-process` | `govern` |
+  | `docs`, `presentation` | `docs` |
+  | `skill-authoring` | `skill-authoring` (unchanged) |
 
 - **A dropped verdict cannot hide, a person's no counts, and the judges use the gate's Clerk** (plan 60;
   `living-process` 0.8.0, Clerk 0.6.2): a person's `reject` or `veto` in a verdict file on the frozen version of a card

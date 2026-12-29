@@ -24,8 +24,8 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIT = os.path.join(REPO, ".github", "verification")
 SPECS = os.path.join(KIT, "specs")
-HANDOFF = os.path.join(REPO, "plugins", "reasoning", "skills", "coder-handoff", "SKILL.md")
-TEMPLATE = os.path.join(REPO, "plugins", "reasoning", "skills", "write-plan", "references", "plan-template.md")
+HANDOFF = os.path.join(REPO, "plugins", "discovery", "skills", "coder-handoff", "SKILL.md")
+TEMPLATE = os.path.join(REPO, "plugins", "discovery", "skills", "write-plan", "references", "plan-template.md")
 AGENTS = os.path.join(REPO, "AGENTS.md")
 WORKFLOW = os.path.join(REPO, ".github", "workflows", "validate.yml")
 
@@ -276,7 +276,7 @@ class CiJobTests(unittest.TestCase):
         self.assertEqual(verify.rule_names(self.row), ("ci", "handoff_spec", "Model check the hand-off protocol"))
         self.assertEqual(self.row["kind"], "static analysis")
         self.assertEqual(self.row["applies"], [".github/verification/specs/**",
-                                               "plugins/reasoning/skills/coder-handoff/SKILL.md"])
+                                               "plugins/discovery/skills/coder-handoff/SKILL.md"])
         every_row = verify.load_manifest(KIT)["checks"]
         workflows = [slurp(os.path.dirname(WORKFLOW), n) for n in sorted(os.listdir(os.path.dirname(WORKFLOW))) if n.endswith((".yml", ".yaml"))]
         self.assertEqual(verify.mirror_problems(every_row, workflows, REPO), [])

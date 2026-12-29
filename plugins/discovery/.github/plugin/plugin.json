@@ -1,0 +1,29 @@
+{
+  "name": "discovery",
+  "description": "Frame work before building: define real-world success metrics and kill bars (define-metrics), run cheap pre-build probes against principles and goals (empirical-check), turn requirements into system/software requirements and epics (analyze-requirements, derive-software-requirements, group-epics), compare designs (design-solution), write plans (write-plan), and hand approved plans to a coder (coder-handoff). Never changes product code directly.",
+  "version": "1.0.0",
+  "keywords": [
+    "discovery",
+    "metrics",
+    "empirical",
+    "requirements",
+    "design",
+    "planning",
+    "hand-off"
+  ],
+  "author": {
+    "name": "eurus-labs"
+  },
+  "repository": "https://github.com/eurus-labs/Skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/analyze-requirements/",
+    "./skills/coder-handoff/",
+    "./skills/define-metrics/",
+    "./skills/derive-software-requirements/",
+    "./skills/design-solution/",
+    "./skills/empirical-check/",
+    "./skills/group-epics/",
+    "./skills/write-plan/"
+  ]
+}

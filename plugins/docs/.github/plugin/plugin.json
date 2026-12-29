@@ -1,14 +1,15 @@
 {
   "name": "docs",
-  "description": "Write architecture documentation, a product manual, or a document following your own template from repository source, verified dependency and call evidence, and reviewed prose \u2014 you choose the outline, none is mandatory \u2014 and check existing docs against a template. Produces multi-page docs with file:line citations and a human checkpoint for the final readings.",
-  "version": "1.11.0",
+  "description": "Write repository documentation and presentations: produce architecture docs, product manuals, or template-driven docs with file:line citations and verified dependency evidence (document-codebase), and plan, build, check, and validate slide decks and workflow slides on your company template (plan-presentation, build-deck, verify-deck, validate-presentation, workflow-slides-blocks). Presentation skills require python-pptx, Pillow and defusedxml, which they never install.",
+  "version": "2.0.0",
   "keywords": [
     "documentation",
     "architecture",
-    "onboarding",
-    "dependency-graph",
-    "sphinx",
-    "templates"
+    "presentation",
+    "slides",
+    "pptx",
+    "templates",
+    "workflow"
   ],
   "author": {
     "name": "eurus-labs"
@@ -16,6 +17,11 @@
   "repository": "https://github.com/eurus-labs/Skills",
   "license": "MIT",
   "skills": [
-    "./skills/document-codebase/"
+    "./skills/build-deck/",
+    "./skills/document-codebase/",
+    "./skills/plan-presentation/",
+    "./skills/validate-presentation/",
+    "./skills/verify-deck/",
+    "./skills/workflow-slides-blocks/"
   ]
 }

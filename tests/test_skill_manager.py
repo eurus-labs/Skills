@@ -101,12 +101,12 @@ class Access(Server):
     def test_only_real_cases_and_sane_options_run(self):
         with patch("shutil.which", side_effect=on_path("copilot", "claude")):
             bad = [
-                {"plugin": "verification", "case": "no-such-case", "host": "copilot"},
+                {"plugin": "verify", "case": "no-such-case", "host": "copilot"},
                 {"plugin": "../../etc", "case": "passwd", "host": "copilot"},
-                {"plugin": "verification", "case": "none-implement-feature", "host": "bash"},
-                {"plugin": "verification", "case": "none-implement-feature", "host": "copilot", "model": "x; rm -rf /"},
-                {"plugin": "verification", "case": "none-implement-feature", "host": "copilot", "effort": "huge"},
-                {"plugin": "verification", "case": "none-implement-feature", "host": "claude", "max_cost_usd": 500},
+                {"plugin": "verify", "case": "none-implement-feature", "host": "bash"},
+                {"plugin": "verify", "case": "none-implement-feature", "host": "copilot", "model": "x; rm -rf /"},
+                {"plugin": "verify", "case": "none-implement-feature", "host": "copilot", "effort": "huge"},
+                {"plugin": "verify", "case": "none-implement-feature", "host": "claude", "max_cost_usd": 500},
             ]
             for body in bad:
                 status, data = self.request("POST", "/api/run", body)
@@ -115,7 +115,7 @@ class Access(Server):
     def test_a_missing_runner_is_reported(self):
         with patch("shutil.which", side_effect=lambda name: None if name == "copilot" else REAL_WHICH(name)):
             status, data = self.request("POST", "/api/run",
-                                        {"plugin": "verification", "case": "none-implement-feature", "host": "copilot"})
+                                        {"plugin": "verify", "case": "none-implement-feature", "host": "copilot"})
         self.assertEqual(status, 400)
         self.assertIn("not on PATH", data["error"])
 
@@ -127,7 +127,7 @@ class LiveResults(Server):
         return tmp
 
     def write_result(self, repo, stamp, text='{"schemaVersion": 1, "cases": []}'):
-        folder = os.path.join(repo, "plugins", "verification", "evals", "results", stamp)
+        folder = os.path.join(repo, "plugins", "verify", "evals", "results", stamp)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "aggregate-result.json")
         with open(path, "w", encoding="utf-8") as fh:
@@ -176,7 +176,7 @@ class LiveResults(Server):
         repo = self.make_repo()
         self.write_result(repo, "20260101-000000")
         before = ebs.results_signature(repo)
-        folder = os.path.join(repo, "plugins", "verification", "evals", "archive", "20260102-000000")
+        folder = os.path.join(repo, "plugins", "verify", "evals", "archive", "20260102-000000")
         os.makedirs(folder)
         with open(os.path.join(folder, "aggregate-result.json"), "w", encoding="utf-8") as fh:
             fh.write('{"schemaVersion": 1, "cases": []}')
@@ -187,7 +187,7 @@ class LiveResults(Server):
     def test_a_file_that_vanishes_before_its_stat_is_left_out(self):
         repo = self.make_repo()
         keep = self.write_result(repo, "20260101-000000")
-        gone = os.path.join(repo, "plugins", "verification", "evals", "results", "20260102-000000", "aggregate-result.json")
+        gone = os.path.join(repo, "plugins", "verify", "evals", "results", "20260102-000000", "aggregate-result.json")
         with patch.object(ebs.board, "result_files", lambda r=None: [keep, gone]):
             signature, count = ebs.results_signature(repo)
         self.assertEqual(count, 1)
@@ -215,16 +215,16 @@ class LiveResults(Server):
 
 class Transcripts(Server):
     def test_only_result_transcripts_are_served(self):
-        folder = os.path.join(ebs.REPO, "plugins", "verification", "evals", "results", "copilot-2099-01-06T00-00-00Z")
+        folder = os.path.join(ebs.REPO, "plugins", "verify", "evals", "results", "copilot-2099-01-06T00-00-00Z")
         os.makedirs(folder)
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         with open(os.path.join(folder, "c-with.md"), "w") as fh:
             fh.write("# transcript\n")
-        ok = "/transcript?token=t0k3n&raw=1&file=plugins/verification/evals/results/copilot-2099-01-06T00-00-00Z/c-with.md"
+        ok = "/transcript?token=t0k3n&raw=1&file=plugins/verify/evals/results/copilot-2099-01-06T00-00-00Z/c-with.md"
         status, body = self.request("GET", ok, token=None)
         self.assertEqual((status, body), (200, "# transcript\n"))
-        for bad in ("AGENTS.md", "fixtures/EXPECTED.md", "plugins/verification/evals/results/../../../AGENTS.md",
-                    "plugins/verification/evals/trigger/none-implement-feature/prompt.md"):
+        for bad in ("AGENTS.md", "fixtures/EXPECTED.md", "plugins/verify/evals/results/../../../AGENTS.md",
+                    "plugins/verify/evals/trigger/none-implement-feature/prompt.md"):
             status, _ = self.request("GET", "/transcript?token=t0k3n&file=" + bad, token=None)
             self.assertEqual(status, 404, bad)
         self.assertEqual(self.request("GET", ok.replace("t0k3n", "nope"), token=None)[0], 403)
@@ -345,12 +345,12 @@ class TranscriptPage(unittest.TestCase):
 
 class TranscriptServe(Server):
     def test_markdown_is_served_as_a_page_without_scripts_and_raw_on_request(self):
-        folder = os.path.join(ebs.REPO, "plugins", "verification", "evals", "results", "copilot-2099-01-07T00-00-00Z")
+        folder = os.path.join(ebs.REPO, "plugins", "verify", "evals", "results", "copilot-2099-01-07T00-00-00Z")
         os.makedirs(folder)
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         with open(os.path.join(folder, "c-with.md"), "w") as fh:
             fh.write(SAMPLE_SHARE)
-        path = "/transcript?token=t0k3n&file=plugins/verification/evals/results/copilot-2099-01-07T00-00-00Z/c-with.md"
+        path = "/transcript?token=t0k3n&file=plugins/verify/evals/results/copilot-2099-01-07T00-00-00Z/c-with.md"
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         conn.request("GET", path, headers={"Host": "127.0.0.1:%d" % self.port})
         res = conn.getresponse()
@@ -368,7 +368,7 @@ class TranscriptServe(Server):
 class SkillRuns(Server):
     def test_a_list_with_an_unknown_case_is_refused(self):
         with patch("shutil.which", side_effect=on_path("copilot")):
-            status, data = self.request("POST", "/api/run", {"plugin": "verification", "host": "copilot",
+            status, data = self.request("POST", "/api/run", {"plugin": "verify", "host": "copilot",
                                                              "cases": ["verify-change-pr-vs-issue", "rm -rf"]})
         self.assertEqual(status, 400)
 
@@ -469,8 +469,8 @@ class Install(Server):
 
     def test_commands_are_built_for_this_marketplace_only(self):
         with patch("shutil.which", side_effect=on_path("copilot", "claude")):
-            self.assertEqual(ebs.plugin_command("copilot", "install", "testing")[1:],
-                             ["plugin", "install", "testing@eurus-labs"])
+            self.assertEqual(ebs.plugin_command("copilot", "install", "verify")[1:],
+                             ["plugin", "install", "verify@eurus-labs"])
             self.assertEqual(ebs.plugin_command("claude", "uninstall", "docs")[1:],
                              ["plugin", "uninstall", "docs@eurus-labs"])
             self.assertEqual(ebs.plugin_command("claude", "marketplace-add", source="checkout")[-1], ebs.REPO)
@@ -480,25 +480,25 @@ class Install(Server):
 
     def test_enable_is_built_per_host(self):
         with patch("shutil.which", side_effect=on_path("copilot", "claude")):
-            self.assertEqual(ebs.plugin_command("copilot", "enable", "review")[1:], ["plugin", "enable", "review"])
-            self.assertEqual(ebs.plugin_command("claude", "enable", "review")[1:],
-                             ["plugin", "enable", "review@eurus-labs"])
+            self.assertEqual(ebs.plugin_command("copilot", "enable", "verify")[1:], ["plugin", "enable", "verify"])
+            self.assertEqual(ebs.plugin_command("claude", "enable", "verify")[1:],
+                             ["plugin", "enable", "verify@eurus-labs"])
 
     def fake_listing(self, plugins):
         entry = {"available": True, "marketplace": "x", "error": None, "plugins": plugins}
         return {"copilot": dict(entry), "claude": dict(entry)}
 
     def test_enable_and_uninstall_need_a_listed_plugin_and_stale_names_get_nothing_else(self):
-        listing = self.fake_listing({"reasoning": {"version": "0.2.2", "enabled": False},
+        listing = self.fake_listing({"discovery": {"version": "0.2.2", "enabled": False},
                                      "code-review": {"version": "0.2.0", "enabled": True}})
         with patch("shutil.which", side_effect=on_path("copilot", "claude")), patch.object(ebs, "installed", lambda: listing):
-            for body in ({"action": "enable", "plugin": "review"},         # catalog plugin the host does not list
-                         {"action": "uninstall", "plugin": "review"},
+            for body in ({"action": "enable", "plugin": "verify"},         # catalog plugin the host does not list
+                         {"action": "uninstall", "plugin": "verify"},
                          {"action": "enable", "plugin": "ghost"},
                          {"action": "uninstall", "plugin": "ghost"},
                          {"action": "install", "plugin": "code-review"},    # stale: uninstall only
                          {"action": "update", "plugin": "code-review"},
-                         {"action": "enable", "plugin": "code-review", "plugins": ["code-review", "review"]}):
+                         {"action": "enable", "plugin": "code-review", "plugins": ["code-review", "verify"]}):
                 body = dict(body, host="copilot")
                 self.assertEqual(self.request("POST", "/api/install", body)[0], 400, body)
         hostile = "a;rm -rf ~"
@@ -526,7 +526,7 @@ class Install(Server):
             def terminate(self):
                 pass
 
-        listing = self.fake_listing({"reasoning": {"version": "0.2.2", "enabled": False},
+        listing = self.fake_listing({"discovery": {"version": "0.2.2", "enabled": False},
                                      "code-review": {"version": "0.2.0", "enabled": True}})
         with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs, "spawn", FakeProc), \
                 patch.object(ebs, "installed", lambda: listing):
@@ -534,16 +534,16 @@ class Install(Server):
                                                                    "plugin": "code-review"})[0], 200)
             self.assertEqual(self.wait_for(lambda j: j["status"] != "running")["status"], "done")
             self.assertEqual(self.request("POST", "/api/install", {"host": "copilot", "action": "enable",
-                                                                   "plugin": "reasoning"})[0], 200)
+                                                                   "plugin": "discovery"})[0], 200)
             self.assertEqual(self.wait_for(lambda j: j["status"] != "running")["status"], "done")
         self.assertEqual([c[1:] for c in started], [["plugin", "uninstall", "code-review@eurus-labs"],
-                                                    ["plugin", "enable", "reasoning"]])
+                                                    ["plugin", "enable", "discovery"]])
 
     def test_odd_requests_are_refused(self):
         with patch("shutil.which", side_effect=on_path("copilot", "claude")):
             for body in ({"host": "copilot", "action": "install", "plugin": "not-a-plugin"},
-                         {"host": "copilot", "action": "rm", "plugin": "testing"},
-                         {"host": "zsh", "action": "install", "plugin": "testing"},
+                         {"host": "copilot", "action": "rm", "plugin": "verify"},
+                         {"host": "zsh", "action": "install", "plugin": "verify"},
                          {"host": "claude", "action": "marketplace-add", "source": "https://evil.example/x"}):
                 self.assertEqual(self.request("POST", "/api/install", body)[0], 400, body)
 
@@ -566,11 +566,11 @@ class Install(Server):
 
         with patch("shutil.which", side_effect=on_path("copilot")), patch.object(ebs, "spawn", FakeProc):
             status, _ = self.request("POST", "/api/install", {"host": "copilot", "action": "install",
-                                                              "plugins": ["testing", "docs"]})
+                                                              "plugins": ["verify", "docs"]})
             self.assertEqual(status, 200)
             job = self.wait_for(lambda j: j["status"] != "running")
         self.assertEqual(job["status"], "done")
-        self.assertEqual([c[-1] for c in started], ["testing@eurus-labs", "docs@eurus-labs"])
+        self.assertEqual([c[-1] for c in started], ["verify@eurus-labs", "docs@eurus-labs"])
         self.assertIn('Plugin "docs@eurus-labs" installed successfully.', job["log"])
 
     def fake_host(self, started, fail_on=None):
@@ -611,7 +611,7 @@ class Install(Server):
 
     def test_install_all_runs_install_for_the_missing_and_enable_for_the_disabled_and_nothing_else(self):
         names = self.catalog_names()
-        self.assertEqual(len(names), 11)
+        self.assertEqual(len(names), 6)
         missing, disabled = names[2], names[4]
         for host, enable_args in (("copilot", lambda n: ["plugin", "enable", n]),
                                   ("claude", lambda n: ["plugin", "enable", n + "@eurus-labs"])):
@@ -668,13 +668,13 @@ class Install(Server):
         self.assertEqual([c[1:] for c in started], [["plugin", "marketplace", "remove", "eurus-labs"]])
 
     def test_a_failed_uninstall_stops_the_run_and_keeps_the_marketplace(self):
-        plugins = {"docs": {"version": "1", "enabled": True}, "testing": {"version": "1", "enabled": True}}
+        plugins = {"docs": {"version": "1", "enabled": True}, "verify": {"version": "1", "enabled": True}}
         entry = {"available": True, "marketplace": "x", "error": None, "plugins": plugins}
         started = []
         with patch("shutil.which", side_effect=on_path("copilot")),                 patch.object(ebs, "spawn", self.fake_host(started, fail_on=1)),                 patch.object(ebs, "installed", lambda: self.listing_of(entry)):
             self.assertEqual(self.request("POST", "/api/install", {
                 "host": "copilot", "action": "marketplace-remove",
-                "expect": [["uninstall", "docs"], ["uninstall", "testing"], ["marketplace-remove", None]]})[0], 200)
+                "expect": [["uninstall", "docs"], ["uninstall", "verify"], ["marketplace-remove", None]]})[0], 200)
             job = self.wait_for(lambda j: j["status"] != "running")
         self.assertEqual(job["status"], "failed")
         self.assertEqual([c[1:] for c in started], [["plugin", "uninstall", "docs@eurus-labs"]],
@@ -736,8 +736,8 @@ class Install(Server):
 
     def test_installed_keeps_the_scope_and_project_folder_of_claude_plugins(self):
         claude = [{"id": "docs@eurus-labs", "version": "1", "enabled": True, "scope": "user"},
-                  {"id": "testing@eurus-labs", "version": "1", "enabled": True, "scope": "project", "projectPath": "/work/app"},
-                  {"id": "review@eurus-labs", "version": "1", "enabled": False, "scope": "local", "projectPath": "/work/other"},
+                  {"id": "verify@eurus-labs", "version": "1", "enabled": True, "scope": "project", "projectPath": "/work/app"},
+                  {"id": "verify@eurus-labs", "version": "1", "enabled": False, "scope": "local", "projectPath": "/work/other"},
                   {"id": "x@elsewhere", "version": "1", "enabled": True, "scope": "project", "projectPath": "/work/app"}]
         copilot = [{"name": "docs", "marketplace": "eurus-labs", "version": "1", "enabled": True, "scope": "project"}]
 
@@ -749,24 +749,24 @@ class Install(Server):
         with patch("shutil.which", side_effect=on_path("copilot", "claude")), patch.object(ebs, "list_json", fake):
             found = ebs.installed()
         self.assertEqual(found["claude"]["scoped"], [
-            {"name": "testing", "scope": "project", "projectPath": "/work/app"},
-            {"name": "review", "scope": "local", "projectPath": "/work/other"}], "only this marketplace's plugins")
-        self.assertEqual(sorted(found["claude"]["plugins"]), ["docs", "review", "testing"], "a scoped plugin is still listed")
+            {"name": "verify", "scope": "project", "projectPath": "/work/app"},
+            {"name": "verify", "scope": "local", "projectPath": "/work/other"}], "only this marketplace's plugins")
+        self.assertEqual(sorted(found["claude"]["plugins"]), ["docs", "verify"], "a scoped plugin is still listed")
         self.assertEqual(found["claude"]["plugins"]["docs"], {"version": "1", "enabled": True})
         self.assertEqual(found["copilot"]["scoped"], [], "Copilot is unchanged")
 
     def test_remove_marketplace_refuses_claude_plugins_at_project_or_local_scope_and_shows_the_commands(self):
         entry = {"available": True, "marketplace": "x", "error": None,
-                 "plugins": {"docs": {"version": "1", "enabled": True}, "testing": {"version": "1", "enabled": True},
-                             "review": {"version": "1", "enabled": True}},
-                 "scoped": [{"name": "testing", "scope": "project", "projectPath": "/work/app"},
-                            {"name": "review", "scope": "local", "projectPath": "/work/other"}]}
-        expect = [["uninstall", "docs"], ["uninstall", "testing"], ["uninstall", "review"], ["marketplace-remove", None]]
+                 "plugins": {"docs": {"version": "1", "enabled": True}, "verify": {"version": "1", "enabled": True},
+                             "discovery": {"version": "1", "enabled": True}},
+                 "scoped": [{"name": "verify", "scope": "project", "projectPath": "/work/app"},
+                            {"name": "discovery", "scope": "local", "projectPath": "/work/other"}]}
+        expect = [["uninstall", "docs"], ["uninstall", "verify"], ["uninstall", "discovery"], ["marketplace-remove", None]]
         status, data, started = self.run_bulk("claude", "marketplace-remove", entry, expect)
         self.assertEqual(status, 400)
-        self.assertIn('testing (project scope, /work/app): cd "/work/app" && claude plugin uninstall testing@eurus-labs --scope project',
+        self.assertIn('verify (project scope, /work/app): cd "/work/app" && claude plugin uninstall verify@eurus-labs --scope project',
                       data["error"])
-        self.assertIn('review (local scope, /work/other): cd "/work/other" && claude plugin uninstall review@eurus-labs --scope local',
+        self.assertIn('discovery (local scope, /work/other): cd "/work/other" && claude plugin uninstall discovery@eurus-labs --scope local',
                       data["error"])
         self.assertIn("does not edit a project's settings", data["error"])
         self.assertNotIn("docs", data["error"].split("\n", 1)[1], "the user-scope plugin is not listed")
@@ -829,7 +829,7 @@ class Install(Server):
         self.assertIn(stale, data["error"])
         self.assertEqual(started, [])
         # Missing, not a list, forged, extra, reordered: all refused, nothing runs.
-        both = {"docs": {"version": "1", "enabled": True}, "testing": {"version": "1", "enabled": True}}
+        both = {"docs": {"version": "1", "enabled": True}, "verify": {"version": "1", "enabled": True}}
         removal = dict(entry, plugins=both)
         end = ["marketplace-remove", None]
         for action, host_entry, forged in (
@@ -838,9 +838,9 @@ class Install(Server):
                 ("install-all", entry, [["enable", names[0]]]), ("install-all", entry, [["install", names[0], "x"]]),
                 ("marketplace-remove", removal, None),
                 ("marketplace-remove", removal, [end]),
-                ("marketplace-remove", removal, [["uninstall", "testing"], ["uninstall", "docs"], end]),
-                ("marketplace-remove", removal, [["uninstall", "docs"], ["uninstall", "testing"]]),
-                ("marketplace-remove", removal, [["uninstall", "docs"], ["uninstall", "testing"], ["marketplace-remove", "x"]])):
+                ("marketplace-remove", removal, [["uninstall", "verify"], ["uninstall", "docs"], end]),
+                ("marketplace-remove", removal, [["uninstall", "docs"], ["uninstall", "verify"]]),
+                ("marketplace-remove", removal, [["uninstall", "docs"], ["uninstall", "verify"], ["marketplace-remove", "x"]])):
             status, data, started = self.run_bulk("claude", action, host_entry, forged)
             self.assertEqual(status, 400, (action, forged))
             self.assertEqual(started, [], (action, forged))
@@ -961,7 +961,7 @@ class Sigterm(unittest.TestCase):
         checkout = results_guard.temp_checkout(os.path.join(tmp, "checkout"))
         proc, port, token = self.start(env, checkout)
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-        conn.request("POST", "/api/run", body=json.dumps({"plugin": "verification", "case": "none-implement-feature", "host": "claude"}),
+        conn.request("POST", "/api/run", body=json.dumps({"plugin": "verify", "case": "none-implement-feature", "host": "claude"}),
                      headers={"Host": "127.0.0.1:%d" % port, "X-Board-Token": token, "Content-Type": "application/json"})
         self.assertEqual(conn.getresponse().status, 200)
         conn.close()
@@ -1283,7 +1283,7 @@ class MigratedRun(Server):
         class FakeProc:
             def __init__(self, command, *a, **k):
                 commands.append(command)
-                self.stdout = io.StringIO("transcript file: plugins/testing/evals/results/x/a-with-1.jsonl\nwrote it\n")
+                self.stdout = io.StringIO("transcript file: plugins/verify/evals/results/x/a-with-1.jsonl\nwrote it\n")
                 self.terminated = False
 
             def wait(self):
@@ -1302,23 +1302,23 @@ class MigratedRun(Server):
         return commands, job
 
     def test_a_claude_run_is_one_run_eval_process_with_every_case_and_option(self):
-        body = {"plugin": "testing", "cases": ["write-tests-no-tests-yet", "review-tests-why-not-caught"], "host": "claude",
+        body = {"plugin": "verify", "cases": ["write-tests-no-tests-yet", "review-tests-why-not-caught"], "host": "claude",
                 "arms": "with", "model": "sonnet", "max_cost_usd": 3}
         commands, job = self.run_and_wait(body)
         self.assertEqual(len(commands), 1)
-        self.assertEqual(commands[0][:-2], [sys.executable, os.path.join("tools", "run_eval.py"), "plugins/testing", "--host", "claude",
+        self.assertEqual(commands[0][:-2], [sys.executable, os.path.join("tools", "run_eval.py"), "plugins/verify", "--host", "claude",
                                             "--arms", "with", "--max-cost-usd", "3", "--case", "write-tests-no-tests-yet",
                                             "--case", "review-tests-why-not-caught", "--model", "sonnet"])
         self.assertEqual(commands[0][-2], "--stop-file")
         self.assertFalse(os.path.exists(os.path.dirname(commands[0][-1])), "the stop file's folder is removed after the run")
         self.assertEqual(job["status"], "done")
         self.assertEqual(job["maxCostUsd"], 3.0)
-        self.assertIn("transcript file: plugins/testing/evals/results/x/a-with-1.jsonl", job["log"],
+        self.assertIn("transcript file: plugins/verify/evals/results/x/a-with-1.jsonl", job["log"],
                       "the page and the extension list the transcripts from these lines")
         self.assertIsNone(job["question"], "a run_eval run asks nothing")
 
     def test_a_copilot_run_goes_through_run_eval_too_and_shows_its_ceiling(self):
-        body = {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "copilot", "effort": "low", "model": "gpt-5"}
+        body = {"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "copilot", "effort": "low", "model": "gpt-5"}
         commands, job = self.run_and_wait(body)
         self.assertEqual(commands[0][commands[0].index("--host") + 1], "copilot")
         self.assertEqual(commands[0][commands[0].index("--arms") + 1], "with,without")
@@ -1328,11 +1328,11 @@ class MigratedRun(Server):
         self.assertEqual(job["host"], "copilot")
 
     def test_a_failed_run_says_so_and_an_unknown_case_is_refused(self):
-        commands, job = self.run_and_wait({"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"}, code=1)
+        commands, job = self.run_and_wait({"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "claude"}, code=1)
         self.assertEqual(job["status"], "failed")
         self.assertIn("run_eval.py exited 1", "\n".join(job["log"]))
         with patch("shutil.which", side_effect=on_path("claude")):
-            self.assertEqual(self.request("POST", "/api/run", {"plugin": "testing", "case": "ghost", "host": "claude"})[0], 400)
+            self.assertEqual(self.request("POST", "/api/run", {"plugin": "verify", "case": "ghost", "host": "claude"})[0], 400)
 
     def test_stop_creates_the_stop_file_and_the_runner_saves_before_any_terminate(self):
         started = threading.Event()
@@ -1374,7 +1374,7 @@ class MigratedRun(Server):
         Cooperative.__init__ = tracking
         with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Cooperative), \
                 patch.object(ebs, "STOP_GRACE", 5.0):
-            self.request("POST", "/api/run", {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"})
+            self.request("POST", "/api/run", {"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "claude"})
             self.assertTrue(started.wait(10))
             self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)
             job = self.wait_for(lambda j: j["status"] != "running")
@@ -1411,7 +1411,7 @@ class MigratedRun(Server):
 
         with patch("shutil.which", side_effect=on_path("claude")), patch.object(ebs, "spawn", Blocking), \
                 patch.object(ebs, "STOP_GRACE", 0.1):
-            self.request("POST", "/api/run", {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "claude"})
+            self.request("POST", "/api/run", {"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "claude"})
             self.assertTrue(started.wait(10))
             self.assertEqual(self.request("POST", "/api/stop", {})[0], 200)
             job = self.wait_for(lambda j: j["status"] != "running")
@@ -1419,8 +1419,8 @@ class MigratedRun(Server):
         self.assertTrue(procs[0].terminated)
 
     def test_every_plugin_on_either_host_starts_run_eval(self):
-        for plugin, case in (("verification", "none-implement-feature"), ("docs", "none-chat-question"),
-                             ("testing", "write-tests-no-tests-yet")):
+        for plugin, case in (("verify", "none-implement-feature"), ("docs", "none-chat-question"),
+                             ("verify", "write-tests-no-tests-yet")):
             for host in ("claude", "copilot"):
                 with self.subTest(plugin=plugin, host=host):
                     commands, job = self.run_and_wait({"plugin": plugin, "case": case, "host": host})
@@ -1444,28 +1444,28 @@ class MigratedRun(Server):
             found = ebs.installed()
         self.assertNotIn("agy", found)
         with patch("shutil.which", side_effect=on_path("agy")):
-            status, data = self.request("POST", "/api/install", {"host": "agy", "action": "install", "plugin": "testing"})
+            status, data = self.request("POST", "/api/install", {"host": "agy", "action": "install", "plugin": "verify"})
             self.assertEqual(status, 400)
             self.assertIn("not supported", data["error"])
             status, data = self.request("POST", "/api/run",
-                                        {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+                                        {"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "agy",
                                          "effort": "minimal"})
             self.assertEqual(status, 400)
             self.assertIn("reasoning effort", data["error"])
-        commands, job = self.run_and_wait({"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+        commands, job = self.run_and_wait({"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "agy",
                                            "effort": "medium"}, which=("agy",))
         self.assertEqual(job["status"], "done")
         self.assertEqual(commands[0][commands[0].index("--host") + 1], "agy")
         self.assertEqual(commands[0][commands[0].index("--reasoning-effort") + 1], "medium")
 
     def test_judge_host_is_passed_to_run_eval_and_copilot_judge_is_refused(self):
-        commands, job = self.run_and_wait({"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+        commands, job = self.run_and_wait({"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "agy",
                                            "judge_host": "agy"}, which=("agy",))
         self.assertEqual(job["status"], "done")
         self.assertEqual(commands[0][commands[0].index("--judge-host") + 1], "agy")
         with patch("shutil.which", side_effect=on_path("agy", "copilot")):
             status, data = self.request("POST", "/api/run",
-                                        {"plugin": "testing", "case": "write-tests-no-tests-yet", "host": "agy",
+                                        {"plugin": "verify", "case": "write-tests-no-tests-yet", "host": "agy",
                                          "judge_host": "copilot"})
         self.assertEqual(status, 400)
         self.assertIn("cannot run as the LLM judge", data["error"])

@@ -380,8 +380,8 @@ class LoadPluginEvals(TreeTest):
             cd.load_plugin_evals(os.path.join(self.tmp, "plugins", "demo"))
 
     def test_the_real_testing_plugin_loads_every_case_and_grader_on_disk(self):
-        found = cd.load_plugin_evals(os.path.join(REPO, "plugins", "testing"))
-        cases, graders, _ = counts_on_disk("testing")
+        found = cd.load_plugin_evals(os.path.join(REPO, "plugins", "verify"))
+        cases, graders, _ = counts_on_disk("verify")
         self.assertEqual(len(found), cases)
         self.assertEqual(sum(len(e["grader_list"]) for e in found), graders)
 
@@ -464,7 +464,7 @@ class JavaScriptRegExp(TreeTest):
 
     def test_the_testing_graders_pass(self):
         for folder in ("debug-failing-test", "review-tests", "write-tests", "_plugin"):
-            doc = load(REPO, "plugins/testing/evals/%s/graders.json" % folder)
+            doc = load(REPO, "plugins/verify/evals/%s/graders.json" % folder)
             for graders in doc["cases"].values():
                 for g in graders["code"]:
                     for key in ("pattern", "input_match"):
@@ -525,7 +525,7 @@ class RealRepository(unittest.TestCase):
                     quiet_cases += 1
                     self.assertTrue(entry["name"].startswith(entry["folder"]), entry["name"])
                     self.assertEqual(entry["expected"]["related_skill_ids"], [], entry["name"])
-        self.assertEqual((none_cases, quiet_cases), (15, 46))
+        self.assertEqual((none_cases, quiet_cases), (18, 46))
 
 
 class Verdicts(unittest.TestCase):

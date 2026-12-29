@@ -46,11 +46,13 @@ SANDBOX_TOOLS = ("bwrap", "socat")  # what `sandbox_problem` looks for on Linux;
 def copy_testing(root):
     """A repository holding a copy of the real `testing` plugin and the three fixtures its behavior cases use."""
     repo = os.path.join(root, "repo")
-    shutil.copytree(os.path.join(REPO, "plugins", "testing"), os.path.join(repo, "plugins", "testing"),
+    shutil.copytree(os.path.join(REPO, "plugins", "verify"), os.path.join(repo, "plugins", "verify"),
                     ignore=shutil.ignore_patterns("archive", "results", "__pycache__"))
-    for name in ("01-buggy-code-no-tests", "02-wrong-test", "03-weak-suite"):
-        shutil.copytree(os.path.join(REPO, "fixtures", name), os.path.join(repo, "fixtures", name),
-                        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
+    for name in ('01-buggy-code-no-tests', '02-wrong-test', '03-weak-suite', '04-security', '05-mixed-monorepo', '07-unverified-change', '08-codified-bug', '10-required-check-blocked', '11-skipped-test-hides-bug', '12-pre-existing-failure', '13-pipes-in-ci', '14-local-verify-skill', '15-shared-code-change', '24-work-map'):
+        src_fx = os.path.join(REPO, "fixtures", name)
+        if os.path.isdir(src_fx):
+            shutil.copytree(src_fx, os.path.join(repo, "fixtures", name),
+                            ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
     return repo
 
 
@@ -175,10 +177,10 @@ class ClaudeRuns(Fake):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.repo = copy_testing(self.tmp)
-        self.plugin = os.path.join(self.repo, "plugins", "testing")
+        self.plugin = os.path.join(self.repo, "plugins", "verify")
 
     def test_the_copy_is_a_valid_migrated_plugin(self):
-        self.assertEqual(definitions.run(self.repo, only="testing").errors, [])
+        self.assertEqual(definitions.run(self.repo, only="verify").errors, [])
 
     def test_both_arms_write_a_result_in_the_decision_9_shape(self):
         self.scenario(agent={"with": {"transcript": FIRES}, "without": {"transcript": SILENT}})
@@ -190,10 +192,10 @@ class ClaudeRuns(Fake):
                                               "partial", "partialReason", "suite")},
                          {"schemaVersion": 1, "host": "claude", "runner": "run_eval", "model": None,
                           "reasoningEffort": None, "judgeModel": "haiku", "partial": False, "partialReason": None,
-                          "suite": {"plugins": [{"name": "testing"}], "sandboxReadCount": 0}})
+                          "suite": {"plugins": [{"name": "verify"}], "sandboxReadCount": 0}})
         self.assertAlmostEqual(doc["costUsd"], 0.05)
         case = doc["cases"][0]
-        self.assertEqual((case["name"], case["owner"]), ("write-tests-no-tests-yet", "testing/write-tests"))
+        self.assertEqual((case["name"], case["owner"]), ("write-tests-no-tests-yet", "verify/write-tests"))
         with_run, without_run = case["arms"]["with"][0], case["arms"]["without"][0]
         self.assertEqual(with_run["score"], 1.0)
         self.assertEqual([(g["id"], g["verdict"]["verdict"]) for g in with_run["graders"]],
@@ -223,7 +225,7 @@ class ClaudeRuns(Fake):
         self.assertEqual(sorted(agent), ["with", "without"])
         copy = flag_value(agent["with"], "--plugin-dir")
         self.assertNotEqual(copy, self.plugin, "the with arm loads a throwaway copy, never the checkout")
-        self.assertEqual(os.path.basename(copy), "testing")
+        self.assertEqual(os.path.basename(copy), "verify")
         self.assertNotIn("--plugin-dir", agent["without"])
 
         def comparable(argv):
@@ -1992,7 +1994,7 @@ class Cli(unittest.TestCase):
         self.assertNotIn("claude plugin eval", run.stderr)
 
     def test_host_is_required(self):
-        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"), "plugins/testing"],
+        run = subprocess.run([sys.executable, os.path.join(REPO, "tools", "run_eval.py"), "plugins/verify"],
                              capture_output=True, text=True, cwd=REPO)
         self.assertEqual(run.returncode, 2)
         self.assertIn("--host", run.stderr)

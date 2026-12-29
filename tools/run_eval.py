@@ -20,9 +20,9 @@ in `tools/eval_hosts/`, saves the transcript and grades the run:
 | Copilot CLI | no (plan) | no | recognized transcript | no |
 | Antigravity CLI | no (plan) | no | no | yes |
 
-    python3 tools/run_eval.py plugins/testing --host claude --case 'write-tests-*' --max-cost-usd 3
-    python3 tools/run_eval.py plugins/testing --host copilot --model gpt-5 --arms with
-    python3 tools/run_eval.py plugins/testing --host agy --judge-host agy --arms with
+    python3 tools/run_eval.py plugins/verify --host claude --case 'write-tests-*' --max-cost-usd 3
+    python3 tools/run_eval.py plugins/verify --host copilot --model gpt-5 --arms with
+    python3 tools/run_eval.py plugins/verify --host agy --judge-host agy --arms with
 
 The result goes to plugins/<plugin>/evals/results/<host>-<time>/aggregate-result.json (git-ignored), beside the
 transcripts and one `*.evidence.json` per run: the prompt, the reply, the tool calls, the diff of the files the run

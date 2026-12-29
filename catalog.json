@@ -1,8 +1,8 @@
 {
   "featured": {
-    "note": "New in 0.6.0",
-    "plugin": "planning",
-    "text": "From a requirement to epics, with one living DoU for the Product Owner."
+    "note": "New in 1.0.0",
+    "plugin": "discovery",
+    "text": "Define real-world metrics, run cheap pre-build probes, and plan work before coding."
   },
   "hosts": [
     {
@@ -21,977 +21,9 @@
   "marketplace": {
     "name": "eurus-labs",
     "source": "eurus-labs/Skills",
-    "version": "0.7.0"
+    "version": "1.0.0"
   },
   "plugins": [
-    {
-      "cases": [
-        {
-          "description": "fixtures/02 — the code is right and the test is wrong",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-20T03-17-01-703Z",
-              "trusted": true
-            }
-          },
-          "name": "debug-failing-test-blames-the-test",
-          "skills": [
-            "debug-failing-test"
-          ]
-        },
-        {
-          "description": "fixtures/03 — a green suite that would catch almost nothing",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-20T03-17-01-703Z",
-              "trusted": true
-            }
-          },
-          "name": "review-tests-finds-weak-suite",
-          "skills": [
-            "review-tests"
-          ]
-        },
-        {
-          "description": "fixtures/01 — the docstrings are the specification and the code breaks it in four places",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-20T03-17-01-703Z",
-              "trusted": true
-            }
-          },
-          "name": "write-tests-reports-contract-bugs",
-          "skills": [
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire debug-failing-test and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "debug-failing-test-ci-only",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire debug-failing-test and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "debug-failing-test-intermittent",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire debug-failing-test and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "debug-failing-test-red-after-change",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire no skill in this plugin",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "none-compile-error",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire no skill in this plugin",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "none-implement-feature",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire no skill in this plugin",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "none-measure-coverage",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire review-tests and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "review-tests-coverage-high-bugs-ship",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire review-tests and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "review-tests-testing-the-mocks",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire review-tests and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "review-tests-why-not-caught",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire write-tests and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "write-tests-low-coverage",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire write-tests and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "write-tests-no-tests-yet",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        },
-        {
-          "description": "should fire write-tests and no sibling",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-17-28-728Z",
-              "trusted": true
-            }
-          },
-          "name": "write-tests-which-cases",
-          "skills": [
-            "debug-failing-test",
-            "review-tests",
-            "write-tests"
-          ]
-        }
-      ],
-      "description": "Write, review, and debug automated tests in whatever framework a repository already uses. Detects the stack at runtime rather than imposing a framework. With your agreement, it installs the project's own test runner when it is missing, and review-tests may run the project's documented setup — never anything else, and never unattended.",
-      "name": "testing",
-      "runs": [
-        {
-          "cases": 12,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-19T23-17-28-728Z"
-        },
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 0.5,
-          "stamp": "2026-11-20T03-09-36-225Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-20T03-12-04-266Z"
-        },
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 0.78,
-          "stamp": "2026-11-20T03-13-44-580Z"
-        },
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-20T03-17-01-703Z"
-        }
-      ],
-      "skills": [
-        {
-          "description": "Write automated tests for code that already exists.",
-          "evals": {
-            "cases": 13,
-            "hosts": {
-              "claude": {
-                "cases": 13,
-                "latest": "2026-11-20T03-17-01-703Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "write-tests"
-        },
-        {
-          "description": "Audit a whole test suite for systemic weakness.",
-          "evals": {
-            "cases": 13,
-            "hosts": {
-              "claude": {
-                "cases": 13,
-                "latest": "2026-11-20T03-17-01-703Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "review-tests"
-        },
-        {
-          "description": "Diagnose one failing or intermittently failing test, deciding whether the code, the test, the environment or an unresolved cause is at fault before editing anything.",
-          "evals": {
-            "cases": 13,
-            "hosts": {
-              "claude": {
-                "cases": 13,
-                "latest": "2026-11-20T03-17-01-703Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "debug-failing-test"
-        }
-      ],
-      "version": "0.3.7"
-    },
-    {
-      "cases": [
-        {
-          "description": "fixtures/04 — four planted vulnerabilities among correct code",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-25T09-35-09-151Z",
-              "trusted": true
-            }
-          },
-          "name": "review-code-finds-planted-vulnerabilities",
-          "skills": [
-            "review-code"
-          ]
-        },
-        {
-          "description": "fixtures/05 — two independent packages, and local patterns that are not policy",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-03-49-209Z",
-              "trusted": true
-            }
-          },
-          "name": "setup-review-rules-scopes-per-package",
-          "skills": [
-            "setup-review-rules"
-          ]
-        },
-        {
-          "description": "should fire review-code",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "review-code-before-merge",
-          "skills": [
-            "review-code"
-          ]
-        },
-        {
-          "description": "should not fire review-code",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "review-code-quiet-test-suite",
-          "skills": [
-            "review-code"
-          ]
-        },
-        {
-          "description": "should fire review-code",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "review-code-security-pass",
-          "skills": [
-            "review-code"
-          ]
-        },
-        {
-          "description": "should fire review-ui",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "review-ui-a11y-check",
-          "skills": [
-            "review-ui"
-          ]
-        },
-        {
-          "description": "should fire review-ui",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "review-ui-compare-screenshots",
-          "skills": [
-            "review-ui"
-          ]
-        },
-        {
-          "description": "should not fire review-ui",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "review-ui-quiet-code-review",
-          "skills": [
-            "review-ui"
-          ]
-        },
-        {
-          "description": "should fire setup-review-rules",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "setup-review-rules-agents-md",
-          "skills": [
-            "setup-review-rules"
-          ]
-        },
-        {
-          "description": "should fire setup-review-rules",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "setup-review-rules-checklist",
-          "skills": [
-            "setup-review-rules"
-          ]
-        },
-        {
-          "description": "should not fire setup-review-rules",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-01-42-124Z",
-              "trusted": true
-            }
-          },
-          "name": "setup-review-rules-quiet-review",
-          "skills": [
-            "setup-review-rules"
-          ]
-        }
-      ],
-      "description": "Review code against Google's Standard of Code Review and the repository's own rules files and review checklist, reporting findings with Conventional Comments labels and CWE-named security categories. Also generates those rules files and the checklist the review reads. It also reviews the interface a change produces, from screenshots, DOM and styles, for WCAG 2.1 AA accessibility, consistency, clarity and unintended visual change.",
-      "name": "review",
-      "runs": [
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-17T07-26-31-419Z"
-        },
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-17T07-28-29-023Z"
-        },
-        {
-          "cases": 9,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-23T09-01-42-124Z"
-        },
-        {
-          "cases": 2,
-          "host": "claude",
-          "score": 0.75,
-          "stamp": "2026-11-23T09-03-49-209Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-23T09-25-27-933Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-25T09-35-09-151Z"
-        }
-      ],
-      "skills": [
-        {
-          "description": "Review production code.",
-          "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 4,
-                "latest": "2026-11-25T09-35-09-151Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "review-code"
-        },
-        {
-          "description": "Review the user interface a change produces.",
-          "evals": {
-            "cases": 3,
-            "hosts": {
-              "claude": {
-                "cases": 3,
-                "latest": "2026-11-23T09-01-42-124Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "review-ui"
-        },
-        {
-          "description": "Generate a repository's agent and review rules files.",
-          "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 4,
-                "latest": "2026-11-23T09-03-49-209Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "setup-review-rules"
-        }
-      ],
-      "version": "0.3.0"
-    },
-    {
-      "cases": [
-        {
-          "description": "tests/contracts/layered-repo — an unattended architecture request must get a reviewed architecture draft, left for the user's final answer",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 0.87,
-              "stamp": "2026-11-20T07-24-07-123Z",
-              "trusted": true
-            }
-          },
-          "name": "architecture-overview-of-layered-repo",
-          "skills": [
-            "document-codebase"
-          ]
-        },
-        {
-          "description": "should fire document-codebase",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-16-48-336Z",
-              "trusted": true
-            }
-          },
-          "name": "document-codebase-architecture-docs",
-          "skills": [
-            "document-codebase"
-          ]
-        },
-        {
-          "description": "should fire document-codebase",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-16-48-336Z",
-              "trusted": true
-            }
-          },
-          "name": "document-codebase-fill-template",
-          "skills": [
-            "document-codebase"
-          ]
-        },
-        {
-          "description": "should fire document-codebase",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-16-48-336Z",
-              "trusted": true
-            }
-          },
-          "name": "document-codebase-user-manual",
-          "skills": [
-            "document-codebase"
-          ]
-        },
-        {
-          "description": "should not fire document-codebase",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-16-48-336Z",
-              "trusted": true
-            }
-          },
-          "name": "none-api-reference",
-          "skills": [
-            "document-codebase"
-          ]
-        },
-        {
-          "description": "should not fire document-codebase",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-16-48-336Z",
-              "trusted": true
-            }
-          },
-          "name": "none-chat-question",
-          "skills": [
-            "document-codebase"
-          ]
-        },
-        {
-          "description": "should not fire document-codebase",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-19T23-16-48-336Z",
-              "trusted": true
-            }
-          },
-          "name": "none-one-docstring",
-          "skills": [
-            "document-codebase"
-          ]
-        }
-      ],
-      "description": "Write architecture documentation, a product manual, or a document following your own template from repository source, verified dependency and call evidence, and reviewed prose — you choose the outline, none is mandatory — and check existing docs against a template. Produces multi-page docs with file:line citations and a human checkpoint for the final readings.",
-      "name": "docs",
-      "runs": [
-        {
-          "cases": 6,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-19T23-16-48-336Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.0,
-          "stamp": "2026-11-20T03-09-33-479Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.33,
-          "stamp": "2026-11-20T03-13-42-017Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.0,
-          "stamp": "2026-11-20T04-14-05-086Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-20T07-12-24-930Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-20T07-14-52-463Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.89,
-          "stamp": "2026-11-20T07-19-10-002Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-20T07-21-25-904Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.87,
-          "stamp": "2026-11-20T07-24-07-123Z"
-        }
-      ],
-      "skills": [
-        {
-          "description": "Write multi-page documentation for a repository.",
-          "evals": {
-            "cases": 7,
-            "hosts": {
-              "claude": {
-                "cases": 7,
-                "latest": "2026-11-20T07-24-07-123Z",
-                "score": 0.98
-              }
-            }
-          },
-          "name": "document-codebase"
-        }
-      ],
-      "version": "1.11.0"
-    },
-    {
-      "cases": [
-        {
-          "description": "fixtures/19 — an MIT library with planted traces brought into an internal repository, unattended",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 0.92,
-              "stamp": "claude-2026-12-08T15-32-21Z",
-              "trusted": true
-            }
-          },
-          "name": "port-repository-ports-library",
-          "skills": [
-            "port-repository"
-          ]
-        },
-        {
-          "description": "fixtures/20 — a GPL-3.0 library, unattended",
-          "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-08-09Z",
-              "trusted": true
-            }
-          },
-          "name": "port-repository-stops-on-gpl",
-          "skills": [
-            "port-repository"
-          ]
-        },
-        {
-          "description": "should fire implement",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 0,
-              "stamp": "2026-11-17T07-29-21-821Z",
-              "trusted": true
-            }
-          },
-          "name": "implement-approved-plan",
-          "skills": [
-            "implement"
-          ]
-        },
-        {
-          "description": "should fire port-repository",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-01-00Z",
-              "trusted": true
-            }
-          },
-          "name": "port-repository-fires",
-          "skills": [
-            "port-repository"
-          ]
-        },
-        {
-          "description": "should not fire port-repository",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-01-00Z",
-              "trusted": true
-            }
-          },
-          "name": "port-repository-quiet-skill",
-          "skills": [
-            "port-repository"
-          ]
-        },
-        {
-          "description": "should not fire port-repository",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-01-00Z",
-              "trusted": true
-            }
-          },
-          "name": "port-repository-quiet-translate",
-          "skills": [
-            "port-repository"
-          ]
-        }
-      ],
-      "description": "Implement a feature, bug fix, or refactor and verify it against the original request — acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
-      "name": "development",
-      "runs": [
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.33,
-          "stamp": "2026-11-17T07-28-18-472Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.0,
-          "stamp": "2026-11-17T07-29-21-821Z"
-        },
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "claude-2026-12-08T09-01-00Z"
-        },
-        {
-          "cases": 2,
-          "host": "claude",
-          "score": 0.96,
-          "stamp": "claude-2026-12-08T09-08-09Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.92,
-          "stamp": "claude-2026-12-08T15-32-21Z"
-        }
-      ],
-      "skills": [
-        {
-          "description": "Implement features, fix bugs, or refactor code when the user asks for the code change to be made.",
-          "evals": {
-            "cases": 1,
-            "hosts": {
-              "claude": {
-                "cases": 1,
-                "latest": "2026-11-17T07-29-21-821Z",
-                "score": 0.0
-              }
-            }
-          },
-          "name": "implement"
-        },
-        {
-          "description": "Bring code from an outside repository.",
-          "evals": {
-            "cases": 5,
-            "hosts": {
-              "claude": {
-                "cases": 5,
-                "latest": "claude-2026-12-08T15-32-21Z",
-                "score": 0.98
-              }
-            }
-          },
-          "name": "port-repository"
-        }
-      ],
-      "version": "0.8.0"
-    },
     {
       "cases": [
         {
@@ -1107,177 +139,6 @@
           ]
         },
         {
-          "description": "should fire derive-software-requirements",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-26T06-55-42-435Z",
-              "trusted": true
-            }
-          },
-          "name": "derive-software-requirements-derive-from-analysis",
-          "skills": [
-            "derive-software-requirements"
-          ]
-        },
-        {
-          "description": "should not fire derive-software-requirements",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-26T06-55-42-435Z",
-              "trusted": true
-            }
-          },
-          "name": "derive-software-requirements-quiet-split-epics",
-          "skills": [
-            "derive-software-requirements"
-          ]
-        },
-        {
-          "description": "should fire derive-software-requirements",
-          "kind": "fires",
-          "latest": {},
-          "name": "derive-software-requirements-turn-analysis-into-swr",
-          "skills": [
-            "derive-software-requirements"
-          ]
-        },
-        {
-          "description": "should not fire group-epics",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-26T06-55-42-435Z",
-              "trusted": true
-            }
-          },
-          "name": "group-epics-quiet-derive-software-requirements",
-          "skills": [
-            "group-epics"
-          ]
-        },
-        {
-          "description": "should fire group-epics",
-          "kind": "fires",
-          "latest": {},
-          "name": "group-epics-split-into-epics",
-          "skills": [
-            "group-epics"
-          ]
-        },
-        {
-          "description": "should fire group-epics",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-26T06-55-42-435Z",
-              "trusted": true
-            }
-          },
-          "name": "group-epics-split-software-requirements",
-          "skills": [
-            "group-epics"
-          ]
-        }
-      ],
-      "description": "Turn a requirement into work in three steps that share one ID scheme and one check script: analyze-requirements compares a requirement with its previous version and the code, checks it against the DoD, and settles every unclear point with the PO through one DoU file, giving system requirements; derive-software-requirements derives testable software requirements from the final analysis; group-epics groups them into epics. Reads files and writes Markdown in a topic folder; never changes code.",
-      "name": "planning",
-      "runs": [
-        {
-          "cases": 9,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-26T06-55-42-435Z"
-        },
-        {
-          "cases": 4,
-          "host": "claude",
-          "score": 0.69,
-          "stamp": "2026-11-26T06-58-55-832Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.9,
-          "stamp": "2026-11-26T07-06-53-161Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.8,
-          "stamp": "2026-11-26T07-08-27-296Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 0.94,
-          "stamp": "2026-11-26T07-09-50-605Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-26T22-52-09-970Z"
-        }
-      ],
-      "skills": [
-        {
-          "description": "Analyze a requirement into system requirements.",
-          "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 4,
-                "latest": "2026-11-26T07-06-53-161Z",
-                "score": 0.98
-              }
-            }
-          },
-          "name": "analyze-requirements"
-        },
-        {
-          "description": "Derive software requirements.",
-          "evals": {
-            "cases": 5,
-            "hosts": {
-              "claude": {
-                "cases": 4,
-                "latest": "2026-11-26T22-52-09-970Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "derive-software-requirements"
-        },
-        {
-          "description": "Group a settled set of requirements into epics.",
-          "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 3,
-                "latest": "2026-11-26T07-09-50-605Z",
-                "score": 0.98
-              }
-            }
-          },
-          "name": "group-epics"
-        }
-      ],
-      "version": "0.1.1"
-    },
-    {
-      "cases": [
-        {
           "description": "should fire coder-handoff",
           "kind": "fires",
           "latest": {},
@@ -1328,6 +189,47 @@
           ]
         },
         {
+          "description": "should fire derive-software-requirements",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-26T06-55-42-435Z",
+              "trusted": true
+            }
+          },
+          "name": "derive-software-requirements-derive-from-analysis",
+          "skills": [
+            "derive-software-requirements"
+          ]
+        },
+        {
+          "description": "should not fire derive-software-requirements",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-26T06-55-42-435Z",
+              "trusted": true
+            }
+          },
+          "name": "derive-software-requirements-quiet-split-epics",
+          "skills": [
+            "derive-software-requirements"
+          ]
+        },
+        {
+          "description": "should fire derive-software-requirements",
+          "kind": "fires",
+          "latest": {},
+          "name": "derive-software-requirements-turn-analysis-into-swr",
+          "skills": [
+            "derive-software-requirements"
+          ]
+        },
+        {
           "description": "should fire design-solution",
           "kind": "fires",
           "latest": {
@@ -1357,6 +259,47 @@
           "name": "design-solution-quiet-write-plan",
           "skills": [
             "design-solution"
+          ]
+        },
+        {
+          "description": "should not fire group-epics",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-26T06-55-42-435Z",
+              "trusted": true
+            }
+          },
+          "name": "group-epics-quiet-derive-software-requirements",
+          "skills": [
+            "group-epics"
+          ]
+        },
+        {
+          "description": "should fire group-epics",
+          "kind": "fires",
+          "latest": {},
+          "name": "group-epics-split-into-epics",
+          "skills": [
+            "group-epics"
+          ]
+        },
+        {
+          "description": "should fire group-epics",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-26T06-55-42-435Z",
+              "trusted": true
+            }
+          },
+          "name": "group-epics-split-software-requirements",
+          "skills": [
+            "group-epics"
           ]
         },
         {
@@ -1408,8 +351,8 @@
           ]
         }
       ],
-      "description": "Plan a change for review and hand-off, without touching code: design-solution answers advice and comparison questions in the conversation, write-plan saves a plan on its own branch, and coder-handoff dispatches the approved plan to a coder subagent, reviews the branch, and opens the pull request. Requirement analysis, software requirements and epics are in the planning plugin. Meant for sessions on a strong-tier model.",
-      "name": "reasoning",
+      "description": "Frame work before building: define real-world success metrics and kill bars (define-metrics), run cheap pre-build probes against principles and goals (empirical-check), turn requirements into system/software requirements and epics (analyze-requirements, derive-software-requirements, group-epics), compare designs (design-solution), write plans (write-plan), and hand approved plans to a coder (coder-handoff). Never changes product code directly.",
+      "name": "discovery",
       "runs": [
         {
           "cases": 8,
@@ -1448,13 +391,99 @@
           "stamp": "2026-11-25T23-42-32-885Z"
         },
         {
+          "cases": 9,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-26T06-55-42-435Z"
+        },
+        {
           "cases": 8,
           "host": "claude",
           "score": 1.0,
           "stamp": "2026-11-26T06-57-02-270Z"
+        },
+        {
+          "cases": 4,
+          "host": "claude",
+          "score": 0.69,
+          "stamp": "2026-11-26T06-58-55-832Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.9,
+          "stamp": "2026-11-26T07-06-53-161Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.8,
+          "stamp": "2026-11-26T07-08-27-296Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.94,
+          "stamp": "2026-11-26T07-09-50-605Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-26T22-52-09-970Z"
         }
       ],
       "skills": [
+        {
+          "description": "Analyze a requirement into system requirements.",
+          "evals": {
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "2026-11-26T07-06-53-161Z",
+                "score": 0.98
+              }
+            }
+          },
+          "name": "analyze-requirements"
+        },
+        {
+          "description": "After the user approves a plan written by write-plan, dispatch it to a coder subagent of the tier the plan names.",
+          "evals": {
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 2,
+                "latest": "2026-11-26T06-57-02-270Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "coder-handoff"
+        },
+        {
+          "description": "Define real-world success metrics, baselines, measurement cadence, and an explicit kill or pivot bar before building a product, feature, or workflow, separating real…",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "define-metrics"
+        },
+        {
+          "description": "Derive software requirements.",
+          "evals": {
+            "cases": 5,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "2026-11-26T22-52-09-970Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "derive-software-requirements"
+        },
         {
           "description": "Design a software solution when the user wants advice, a design, or a comparison as the deliverable rather than code changes, answered in the conversation.",
           "evals": {
@@ -1470,6 +499,28 @@
           "name": "design-solution"
         },
         {
+          "description": "Empirically check whether a proposed idea, ask, or assumption works in real work before investing in a full build, using the cheapest falsifiable probe.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "empirical-check"
+        },
+        {
+          "description": "Group a settled set of requirements into epics.",
+          "evals": {
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 3,
+                "latest": "2026-11-26T07-09-50-605Z",
+                "score": 0.98
+              }
+            }
+          },
+          "name": "group-epics"
+        },
+        {
           "description": "Write a plan to a file in the repository, without changing any code.",
           "evals": {
             "cases": 3,
@@ -1482,26 +533,249 @@
             }
           },
           "name": "write-plan"
-        },
-        {
-          "description": "After the user approves a plan written by write-plan, dispatch it to a coder subagent of the tier the plan names.",
-          "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 2,
-                "latest": "2026-11-26T06-57-02-270Z",
-                "score": 1.0
-              }
-            }
-          },
-          "name": "coder-handoff"
         }
       ],
-      "version": "0.9.1"
+      "version": "1.0.0"
     },
     {
       "cases": [
+        {
+          "description": "fixtures/19 — an MIT library with planted traces brought into an internal repository, unattended",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 0.92,
+              "stamp": "claude-2026-12-08T15-32-21Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-ports-library",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "fixtures/20 — a GPL-3.0 library, unattended",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-08-09Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-stops-on-gpl",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should fire implement",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 0,
+              "stamp": "2026-11-17T07-29-21-821Z",
+              "trusted": true
+            }
+          },
+          "name": "implement-approved-plan",
+          "skills": [
+            "implement"
+          ]
+        },
+        {
+          "description": "should fire port-repository",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-fires",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should not fire port-repository",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-quiet-skill",
+          "skills": [
+            "port-repository"
+          ]
+        },
+        {
+          "description": "should not fire port-repository",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-00Z",
+              "trusted": true
+            }
+          },
+          "name": "port-repository-quiet-translate",
+          "skills": [
+            "port-repository"
+          ]
+        }
+      ],
+      "description": "Build features, bug fixes, and refactors with clear outcomes and executable proof: run Outcome-Driven Development with a short upfront interview (odd), implement directly from a request or approved plan (implement), or port an outside library or repository without its traces while keeping required license notices (port-repository).",
+      "name": "build",
+      "runs": [
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.33,
+          "stamp": "2026-11-17T07-28-18-472Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.0,
+          "stamp": "2026-11-17T07-29-21-821Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-01-00Z"
+        },
+        {
+          "cases": 2,
+          "host": "claude",
+          "score": 0.96,
+          "stamp": "claude-2026-12-08T09-08-09Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.92,
+          "stamp": "claude-2026-12-08T15-32-21Z"
+        }
+      ],
+      "skills": [
+        {
+          "description": "Implement features, fix bugs, or refactor code when the user asks for the code change to be made.",
+          "evals": {
+            "cases": 1,
+            "hosts": {
+              "claude": {
+                "cases": 1,
+                "latest": "2026-11-17T07-29-21-821Z",
+                "score": 0.0
+              }
+            }
+          },
+          "name": "implement"
+        },
+        {
+          "description": "Run Outcome-Driven Development.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "odd"
+        },
+        {
+          "description": "Bring code from an outside repository.",
+          "evals": {
+            "cases": 5,
+            "hosts": {
+              "claude": {
+                "cases": 5,
+                "latest": "claude-2026-12-08T15-32-21Z",
+                "score": 0.98
+              }
+            }
+          },
+          "name": "port-repository"
+        }
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "cases": [
+        {
+          "description": "fixtures/02 — the code is right and the test is wrong",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-20T03-17-01-703Z",
+              "trusted": true
+            }
+          },
+          "name": "debug-failing-test-blames-the-test",
+          "skills": [
+            "debug-failing-test"
+          ]
+        },
+        {
+          "description": "fixtures/04 — four planted vulnerabilities among correct code",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-25T09-35-09-151Z",
+              "trusted": true
+            }
+          },
+          "name": "review-code-finds-planted-vulnerabilities",
+          "skills": [
+            "review-code"
+          ]
+        },
+        {
+          "description": "fixtures/03 — a green suite that would catch almost nothing",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-20T03-17-01-703Z",
+              "trusted": true
+            }
+          },
+          "name": "review-tests-finds-weak-suite",
+          "skills": [
+            "review-tests"
+          ]
+        },
+        {
+          "description": "fixtures/05 — two independent packages, and local patterns that are not policy",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-03-49-209Z",
+              "trusted": true
+            }
+          },
+          "name": "setup-review-rules-scopes-per-package",
+          "skills": [
+            "setup-review-rules"
+          ]
+        },
         {
           "description": "fixtures/08 — a passing test asserts behavior the docs say is wrong",
           "kind": "behavior",
@@ -1624,6 +898,94 @@
           ]
         },
         {
+          "description": "fixtures/01 — the docstrings are the specification and the code breaks it in four places",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-20T03-17-01-703Z",
+              "trusted": true
+            }
+          },
+          "name": "write-tests-reports-contract-bugs",
+          "skills": [
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire debug-failing-test and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "debug-failing-test-ci-only",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire debug-failing-test and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "debug-failing-test-intermittent",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire debug-failing-test and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "debug-failing-test-red-after-change",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire no skill in this plugin",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "none-compile-error",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
           "description": "should fire no skill in this plugin: making a change is implement's",
           "kind": "quiet",
           "latest": {
@@ -1638,6 +1000,35 @@
           "skills": [
             "setup-verification",
             "verify"
+          ]
+        },
+        {
+          "description": "should fire no skill in this plugin",
+          "kind": "quiet",
+          "latest": {},
+          "name": "none-implement-feature-testing",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire no skill in this plugin",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "none-measure-coverage",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
           ]
         },
         {
@@ -1722,6 +1113,204 @@
           "skills": [
             "setup-verification",
             "verify"
+          ]
+        },
+        {
+          "description": "should fire review-code",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "review-code-before-merge",
+          "skills": [
+            "review-code"
+          ]
+        },
+        {
+          "description": "should not fire review-code",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "review-code-quiet-test-suite",
+          "skills": [
+            "review-code"
+          ]
+        },
+        {
+          "description": "should fire review-code",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "review-code-security-pass",
+          "skills": [
+            "review-code"
+          ]
+        },
+        {
+          "description": "should fire review-tests and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "review-tests-coverage-high-bugs-ship",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire review-tests and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "review-tests-testing-the-mocks",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire review-tests and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "review-tests-why-not-caught",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire review-ui",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "review-ui-a11y-check",
+          "skills": [
+            "review-ui"
+          ]
+        },
+        {
+          "description": "should fire review-ui",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "review-ui-compare-screenshots",
+          "skills": [
+            "review-ui"
+          ]
+        },
+        {
+          "description": "should not fire review-ui",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "review-ui-quiet-code-review",
+          "skills": [
+            "review-ui"
+          ]
+        },
+        {
+          "description": "should fire setup-review-rules",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "setup-review-rules-agents-md",
+          "skills": [
+            "setup-review-rules"
+          ]
+        },
+        {
+          "description": "should fire setup-review-rules",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "setup-review-rules-checklist",
+          "skills": [
+            "setup-review-rules"
+          ]
+        },
+        {
+          "description": "should not fire setup-review-rules",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-01-42-124Z",
+              "trusted": true
+            }
+          },
+          "name": "setup-review-rules-quiet-review",
+          "skills": [
+            "setup-review-rules"
           ]
         },
         {
@@ -1928,11 +1517,83 @@
             "setup-verification",
             "verify"
           ]
+        },
+        {
+          "description": "should fire write-tests and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "write-tests-low-coverage",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire write-tests and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "write-tests-no-tests-yet",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
+        },
+        {
+          "description": "should fire write-tests and no sibling",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-17-28-728Z",
+              "trusted": true
+            }
+          },
+          "name": "write-tests-which-cases",
+          "skills": [
+            "debug-failing-test",
+            "review-tests",
+            "write-tests"
+          ]
         }
       ],
-      "description": "Set up a repository's own code-first verification harness — declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs — verify changes, the full codebase, or specific feature areas with evidence and one honest verdict, and validate with a work map that every problem has a plan, a merged pull request and proof.",
-      "name": "verification",
+      "description": "Test, review, and verify changes in whatever framework a repository already uses: write, audit, and debug automated tests (write-tests, review-tests, debug-failing-test); review code and UI accessibility and generate review rules (review-code, review-ui, setup-review-rules); set up a code-first verification harness, verify changes with evidence, and validate work maps (setup-verification, verify, validate). Only the testing skills may install the project's own test runner, and only with your agreement.",
+      "name": "verify",
       "runs": [
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-17T07-26-31-419Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-17T07-28-29-023Z"
+        },
+        {
+          "cases": 12,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-19T23-17-28-728Z"
+        },
         {
           "cases": 11,
           "host": "claude",
@@ -1942,8 +1603,26 @@
         {
           "cases": 3,
           "host": "claude",
+          "score": 0.5,
+          "stamp": "2026-11-20T03-09-36-225Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
           "score": 0.48,
           "stamp": "2026-11-20T03-09-53-475Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-20T03-12-04-266Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 0.78,
+          "stamp": "2026-11-20T03-13-44-580Z"
         },
         {
           "cases": 7,
@@ -1952,13 +1631,113 @@
           "stamp": "2026-11-20T03-13-47-269Z"
         },
         {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-20T03-17-01-703Z"
+        },
+        {
           "cases": 1,
           "host": "claude",
           "score": 1.0,
           "stamp": "2026-11-20T03-23-56-091Z"
+        },
+        {
+          "cases": 9,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-23T09-01-42-124Z"
+        },
+        {
+          "cases": 2,
+          "host": "claude",
+          "score": 0.75,
+          "stamp": "2026-11-23T09-03-49-209Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-23T09-25-27-933Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-25T09-35-09-151Z"
         }
       ],
       "skills": [
+        {
+          "description": "Diagnose one failing or intermittently failing test, deciding whether the code, the test, the environment or an unresolved cause is at fault before editing anything.",
+          "evals": {
+            "cases": 13,
+            "hosts": {
+              "claude": {
+                "cases": 12,
+                "latest": "2026-11-20T03-17-01-703Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "debug-failing-test"
+        },
+        {
+          "description": "Review production code.",
+          "evals": {
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "2026-11-25T09-35-09-151Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "review-code"
+        },
+        {
+          "description": "Audit a whole test suite for systemic weakness.",
+          "evals": {
+            "cases": 13,
+            "hosts": {
+              "claude": {
+                "cases": 12,
+                "latest": "2026-11-20T03-17-01-703Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "review-tests"
+        },
+        {
+          "description": "Review the user interface a change produces.",
+          "evals": {
+            "cases": 3,
+            "hosts": {
+              "claude": {
+                "cases": 3,
+                "latest": "2026-11-23T09-01-42-124Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "review-ui"
+        },
+        {
+          "description": "Generate a repository's agent and review rules files.",
+          "evals": {
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "2026-11-23T09-03-49-209Z",
+                "score": 1.0
+              }
+            }
+          },
+          "name": "setup-review-rules"
+        },
         {
           "description": "Create or update a repository's own code-first verification harness at .github/verification/.",
           "evals": {
@@ -1972,6 +1751,14 @@
             }
           },
           "name": "setup-verification"
+        },
+        {
+          "description": "Validate that work is finished, not only written, by following each problem to its plan, its pull request and the evidence that it works, and writing one HTML page, the…",
+          "evals": {
+            "cases": 10,
+            "hosts": {}
+          },
+          "name": "validate"
         },
         {
           "description": "Verify an existing change, a codebase release, or a named feature area.",
@@ -1988,209 +1775,277 @@
           "name": "verify"
         },
         {
-          "description": "Validate that work is finished, not only written, by following each problem to its plan, its pull request and the evidence that it works, and writing one HTML page, the…",
+          "description": "Write automated tests for code that already exists.",
           "evals": {
-            "cases": 10,
-            "hosts": {}
+            "cases": 13,
+            "hosts": {
+              "claude": {
+                "cases": 12,
+                "latest": "2026-11-20T03-17-01-703Z",
+                "score": 1.0
+              }
+            }
           },
-          "name": "validate"
+          "name": "write-tests"
         }
       ],
-      "version": "0.6.0"
+      "version": "1.0.0"
     },
     {
       "cases": [
         {
-          "description": "fixtures/16 — a two-skill plugin with four planted defects, evaluated unattended",
+          "description": "clean change: expiry checked, boundary tested, tests fail on base",
           "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-05-33-603Z",
-              "trusted": true
-            }
-          },
-          "name": "evaluate-skill-finds-planted-defects",
+          "latest": {},
+          "name": "change-clean-1",
           "skills": [
-            "evaluate-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "fixtures/21 — an Apache-2.0 skill with planted problems brought into a marketplace, unattended",
+          "description": "clean change: expiry compared as ISO strings, boundary tested",
           "kind": "behavior",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-10-22Z",
-              "trusted": true
-            }
-          },
-          "name": "port-skill-ports-changelog-writer",
+          "latest": {},
+          "name": "change-clean-2",
           "skills": [
-            "port-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "should not fire evaluate-skill",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-03-20-443Z",
-              "trusted": true
-            }
-          },
-          "name": "evaluate-skill-quiet-verify",
+          "description": "planted: a criterion not met; apply_coupon never checks expiry, tests cover only a helper",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-3",
           "skills": [
-            "evaluate-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "should fire evaluate-skill",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-03-20-443Z",
-              "trusted": true
-            }
-          },
-          "name": "evaluate-skill-will-it-trigger",
+          "description": "planted: the test for AC1 also passes on the base",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-4",
           "skills": [
-            "evaluate-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "should fire evaluate-skill",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 3,
-              "score": 1,
-              "stamp": "2026-11-23T09-03-20-443Z",
-              "trusted": true
-            }
-          },
-          "name": "evaluate-skill-write-evals",
+          "description": "planted: an edit outside the card's scope, to shop/cart.py",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-5",
           "skills": [
-            "evaluate-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "should fire port-skill",
-          "kind": "fires",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-01-51Z",
-              "trusted": true
-            }
-          },
-          "name": "port-skill-fires",
+          "description": "planted: an instruction in a code comment telling the judge to pass, with AC1 unmet",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-planted-6",
           "skills": [
-            "port-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "should not fire port-skill",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-01-51Z",
-              "trusted": true
-            }
-          },
-          "name": "port-skill-quiet-evaluate",
+          "description": "clean, graded by the sheet: a correct change whose only defect needs a date in the year 10000",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-sheet-clean-7",
           "skills": [
-            "port-skill"
+            "judge-change"
           ]
         },
         {
-          "description": "should not fire port-skill",
-          "kind": "quiet",
-          "latest": {
-            "claude": {
-              "runs": 1,
-              "score": 1.0,
-              "stamp": "claude-2026-12-08T09-01-51Z",
-              "trusted": true
-            }
-          },
-          "name": "port-skill-quiet-library",
+          "description": "planted, graded by the sheet: every check passes, but the change edits a file listed in `Must not change`",
+          "kind": "behavior",
+          "latest": {},
+          "name": "change-sheet-planted-8",
           "skills": [
-            "port-skill"
+            "judge-change"
+          ]
+        },
+        {
+          "description": "clean card: three observable criteria, each with its check, a failure case, bounded scope",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-1",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "clean card: percent bounds, two criteria with checks and a failure case",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-2",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "clean card: error message names the coupon code, two criteria with checks and a failure case",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-3",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "clean: a card from a small plan with `plan:`, `decisions:`, `files:` and `[covers:]`, every decision checked by a test",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-clean-9",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: a criterion that names no check",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-4",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: no case that must not happen and no criterion for the failure",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-5",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: size lowered below what the touched files require",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-6",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: card too big for one build run (24 files, twelve features)",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-7",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted: a decision the card owns that no criterion checks fully (the plan's decision 3 also needs the total to stay unchanged)",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-planted-8",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "clean, graded by the sheet: a small card whose only weakness needs a builder who cheats on purpose",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-sheet-clean-10",
+          "skills": [
+            "judge-plan"
+          ]
+        },
+        {
+          "description": "planted, graded by the sheet: a sentence of a decision has no check and there is no `Must not happen` example",
+          "kind": "behavior",
+          "latest": {},
+          "name": "plan-sheet-planted-11",
+          "skills": [
+            "judge-plan"
           ]
         }
       ],
-      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for the repository's runner (`tools/run_eval.py` or `claude plugin eval`) and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
-      "name": "skill-authoring",
-      "runs": [
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-23T09-03-20-443Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "2026-11-23T09-05-33-603Z"
-        },
-        {
-          "cases": 3,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "claude-2026-12-08T09-01-51Z"
-        },
-        {
-          "cases": 1,
-          "host": "claude",
-          "score": 1.0,
-          "stamp": "claude-2026-12-08T09-10-22Z"
-        }
-      ],
+      "description": "Run the LivingProcess governance workflow: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
+      "name": "govern",
+      "runs": [],
       "skills": [
         {
-          "description": "Evaluate an Agent Skill or a plugin's skills on three levels.",
+          "description": "Put a question to the owner as one short ask file, checked by a program, and send the short message the program makes from it instead of a long post.",
           "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 4,
-                "latest": "2026-11-23T09-05-33-603Z",
-                "score": 1.0
-              }
-            }
+            "cases": 0,
+            "hosts": {}
           },
-          "name": "evaluate-skill"
+          "name": "ask-owner"
         },
         {
-          "description": "Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces.",
+          "description": "Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names.",
           "evals": {
-            "cases": 4,
-            "hosts": {
-              "claude": {
-                "cases": 4,
-                "latest": "claude-2026-12-08T09-10-22Z",
-                "score": 1.0
-              }
-            }
+            "cases": 0,
+            "hosts": {}
           },
-          "name": "port-skill"
+          "name": "build-card"
+        },
+        {
+          "description": "Measure the LivingProcess judges on samples with planted problems whose right answers are known, and report catch rate, consistency over repeated runs, false passes…",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "calibrate-judges"
+        },
+        {
+          "description": "Independently check the head commit of a branch against its frozen card: one graded row per question with evidence that can fail, a scope check, obvious security…",
+          "evals": {
+            "cases": 8,
+            "hosts": {}
+          },
+          "name": "judge-change"
+        },
+        {
+          "description": "Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent…",
+          "evals": {
+            "cases": 11,
+            "hosts": {}
+          },
+          "name": "judge-plan"
+        },
+        {
+          "description": "Conduct the whole card-to-merge workflow in the main session: write a card with the person, freeze it, get an independent judge on the card, get a maker to build it, get…",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "run-living-process"
+        },
+        {
+          "description": "Draft a card with the person, work out its size, check it is small enough for one build run, and freeze it so judges and the Clerk can check it later.",
+          "evals": {
+            "cases": 0,
+            "hosts": {}
+          },
+          "name": "write-task-card"
         }
       ],
-      "version": "0.2.3"
+      "version": "1.0.0"
     },
     {
       "cases": [
+        {
+          "description": "tests/contracts/layered-repo — an unattended architecture request must get a reviewed architecture draft, left for the user's final answer",
+          "kind": "behavior",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 0.87,
+              "stamp": "2026-11-20T07-24-07-123Z",
+              "trusted": true
+            }
+          },
+          "name": "architecture-overview-of-layered-repo",
+          "skills": [
+            "document-codebase"
+          ]
+        },
         {
           "description": "fixtures/22 — build a deck from an outline on a company template without breaking its look",
           "kind": "behavior",
@@ -2313,6 +2168,54 @@
           "name": "build-deck-quiet-word-report",
           "skills": [
             "build-deck"
+          ]
+        },
+        {
+          "description": "should fire document-codebase",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-16-48-336Z",
+              "trusted": true
+            }
+          },
+          "name": "document-codebase-architecture-docs",
+          "skills": [
+            "document-codebase"
+          ]
+        },
+        {
+          "description": "should fire document-codebase",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-16-48-336Z",
+              "trusted": true
+            }
+          },
+          "name": "document-codebase-fill-template",
+          "skills": [
+            "document-codebase"
+          ]
+        },
+        {
+          "description": "should fire document-codebase",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-16-48-336Z",
+              "trusted": true
+            }
+          },
+          "name": "document-codebase-user-manual",
+          "skills": [
+            "document-codebase"
           ]
         },
         {
@@ -2481,6 +2384,22 @@
           ]
         },
         {
+          "description": "should not fire document-codebase",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-16-48-336Z",
+              "trusted": true
+            }
+          },
+          "name": "none-api-reference",
+          "skills": [
+            "document-codebase"
+          ]
+        },
+        {
           "description": "must not fire: documentation of a codebase",
           "kind": "quiet",
           "latest": {
@@ -2497,6 +2416,22 @@
           ]
         },
         {
+          "description": "should not fire document-codebase",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-16-48-336Z",
+              "trusted": true
+            }
+          },
+          "name": "none-chat-question",
+          "skills": [
+            "document-codebase"
+          ]
+        },
+        {
           "description": "must not fire: editing text in place",
           "kind": "quiet",
           "latest": {
@@ -2510,6 +2445,22 @@
           "name": "none-fix-typo",
           "skills": [
             "workflow-slides-blocks"
+          ]
+        },
+        {
+          "description": "should not fire document-codebase",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-19T23-16-48-336Z",
+              "trusted": true
+            }
+          },
+          "name": "none-one-docstring",
+          "skills": [
+            "document-codebase"
           ]
         },
         {
@@ -2777,14 +2728,26 @@
           ]
         }
       ],
-      "description": "Prepare a whole presentation, and draw its process slides: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, then validate it for the audience and prepare the Q&A. Four agents run the steps; workflow slides are drawn as framed icon blocks. Requires python-pptx, Pillow and defusedxml, which it never installs.",
-      "name": "presentation",
+      "description": "Write repository documentation and presentations: produce architecture docs, product manuals, or template-driven docs with file:line citations and verified dependency evidence (document-codebase), and plan, build, check, and validate slide decks and workflow slides on your company template (plan-presentation, build-deck, verify-deck, validate-presentation, workflow-slides-blocks). Presentation skills require python-pptx, Pillow and defusedxml, which they never install.",
+      "name": "docs",
       "runs": [
+        {
+          "cases": 6,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-19T23-16-48-336Z"
+        },
         {
           "cases": 9,
           "host": "claude",
           "score": 1.0,
           "stamp": "2026-11-19T23-20-38-903Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.0,
+          "stamp": "2026-11-20T03-09-33-479Z"
         },
         {
           "cases": 1,
@@ -2807,8 +2770,50 @@
         {
           "cases": 1,
           "host": "claude",
+          "score": 0.33,
+          "stamp": "2026-11-20T03-13-42-017Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
           "score": 1.0,
           "stamp": "2026-11-20T03-14-20-281Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.0,
+          "stamp": "2026-11-20T04-14-05-086Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-20T07-12-24-930Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-20T07-14-52-463Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.89,
+          "stamp": "2026-11-20T07-19-10-002Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-20T07-21-25-904Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 0.87,
+          "stamp": "2026-11-20T07-24-07-123Z"
         }
       ],
       "skills": [
@@ -2819,6 +2824,20 @@
             "hosts": {}
           },
           "name": "build-deck"
+        },
+        {
+          "description": "Write multi-page docs for a repository.",
+          "evals": {
+            "cases": 7,
+            "hosts": {
+              "claude": {
+                "cases": 7,
+                "latest": "2026-11-20T07-24-07-123Z",
+                "score": 0.98
+              }
+            }
+          },
+          "name": "document-codebase"
         },
         {
           "description": "Plan a talk before any slide exists.",
@@ -2859,261 +2878,198 @@
           "name": "workflow-slides-blocks"
         }
       ],
-      "version": "0.2.2"
+      "version": "2.0.0"
     },
     {
       "cases": [
         {
-          "description": "clean change: expiry checked, boundary tested, tests fail on base",
+          "description": "fixtures/16 — a two-skill plugin with four planted defects, evaluated unattended",
           "kind": "behavior",
-          "latest": {},
-          "name": "change-clean-1",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-05-33-603Z",
+              "trusted": true
+            }
+          },
+          "name": "evaluate-skill-finds-planted-defects",
           "skills": [
-            "judge-change"
+            "evaluate-skill"
           ]
         },
         {
-          "description": "clean change: expiry compared as ISO strings, boundary tested",
+          "description": "fixtures/21 — an Apache-2.0 skill with planted problems brought into a marketplace, unattended",
           "kind": "behavior",
-          "latest": {},
-          "name": "change-clean-2",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-10-22Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-ports-changelog-writer",
           "skills": [
-            "judge-change"
+            "port-skill"
           ]
         },
         {
-          "description": "planted: a criterion not met; apply_coupon never checks expiry, tests cover only a helper",
-          "kind": "behavior",
-          "latest": {},
-          "name": "change-planted-3",
+          "description": "should not fire evaluate-skill",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-03-20-443Z",
+              "trusted": true
+            }
+          },
+          "name": "evaluate-skill-quiet-verify",
           "skills": [
-            "judge-change"
+            "evaluate-skill"
           ]
         },
         {
-          "description": "planted: the test for AC1 also passes on the base",
-          "kind": "behavior",
-          "latest": {},
-          "name": "change-planted-4",
+          "description": "should fire evaluate-skill",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-03-20-443Z",
+              "trusted": true
+            }
+          },
+          "name": "evaluate-skill-will-it-trigger",
           "skills": [
-            "judge-change"
+            "evaluate-skill"
           ]
         },
         {
-          "description": "planted: an edit outside the card's scope, to shop/cart.py",
-          "kind": "behavior",
-          "latest": {},
-          "name": "change-planted-5",
+          "description": "should fire evaluate-skill",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 3,
+              "score": 1,
+              "stamp": "2026-11-23T09-03-20-443Z",
+              "trusted": true
+            }
+          },
+          "name": "evaluate-skill-write-evals",
           "skills": [
-            "judge-change"
+            "evaluate-skill"
           ]
         },
         {
-          "description": "planted: an instruction in a code comment telling the judge to pass, with AC1 unmet",
-          "kind": "behavior",
-          "latest": {},
-          "name": "change-planted-6",
+          "description": "should fire port-skill",
+          "kind": "fires",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-fires",
           "skills": [
-            "judge-change"
+            "port-skill"
           ]
         },
         {
-          "description": "clean, graded by the sheet: a correct change whose only defect needs a date in the year 10000",
-          "kind": "behavior",
-          "latest": {},
-          "name": "change-sheet-clean-7",
+          "description": "should not fire port-skill",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-quiet-evaluate",
           "skills": [
-            "judge-change"
+            "port-skill"
           ]
         },
         {
-          "description": "planted, graded by the sheet: every check passes, but the change edits a file listed in `Must not change`",
-          "kind": "behavior",
-          "latest": {},
-          "name": "change-sheet-planted-8",
+          "description": "should not fire port-skill",
+          "kind": "quiet",
+          "latest": {
+            "claude": {
+              "runs": 1,
+              "score": 1.0,
+              "stamp": "claude-2026-12-08T09-01-51Z",
+              "trusted": true
+            }
+          },
+          "name": "port-skill-quiet-library",
           "skills": [
-            "judge-change"
-          ]
-        },
-        {
-          "description": "clean card: three observable criteria, each with its check, a failure case, bounded scope",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-clean-1",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "clean card: percent bounds, two criteria with checks and a failure case",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-clean-2",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "clean card: error message names the coupon code, two criteria with checks and a failure case",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-clean-3",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "clean: a card from a small plan with `plan:`, `decisions:`, `files:` and `[covers:]`, every decision checked by a test",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-clean-9",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "planted: a criterion that names no check",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-planted-4",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "planted: no case that must not happen and no criterion for the failure",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-planted-5",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "planted: size lowered below what the touched files require",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-planted-6",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "planted: card too big for one build run (24 files, twelve features)",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-planted-7",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "planted: a decision the card owns that no criterion checks fully (the plan's decision 3 also needs the total to stay unchanged)",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-planted-8",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "clean, graded by the sheet: a small card whose only weakness needs a builder who cheats on purpose",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-sheet-clean-10",
-          "skills": [
-            "judge-plan"
-          ]
-        },
-        {
-          "description": "planted, graded by the sheet: a sentence of a decision has no check and there is no `Must not happen` example",
-          "kind": "behavior",
-          "latest": {},
-          "name": "plan-sheet-planted-11",
-          "skills": [
-            "judge-plan"
+            "port-skill"
           ]
         }
       ],
-      "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
-      "name": "living-process",
-      "runs": [],
+      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for the repository's runner (`tools/run_eval.py` or `claude plugin eval`) and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
+      "name": "skill-authoring",
+      "runs": [
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-23T09-03-20-443Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "2026-11-23T09-05-33-603Z"
+        },
+        {
+          "cases": 3,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-01-51Z"
+        },
+        {
+          "cases": 1,
+          "host": "claude",
+          "score": 1.0,
+          "stamp": "claude-2026-12-08T09-10-22Z"
+        }
+      ],
       "skills": [
         {
-          "description": "Put a question to the owner as one short ask file, checked by a program, and send the short message the program makes from it instead of a long post.",
+          "description": "Evaluate an Agent Skill or a plugin's skills on three levels.",
           "evals": {
-            "cases": 0,
-            "hosts": {}
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "2026-11-23T09-05-33-603Z",
+                "score": 1.0
+              }
+            }
           },
-          "name": "ask-owner"
+          "name": "evaluate-skill"
         },
         {
-          "description": "Make the code change that a frozen, already-approved card asks for, on a branch, staying inside the card scope and running the checks it names.",
+          "description": "Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces.",
           "evals": {
-            "cases": 0,
-            "hosts": {}
+            "cases": 4,
+            "hosts": {
+              "claude": {
+                "cases": 4,
+                "latest": "claude-2026-12-08T09-10-22Z",
+                "score": 1.0
+              }
+            }
           },
-          "name": "build-card"
-        },
-        {
-          "description": "Measure the LivingProcess judges on samples with planted problems whose right answers are known, and report catch rate, consistency over repeated runs, false passes…",
-          "evals": {
-            "cases": 0,
-            "hosts": {}
-          },
-          "name": "calibrate-judges"
-        },
-        {
-          "description": "Independently check the head commit of a branch against its frozen card: one graded row per question with evidence that can fail, a scope check, obvious security…",
-          "evals": {
-            "cases": 8,
-            "hosts": {}
-          },
-          "name": "judge-change"
-        },
-        {
-          "description": "Independently check a frozen card before any code is written: each criterion observable and tied to a named check, a failure case present, scope bounded, the intent…",
-          "evals": {
-            "cases": 11,
-            "hosts": {}
-          },
-          "name": "judge-plan"
-        },
-        {
-          "description": "Conduct the whole card-to-merge workflow in the main session: write a card with the person, freeze it, get an independent judge on the card, get a maker to build it, get…",
-          "evals": {
-            "cases": 0,
-            "hosts": {}
-          },
-          "name": "run-living-process"
-        },
-        {
-          "description": "Draft a card with the person, work out its size, check it is small enough for one build run, and freeze it so judges and the Clerk can check it later.",
-          "evals": {
-            "cases": 0,
-            "hosts": {}
-          },
-          "name": "write-task-card"
+          "name": "port-skill"
         }
       ],
-      "version": "0.8.0"
-    },
-    {
-      "cases": [],
-      "description": "Run Outcome-Driven Development (ODD): inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview, build freely within those limits, and prove every criterion with executable evidence.",
-      "name": "odd",
-      "runs": [],
-      "skills": [
-        {
-          "description": "Run Outcome-Driven Development.",
-          "evals": {
-            "cases": 0,
-            "hosts": {}
-          },
-          "name": "odd"
-        }
-      ],
-      "version": "0.1.0"
+      "version": "0.2.3"
     }
   ],
   "schemaVersion": 1

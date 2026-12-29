@@ -525,7 +525,7 @@ class Fixtures(unittest.TestCase):
 
 
 GRADER_FILES = [
-    os.path.join(REPO, "plugins", "development", "evals", "port-repository", "graders.json"),
+    os.path.join(REPO, "plugins", "build", "evals", "port-repository", "graders.json"),
     os.path.join(REPO, "plugins", "skill-authoring", "evals", "port-skill", "graders.json"),
 ]
 
