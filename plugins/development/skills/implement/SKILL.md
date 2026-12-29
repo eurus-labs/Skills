@@ -59,7 +59,7 @@ by verification evidence, not by the code compiling.
 8. **Report status honestly.** `implemented and verified` only with evidence for every criterion and every
    required check passing. A check not run is `not run`, never `passed`. Claim "independently reviewed" only
    when an independent review actually happened.
-9. **Ask only when ambiguity materially changes behavior or scope.** Decide routine choices and record them.
+9. **Clarify intent and constraints before coding when underspecified.** After inspecting the code, ask at most one short round (max 5 targeted questions) when intent, expected output, failure behavior, or constraints are unclear; skip anything already settled by the codebase or an approved plan, decide routine choices, and record them.
 10. **Preserve the user's work.** Run `git status` first. Never stash, reset, check out, or overwrite
     uncommitted changes you did not make. Do not commit or push unless asked; building an approved plan
     counts as asking to commit on the plan's branch, never to push.
@@ -99,7 +99,9 @@ change, **Request**, **Acceptance criteria**, and **Verification plan** are enou
 ## Task contract
 Workflow: small | feature/structural | bug, cause unknown | supplied design | review findings
 Request (verbatim): "parse_config crashes on an empty file; it should return the defaults"
+Intent: stop startup crashes when an optional config file exists but is empty
 Expected behavior: an empty or whitespace-only file yields `Config()` defaults; no exception.
+Must-fail: malformed non-empty config still raises `ConfigError` with line context
 Scope: `config/parser.py`, `tests/test_parser.py`
 Out of scope: error messages for malformed files
 Constraints: Python 3.9 floor (pyproject.toml); no new dependencies
@@ -205,10 +207,17 @@ tests prove every behavior correct.
 When unsure whether a change is small, decide by the cost of being wrong: changes to a public API, data
 format, persistence, or concurrency get the design step.
 
-### 3. Write the task contract
+### 3. Clarify intent and write the task contract
 
-Derive criteria from the verbatim request, not from the solution you have in mind. Include a criterion for
-behavior that must not change, and a negative or failure case where the request implies one.
+When a request is underspecified, run **at most one short round (max 5 targeted questions)** grounded in the code you just inspected, before locking the contract. Skip any question already answered by the repository, existing docs, or the request; skip the interview entirely for mechanical or clear small edits and for handed-off approved plans (or when no one can be asked, such as CI or a non-interactive subagent — record assumptions under **Limitations** instead).
+
+1. **Intent (Why):** What concrete problem stops happening once this works, and is the proposed approach required or open to a simpler one?
+2. **Observable output (`B`):** Give 1-2 exact input -> output scenarios proving that intent is met.
+3. **Must-fail case:** What realistic bad input, misuse, or edge case must fail or be rejected cleanly?
+4. **Hard constraints (`C`):** Propose concrete invariants grounded in the inspected files (`A`) — untouched files/APIs, cost/latency/security/IP limits, and keeping existing tests intact — for the user to confirm or cut.
+5. **Proof bar:** Which deterministic check proves `B` and `C`, and what part will the user verify themselves?
+
+Derive criteria from the verbatim request and confirmed answers, not from the solution you have in mind. Include `Intent`, `Must-fail`, a criterion for behavior that must not change, and a negative or failure case where the request implies one.
 
 ### 4. Workflow-specific work before coding
 
