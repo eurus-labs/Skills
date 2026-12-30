@@ -17,9 +17,9 @@ Consolidates the former `testing`, `review`, and `verification` plugins.
 - contract: the three skills and the skill `implement` use the same result words (`passed`, `failed`, `not applicable`, `not run`); `validate` adds `waiting (person)`. A test checks the vocabulary and the verdict words of `setup-verification`, `verify` and `implement`; `tests/test_work_map.py` checks the results of `validate`.
 
 ## How to get to it (user POV)
-- Install with `<host> plugin install testing@<marketplace>`, then ask the agent to write tests, to judge a suite, or to find out why one test fails.
-- Install with `<host> plugin install review@<marketplace>`, then ask the agent to review a change, a screen, or to set up rules for a repository.
-- Install with `<host> plugin install verification@<marketplace>`, then ask the agent to set up verification for a repository, or to verify a branch or pull request.
+- Install with `<host> plugin install verify@<marketplace>`, then ask the agent to write tests, to judge a suite, or to find out why one test fails.
+- Install with `<host> plugin install verify@<marketplace>`, then ask the agent to review a change, a screen, or to set up rules for a repository.
+- Install with `<host> plugin install verify@<marketplace>`, then ask the agent to set up verification for a repository, or to verify a branch or pull request.
 
 ## Driving it
 - `$V capture detect -- python3 shared/scripts/detect_stack.py fixtures/02-wrong-test` → expect `"test_framework": "pytest"`, `"confidence": "high"`, exit 0.

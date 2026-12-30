@@ -16,8 +16,8 @@ Consolidates the former `planning` and `reasoning` plugins and adds `define-metr
 - with `.livingprocess/config.json`: cards hold results and limits, a part may need no card, a card held twice goes over with its failed rows, the coder keeps a log, one fix run follows the final judge, and the pull request then opens in both modes.
 
 ## How to get to it (user POV)
-- Install with `<host> plugin install planning@<marketplace>`, then give the agent a requirement document and ask it to analyze it, or point it at a final analysis.
-- Install with `<host> plugin install reasoning@<marketplace>`, then ask for a design, ask to save a plan, or say the plan is approved and to hand it to the coder.
+- Install with `<host> plugin install discovery@<marketplace>`, then give the agent a requirement document and ask it to analyze it, or point it at a final analysis.
+- Install with `<host> plugin install discovery@<marketplace>`, then ask for a design, ask to save a plan, or say the plan is approved and to hand it to the coder.
 
 ## Driving it
 - `$V capture usage -- python3 shared/scripts/requirements/requirements.py` → expect the usage line and exit 2.

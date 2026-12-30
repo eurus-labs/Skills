@@ -1,0 +1,23 @@
+{
+  "name": "build",
+  "description": "Build features, bug fixes, and refactors with clear outcomes and executable proof: run Outcome-Driven Development with a short upfront interview (odd), implement directly from a request or approved plan (implement), or port an outside library or repository without its traces while keeping required license notices (port-repository).",
+  "version": "1.0.0",
+  "keywords": [
+    "build",
+    "odd",
+    "outcome-driven",
+    "implementation",
+    "bug-fix",
+    "refactoring"
+  ],
+  "author": {
+    "name": "eurus-labs"
+  },
+  "repository": "https://github.com/eurus-labs/Skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/implement/",
+    "./skills/odd/",
+    "./skills/port-repository/"
+  ]
+}

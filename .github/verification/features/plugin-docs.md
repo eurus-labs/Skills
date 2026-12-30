@@ -19,7 +19,7 @@ Consolidates the former `docs` and `presentation` plugins.
 
 ## How to get to it (user POV)
 - Install with `<host> plugin install docs@<marketplace>`, then ask the agent to document a repository, write a product manual, or check docs against a template. The skill runs `pipeline.py` step by step and asks the user at its checkpoints.
-- Install with `<host> plugin install presentation@<marketplace>`, install `python-pptx` and Pillow yourself, then hand the agent a `.pptx` with a text-heavy or process slide and ask it to redraw the slide.
+- Install with `<host> plugin install docs@<marketplace>`, install `python-pptx` and Pillow yourself, then hand the agent a `.pptx` with a text-heavy or process slide and ask it to redraw the slide.
 
 ## Driving it
 - `$V capture scan -- python3 shared/scripts/survey/scan_repo.py --root tests/contracts/minimal-repo --summary` → expect `files 3  loc 23  symbols 4  import-edges 1` and exit 0.

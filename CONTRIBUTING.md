@@ -72,7 +72,7 @@ So content used by more than one plugin is authored once under `shared/` and **c
    (`destination` is relative to the skill's folder; keep skills sorted by ID and entries by `destination`):
 
    ```json
-   "testing/write-tests": [
+   "verify/write-tests": [
      {"source": "shared/references/framework-detection.md",
       "destination": "references/framework-detection.md"},
      {"source": "shared/scripts/detect_stack.py", "destination": "scripts/detect_stack.py"}

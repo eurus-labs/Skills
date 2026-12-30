@@ -2,21 +2,21 @@
 
 This guide covers the owner-only GitHub settings and rollout steps for the `living-process-check` CI gate across `Skills`, `LivingOS`, `livingprocess`, and `LivingAgent`.
 
-The repository setup script (`plugins/living-process/skills/run-living-process/scripts/setup_repo.py`) installs the gate files in `"mode": "shadow"`. It does not change any GitHub repository settings; only the repository owner can apply the settings below.
+The repository setup script (`plugins/govern/skills/run-living-process/scripts/setup_repo.py`) installs the gate files in `"mode": "shadow"`. It does not change any GitHub repository settings; only the repository owner can apply the settings below.
 
 ## Repositories
 
 | Repository | Branch | Setup command | Notes |
 | --- | --- | --- | --- |
-| `Skills` | plan branch | `python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --update --root .` | Already set up. Ships Clerk 0.6.2 and the workflow template. |
-| `LivingOS` | a new branch | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --update --root <LivingOS-clone>` | Already set up: setup pull request #7 is merged. `--update` still replaces `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` when they differ from the plugin's, here to bring in Clerk 0.6.2, and never touches `config.json`, `cards/`, `verdicts/` or `records/`. Open a new pull request with the change. |
-| `livingprocess` | a new branch | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --update --root <livingprocess-clone>` | Already set up: setup pull request #1 is merged. `--update` still replaces `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` when they differ from the plugin's, here to bring in Clerk 0.6.2, and never touches `config.json`, `cards/`, `verdicts/` or `records/`. Open a new pull request with the change. |
-| `LivingAgent` | `ci/living-process-gate` | `python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <LivingAgent-clone> --update` | Deferred until Plan 1 is complete. It already has `.livingprocess/`, so `--update` replaces only `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` and leaves `config.json`, `cards/`, `verdicts/`, and `records/` unchanged. |
+| `Skills` | plan branch | `python3 plugins/govern/skills/run-living-process/scripts/setup_repo.py --update --root .` | Already set up. Ships Clerk 0.6.2 and the workflow template. |
+| `LivingOS` | a new branch | `python3 <skills>/plugins/govern/skills/run-living-process/scripts/setup_repo.py --update --root <LivingOS-clone>` | Already set up: setup pull request #7 is merged. `--update` still replaces `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` when they differ from the plugin's, here to bring in Clerk 0.6.2, and never touches `config.json`, `cards/`, `verdicts/` or `records/`. Open a new pull request with the change. |
+| `livingprocess` | a new branch | `python3 <skills>/plugins/govern/skills/run-living-process/scripts/setup_repo.py --update --root <livingprocess-clone>` | Already set up: setup pull request #1 is merged. `--update` still replaces `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` when they differ from the plugin's, here to bring in Clerk 0.6.2, and never touches `config.json`, `cards/`, `verdicts/` or `records/`. Open a new pull request with the change. |
+| `LivingAgent` | `ci/living-process-gate` | `python3 <skills>/plugins/govern/skills/run-living-process/scripts/setup_repo.py --root <LivingAgent-clone> --update` | Deferred until Plan 1 is complete. It already has `.livingprocess/`, so `--update` replaces only `.livingprocess/bin/clerk.py` and `.github/workflows/living-process-check.yml` and leaves `config.json`, `cards/`, `verdicts/`, and `records/` unchanged. |
 
 To verify any repository without writing files:
 
 ```bash
-python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --check --root <repo>
+python3 plugins/govern/skills/run-living-process/scripts/setup_repo.py --check --root <repo>
 ```
 
 The first setup pull request in a repository with no Clerk on its base commit passes with a message stating that the base commit has no Clerk yet.
@@ -85,7 +85,7 @@ to:
 When a newer version of the `living-process` plugin ships a new Clerk or workflow template, update a repository without touching its config, cards, verdicts, or records:
 
 ```bash
-python3 plugins/living-process/skills/run-living-process/scripts/setup_repo.py --update --root <repo>
+python3 plugins/govern/skills/run-living-process/scripts/setup_repo.py --update --root <repo>
 ```
 
 Then re-run `--check` to confirm exit code `0`.
@@ -96,7 +96,7 @@ Then re-run `--check` to confirm exit code `0`.
 every other repository:
 
 ```bash
-python3 <skills>/plugins/living-process/skills/run-living-process/scripts/setup_repo.py --root <repo> --model-table <file>
+python3 <skills>/plugins/govern/skills/run-living-process/scripts/setup_repo.py --root <repo> --model-table <file>
 ```
 
 The command reads `<file>` and writes only `.livingprocess/model-choice.md` in `<repo>`. Add `--check` to compare:

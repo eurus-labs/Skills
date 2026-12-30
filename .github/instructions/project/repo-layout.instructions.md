@@ -22,7 +22,7 @@ narrow: optional, with a working stdlib fallback, and named in the allowlist in
 be installed before it runs.
 
 That is a rule about the scripts this repository ships, not about what a skill may do in the user's project.
-A skill can run the project's own package manager where its `SKILL.md` says so — `testing` installs the test
+A skill can run the project's own package manager where its `SKILL.md` says so — the testing skills in `verify` install the test
 runner a repository already needs, under the consent rules in
 [`universal/safety.instructions.md`](../universal/safety.instructions.md). The line being drawn is that our
 scripts run on a clean machine with no install step.

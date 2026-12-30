@@ -57,7 +57,7 @@ A bundled script never installs anything. A **skill** may, and only under these 
 load-bearing: a script is a fixed artifact a reviewer can read once, while a skill runs a command chosen at
 runtime against someone else's repository.
 
-- **Only what the skill cannot work without.** The `testing` plugin installs the project's own test runner
+- **Only what the skill cannot work without.** The testing skills in the `verify` plugin install the project's own test runner
   because a suite that cannot start makes the skill useless. That is the whole licence. Not a convenience
   package, not an upgrade, not a linter.
 - **Never unattended.** If there is no one to ask — CI, a coding agent, `-p` mode, a subagent — the skill

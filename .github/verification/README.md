@@ -1,7 +1,7 @@
 # Skills verification harness
 
 This harness holds the repository's verification manifest, executable feature probes, spec oracle, and CLI. It is not
-an Agent Skill and gives no verdict: `verify` (in the `verification` plugin) runs these checks and probes, fixes
+an Agent Skill and gives no verdict: `verify` (in the `verify` plugin) runs these checks and probes, fixes
 criteria, compares with the base when verifying a change, and gives the verdict.
 
 What the CLI does: `check` runs the commands declared in `manifest.json`, `run` executes the area probes in

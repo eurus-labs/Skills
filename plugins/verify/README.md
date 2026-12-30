@@ -87,8 +87,8 @@ To see which problems are really solved, across many changes:
 | A repository's verification harness set up or refreshed | `setup-verification` |
 | A change, codebase, or feature area verified without editing it | `verify` |
 | Problems, plans, pull requests and proof checked as one chain | `validate` |
-| A change implemented and self-checked | `implement`, in the `development` plugin |
-| A change's code reviewed | `review-code`, in the `review` plugin |
+| A change implemented and self-checked | `implement`, in the `build` plugin |
+| A change's code reviewed | `review-code`, in the `verify` plugin |
 
 ## What "verified" means
 

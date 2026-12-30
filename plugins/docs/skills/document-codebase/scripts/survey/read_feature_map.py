@@ -6,7 +6,7 @@
 
     python3 scripts/read_feature_map.py --root . --out .docs-build/feature-map.json
 
-A repository set up with the `verification` plugin's `setup-verification` carries a code-first
+A repository set up with the `verify` plugin's `setup-verification` carries a code-first
 verification harness under `.github/verification/` (with `manifest.json` and `features/`, or in
 older setups a `<app>-verification-kit` or legacy `verify-<app>` skill under `.github/skills/`,
 `.claude/skills/`, or `.agents/skills/`). Each area lists its `name`, feature doc `file`, and

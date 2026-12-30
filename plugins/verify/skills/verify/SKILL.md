@@ -34,7 +34,7 @@ Two modes use one report and verdict contract:
 - **The user wants the change made** — use `implement` from the `build` plugin; it runs the project
   harness while coding.
 - **The user wants the code judged** for design, security, or maintainability — use `review-code` from the
-  `review` plugin. This skill proves behavior and runs checks; it does not grade design.
+  `verify` plugin. This skill proves behavior and runs checks; it does not grade design.
 - **The repository has no verification harness yet** and the user wants one built — use `setup-verification`.
 - **One test is failing and the question is why** — use `debug-failing-test` from the `verify` plugin.
 
