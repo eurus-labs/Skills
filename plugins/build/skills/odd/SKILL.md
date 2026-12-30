@@ -1,6 +1,6 @@
 ---
 name: odd
-description: Run Outcome-Driven Development (ODD) end to end — inspect current state A, clarify intent, observable output B, must-fail cases, code-grounded constraints C, and proof bar in one short round (max 5 questions), build freely within C, and verify B' against B with executable evidence. Use when the user says "run ODD", "use outcome-driven development", "interview me on expected output and constraints before building", or "build this with ODD". For direct implementation of an approved plan or clear small edit without an ODD interview, use `implement` instead; for frozen cards, locks, grading sheets, and Clerk CI gates, use `run-living-process` instead.
+description: Run Outcome-Driven Development (ODD) end to end — inspect current state A, clarify intent, observable output B, must-fail cases, code-grounded constraints C, and proof bar in one short round (max 5 questions), build freely within C, and verify B' against B with executable evidence. Use only for an explicit ODD workflow request, such as "run ODD", "use outcome-driven development", or "build this with ODD". For ordinary implementation, including an underspecified request, use implement instead; never both. For frozen cards, locks, grading sheets, and Clerk CI gates, use `run-living-process` instead.
 ---
 
 # Outcome-Driven Development (ODD)
@@ -15,19 +15,20 @@ evidence.
 ## When to use this skill
 
 - The user asks to *"run ODD"*, *"use outcome-driven development"*, or *"build this with ODD"*.
-- The user wants to be interviewed on expected output, failure modes, and constraints before any file is edited.
-- A feature, bug fix, or hardening task has real edge cases or invariants, and full card/lock/Clerk governance is
-  heavier than needed.
 
 ## When not to use this skill
 
-- **Supplied approved plan or clear mechanical edit with no interview needed** — use `implement` (in `build`).
+- **Ordinary implementation, including unclear requirements, a supplied approved plan, or a clear edit** —
+  use `implement` (in `build`); it already contains the bounded interview when needed.
 - **Frozen card, grading sheet, dual independent judges, and Clerk CI gate required** (CI, security policy, or
   owner-only governance) — use `run-living-process` (in `govern`).
 - **Design advice or a written plan with no code changes** — use `design-solution` or `write-plan` (in `discovery`).
 - **Review only, no edits** — use `review-code` (in `verify`).
 
 ## Hard rules
+
+**Do not load both `odd` and `implement` for the same task.** This is the explicit ODD workflow; ordinary
+implementation already has its own bounded interview.
 
 1. **Inspect current state (`A`) before asking anything.** Read the affected files, callers, interfaces, existing
    tests, and `git status` first. Never ask a question the repository already answers.
@@ -107,7 +108,8 @@ Status: verified | verification incomplete | checks failing | blocked
    - **Hard constraints (`C`):** Propose concrete invariants found in `A` (untouched files/APIs, backward
      compatibility, security/IP boundaries, latency/cost caps, existing tests untouched) for confirmation.
    - **Proof bar:** Which deterministic command proves `B` and `C`, and what part will the user verify personally?
-   Skip questions already answered. Do not run a second interview round unless a direct contradiction blocks work.
+   Skip questions already answered. If a direct contradiction remains after the one round, report the blocker
+   instead of starting another interview.
 3. **Lock the ODD Contract.** Emit the `## ODD Contract` block in the conversation (persist to a file only if the
    user asks). Do not edit repository files before it is locked.
 4. **Build and iterate (`S`) within `C`.** Choose the simplest solution matching repository conventions. Handle

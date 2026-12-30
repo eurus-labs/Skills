@@ -284,6 +284,28 @@ class RootFile(Fixture):
 
 
 class Repository(unittest.TestCase):
+    def test_build_skill_routing_and_bounded_interview_contract(self):
+        # Static instruction contract, not evidence of a live model following it.
+        def skill_text(name):
+            path = os.path.join(REPO, "plugins", "build", "skills", name, "SKILL.md")
+            with open(path, encoding="utf-8") as fh:
+                return fh.read()
+
+        implement, odd = skill_text("implement"), skill_text("odd")
+        implement_description = implement.split("---", 2)[1]
+        odd_description = odd.split("---", 2)[1]
+        self.assertIn("For an explicit ODD workflow request, use odd instead; never both", implement_description)
+        self.assertIn("Use only for an explicit ODD workflow request", odd_description)
+        self.assertIn("For ordinary implementation, including an underspecified request, use implement instead", odd_description)
+        section = implement.split("### 3. Clarify intent and write the task contract", 1)[1].split("\n### ", 1)[0]
+        section = " ".join(section.split())
+        self.assertIn("at most one short round (max 5 targeted questions)", section)
+        self.assertIn("skip the interview entirely for mechanical or clear small edits and for handed-off approved plans", section)
+        self.assertIn("record assumptions under **Limitations**", section)
+        for label in ("Intent (Why)", "Observable output (`B`)", "Must-fail case", "Hard constraints (`C`)", "Proof bar"):
+            self.assertIn("**" + label + ":**", section)
+        self.assertIn("Do not load both `odd` and `implement`", odd)
+
     def test_the_catalog_lists_every_plugin_and_skill_on_disk(self):
         # Counted straight from the manifests, not through bc.
         with open(os.path.join(REPO, ".github", "plugin", "marketplace.json"), encoding="utf-8") as fh:

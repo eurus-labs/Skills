@@ -3058,18 +3058,96 @@ class ModelTableTests(unittest.TestCase):
                     proc = self.in_process(module, root, "--model-table", source, "--check")
                 self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 
-    def names_of_models(self):
-        """Vendor and model names: a fixed list, and every name in the copy of the table in this repository."""
+    def model_words(self, table):
+        def cells(line):
+            return [cell.strip() for cell in line.removeprefix("|").removesuffix("|").split("|")]
+
+        lines = [line.strip() for line in table.splitlines()]
+        for index, line in enumerate(lines):
+            if not line.startswith("|"):
+                continue
+            header = [cell.lower() for cell in cells(line)]
+            legacy = header == ["work", "tier", "claude", "gemini", "gpt"]
+            if legacy:
+                model_columns = range(2, len(header))
+            elif {"model", "effort"} <= set(header) and {"role", "work"}.intersection(header):
+                model_columns = (header.index("model"),)
+            else:
+                continue
+
+            self.assertEqual(len(set(header)), len(header), "Duplicate model table columns")
+            self.assertGreater(len(lines), index + 1, "Missing model table separator")
+            separator = cells(lines[index + 1])
+            self.assertEqual(len(separator), len(header), "Wrong number of model table separator cells")
+            self.assertTrue(all(re.fullmatch(r":?-{3,}:?", cell) for cell in separator),
+                            "Invalid model table separator")
+            words = set()
+            for row in lines[index + 2:]:
+                if not row.startswith("|"):
+                    break
+                values = cells(row)
+                self.assertEqual(len(values), len(header), f"Malformed model table row: {row}")
+                for column in model_columns:
+                    model = values[column].split(",", 1)[0] if legacy else values[column]
+                    names = re.findall(r"[a-z]{3,}", model.lower())
+                    self.assertTrue(names, f"Missing model name in table row: {row}")
+                    words.update(names)
+            self.assertTrue(words, "No model rows in the model choice table")
+            return words
+        self.fail("Missing model choice table with Work/Role, Model, and Effort or legacy vendor columns")
+
+    def names_of_models(self, table):
+        """Vendor and model names: a fixed list and the names in the model choice table."""
         words = {"anthropic", "claude", "fable", "mythos", "opus", "sonnet", "haiku", "openai", "gpt", "codex",
                  "google", "gemini", "gemma", "carbon", "neon", "helium", "hydrogen", "astra", "sol", "terra", "luna",
                  "llama", "mistral", "mixtral", "grok", "deepseek", "qwen", "kimi", "antigravity"}
-        rows = [line.split("|")[1:-1] for line in slurp(os.path.join(REPO, ".livingprocess", "model-choice.md"))
-                .split("## The table", 1)[1].split("\n## ", 1)[0].splitlines() if line.startswith("|")]
-        for row in rows[2:]:
-            for cell in row[2:]:
-                words.update(w.lower() for w in re.findall(r"[A-Za-z]{3,}", cell.split(",")[0]))
+        words.update(self.model_words(table))
         self.assertGreaterEqual(words, {"opus", "carbon", "astra"})
         return re.compile(r"\b(?:chat)?(%s)(?![a-z])" % "|".join(sorted(words)), re.I)
+
+    def test_only_the_model_column_contributes_names(self):
+        table = """## The table
+
+| Model | Purpose |
+| --- | --- |
+| Unrelated | Example |
+
+## Routing
+
+| Effort | Role | Model | Tier |
+| :--- | --- | --- | ---: |
+| xhigh | Coordinator | `Novelmodel` | strong |
+| medium | Maker | Othermodel or Thirdmodel | middle |
+"""
+        names = self.names_of_models(table)
+        self.assertEqual(names.findall("Novelmodel, Othermodel, Thirdmodel"),
+                         ["Novelmodel", "Othermodel", "Thirdmodel"])
+        self.assertEqual(names.findall("Unrelated xhigh Coordinator strong medium Maker middle"), [])
+
+    def test_the_legacy_vendor_columns_contribute_model_names(self):
+        table = """| Work | Tier | Claude | Gemini | GPT |
+| --- | --- | --- | --- | --- |
+| Build | middle | Firstmodel 5.6, high | Secondmodel, medium | Thirdmodel, xhigh |
+"""
+        names = self.names_of_models(table)
+        self.assertEqual(names.findall("Firstmodel, Secondmodel, Thirdmodel, Opus, Carbon, Astra"),
+                         ["Firstmodel", "Secondmodel", "Thirdmodel", "Opus", "Carbon", "Astra"])
+        self.assertEqual(names.findall("Build middle high medium xhigh"), [])
+
+    def test_missing_or_malformed_model_tables_fail(self):
+        header = "| Work | Model | Effort |\n"
+        separator = "| --- | --- | --- |\n"
+        cases = {
+            "Missing model choice table": "# Model choice\n",
+            "Missing model table separator": header,
+            "Invalid model table separator": header + "| --- | text | --- |\n",
+            "No model rows": header + separator,
+            "Malformed model table row": header + separator + "| Build | Oddmodel |\n",
+            "Missing model name": header + separator + "| Build | | medium |\n",
+        }
+        for message, table in cases.items():
+            with self.subTest(message), self.assertRaisesRegex(AssertionError, message):
+                self.names_of_models(table)
 
     def test_the_mode_is_described(self):
         helped = subprocess.run([sys.executable, "-B", self.SETUP, "--help"], capture_output=True, text=True,
@@ -3098,7 +3176,7 @@ class ModelTableTests(unittest.TestCase):
                        sections(readme)),
             "gate setup guide": (sections(guide), "reads <file>", sections(guide)),
         }
-        names = self.names_of_models()
+        names = self.names_of_models(slurp(os.path.join(REPO, self.TABLE)))
         for where, (text, reads, named) in texts.items():
             flat = " ".join(text.replace("`", "").split()).lower()
             with self.subTest(where):

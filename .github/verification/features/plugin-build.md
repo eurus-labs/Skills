@@ -3,8 +3,8 @@
 Consolidates the former `odd` and `development` plugins (`odd`, `implement`, `port-repository`).
 
 ## Sub-features
-- odd: Outcome-Driven Development — inspect current state, clarify intent, observable output, must-fail cases, constraints, and proof bar in one short round (max 5 questions), build freely, and prove every criterion with executable evidence.
-- implement: a skill (no script) that fixes acceptance criteria before coding, builds from a supplied design or an approved plan on the plan's branch, and reports evidence for every check.
+- odd: Explicitly requested Outcome-Driven Development — inspect current state, clarify intent, observable output, must-fail cases, constraints, and proof bar in one short round (max 5 questions), build freely, and prove every criterion with executable evidence.
+- implement: the normal build skill (no script); inspects first, uses a single bounded five-question outcome interview when underspecified, fixes acceptance criteria before coding, builds from a supplied design or approved plan on its branch, and reports evidence for every check. The explicit `odd` route is alternative, never an additional step.
 - port-repository: a skill that reads the license first, sorts every file of the source, copies the clean ones byte for byte and re-checks the result.
 - port-scan: `scripts/port_scan.py` with the commands `terms`, `scan`, `copy` and `verify`, standard library only, no network.
 
@@ -17,6 +17,8 @@ Consolidates the former `odd` and `development` plugins (`odd`, `implement`, `po
 - The skills themselves are measured by `plugins/build/evals/`; running them is never done here (see `evals.md`).
 
 ## Expected behavior
+- Normal `implement` and explicitly requested `odd` are alternative routes, never both for one task; the ordinary implementation interview has at most five questions in one round, skips settled requests/approved plans, and records assumptions in non-interactive runs. [confirmed: user 2026-12-30]
+  Static instruction contract: `tests/test_build_catalog.py::test_build_skill_routing_and_bounded_interview_contract`; live activation not run.
 - `port_scan.py terms <source>` prints JSON with the source path, `git: false` for a folder that is not a repository, and the terms it found with their kind, for example `copyright-holder`. [observed]
 - `port_scan.py scan <source>` with no `--term` exits 1 with `give at least one --term; `terms SOURCE` suggests them`. [confirmed: test tests/test_port_scan.py::test_scan_needs_a_term]
 - A secret is masked everywhere in the output. [confirmed: test tests/test_port_scan.py::test_secret_is_masked_everywhere_in_the_output]

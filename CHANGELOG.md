@@ -18,6 +18,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Restore the canonical model-choice table and normal ODD intake** (`build` 1.1.0): sync the role-based model
+  table from LivingProcess, keep compatibility with legacy vendor-column tables in the contract tests, and add
+  one bounded five-question outcome interview to `implement` when the request is underspecified. Explicit `odd`
+  requests use that skill instead; never run both. No model-tier policy is embedded in either build workflow.
+
+- **Deferred, not implemented:** [Plan 66 check-budget proposal](https://github.com/eurus-labs/Skills/blob/f115a9a39a9420cd9744e47a4dd6330770f9cf9e/doc/plan-66-living-process-check-budgets.md)
+  is retained as historical design evidence at its immutable source revision; its sealed cards remain there.
+  No Clerk budget, retry behavior, configuration, gate, or historical record changes are included.
+
 - **BREAKING: Consolidated 11 plugins into 6 lifecycle plugins (marketplace `1.0.0`)**: replaced fragmented install names with lifecycle groups (`discovery` `1.0.0`, `build` `1.0.0`, `verify` `1.0.0`, `govern` `1.0.0`, `docs` `2.0.0`, `skill-authoring` `0.2.3`). Reinstall using the new plugin names below.
 
   | Former plugin(s) | New plugin |
