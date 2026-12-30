@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import stat
 import sys
 import tempfile
 import time
@@ -21,7 +22,9 @@ APACHE = 'Apache License\nVersion 2.0, January 2004\n\nTERMS AND CONDITIONS FOR 
 GPL = 'GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nEveryone is permitted to copy and distribute verbatim.\n'
 CUSTOM = 'You may look at this code on Tuesdays. All other uses need written permission from the owner.\n'
 TERMS = ["Acme Orchard"]
-# built from parts so that this test file holds no secret-looking literal of its own
+# Deliberately synthetic scanner inputs, never read from credentials or the environment.
+# They must be stored as plain text in a private temporary test directory for the masking tests.
+# Built from parts so that this test file holds no secret-looking literal of its own.
 SECRET_LINE = "API_" + "TOKEN = " + '"fake-value-' + '12345678"'
 KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
 
@@ -29,7 +32,12 @@ KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
 def write(root, rel, data):
     path = os.path.join(root, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as fh:
+    def private_fixture(path, flags):
+        return os.open(path, flags, 0o600)
+
+    with open(path, "wb", opener=private_fixture) as fh:
+        if os.name == "posix":
+            os.fchmod(fh.fileno(), 0o600)
         fh.write(data if isinstance(data, bytes) else data.encode("utf-8"))
     return path
 
@@ -66,6 +74,18 @@ class Source(unittest.TestCase):
 
 
 class ScanClasses(Source):
+    @unittest.skipUnless(os.name == "posix", "POSIX file permissions")
+    def test_fixture_writer_keeps_files_private_even_with_permissive_umask(self):
+        previous = os.umask(0)
+        try:
+            path = write(self.src, "private.txt", "synthetic fixture data")
+        finally:
+            os.umask(previous)
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(os.stat(self.cwd).st_mode), 0o700)
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "synthetic fixture data")
+
     def test_each_category_lands_in_its_class_with_a_reason(self):
         write(self.src, "LICENSE", MIT)
         write(self.src, "NOTICE", "Acme Orchard Ltd.\n")

@@ -206,24 +206,45 @@ def probe_verification_harness(cli, root, run_path):
     )
 
 
-def probe_plugin_development(cli, root, run_path):
+def probe_plugin_build(cli, root, run_path):
     return _run_steps(
-        cli, root, run_path, "plugin-development",
+        cli, root, run_path, "plugin-build",
         [("port-scan", [sys.executable, "tests/test_port_scan.py"])],
     )
 
 
-def probe_plugin_docs(cli, root, run_path):
+def probe_plugin_discovery(cli, root, run_path):
     return _run_steps(
-        cli, root, run_path, "plugin-docs",
+        cli, root, run_path, "plugin-discovery",
         [
-            ("product-scope", [sys.executable, "tests/test_product_scope.py"]),
-            ("pipeline", [sys.executable, "tests/test_pipeline.py"]),
+            ("requirements-script", [sys.executable, "tests/test_requirements_script.py"]),
+            ("handoff-spec", [sys.executable, "tests/test_handoff_spec.py"]),
         ],
     )
 
 
-def probe_plugin_living_process(cli, root, run_path):
+def probe_plugin_docs(cli, root, run_path):
+    steps = [
+        ("product-scope", [sys.executable, "tests/test_product_scope.py"]),
+        ("pipeline", [sys.executable, "tests/test_pipeline.py"]),
+    ]
+    missing = [pkg for pkg in ("pptx", "PIL", "defusedxml") if importlib.util.find_spec(pkg) is None]
+    if not missing:
+        steps.extend([
+            ("workflow-slides", [sys.executable, "tests/test_workflow_slides.py"]),
+            ("presentation-prep", [sys.executable, "tests/test_presentation_prep.py"]),
+        ])
+    status, detail = _run_steps(cli, root, run_path, "plugin-docs", steps)
+    if missing:
+        # Always exercise the docs probes. Missing presentation dependencies
+        # cannot excuse a docs failure or turn incomplete coverage into PASS.
+        detail += "; presentation not run: missing optional Python package(s): %s" % ", ".join(missing)
+        if status == "passed":
+            status = "not run"
+    return status, detail
+
+
+def probe_plugin_govern(cli, root, run_path):
     return _run_steps(
         cli, root, run_path, "plugin-govern",
         [
@@ -235,40 +256,6 @@ def probe_plugin_living_process(cli, root, run_path):
     )
 
 
-def probe_plugin_planning(cli, root, run_path):
-    return _run_steps(
-        cli, root, run_path, "plugin-planning",
-        [("requirements-script", [sys.executable, "tests/test_requirements_script.py"])],
-    )
-
-
-def probe_plugin_presentation(cli, root, run_path):
-    missing = [pkg for pkg in ("pptx", "PIL", "defusedxml") if importlib.util.find_spec(pkg) is None]
-    if missing:
-        return "not run", "missing optional Python package(s): %s" % ", ".join(missing)
-    return _run_steps(
-        cli, root, run_path, "plugin-presentation",
-        [
-            ("workflow-slides", [sys.executable, "tests/test_workflow_slides.py"]),
-            ("presentation-prep", [sys.executable, "tests/test_presentation_prep.py"]),
-        ],
-    )
-
-
-def probe_plugin_reasoning(cli, root, run_path):
-    return _run_steps(
-        cli, root, run_path, "plugin-reasoning",
-        [("handoff-spec", [sys.executable, "tests/test_handoff_spec.py"])],
-    )
-
-
-def probe_plugin_review(cli, root, run_path):
-    return _run_steps(
-        cli, root, run_path, "plugin-review",
-        [("detect-stack", [sys.executable, "shared/scripts/detect_stack.py", "fixtures/04-security"])],
-    )
-
-
 def probe_plugin_skill_authoring(cli, root, run_path):
     return _run_steps(
         cli, root, run_path, "plugin-skill-authoring",
@@ -276,20 +263,15 @@ def probe_plugin_skill_authoring(cli, root, run_path):
     )
 
 
-def probe_plugin_testing(cli, root, run_path):
+def probe_plugin_verify(cli, root, run_path):
     return _run_steps(
-        cli, root, run_path, "plugin-testing",
+        cli, root, run_path, "plugin-verify",
         [
             ("check-env", [sys.executable, "tests/test_check_env.py"]),
-            ("detect-stack", [sys.executable, "shared/scripts/detect_stack.py", "fixtures/02-wrong-test"]),
+            ("detect-stack-testing", [sys.executable, "shared/scripts/detect_stack.py", "fixtures/02-wrong-test"]),
+            ("detect-stack-review", [sys.executable, "shared/scripts/detect_stack.py", "fixtures/04-security"]),
+            ("contract", [sys.executable, "tests/test_verification_contract.py"]),
         ],
-    )
-
-
-def probe_plugin_verification(cli, root, run_path):
-    return _run_steps(
-        cli, root, run_path, "plugin-verification",
-        [("contract", [sys.executable, "tests/test_verification_contract.py"])],
     )
 
 
@@ -301,16 +283,12 @@ PROBES = {
     "skill-manager": probe_skill_manager,
     "ci-and-rules": probe_ci_and_rules,
     "verification-harness": probe_verification_harness,
-    "plugin-development": probe_plugin_development,
+    "plugin-build": probe_plugin_build,
+    "plugin-discovery": probe_plugin_discovery,
     "plugin-docs": probe_plugin_docs,
-    "plugin-govern": probe_plugin_living_process,
-    "plugin-planning": probe_plugin_planning,
-    "plugin-presentation": probe_plugin_presentation,
-    "plugin-reasoning": probe_plugin_reasoning,
-    "plugin-review": probe_plugin_review,
+    "plugin-govern": probe_plugin_govern,
     "plugin-skill-authoring": probe_plugin_skill_authoring,
-    "plugin-testing": probe_plugin_testing,
-    "plugin-verification": probe_plugin_verification,
+    "plugin-verify": probe_plugin_verify,
 }
 
 

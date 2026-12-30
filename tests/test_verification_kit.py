@@ -23,6 +23,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 
@@ -1512,6 +1513,54 @@ class RunTests(Sandbox):
 
 class FeatureMapTests(unittest.TestCase):
     FEATURES = os.path.join(SKILL, "features")
+
+    def test_the_real_probe_registry_matches_every_manifest_area(self):
+        manifest = verify.load_manifest(SKILL)
+        registry = verify.load_probe_registry(SKILL)
+        self.assertEqual(set(registry.PROBES), {area["name"] for area in manifest["areas"]})
+
+    def test_lifecycle_probes_preserve_the_predecessors_checks(self):
+        registry = verify.load_probe_registry(SKILL)
+        expected = {
+            "plugin-build": [["tests/test_port_scan.py"]],
+            "plugin-discovery": [["tests/test_requirements_script.py"], ["tests/test_handoff_spec.py"]],
+            "plugin-docs": [
+                ["tests/test_product_scope.py"], ["tests/test_pipeline.py"],
+                ["tests/test_workflow_slides.py"], ["tests/test_presentation_prep.py"],
+            ],
+            "plugin-verify": [
+                ["tests/test_check_env.py"],
+                ["shared/scripts/detect_stack.py", "fixtures/02-wrong-test"],
+                ["shared/scripts/detect_stack.py", "fixtures/04-security"],
+                ["tests/test_verification_contract.py"],
+            ],
+        }
+        for area, commands in expected.items():
+            with self.subTest(area), mock.patch.object(
+                registry.importlib.util, "find_spec", return_value=object()
+            ), mock.patch.object(registry, "_run_steps", return_value=("passed", "steps passed")) as run:
+                self.assertEqual(registry.run_area(area, None, REPO, "unused")[0], "passed")
+                run.assert_called_once()
+                _, _, _, label, steps = run.call_args.args
+                self.assertEqual(label, area)
+                self.assertEqual([argv for _, argv in steps], [[sys.executable, *cmd] for cmd in commands])
+                self.assertEqual(len({suffix for suffix, _ in steps}), len(steps))
+
+    def test_docs_probe_keeps_docs_results_when_presentation_tools_are_missing(self):
+        registry = verify.load_probe_registry(SKILL)
+        for docs_result, expected in (("passed", "not run"), ("failed", "failed")):
+            with self.subTest(docs_result), mock.patch.object(
+                registry.importlib.util, "find_spec", return_value=None
+            ), mock.patch.object(registry, "_run_steps", return_value=(docs_result, "docs result")) as run:
+                status, detail = registry.run_area("plugin-docs", None, REPO, "unused")
+                self.assertEqual(status, expected)
+                self.assertIn("docs result", detail)
+                self.assertIn("presentation not run: missing optional Python package(s)", detail)
+                run.assert_called_once()
+                steps = run.call_args.args[-1]
+                self.assertEqual(
+                    [argv[-1] for _, argv in steps], ["tests/test_product_scope.py", "tests/test_pipeline.py"]
+                )
 
     def test_every_feature_file_has_the_seven_sections_and_at_most_one_states_section_after_expected_behavior(self):
         names = sorted(n for n in os.listdir(self.FEATURES) if n.endswith(".md") and n != "README.md")
