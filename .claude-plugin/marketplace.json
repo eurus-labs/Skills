@@ -1,72 +1,48 @@
 {
   "name": "eurus-labs",
   "metadata": {
-    "description": "A collection of Agent Skills for GitHub Copilot and other skills-compatible agents, grouped into installable plugins.",
-    "version": "0.7.0"
+    "description": "A collection of Agent Skills for GitHub Copilot and other skills-compatible agents, grouped into installable lifecycle plugins.",
+    "version": "1.0.0"
   },
   "owner": {
     "name": "eurus-labs"
   },
   "plugins": [
     {
-      "name": "testing",
-      "source": "./plugins/testing",
-      "description": "Write, review, and debug automated tests in whatever framework a repository already uses. Detects the stack at runtime rather than imposing a framework. With your agreement, it installs the project's own test runner when it is missing, and review-tests may run the project's documented setup \u2014 never anything else, and never unattended.",
-      "version": "0.3.7"
+      "name": "discovery",
+      "source": "./plugins/discovery",
+      "description": "Frame work before building: define real-world success metrics and kill bars (define-metrics), run cheap pre-build probes against principles and goals (empirical-check), turn requirements into system/software requirements and epics (analyze-requirements, derive-software-requirements, group-epics), compare designs (design-solution), write plans (write-plan), and hand approved plans to a coder (coder-handoff). Never changes product code directly.",
+      "version": "1.0.0"
     },
     {
-      "name": "review",
-      "source": "./plugins/review",
-      "description": "Review code against Google's Standard of Code Review and the repository's own rules files and review checklist, reporting findings with Conventional Comments labels and CWE-named security categories. Also generates those rules files and the checklist the review reads. It also reviews the interface a change produces, from screenshots, DOM and styles, for WCAG 2.1 AA accessibility, consistency, clarity and unintended visual change.",
-      "version": "0.3.0"
+      "name": "build",
+      "source": "./plugins/build",
+      "description": "Build features, bug fixes, and refactors with clear outcomes and executable proof: run Outcome-Driven Development with a short upfront interview (odd), implement directly from a request or approved plan (implement), or port an outside library or repository without its traces while keeping required license notices (port-repository).",
+      "version": "1.0.0"
+    },
+    {
+      "name": "verify",
+      "source": "./plugins/verify",
+      "description": "Test, review, and verify changes in whatever framework a repository already uses: write, audit, and debug automated tests (write-tests, review-tests, debug-failing-test); review code and UI accessibility and generate review rules (review-code, review-ui, setup-review-rules); set up a code-first verification harness, verify changes with evidence, and validate work maps (setup-verification, verify, validate). Only the testing skills may install the project's own test runner, and only with your agreement.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "govern",
+      "source": "./plugins/govern",
+      "description": "Run the LivingProcess governance workflow: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
+      "version": "1.0.0"
     },
     {
       "name": "docs",
       "source": "./plugins/docs",
-      "description": "Write architecture documentation, a product manual, or a document following your own template from repository source, verified dependency and call evidence, and reviewed prose \u2014 you choose the outline, none is mandatory \u2014 and check existing docs against a template. Produces multi-page docs with file:line citations and a human checkpoint for the final readings.",
-      "version": "1.11.0"
-    },
-    {
-      "name": "development",
-      "source": "./plugins/development",
-      "description": "Implement a feature, bug fix, or refactor and verify it against the original request \u2014 acceptance criteria fixed before coding, design patterns used only for a concrete problem, and evidence reported for every check. Builds from a supplied design or an approved plan, working on the plan's own branch. Also ports code from an outside repository into an internal one: it removes the source's traces (history, authors, URLs, names, CI, secrets, telemetry), keeps the notices its license requires, and stops on a license it may not go ahead with.",
-      "version": "0.8.0"
-    },
-    {
-      "name": "planning",
-      "source": "./plugins/planning",
-      "description": "Turn a requirement into work in three steps that share one ID scheme and one check script: analyze-requirements compares a requirement with its previous version and the code, checks it against the DoD, and settles every unclear point with the PO through one DoU file, giving system requirements; derive-software-requirements derives testable software requirements from the final analysis; group-epics groups them into epics. Reads files and writes Markdown in a topic folder; never changes code.",
-      "version": "0.1.1"
-    },
-    {
-      "name": "reasoning",
-      "source": "./plugins/reasoning",
-      "description": "Plan a change for review and hand-off, without touching code: design-solution answers advice and comparison questions in the conversation, write-plan saves a plan on its own branch, and coder-handoff dispatches the approved plan to a coder subagent, reviews the branch, and opens the pull request. Requirement analysis, software requirements and epics are in the planning plugin. Meant for sessions on a strong-tier model.",
-      "version": "0.9.1"
-    },
-    {
-      "name": "verification",
-      "source": "./plugins/verification",
-      "description": "Set up a repository's own code-first verification harness \u2014 declarative checks and area ownership in .github/verification/manifest.json, executable probes and CLI, and thin feature specs \u2014 verify changes, the full codebase, or specific feature areas with evidence and one honest verdict, and validate with a work map that every problem has a plan, a merged pull request and proof.",
-      "version": "0.6.0"
+      "description": "Write repository documentation and presentations: produce architecture docs, product manuals, or template-driven docs with file:line citations and verified dependency evidence (document-codebase), and plan, build, check, and validate slide decks and workflow slides on your company template (plan-presentation, build-deck, verify-deck, validate-presentation, workflow-slides-blocks). Presentation skills require python-pptx, Pillow and defusedxml, which they never install.",
+      "version": "2.0.0"
     },
     {
       "name": "skill-authoring",
       "source": "./plugins/skill-authoring",
-      "description": "Evaluate Agent Skills on three levels \u2014 static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill \u2014 by writing eval suites for the repository's runner (`tools/run_eval.py` or `claude plugin eval`) and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
+      "description": "Evaluate Agent Skills on three levels — static structure and scope, whether they trigger on the right requests and stay quiet on the wrong ones, and whether they lead an agent to the right outcome compared with no skill — by writing eval suites for the repository's runner (`tools/run_eval.py` or `claude plugin eval`) and reporting what each failure means. Also ports an outside skill or plugin into a marketplace: license check, safety review before copying, removal of the origin's traces, and registration with its evals.",
       "version": "0.2.3"
-    },
-    {
-      "name": "presentation",
-      "source": "./plugins/presentation",
-      "description": "Prepare a whole presentation, and draw its process slides: plan the talk and its outline, build the slides on your company template without breaking its look, check the deck, then validate it for the audience and prepare the Q&A. Four agents run the steps; workflow slides are drawn as framed icon blocks. Requires python-pptx, Pillow and defusedxml, which it never installs.",
-      "version": "0.2.2"
-    },
-    {
-      "name": "living-process",
-      "source": "./plugins/living-process",
-      "description": "Run the LivingProcess workflow in a session: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
-      "version": "0.8.0"
     }
   ]
 }

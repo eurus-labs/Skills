@@ -1,0 +1,27 @@
+{
+  "name": "govern",
+  "description": "Run the LivingProcess governance workflow: write and freeze a task card with the person, have an independent judge check the card, build it, have a second independent judge check the change against the frozen card, and let a program (the Clerk) confirm every step happened in order on the merging commit. Shadow mode by default; judges write the shared verdict JSON. ask-owner puts a question to the owner as a short ask, sent as a short message or a one-screen page.",
+  "version": "1.0.0",
+  "keywords": [
+    "govern",
+    "living-process",
+    "task-card",
+    "judge",
+    "verdict",
+    "workflow"
+  ],
+  "author": {
+    "name": "eurus-labs"
+  },
+  "repository": "https://github.com/eurus-labs/Skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/ask-owner/",
+    "./skills/build-card/",
+    "./skills/calibrate-judges/",
+    "./skills/judge-change/",
+    "./skills/judge-plan/",
+    "./skills/run-living-process/",
+    "./skills/write-task-card/"
+  ]
+}

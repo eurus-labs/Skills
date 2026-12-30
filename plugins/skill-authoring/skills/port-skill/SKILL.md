@@ -1,6 +1,6 @@
 ---
 name: port-skill
-description: Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces. Checks the license, reviews the files for unsafe instructions and undeclared side effects before copying, removes the author, URLs and organization names, fits the skill to the target's CONTRIBUTING (name, description, sections, links, scripts), registers it in the manifests, README and catalog, and writes its eval JSON. Use when the user says "port this skill into our marketplace", "import this skill from another repo", "add this outside skill without its author and links", "convert this plugin to our format". To evaluate a skill, use evaluate-skill; to bring a code library into a repository, use port-repository from the development plugin; to translate code or add a dependency, use implement.
+description: Bring an Agent Skill or plugin from another marketplace into a plugin marketplace that follows this layout, safely and without the origin's traces. Checks the license, reviews the files for unsafe instructions and undeclared side effects before copying, removes the author, URLs and organization names, fits the skill to the target's CONTRIBUTING (name, description, sections, links, scripts), registers it in the manifests, README and catalog, and writes its eval JSON. Use when the user says "port this skill into our marketplace", "import this skill from another repo", "add this outside skill without its author and links", "convert this plugin to our format". To evaluate a skill, use evaluate-skill; to bring a code library into a repository, use port-repository from the build plugin; to translate code or add a dependency, use implement.
 ---
 
 # Port skill
@@ -22,7 +22,7 @@ for byte and re-checks the result.
 ## When not to use this skill
 
 - **Evaluating** a skill, or writing evals for one that is already in place: use `evaluate-skill`.
-- **Bringing a code library or module** into a repository: use `port-repository` from the `development` plugin.
+- **Bringing a code library or module** into a repository: use `port-repository` from the `build` plugin.
 - **Translating** a skill's scripts into another language, or adding a published package as a dependency: use
   `implement`.
 - **Writing a new skill** from nothing: follow the target's `CONTRIBUTING`; this skill is for an existing outside

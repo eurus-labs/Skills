@@ -50,33 +50,33 @@ class Catalog(unittest.TestCase):
                 self.assertLessEqual(set(c["skills"]), names, c["name"])
 
     def test_a_should_fire_case_names_its_skill(self):
-        fires = [c for c in self.plugins["verification"]["cases"] if c["name"] == "verify-change-pr-vs-issue"][0]
+        fires = [c for c in self.plugins["verify"]["cases"] if c["name"] == "verify-change-pr-vs-issue"][0]
         self.assertEqual(fires["fires"], ["verify"])
         self.assertIn("setup-verification", fires["skills"], "its quiet grader ties it to the sibling skill too")
 
     def test_a_none_case_keeps_every_named_skill_quiet(self):
-        none = [c for c in self.plugins["verification"]["cases"] if c["name"] == "none-implement-feature"][0]
+        none = [c for c in self.plugins["verify"]["cases"] if c["name"] == "none-implement-feature"][0]
         self.assertEqual(none["fires"], [])
         self.assertEqual(sorted(none["skills"]), ["setup-verification", "verify"])
 
     def test_behavior_cases_are_tied_to_the_skill_they_run(self):
-        behavior = [c for c in self.plugins["verification"]["cases"] if c["kind"] == "behavior"]
+        behavior = [c for c in self.plugins["verify"]["cases"] if c["kind"] == "behavior"]
         self.assertTrue(behavior)
         for c in behavior:
             self.assertEqual(len(c["fires"]), 1, c["name"])
 
     def test_a_tool_grader_keeps_the_input_it_restricts(self):
-        case_ = [c for c in self.plugins["verification"]["cases"]
+        case_ = [c for c in self.plugins["verify"]["cases"]
                  if c["name"] == "verify-change-runs-skipped-tests"][0]
         tree = [g for g in case_["graders"] if g["name"] == "tree-preserved"][0]
         self.assertEqual(tree["tool"], "Bash")
         self.assertIn("stash", tree["match"])
 
     def test_a_migrated_plugin_takes_its_cases_from_the_json(self):
-        cases = self.plugins["testing"]["cases"]
+        cases = self.plugins["verify"]["cases"]
         on_disk = 0
         for path in glob.glob(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                           "plugins", "testing", "evals", "*", "cases.json")):
+                                           "plugins", "verify", "evals", "*", "cases.json")):
             with open(path, encoding="utf-8") as fh:
                 on_disk += len(json.load(fh)["cases"])
         self.assertEqual(len(cases), on_disk)
@@ -109,7 +109,7 @@ class Catalog(unittest.TestCase):
                          "the old two-text shape still reads")
 
     def test_plugins_carry_their_version_and_skills_their_last_change(self):
-        plugin = self.plugins["verification"]
+        plugin = self.plugins["verify"]
         self.assertRegex(plugin["version"], r"^\d+\.\d+\.\d+$")
         for name, _, changed in plugin["skills"]:
             self.assertIsInstance(changed, int, "%s: no git time; the 'changed since last run' status needs it" % name)
@@ -160,7 +160,7 @@ class Results(unittest.TestCase):
         path = self.write("2026-11-12T15-22-41-539Z", result(
             [case("none-implement-feature", 1.0, errors=["exit 1: Not logged in · Please run /login"])],
             partial=True, reason="auth_failed"))
-        run = board.load_results([("verification", path)])["verification/none-implement-feature"][0]
+        run = board.load_results([("verify", path)])["verify/none-implement-feature"][0]
         self.assertFalse(board.trusted(run))
         self.assertEqual(run["partialReason"], "auth_failed")
 
@@ -175,7 +175,7 @@ class Results(unittest.TestCase):
         # none-implement-feature exists in both testing and verification.
         root = os.path.join(self.tmp.name, "repo")
         paths = []
-        for plugin, score in (("testing", 0.2), ("verification", 0.9)):
+        for plugin, score in (("build", 0.2), ("verify", 0.9)):
             folder = os.path.join(root, "plugins", plugin, "evals", "results", "2026-11-13T00-00-00Z")
             os.makedirs(folder)
             path = os.path.join(folder, "aggregate-result.json")
@@ -183,8 +183,8 @@ class Results(unittest.TestCase):
                 json.dump(result([case("none-implement-feature", score)]), fh)
             paths.append(path)
         loaded = board.load_results(paths)
-        self.assertEqual(loaded["testing/none-implement-feature"][0]["score"], 0.2)
-        self.assertEqual(loaded["verification/none-implement-feature"][0]["score"], 0.9)
+        self.assertEqual(loaded["build/none-implement-feature"][0]["score"], 0.2)
+        self.assertEqual(loaded["verify/none-implement-feature"][0]["score"], 0.9)
 
     def test_a_result_outside_results_takes_its_plugin_from_the_suite_or_is_skipped(self):
         named = self.write("named", dict(result([case("a", 1.0)]), suite={"plugins": [{"name": "docs"}]}))
@@ -212,17 +212,17 @@ class Results(unittest.TestCase):
         local = self.put(repo, "results", "docs", "2026-11-01T00-00-00Z", result([case("a", 0.1)]))
         both_local = self.put(repo, "results", "docs", "2026-11-02T00-00-00Z", result([case("a", 0.2)]))
         both_archived = self.put(repo, "archive", "docs", "2026-11-02T00-00-00Z", result([case("a", 0.3)]))
-        archived = self.put(repo, "archive", "testing", "2026-11-03T00-00-00Z", result([case("a", 0.4)]))
+        archived = self.put(repo, "archive", "verify", "2026-11-03T00-00-00Z", result([case("a", 0.4)]))
         # The same timestamp under another plugin is another run.
-        other = self.put(repo, "results", "testing", "2026-11-02T00-00-00Z", result([case("a", 0.5)]))
+        other = self.put(repo, "results", "verify", "2026-11-02T00-00-00Z", result([case("a", 0.5)]))
         files = board.result_files(repo)
         self.assertEqual(sorted(files), sorted([local, both_archived, archived, other]))
         self.assertNotIn(both_local, files, "the archived copy wins")
         loaded = board.load_results(files)
         self.assertEqual([r["score"] for r in loaded["docs/a"]], [0.3, 0.1])
         self.assertEqual([r["archived"] for r in loaded["docs/a"]], [True, False])
-        self.assertEqual(loaded["testing/a"][0]["score"], 0.4, "plugin_of reads archive/ too")
-        self.assertEqual(len(loaded["testing/a"]), 2)
+        self.assertEqual(loaded["verify/a"][0]["score"], 0.4, "plugin_of reads archive/ too")
+        self.assertEqual(len(loaded["verify/a"]), 2)
 
     def test_an_archived_run_says_its_transcript_is_not_archived(self):
         repo = os.path.join(self.tmp.name, "repo3")
@@ -272,7 +272,7 @@ class Summary(unittest.TestCase):
         path = os.path.join(folder.name, "aggregate-result.json")
         with open(path, "w") as fh:
             json.dump(result([case("no-such-case-anywhere", 0.9, 0.2)]), fh)
-        after = self.summary("--results", "testing=" + path)
+        after = self.summary("--results", "verify=" + path)
         self.assertEqual(int(re.search(r"(\d+) case\(s\) with a trusted score", after).group(1)), trusted_before)
         ignored_after = re.search(r"(\d+) result\(s\) for cases that no longer exist were ignored", after)
         self.assertEqual(int(ignored_after.group(1)), (int(ignored_before.group(1)) if ignored_before else 0) + 1)
@@ -657,12 +657,12 @@ global.fetch = async (url, opts) => {
   const body = url === "/api/reviews" ? {reviews: []} : url === "/api/state" ? {plugins: [], results: {}, hosts: []} : {};
   return {ok: true, json: async () => body};
 };
-const ROW = {plugin:"testing", stamp:"claude-2026-12-06T10-00-00Z", case:"debug-failing-test-blames-the-test", arm:"with", run:1,
+const ROW = {plugin:"verify", stamp:"claude-2026-12-06T10-00-00Z", case:"debug-failing-test-blames-the-test", arm:"with", run:1,
   grader:"verdict", kind:"llm", host:"claude", rubric:{context:"The reply is the evidence.", pass_all:["the test is wrong.", "the docstring says shipping is never taxed."],
     fail_any:["the code is wrong."]},
   question:null, expected:"Blames the test.", judge:{verdict:"unknown", explanation:"cannot tell from the reply"},
   prompt:"PROMPT TEXT", reply:"REPLY <b>TEXT</b>", toolCalls:[{tool:"Skill", input:"SKILL-INPUT"}], diff:"DIFF TEXT",
-  transcript:"plugins/testing/evals/results/claude-2026-12-06T10-00-00Z/c-with-1.jsonl", hints:[], focus:null, notes:[]};
+  transcript:"plugins/verify/evals/results/claude-2026-12-06T10-00-00Z/c-with-1.jsonl", hints:[], focus:null, notes:[]};
 """
 REVIEW_CHECKS = """
 ;(async () => {
@@ -723,7 +723,7 @@ class ReviewTab(unittest.TestCase):
                      "Blames the test.", "cannot tell from the reply",
                      "PROMPT TEXT", "DIFF TEXT", "Skill SKILL-INPUT", "Your verdict",
                      "Save verdict", "Your name (required)", "Explanation (required)", "c-with-1.jsonl",
-                     "/transcript?token=t&file=plugins%2Ftesting%2Fevals%2Fresults"):
+                     "/transcript?token=t&file=plugins%2Fverify%2Fevals%2Fresults"):
             self.assertIn(text, got["panelEn"], text)
         for text in ("Correct when", "PASS if the test is wrong.", "Incorrect when", "FAIL if the code is wrong."):
             self.assertIn(text, got["oldPanel"], "a rubric in the old two-text shape still shows as two texts")
@@ -745,7 +745,7 @@ class ReviewTab(unittest.TestCase):
                          ("Choose Correct, Incorrect or Unknown.", "Write an explanation.", "Enter your name."))
         self.assertEqual(got["postsBefore"], 0, "nothing is sent while a required field is empty")
         self.assertEqual(got["msgRefused"], "that grader is not waiting for review", "the server's reason is shown")
-        self.assertEqual(got["post"], ["/api/review", {"plugin": "testing", "stamp": "claude-2026-12-06T10-00-00Z",
+        self.assertEqual(got["post"], ["/api/review", {"plugin": "verify", "stamp": "claude-2026-12-06T10-00-00Z",
                                                        "case": "debug-failing-test-blames-the-test", "arm": "with", "run": 1,
                                                        "grader": "verdict", "verdict": "correct",
                                                        "explanation": "It is fine.", "reviewer": "Pat"}])

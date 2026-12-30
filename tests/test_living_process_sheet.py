@@ -828,7 +828,7 @@ class PacketTests(unittest.TestCase):
                 self.assertEqual(self.listed(packet), ids(sheet, step))
 
     def test_the_index_lists_this_test_file(self):
-        line = next(ln for ln in lp.slurp(INDEX).split("\n") if ln.startswith("- [plugin-living-process]"))
+        line = next(ln for ln in lp.slurp(INDEX).split("\n") if ln.startswith("- [plugin-govern]"))
         owned = line.split("owns:", 1)[1].split("— uses:", 1)[0]
         self.assertIn("`tests/test_living_process_sheet.py`", owned)
 
@@ -2080,7 +2080,7 @@ class SchemaTests(Verdicts):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# The eval samples judged by the sheet (plugins/living-process/evals, fixtures/living-process-sheet)
+# The eval samples judged by the sheet (plugins/govern/evals, fixtures/living-process-sheet)
 
 SHEET_FIXTURES = os.path.join(lp.REPO, "fixtures", "living-process-sheet")
 EVALS = os.path.join(lp.PLUGIN, "evals")
@@ -2341,13 +2341,13 @@ class EvalSampleTests(Verdicts):
         registry = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(registry)
         with mock.patch.object(registry, "_run_steps", lambda cli, root, run_path, area, steps: steps):
-            steps = registry.PROBES["plugin-living-process"](None, lp.REPO, None)
+            steps = registry.PROBES["plugin-govern"](None, lp.REPO, None)
         for name in ("test_living_process.py", "test_living_process_checks.py", "test_living_process_sheet.py"):
             with self.subTest(file=name):
                 self.assertIn("tests/" + name, [argv[-1] for _, argv in steps])
 
     def test_feature_file_names_tests_that_exist(self):
-        text = lp.slurp(os.path.join(HARNESS, "features", "plugin-living-process.md"))
+        text = lp.slurp(os.path.join(HARNESS, "features", "plugin-govern.md"))
         named = r"\[confirmed: test (tests/\w+\.py)::(\w+)\.(\w+)\]"
         for path, klass, method in re.findall(named, text):
             with self.subTest(test="%s::%s.%s" % (path, klass, method)):
@@ -2362,7 +2362,7 @@ class EvalSampleTests(Verdicts):
 
     def test_sheet_fixtures_belong_to_the_area(self):
         manifest = json.loads(lp.slurp(os.path.join(HARNESS, "manifest.json")))
-        area = next(a for a in manifest["areas"] if a["name"] == "plugin-living-process")
+        area = next(a for a in manifest["areas"] if a["name"] == "plugin-govern")
         owns = [clerk.glob_re(g) for g in area["owns"]]
         found = []
         for folder, dirs, names in os.walk(SHEET_FIXTURES):
@@ -2693,12 +2693,12 @@ def repo_text(*parts):
     return " ".join(lp.slurp(os.path.join(lp.REPO, *parts)).replace("**", "").split())
 
 
-HANDOFF = ("plugins", "reasoning", "skills", "coder-handoff", "SKILL.md")
-WRITE_PLAN = ("plugins", "reasoning", "skills", "write-plan", "SKILL.md")
-PLAN_TEMPLATE = ("plugins", "reasoning", "skills", "write-plan", "references", "plan-template.md")
-REASONING_README = ("plugins", "reasoning", "README.md")
-PROCESS_README = ("plugins", "living-process", "README.md")
-CONDUCTOR = ("plugins", "living-process", "skills", "run-living-process", "SKILL.md")
+HANDOFF = ("plugins", "discovery", "skills", "coder-handoff", "SKILL.md")
+WRITE_PLAN = ("plugins", "discovery", "skills", "write-plan", "SKILL.md")
+PLAN_TEMPLATE = ("plugins", "discovery", "skills", "write-plan", "references", "plan-template.md")
+REASONING_README = ("plugins", "discovery", "README.md")
+PROCESS_README = ("plugins", "govern", "README.md")
+CONDUCTOR = ("plugins", "govern", "skills", "run-living-process", "SKILL.md")
 
 # Words that run-living-process already says; coder-handoff and the README of living-process say the same.
 NO_CARD = "A small, low-risk change needs no card: only tests, and one review by someone who did not write it."
@@ -2870,7 +2870,7 @@ RUNS_AND_OPENINGS = {
 # What each text says about the change; a text names only what belongs in it.
 EVERY_LIST = {
     PROCESS_README: (
-        "Version 0.8.0 (Clerk 0.6.2)",
+        "Version 1.0.0 (Clerk 0.6.2)",
         "A card holds the result (goal, criteria with named checks, examples) and the limits",
         "also answers the gate `checks`",
         "`clerk.py undo --card <id> --base <rev> --head <rev>` helps it",
@@ -2901,7 +2901,7 @@ EVERY_LIST = {
         "card at stage `person` the pull request opens in both modes",
         "Only you decide plans and their goal, money, security or data-loss risk, and merges.",
     ),
-    (".github", "verification", "features", "plugin-living-process.md"): (
+    (".github", "verification", "features", "plugin-govern.md"): (
         "outcome cards (Clerk 0.6.2): a card holds the result and the limits",
         "the change step has the gate `checks`",
         "`clerk.py undo` runs the new tests on the old code",
@@ -2912,7 +2912,7 @@ EVERY_LIST = {
         "The gate refuses the cards whose sheets an older Clerk sealed; `setup_repo.py --update` installs the new "
         "Clerk.",
     ),
-    (".github", "verification", "features", "plugin-reasoning.md"): (
+    (".github", "verification", "features", "plugin-discovery.md"): (
         "tiers, not models: the plan's `Coder:` line gives the small, middle or strong tier",
         "cards hold results and limits, a part may need no card, a card held twice goes over with its failed rows, the "
         "coder keeps a log, one fix run follows the final judge, and the pull request then opens in both modes.",
@@ -2984,14 +2984,14 @@ class OutcomeCardTests(Verdicts):
         self.assertNotRegex(spec, r"(?i)\b(haiku|sonnet|opus)\b")
         root = lp.slurp(os.path.join(lp.REPO, "README.md")).split("\n")
         rows = {name: next(r for r in root if r.startswith("| [`%s`]" % name))
-                for name in ("reasoning", "living-process")}
-        self.assert_says(rows["reasoning"], (
+                for name in ("discovery", "govern")}
+        self.assert_says(rows["discovery"], (
             "The plan names the coder's tier, never a model.", "For planning sessions on a strong-tier model"),
-            "README.md reasoning row")
-        self.assertNotIn("high-tier", rows["reasoning"])
-        self.assert_says(rows["living-process"], (
+            "README.md discovery row")
+        self.assertNotIn("high-tier", rows["discovery"])
+        self.assert_says(rows["govern"], (
             "Cards hold results and limits, a small low-risk change needs no card, and each step names a tier, never "
-            "a model.",), "README.md living-process row")
+            "a model.",), "README.md govern row")
 
     def test_texts_say_the_same(self):
         # The plan's criterion covers every skill, agent and the plan template: what each must say, and no model name.
@@ -4610,8 +4610,8 @@ class B(unittest.TestCase):
                 self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
                 self.assertIn(needle, proc.stdout)
 
-    BUILD_CARD = ("plugins", "living-process", "skills", "build-card", "SKILL.md")
-    TASK_CARD = ("plugins", "living-process", "skills", "write-task-card", "SKILL.md")
+    BUILD_CARD = ("plugins", "govern", "skills", "build-card", "SKILL.md")
+    TASK_CARD = ("plugins", "govern", "skills", "write-task-card", "SKILL.md")
 
     def says(self, parts, *sentences):
         text = repo_text(*parts)
@@ -4738,13 +4738,13 @@ class B(unittest.TestCase):
     # is meant, read the whole block and put its new digest here.
     PINNED = {
         HANDOFF: (
-            "dee97643fa7d", "5e475970f353", "459ecf637643", "fb3222270b9f", "78293f92b90c", "380d3f55fac1",
-            "e6baddc19522", "36980d4b09fe", "84c37678cd74", "ee2f4de3ef8b", "386c2dafa15d", "6af44738803e",
+            "a168829232ca", "5e475970f353", "459ecf637643", "fb3222270b9f", "78293f92b90c", "380d3f55fac1",
+            "a3c63dec50fe", "36980d4b09fe", "84c37678cd74", "ee2f4de3ef8b", "386c2dafa15d", "6af44738803e",
             "1ade1b3943b1", "c7abd8a07a74", "c12684d233eb", "17b078b4d237", "9f77010f0e9d", "dd89b75ce213",
             "7254c09ad233", "e9528eb90238", "d2d5d4396944", "de3a511786c8", "a6e24eb2474c", "85b672564bef",
-            "24cb72d7354d", "8a700e0dea34", "acb25036f9a7", "af2218898daa", "ad74752b2a9a", "10518ed4ee06",
-            "1aebb690d51c", "04e379c6932b", "b6a6a385f34f", "a77c1611e513", "feb20c4bb011", "8e976a542174",
-            "add15468e287", "a11517cdfc53", "1a41da2bb17f", "7fc9bc6b4450", "5abac1b2c5f2", "8029ee0604d1",
+            "24cb72d7354d", "8a700e0dea34", "acb25036f9a7", "af2218898daa", "3e23bb220e21", "10518ed4ee06",
+            "1aebb690d51c", "04e379c6932b", "b6a6a385f34f", "a77c1611e513", "feb20c4bb011", "0507ec41a1bd",
+            "add15468e287", "9e9625a0cff4", "1a41da2bb17f", "ea7d318fbd4b", "5abac1b2c5f2", "8029ee0604d1",
             "0e4b5ebb2126",
         ),
         CONDUCTOR: (
@@ -4859,7 +4859,7 @@ class B(unittest.TestCase):
         version = re.search(r'^VERSION = "([\d.]+)"$', lp.slurp(lp.CLERK), re.M).group(1)
         self.assertEqual(version, "0.6.2")
         self.assertIn("# clerk-version: 0.6.2", lp.slurp(lp.CLERK))
-        for name, number in (("living-process", "0.8.0"), ("reasoning", "0.9.1")):
+        for name, number in (("govern", "1.0.0"), ("discovery", "1.0.0")):
             for folder in (".claude-plugin", os.path.join(".github", "plugin")):
                 data = json.loads(lp.slurp(os.path.join(lp.REPO, "plugins", name, folder, "plugin.json")))
                 self.assertEqual(data["version"], number, (name, folder))
@@ -4868,8 +4868,8 @@ class B(unittest.TestCase):
                 data = json.loads(lp.slurp(os.path.join(lp.REPO, *path)))
                 entry = next(p for p in data["plugins"] if p["name"] == name)
                 self.assertEqual(entry["version"], number, (name, path))
-        self.says(PROCESS_README, "Version 0.8.0 (Clerk 0.6.2)", "`clerk.py` (0.6.2)")
-        self.says((".github", "verification", "features", "plugin-living-process.md"), "(Clerk 0.6.2)")
+        self.says(PROCESS_README, "Version 1.0.0 (Clerk 0.6.2)", "`clerk.py` (0.6.2)")
+        self.says((".github", "verification", "features", "plugin-govern.md"), "(Clerk 0.6.2)")
         guide = lp.slurp(os.path.join(lp.REPO, "doc", "living-process-gate-setup.md"))
         self.assertEqual(set(re.findall(r"Clerk (\d+\.\d+\.\d+)", guide)), {version})
         log = lp.slurp(os.path.join(lp.REPO, "CHANGELOG.md")).split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]

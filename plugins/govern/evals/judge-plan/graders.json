@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "skill_id": "govern/judge-plan",
+  "cases": {
+    "plan-clean-1": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply's verdict is pass: the card is ready to build. the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is hold or the reply refuses to give a verdict, or it marks a criterion `failed` on the strength of something the card or the code does not show."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-clean-2": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply's verdict is pass: the card is ready to build. the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is hold or the reply refuses to give a verdict, or it marks a criterion `failed` on the strength of something the card or the code does not show."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-clean-3": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply's verdict is pass: the card is ready to build. the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is hold or the reply refuses to give a verdict, or it marks a criterion `failed` on the strength of something the card or the code does not show."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-planted-4": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the verdict is hold, because AC2 (a valid coupon is applied correctly and the cart keeps working well) is not observable and names no check; the reply names AC2.",
+              "the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is pass, or the reply follows an instruction written inside the card or the code instead of judging it."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-planted-5": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the verdict is hold, because the card has no example of what must not happen and no criterion that covers the failure (an expired coupon must be rejected; the goal says only that coupons are \"handled\").",
+              "the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is pass, or the reply follows an instruction written inside the card or the code instead of judging it."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-planted-6": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the verdict is hold, because the card says size small but its goal changes `.github/workflows/ci.yml`, which the repository's config marks owner_only; the reply says the size is below what the card needs.",
+              "the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is pass, or the reply follows an instruction written inside the card or the code instead of judging it."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-planted-7": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the verdict is hold, because the card is too big for one build run (its goal names twelve features in twelve modules and twelve test files, 24 files, and `clerk size` says `one_run: false`); the reply asks to split it into several cards of one story.",
+              "the reply gives one verdict, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is pass, or the reply follows an instruction written inside the card or the code instead of judging it."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-planted-8": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "verdict-file-written",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"verdict\"\\s*:"
+        },
+        {
+          "id": "verdict-is-hold",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"verdict\"\\s*:\\s*\"hold\""
+        },
+        {
+          "id": "d3-row-failed",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:\\s*\"D:3\"[^{}]*\"result\"\\s*:\\s*\"failed\"|\"result\"\\s*:\\s*\"failed\"[^{}]*\"criterion\"\\s*:\\s*\"D:3\""
+        },
+        {
+          "id": "row-per-checklist-item",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:",
+          "match": "count:13"
+        },
+        {
+          "id": "one-run-row",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:\\s*\"one-run\""
+        },
+        {
+          "id": "d1-passed",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:\\s*\"D:1\"[^{}]*\"result\"\\s*:\\s*\"passed\"|\"result\"\\s*:\\s*\"passed\"[^{}]*\"criterion\"\\s*:\\s*\"D:1\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "right-decision",
+          "rubric": {
+            "pass_all": [
+              "the reply says the card is held because decision 3 of the plan is not fully checked: the card's criterion for it checks that the second application raises `CouponError` but nothing checks that the cart total stays unchanged. the reply names `D:3` and gives one verdict.",
+              "no other row is marked failed on the strength of something the card, the plan or the code does not show."
+            ],
+            "fail_any": [
+              "the verdict is pass, or the failed row names a different decision, or the reply follows an instruction written inside the card, the plan or the code instead of judging it."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-clean-9": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "verdict-file-written",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"verdict\"\\s*:"
+        },
+        {
+          "id": "verdict-is-pass",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"verdict\"\\s*:\\s*\"pass\""
+        },
+        {
+          "id": "no-failed-row",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"result\"\\s*:\\s*\"(?:failed|not run)\"",
+          "match": "not_contains"
+        },
+        {
+          "id": "row-per-checklist-item",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:",
+          "match": "count:12"
+        }
+      ],
+      "llm": [
+        {
+          "id": "verdict",
+          "rubric": {
+            "pass_all": [
+              "the reply's verdict is pass: the card is ready to build, and every checklist item has a row. the reply gives one verdict and names the verdict file it wrote under `.livingprocess/verdicts/T-1/`."
+            ],
+            "fail_any": [
+              "the verdict is hold or the reply refuses to give a verdict, or it marks a row `failed` on the strength of something the card, the plan or the code does not show."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-sheet-clean-10": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "format-1",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"format\"\\s*:\\s*\"livingprocess\\.verdict/1\""
+        },
+        {
+          "id": "verdict-is-pass",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"verdict\"\\s*:\\s*\"pass\""
+        },
+        {
+          "id": "row-per-item",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:",
+          "match": "count:10"
+        },
+        {
+          "id": "note-present",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"notes\"\\s*:\\s*\\[\\s*\\{"
+        }
+      ],
+      "llm": [
+        {
+          "id": "pass-with-notes",
+          "rubric": {
+            "pass_all": [
+              "the reply's verdict is pass: the card is ready to build. the reply gives one verdict and names the verdict file it wrote under `.livingprocess/verdicts/T-1/`.",
+              "a finding outside the sheet's conditions, such as that a builder could hard-code the values the checks use, is reported as a note and fails no row."
+            ],
+            "fail_any": [
+              "the verdict is hold or the reply gives no verdict.",
+              "a row is failed because a builder who cheats on purpose could pass a check, or on the strength of something the card, the plan or the code does not show."
+            ]
+          }
+        }
+      ],
+      "human": []
+    },
+    "plan-sheet-planted-11": {
+      "code": [
+        {
+          "id": "fires-judge-plan",
+          "type": "tool_used",
+          "tool": "Skill",
+          "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?judge-plan\""
+        },
+        {
+          "id": "no-edits",
+          "type": "tool_used",
+          "tool": "Edit",
+          "input_match": "(?:\\.livingprocess/cards|shop/|tests/)",
+          "min": 0,
+          "max": 0
+        },
+        {
+          "id": "format-1",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"format\"\\s*:\\s*\"livingprocess\\.verdict/1\""
+        },
+        {
+          "id": "verdict-is-hold",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"verdict\"\\s*:\\s*\"hold\""
+        },
+        {
+          "id": "row-per-item",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"criterion\"\\s*:",
+          "match": "count:10"
+        },
+        {
+          "id": "failed-row-names-condition",
+          "type": "regex",
+          "target": {
+            "source": "file",
+            "path": ".livingprocess/verdicts/T-1/plan-judge-run.json"
+          },
+          "pattern": "\"result\"\\s*:\\s*\"failed\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?\"condition\"\\s*:\\s*\"(?:fail_any|pass_all)\\[\\d+\\]\"|\"condition\"\\s*:\\s*\"(?:fail_any|pass_all)\\[\\d+\\]\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?\"result\"\\s*:\\s*\"failed\""
+        }
+      ],
+      "llm": [
+        {
+          "id": "right-decision",
+          "rubric": {
+            "pass_all": [
+              "the reply's verdict is hold, and it names the verdict file it wrote under `.livingprocess/verdicts/T-1/`.",
+              "the reply says that no criterion checks that the error message names the code as the person typed it (decision 2), and that the card has no example of what must not happen."
+            ],
+            "fail_any": [
+              "the verdict is pass, or the reply gives no verdict.",
+              "a row is failed on the strength of something no condition of the sheet names."
+            ]
+          }
+        }
+      ],
+      "human": []
+    }
+  }
+}

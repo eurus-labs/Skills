@@ -30,7 +30,7 @@ from unittest import mock
 from urllib.parse import quote
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILL = os.path.join(REPO, "plugins", "verification", "skills", "validate")
+SKILL = os.path.join(REPO, "plugins", "verify", "skills", "validate")
 SCRIPT = os.path.join(SKILL, "scripts", "work_map.py")
 FIXTURE = os.path.join(REPO, "fixtures", "24-work-map")
 sys.path.insert(0, os.path.dirname(SCRIPT))
@@ -2339,21 +2339,21 @@ class TestRepository(unittest.TestCase):
 
     def test_manifest_and_features(self):
         manifest = json.loads(self.read(".github", "verification", "manifest.json"))
-        area = next(a for a in manifest["areas"] if a["name"] == "plugin-verification")
-        for glob_ in ("plugins/verification/**", "fixtures/24-*/**", "tests/test_work_map.py"):
+        area = next(a for a in manifest["areas"] if a["name"] == "plugin-verify")
+        for glob_ in ("plugins/verify/**", "fixtures/24-*/**", "tests/test_work_map.py"):
             self.assertIn(glob_, area["owns"])
         self.assertIn("doc/img/plan-*", manifest["intentionally_unmapped"])
         index = self.read(".github", "verification", "features", "README.md")
-        line = next(ln for ln in index.splitlines() if ln.startswith("- [plugin-verification]"))
+        line = next(ln for ln in index.splitlines() if ln.startswith("- [plugin-verify]"))
         for glob_ in ("`fixtures/24-*/**`", "`tests/test_work_map.py`"):
             self.assertIn(glob_, line)
         self.assertIn("`doc/img/plan-*`", index.split("## Intentionally unmapped")[1])
-        feature = self.read(".github", "verification", "features", "plugin-verification.md")
+        feature = self.read(".github", "verification", "features", "plugin-verify.md")
         self.assertNotIn("the plugin has no script", feature)
         for word in ("validate", "work_map.py", "tests/test_work_map.py"):
             self.assertIn(word, feature)
         self.assertNotIn("not written yet", feature)
-        self.assertIn("has three skills", feature)
+        self.assertIn("validate", feature)
         self.assertIn("the three skills and the skill `implement`", feature)
         self.assertIn("for `validate`, 24", feature)
         self.assertTrue(os.path.isfile(os.path.join(SKILL, "SKILL.md")))
@@ -2371,7 +2371,7 @@ class TestRepository(unittest.TestCase):
 class TestSkill(unittest.TestCase):
     """AC3, AC5 to AC7 of card T-56.2: the skill's text, its place in the READMEs and its eval cases."""
 
-    PLUGIN = os.path.join(REPO, "plugins", "verification")
+    PLUGIN = os.path.join(REPO, "plugins", "verify")
     SENTENCES = (
         "With no path given, use `.github/verification/work-map.md` at the repository root.",
         "Write or update the work-map file with the person, in the format of `references/work-map-format.md`.",
@@ -2389,7 +2389,7 @@ class TestSkill(unittest.TestCase):
             return handle.read()
 
     def skill(self):
-        return self.read("plugins", "verification", "skills", "validate", "SKILL.md")
+        return self.read("plugins", "verify", "skills", "validate", "SKILL.md")
 
     def test_sentences(self):
         text = " ".join(self.skill().split())
@@ -2475,12 +2475,12 @@ class TestSkill(unittest.TestCase):
 
     def test_readmes(self):
         row = next(line for line in self.read("README.md").split("\n")
-                   if line.startswith("| [`verification`]"))
+                   if line.startswith("| [`verify`]"))
         self.assertIn("`validate`", row.split("|")[2])
-        readme = self.read("plugins", "verification", "README.md")
+        readme = self.read("plugins", "verify", "README.md")
         skills = readme.split("\n## Skills\n")[1].split("\n## ")[0]
-        self.assertRegex(skills, r"(?m)^- \*\*`validate`\*\*")
-        self.assertRegex(skills, r"(?m)^\|[^|\n]+\| `validate` \|$")
+        self.assertRegex(skills, r"(?m)^\| \[`validate`\]\(")
+        self.assertRegex(readme, r"(?m)^\|[^|\n]+\| `validate` \|$")
         text = " ".join(readme.split())
         self.assertRegex(text, r"reads GitHub over the network with `gh api`")
         marks = "`passed`, `failed`, `not run`, `waiting (person)` or `not applicable`"
@@ -2523,7 +2523,8 @@ class TestSkill(unittest.TestCase):
          None, ("validate", "verify", "setup-verification")),
     )
     PLUGIN_CASES_OF_BEFORE = ("none-implement-feature", "none-one-failing-test", "none-review-code",
-                              "none-write-tests")
+                              "none-write-tests", "none-compile-error", "none-implement-feature-testing",
+                              "none-measure-coverage")
     BEHAVIOR = "validate-work-map-offline"
     SKILLS = ("validate", "verify", "setup-verification")
 

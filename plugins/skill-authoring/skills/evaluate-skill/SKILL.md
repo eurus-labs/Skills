@@ -29,8 +29,8 @@ Three levels, from cheap to expensive:
 
 ## When not to use this skill
 
-- **A code change needs verifying** — use `verify` from the `verification` plugin.
-- **Application code needs reviewing** — use `review-code` from the `review` plugin.
+- **A code change needs verifying** — use `verify` from the `verify` plugin.
+- **Application code needs reviewing** — use `review-code` from the `verify` plugin.
 - **The user wants the skill written or rewritten**, not evaluated — that is authoring work; this skill
   reports recommendations and does not edit the skill under evaluation unless asked.
 

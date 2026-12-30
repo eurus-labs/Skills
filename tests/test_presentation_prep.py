@@ -22,7 +22,7 @@ import tempfile
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKILLS = os.path.join(REPO, "plugins", "presentation", "skills")
+SKILLS = os.path.join(REPO, "plugins", "docs", "skills")
 BUILD = os.path.join(SKILLS, "build-deck", "scripts")
 VERIFY = os.path.join(SKILLS, "verify-deck", "scripts")
 TEMPLATE = os.path.join(REPO, "fixtures", "22-company-template", "template.pptx")

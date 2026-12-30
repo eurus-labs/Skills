@@ -1,0 +1,30 @@
+{
+  "name": "verify",
+  "description": "Test, review, and verify changes in whatever framework a repository already uses: write, audit, and debug automated tests (write-tests, review-tests, debug-failing-test); review code and UI accessibility and generate review rules (review-code, review-ui, setup-review-rules); set up a code-first verification harness, verify changes with evidence, and validate work maps (setup-verification, verify, validate). Only the testing skills may install the project's own test runner, and only with your agreement.",
+  "version": "1.0.0",
+  "keywords": [
+    "verify",
+    "testing",
+    "review",
+    "ui-review",
+    "accessibility",
+    "verification",
+    "evidence"
+  ],
+  "author": {
+    "name": "eurus-labs"
+  },
+  "repository": "https://github.com/eurus-labs/Skills",
+  "license": "MIT",
+  "skills": [
+    "./skills/debug-failing-test/",
+    "./skills/review-code/",
+    "./skills/review-tests/",
+    "./skills/review-ui/",
+    "./skills/setup-review-rules/",
+    "./skills/setup-verification/",
+    "./skills/validate/",
+    "./skills/verify/",
+    "./skills/write-tests/"
+  ]
+}

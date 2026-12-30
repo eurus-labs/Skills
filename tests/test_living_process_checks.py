@@ -1002,7 +1002,7 @@ class LintTests(unittest.TestCase):
 
 class FeatureIndexTests(unittest.TestCase):
     def test_the_index_lists_this_test_file(self):
-        lines = [ln for ln in lp.slurp(INDEX).split("\n") if ln.startswith("- [plugin-living-process]")]
+        lines = [ln for ln in lp.slurp(INDEX).split("\n") if ln.startswith("- [plugin-govern]")]
         self.assertEqual(len(lines), 1)
         owns = lines[0].split("owns:", 1)[1].split("uses:", 1)[0]
         self.assertIn("`tests/test_living_process_checks.py`", owns)

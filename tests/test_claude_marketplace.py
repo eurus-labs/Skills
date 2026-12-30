@@ -12,6 +12,7 @@ failed with "Marketplace file not found"; with a copy using "plugins/<name>", in
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -31,6 +32,25 @@ class ClaudeMarketplace(unittest.TestCase):
             catalog = json.load(fh)
         for entry in catalog["plugins"]:
             self.assertEqual(entry["source"], "./plugins/%s" % entry["name"])
+
+    def test_marketplace_manifest_paths_are_not_gitignored(self):
+        # A local untracked plugin can satisfy the validator but disappear from
+        # a pushed commit when its name matches a generic packaging ignore.
+        with open(validate.MARKETPLACE, encoding="utf-8") as fh:
+            catalog = json.load(fh)
+        paths = [
+            os.path.join(entry["source"], host_path)
+            for entry in catalog["plugins"]
+            for host_path in (".github/plugin/plugin.json", ".claude-plugin/plugin.json")
+        ]
+        result = subprocess.run(
+            ["git", "check-ignore", "--no-index", "--", *paths],
+            cwd=validate.REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(
+            result.returncode, 1,
+            "Marketplace manifest paths must not be ignored: " + result.stdout + result.stderr,
+        )
 
     def _check(self, content):
         tmp = tempfile.mkdtemp()

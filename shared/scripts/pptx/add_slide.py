@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from third-party work under the Apache License 2.0; the changes and the license text are
-# in THIRD_PARTY_NOTICES.md in the presentation plugin folder.
+# in THIRD_PARTY_NOTICES.md in the docs plugin folder.
 """Add a slide to a PPTX: duplicate an existing slide or instantiate a layout.
 
 Does all of the package bookkeeping, so the deck stays valid:

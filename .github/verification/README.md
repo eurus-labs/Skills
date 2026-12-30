@@ -1,7 +1,7 @@
 # Skills verification harness
 
 This harness holds the repository's verification manifest, executable feature probes, spec oracle, and CLI. It is not
-an Agent Skill and gives no verdict: `verify` (in the `verification` plugin) runs these checks and probes, fixes
+an Agent Skill and gives no verdict: `verify` (in the `verify` plugin) runs these checks and probes, fixes
 criteria, compares with the base when verifying a change, and gives the verdict.
 
 What the CLI does: `check` runs the commands declared in `manifest.json`, `run` executes the area probes in
@@ -84,7 +84,7 @@ of the current directory, so the same CLI runs inside a temporary worktree.
 
 ## Feature map
 
-`manifest.json` holds the machine-readable check definitions and `owns`/`uses` globs for all 17 areas;
+`manifest.json` holds the machine-readable check definitions and `owns`/`uses` globs for all 13 areas;
 `features/README.md` holds baseline preconditions, full-sweep order, and the spec-oracle entry contract; `features/<area>.md`
 holds `[confirmed: …]` / `[observed]` expected behaviors, suspected bugs, open questions, gotchas, and optional
 `## States`.

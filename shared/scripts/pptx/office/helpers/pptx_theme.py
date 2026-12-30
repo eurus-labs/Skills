@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from third-party work under the Apache License 2.0; the changes and the license text are
-# in THIRD_PARTY_NOTICES.md in the presentation plugin folder.
+# in THIRD_PARTY_NOTICES.md in the docs plugin folder.
 """Find masters sharing a theme part in the way PowerPoint refuses to open.
 
 Reports only; the fix is to move <p:notesMasterIdLst> back to directly after

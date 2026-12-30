@@ -16,9 +16,9 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = {
-    "verify": "plugins/verification/skills/verify/SKILL.md",
-    "setup-verification": "plugins/verification/skills/setup-verification/SKILL.md",
-    "implement": "plugins/development/skills/implement/SKILL.md",
+    "verify": "plugins/verify/skills/verify/SKILL.md",
+    "setup-verification": "plugins/verify/skills/setup-verification/SKILL.md",
+    "implement": "plugins/build/skills/implement/SKILL.md",
 }
 RESULTS = ("`passed`", "`failed`", "`not applicable`", "`not run`")
 VERDICTS = ("`verified`", "`verification incomplete`", "`failed`")

@@ -594,7 +594,7 @@ def test_check_cli(tmp):
 
 def test_templates_are_checkable(tmp):
     """The four shipped templates, copied as they are, must be one consistent folder for `check`."""
-    skills = os.path.join(REPO, "plugins", "planning", "skills")
+    skills = os.path.join(REPO, "plugins", "discovery", "skills")
     sources = (("analysis.md", "analyze-requirements", "analysis-template.md"),
                ("dou.md", "analyze-requirements", "dou-template.md"),
                ("software-requirements.md", "derive-software-requirements", "software-requirements-template.md"),

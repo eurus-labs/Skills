@@ -19,7 +19,7 @@ import tempfile
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS = os.path.join(REPO, "plugins", "presentation", "skills", "workflow-slides-blocks", "scripts")
+SCRIPTS = os.path.join(REPO, "plugins", "docs", "skills", "workflow-slides-blocks", "scripts")
 
 FAILURES = []
 

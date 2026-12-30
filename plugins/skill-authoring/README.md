@@ -31,7 +31,7 @@ copilot plugin install skill-authoring@eurus-labs
   manifests, a version bump, the README and catalog rows), keeps the license notice in the plugin's
   `THIRD_PARTY_NOTICES.md`, and writes its eval JSON without running it. Fires on "port this skill into our
   marketplace". It does not evaluate (use `evaluate-skill`), bring a code library in (use `port-repository` from
-  the `development` plugin) or translate code (use `implement`).
+  the `build` plugin) or translate code (use `implement`).
 
 ## Why a runner and not a self-check
 

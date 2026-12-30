@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ask format and its script (plugins/living-process/skills/ask-owner).
+"""The ask format and its script (plugins/govern/skills/ask-owner).
 
 Each test writes an ask into a temporary folder and runs the script as a session would. Text in other scripts
 is written with escapes, because the repository holds English only.
@@ -24,7 +24,7 @@ from html.parser import HTMLParser
 from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PLUGIN = os.path.join(REPO, "plugins", "living-process")
+PLUGIN = os.path.join(REPO, "plugins", "govern")
 SKILL = os.path.join(PLUGIN, "skills", "ask-owner")
 SCRIPT = os.path.join(SKILL, "scripts", "ask_page.py")
 DASH = "\u2014"
@@ -685,9 +685,9 @@ class HtmlTests(unittest.TestCase):
         name = "tests/fixtures/ask-longest.md"
         verification = os.path.join(REPO, ".github", "verification")
         areas = json.loads(read(verification, "manifest.json"))["areas"]
-        self.assertIn(name, next(a for a in areas if a["name"] == "plugin-living-process")["owns"])
+        self.assertIn(name, next(a for a in areas if a["name"] == "plugin-govern")["owns"])
         index = read(verification, "features", "README.md")
-        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-living-process]"))
+        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-govern]"))
         self.assertIn("`%s`" % name, line)
 
 
@@ -842,7 +842,7 @@ class SkillTextTests(unittest.TestCase):
         for folder in (".claude-plugin", os.path.join(".github", "plugin")):
             self.assertIn("./skills/ask-owner/", json.loads(read(PLUGIN, folder, "plugin.json"))["skills"])
         plugins = json.loads(read(REPO, "catalog.json"))["plugins"]
-        entry = next(p for p in plugins if p["name"] == "living-process")
+        entry = next(p for p in plugins if p["name"] == "govern")
         self.assertIn("ask-owner", [skill["name"] for skill in entry["skills"]])
         text = " ".join(read(SKILL, "SKILL.md").split())
         for needle in ("ask_page.py lint", "ask_page.py text", "Run `lint` before sending",
@@ -853,19 +853,20 @@ class SkillTextTests(unittest.TestCase):
         name = "tests/test_living_process_ask.py"
         verification = os.path.join(REPO, ".github", "verification")
         areas = json.loads(read(verification, "manifest.json"))["areas"]
-        area = next(a for a in areas if a["name"] == "plugin-living-process")
+        area = next(a for a in areas if a["name"] == "plugin-govern")
         self.assertIn(name, area["owns"])
         self.assertIn("ask-owner", area["summary"])
         index = read(verification, "features", "README.md")
-        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-living-process]"))
+        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-govern]"))
         self.assertIn("`%s`" % name, line)
         self.assertIn("ask-owner", line)
-        page = read(verification, "features", "plugin-living-process.md")
+        page = read(verification, "features", "plugin-govern.md")
         self.assertIn(name, page)
         self.assertIn("`ask-owner`", page.split("## Sub-features", 1)[0])
         probe = read(verification, "probes", "registry.py")
-        probe = probe.split("def probe_plugin_living_process", 1)[1].split("\ndef ", 1)[0]
-        self.assertIn('"%s"' % name, probe)
+        self.assertIn('"plugin-govern": probe_plugin_govern,', probe)
+        probe = probe.split("def probe_plugin_govern", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn('[sys.executable, "-B", "%s"]' % name, probe)
 
     def test_asks_stay_outside_the_repository(self):
         rules = " ".join(read(SKILL, "SKILL.md").split("## Hard rules", 1)[1].split("\n## ", 1)[0].split())
@@ -903,9 +904,9 @@ class SkillTextTests(unittest.TestCase):
     def test_index_repeats_the_summary_of_the_area(self):
         verification = os.path.join(REPO, ".github", "verification")
         areas = json.loads(read(verification, "manifest.json"))["areas"]
-        summary = next(a for a in areas if a["name"] == "plugin-living-process")["summary"]
+        summary = next(a for a in areas if a["name"] == "plugin-govern")["summary"]
         index = read(verification, "features", "README.md")
-        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-living-process]"))
+        line = next(ln for ln in index.split("\n") if ln.startswith("- [plugin-govern]"))
         self.assertTrue(line.endswith(" \u2014 " + summary), line)
 
     def conductor(self):
@@ -941,7 +942,7 @@ class SkillTextTests(unittest.TestCase):
 
 PICTURE_REFERENCE = os.path.join(SKILL, "references", "step-picture.md")
 # The page of the longest fixture as the build before the picture wrote it.
-PAGE_WITHOUT_PICTURE = "c8d834d390859a06d784b58cfc3cc5f94a870efb4d5f0c8e512c3b47160e8075"
+PAGE_WITHOUT_PICTURE = "5c662972b635fda28c73245e1f395828f2c0d2e09d1cbaf710b3338ea0a5260b"
 SPOTS = [(x, y) for x in range(3) for y in range(3)]
 WIDEST = ["W" * 14, "M" * 14, "WWWWWWW WWWWWW", "\u6ce8" * 14, "M W M W M W MW", "\U0001f600" * 14, "\ufdfd" * 14]
 
@@ -1464,17 +1465,17 @@ class ReleaseTests(unittest.TestCase):
         for folder in (".claude-plugin", os.path.join(".github", "plugin")):
             texts[folder + " plugin.json"] = json.loads(read(PLUGIN, folder, "plugin.json"))["description"]
             plugins = json.loads(read(REPO, folder, "marketplace.json"))["plugins"]
-            texts[folder + " marketplace.json"] = next(p for p in plugins if p["name"] == "living-process")["description"]
+            texts[folder + " marketplace.json"] = next(p for p in plugins if p["name"] == "govern")["description"]
         readme = read(PLUGIN, "README.md")
         texts["plugin README"] = next(ln for ln in readme.split("\n\n## Skills\n", 1)[1].split("\n- ")
                                       if ln.startswith("**`ask-owner`**"))
-        row = next(ln for ln in read(REPO, "README.md").split("\n") if ln.startswith("| [`living-process`]"))
+        row = next(ln for ln in read(REPO, "README.md").split("\n") if ln.startswith("| [`govern`]"))
         self.assertIn("`ask-owner`", row.split("|")[2])
         texts["root README row"] = row.split("|")[3]
         verification = os.path.join(REPO, ".github", "verification")
         areas = json.loads(read(verification, "manifest.json"))["areas"]
-        texts["area summary"] = next(a for a in areas if a["name"] == "plugin-living-process")["summary"]
-        page = read(verification, "features", "plugin-living-process.md")
+        texts["area summary"] = next(a for a in areas if a["name"] == "plugin-govern")["summary"]
+        page = read(verification, "features", "plugin-govern.md")
         texts["area page intro"] = page.split("## Sub-features", 1)[0]
         texts["area page skill list"] = next(ln for ln in page.split("\n") if ln.startswith("- ask-owner:"))
         for name, text in texts.items():

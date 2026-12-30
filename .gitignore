@@ -9,6 +9,8 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+# The lifecycle build plugin is source, not generated output.
+!/plugins/build/
 develop-eggs/
 dist/
 downloads/
