@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement features, fix bugs, or refactor code when the user asks for the code change to be made (for a question such as "how would you fix this?" with no request to change code, use design-solution instead) — inspecting the project, deciding the design, making focused changes, and verifying the result against the request with tests, builds, and checks; builds from an existing design or plan when one is provided, and fixes review findings. Use when the user says "implement this", "add X", "build this feature", "fix this bug", "refactor X into Y", "design and implement", "implement this plan", "fix these review comments", or hands over an issue or ticket. To review changes, use review-code instead; for one failing or flaky test, use debug-failing-test instead; to only add tests for existing code, use write-tests instead; to verify an existing change or codebase without changing it, use verify instead; to bring code from an outside repository into this one without its traces, use port-repository instead.
+description: Implement features, fix bugs, refactor code, or fix review findings with verified outcomes. For an explicit ODD workflow request, use odd instead; never both. When the user asks for code changes, inspect, clarify underspecified outcomes in one short interview, design when needed, build and verify with tests and checks. Build an existing approved plan if supplied. Use for "implement this", "add X", "build this feature", "fix this bug", "refactor X into Y", "design and implement", "implement this plan", "fix these review comments", or an issue or ticket. For advice such as "how would you fix this?" with no request to edit, use design-solution instead. To review changes, use review-code instead; for one failing or flaky test, use debug-failing-test instead; for tests only, use write-tests instead; to verify an existing change without editing, use verify instead; to bring outside code into this repository without its traces, use port-repository instead.
 ---
 
 # Implement
@@ -27,12 +27,13 @@ by verification evidence, not by the code compiling.
 
 ## When not to use this skill
 
+- **An explicit request to run ODD** — use `odd` from this plugin as the whole workflow; do not run both skills.
 - **Only a design, plan, or advice is wanted, no code** — including "how would you fix this?" asked as a
   question — use `design-solution` from the `discovery` plugin. A plan to write down and hand to another
   session is `write-plan`, from the same plugin.
 - **Changes need reviewing, not changing** — use `review-code` from the `verify` plugin.
-- **One test is failing or flaky** — use `debug-failing-test` from the `testing` plugin.
-- **Only tests are wanted for code that already exists** — use `write-tests` from the `testing` plugin.
+- **One test is failing or flaky** — use `debug-failing-test` from the `verify` plugin.
+- **Only tests are wanted for code that already exists** — use `write-tests` from the `verify` plugin.
 - **An exact mechanical edit the user dictated** (fix this typo, bump this version) — do it directly.
 - **A question about how code works**, with no change requested — answer it directly.
 
@@ -59,7 +60,7 @@ by verification evidence, not by the code compiling.
 8. **Report status honestly.** `implemented and verified` only with evidence for every criterion and every
    required check passing. A check not run is `not run`, never `passed`. Claim "independently reviewed" only
    when an independent review actually happened.
-9. **Ask only when ambiguity materially changes behavior or scope.** Decide routine choices and record them.
+9. **Clarify intent and constraints before coding when underspecified.** After inspecting the code, ask at most one short round (max 5 targeted questions) when intent, expected output, failure behavior, or constraints are unclear; skip anything already settled by the codebase or an approved plan, decide routine choices, and record them.
 10. **Preserve the user's work.** Run `git status` first. Never stash, reset, check out, or overwrite
     uncommitted changes you did not make. Do not commit or push unless asked; building an approved plan
     counts as asking to commit on the plan's branch, never to push.
@@ -99,7 +100,9 @@ change, **Request**, **Acceptance criteria**, and **Verification plan** are enou
 ## Task contract
 Workflow: small | feature/structural | bug, cause unknown | supplied design | review findings
 Request (verbatim): "parse_config crashes on an empty file; it should return the defaults"
+Intent: stop startup crashes when an optional config file exists but is empty
 Expected behavior: an empty or whitespace-only file yields `Config()` defaults; no exception.
+Must-fail: malformed non-empty config still raises `ConfigError` with line context
 Scope: `config/parser.py`, `tests/test_parser.py`
 Out of scope: error messages for malformed files
 Constraints: Python 3.9 floor (pyproject.toml); no new dependencies
@@ -205,10 +208,17 @@ tests prove every behavior correct.
 When unsure whether a change is small, decide by the cost of being wrong: changes to a public API, data
 format, persistence, or concurrency get the design step.
 
-### 3. Write the task contract
+### 3. Clarify intent and write the task contract
 
-Derive criteria from the verbatim request, not from the solution you have in mind. Include a criterion for
-behavior that must not change, and a negative or failure case where the request implies one.
+When a request is underspecified, run **at most one short round (max 5 targeted questions)** grounded in the code you just inspected, before locking the contract. Skip any question already answered by the repository, existing docs, or the request; skip the interview entirely for mechanical or clear small edits and for handed-off approved plans (or when no one can be asked, such as CI or a non-interactive subagent — record assumptions under **Limitations** instead).
+
+1. **Intent (Why):** What concrete problem stops happening once this works, and is the proposed approach required or open to a simpler one?
+2. **Observable output (`B`):** Give 1-2 exact input -> output scenarios proving that intent is met.
+3. **Must-fail case:** What realistic bad input, misuse, or edge case must fail or be rejected cleanly?
+4. **Hard constraints (`C`):** Propose concrete invariants grounded in the inspected files (`A`) — untouched files/APIs, cost/latency/security/IP limits, and keeping existing tests intact — for the user to confirm or cut.
+5. **Proof bar:** Which deterministic check proves `B` and `C`, and what part will the user verify themselves?
+
+Derive criteria from the verbatim request and confirmed answers, not from the solution you have in mind. Include `Intent`, `Must-fail`, a criterion for behavior that must not change, and a negative or failure case where the request implies one.
 
 ### 4. Workflow-specific work before coding
 

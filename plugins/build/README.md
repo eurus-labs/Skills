@@ -1,7 +1,8 @@
 # build
 
-Build a change with executable proof, use Outcome-Driven Development (ODD) for a short upfront interview, or bring outside code into a repository. `implement` also builds a
-supplied design or an approved plan; `port-repository` ports a library or repository into an internal one.
+Build a change with executable proof. `implement` uses a bounded outcome interview for underspecified
+requests, builds supplied designs or approved plans, and is the normal implementation skill. `odd` is the
+explicit Outcome-Driven Development workflow; `port-repository` ports a library or repository into an internal one.
 
 ## Install
 
@@ -16,9 +17,10 @@ a planning session; `implement` does not need it.
 
 ## Skills
 
-- **`odd`** — inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview, build within those limits, and prove each criterion with executable evidence. Fires on "run ODD", "use outcome-driven development", and "build this with ODD".
+- **`odd`** — on an explicit ODD request only, inspect current state, clarify intent, observable output, must-fail cases, hard constraints, and proof bar in one short interview, build within those limits, and prove each criterion with executable evidence. Fires on "run ODD", "use outcome-driven development", and "build this with ODD".
 
-- **`implement`** — the code change itself: inspect, make the design decisions the task needs, implement,
+- **`implement`** — the code change itself: inspect, ask at most one round of five questions when underspecified,
+  make the design decisions the task needs, implement,
   verify against the original request, and repair. Builds from a supplied design or fixes review findings
   when given them. Fires on "implement this", "fix this bug", "refactor X", "design and implement",
   "implement this plan", "fix these review comments".
@@ -30,7 +32,7 @@ a planning session; `implement` does not need it.
 
 | You ask for | Skill |
 | ----------- | ----- |
-| Full ODD workflow (interview, contract, build, verify) | `odd` |
+| Explicit request to run ODD (interview, contract, build, verify) | `odd` |
 | A feature, bug fix, or refactor | `implement` |
 | Design **and** implementation | `implement` |
 | A supplied design or an approved plan built | `implement` |
@@ -46,7 +48,11 @@ a planning session; `implement` does not need it.
 
 ## Outcome-Driven Development
 
-`odd` inspects the codebase (A), establishes the expected outcome (B) and constraints (C) in at most one round of five questions, builds within those constraints, and verifies the changed state against the original contract with executable evidence. For a clearly specified direct edit or an approved plan, use `implement` instead. For frozen cards and independent judges, use `run-living-process` in the `govern` plugin.
+`implement` is the default ODD-style implementation: inspect current state (A), clarify intent, observable
+outcome (B), must-fail cases, constraints (C), and proof bar in at most one five-question round when needed;
+skip settled questions, clear mechanical edits, and approved plans. In non-interactive runs, record assumptions
+instead. The explicitly requested `odd` workflow uses its own ODD Contract and Handoff. Do not run both
+skills for one task; for frozen cards and independent judges, use `run-living-process` in the `govern` plugin.
 
 ## Building a plan
 
