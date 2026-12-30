@@ -17,7 +17,7 @@ Consolidates the former `odd` and `development` plugins (`odd`, `implement`, `po
 - The skills themselves are measured by `plugins/build/evals/`; running them is never done here (see `evals.md`).
 
 ## Expected behavior
-- Normal `implement` and explicitly requested `odd` are alternative routes, never both for one task; the ordinary implementation interview has at most five questions in one round, skips settled requests/approved plans, and records assumptions in non-interactive runs. [confirmed: user, 2026-12-30]
+- Normal `implement` and explicitly requested `odd` are alternative routes, never both for one task; the ordinary implementation interview has at most five questions in one round, skips settled requests/approved plans, and records assumptions in non-interactive runs. [confirmed: user 2026-12-30]
   Static instruction contract: `tests/test_build_catalog.py::test_build_skill_routing_and_bounded_interview_contract`; live activation not run.
 - `port_scan.py terms <source>` prints JSON with the source path, `git: false` for a folder that is not a repository, and the terms it found with their kind, for example `copyright-holder`. [observed]
 - `port_scan.py scan <source>` with no `--term` exits 1 with `give at least one --term; `terms SOURCE` suggests them`. [confirmed: test tests/test_port_scan.py::test_scan_needs_a_term]
