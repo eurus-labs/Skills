@@ -864,8 +864,9 @@ class SkillTextTests(unittest.TestCase):
         self.assertIn(name, page)
         self.assertIn("`ask-owner`", page.split("## Sub-features", 1)[0])
         probe = read(verification, "probes", "registry.py")
-        probe = probe.split("def probe_plugin_living_process", 1)[1].split("\ndef ", 1)[0]
-        self.assertIn('"%s"' % name, probe)
+        self.assertIn('"plugin-govern": probe_plugin_govern,', probe)
+        probe = probe.split("def probe_plugin_govern", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn('[sys.executable, "-B", "%s"]' % name, probe)
 
     def test_asks_stay_outside_the_repository(self):
         rules = " ".join(read(SKILL, "SKILL.md").split("## Hard rules", 1)[1].split("\n## ", 1)[0].split())
