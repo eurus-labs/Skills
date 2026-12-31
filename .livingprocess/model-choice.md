@@ -1,7 +1,7 @@
 # Model choice
 
-The source of this file is `.livingprocess/model-choice.md` in the LivingProcess repository. Every other copy is made
-from it: change the source, then copy it. Never edit a copy.
+This file (`.livingprocess/model-choice.md` in the Skills repository) is the canonical source. Every other copy is made
+from it: change this source, then copy it. Never edit a copy.
 
 The vendor documents were checked on 2026-12-24. The effort levels are starting points that have not been benchmarked here.
 
